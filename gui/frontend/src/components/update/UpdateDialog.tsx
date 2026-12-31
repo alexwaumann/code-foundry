@@ -195,6 +195,8 @@ function Body({ st, v }: { st: UpdateStatusView; v: UpdateView }) {
   const primary = v.primary === null ? undefined : primaries[v.variant];
   const meta = metas[v.variant]?.(st, v) ?? [];
   const checkError = st.lastCheckError && (v.variant === "upToDate" || v.variant === "available") ? st.lastCheckError : "";
+  // A Check again that failed fails as the check it ran, whose line already says why.
+  const actionError = error && !(checkError && error.includes(checkError)) ? error : "";
   return (
     <>
       <DialogDescription className="mx-auto mt-1.5 max-w-[330px]">{v.body}</DialogDescription>
@@ -214,9 +216,9 @@ function Body({ st, v }: { st: UpdateStatusView; v: UpdateView }) {
           Last check failed: {checkError}
         </p>
       )}
-      {error && (
+      {actionError && (
         <p className="mt-3 text-caption-sm break-words text-cf-error-text" data-testid="update-error">
-          {error}
+          {actionError}
         </p>
       )}
       {(primary || v.later) && (
