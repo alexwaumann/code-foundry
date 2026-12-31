@@ -24,6 +24,18 @@ name=$(basename "$dir")
 app="$t/app"
 state="$t/state"
 
+# Every verb acts on the folder this script lies in, and remove deletes it: run from anywhere but a
+# try's .try (scripts/try in the checkout, a copy put elsewhere) it would take that folder instead.
+# A try's .try holds the info that try.sh wrote, with the folder's own name in it.
+case ${1:-} in "" | -h | --help) ;; *)
+	if [ "$(basename "$t")" != .try ] || [ ! -f "$t/info" ] ||
+		[ "$(sed -n 's/^name=//p' "$t/info" | head -n 1)" != "$name" ]; then
+		echo "run.sh: $t is not a try build's .try folder (one with an info file naming $name); nothing done" >&2
+		exit 2
+	fi
+	;;
+esac
+
 # What aims a CLI at a running daemon, or says that it runs in a thread, would point the try at
 # the user's daemon or at the thread that made it (paths.ThreadVars and the rest of the app's).
 unset CODE_FOUNDRY_ENDPOINT CODE_FOUNDRY_TOKEN CODE_FOUNDRY_THREAD CODE_FOUNDRY_PAGES CODE_FOUNDRY_WORKTREE \
@@ -187,6 +199,8 @@ run_remove() {
 		# The microphone's answer, if the window was given one.
 		tccutil reset All "$bundle" >/dev/null 2>&1
 	fi
+	# The app keeps a saved page's versions read-only (artifact-versions): rm would leave them.
+	chmod -R u+w "${dir:?}" 2>/dev/null
 	rm -rf "${dir:?}"
 	# The folder of all tries goes with the last one.
 	rmdir "$(dirname "$dir")" 2>/dev/null

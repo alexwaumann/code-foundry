@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,5 +101,69 @@ func TestTryGitHubSaysWhatIsWrongWithASeed(t *testing.T) {
 	r := opts.Runner.(*tryRunner)
 	if err := r.g.takeFail("Poll"); err == nil {
 		t.Error("the next poll does not fail for a seed that is not JSON")
+	}
+}
+
+// What the Add Project dialog and the merge dialog ask of a try's GitHub comes from its seeds:
+// the organizations to publish in and what each allows, the repositories it finds, and a pull
+// request that is blocked or whose merge GitHub refuses.
+func TestTryGitHubAnswersTheDialogs(t *testing.T) {
+	dir := t.TempDir()
+	seed := `{"viewer": {"login": "sam"},
+		"orgs": [{"login": "acme", "allows": ["public", "internal", "private"]}, {"login": "lab"}, {"login": "locked", "closed": true}],
+		"repos": [{"slug": "acme/tools", "description": "Shared tools", "visibility": "internal"}],
+		"pulls": [
+			{"repo": "acme/tools", "number": 3, "title": "Blocked", "review": "approved", "merge": "blocked"},
+			{"repo": "acme/tools", "number": 4, "title": "Refused", "review": "approved", "refuse": "A rule asks for a signed commit"}]}`
+	if err := os.WriteFile(filepath.Join(dir, "dialogs.json"), []byte(seed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	opts := testOptions(openTestDB(t), nil, bus.New())
+	TryGitHub(dir)(&opts)
+	s := startStore(t, opts)
+	ctx := context.Background()
+
+	owners, err := s.PublishOwners(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]string{}
+	for _, o := range owners {
+		got[o.Login] = o.Allowed
+	}
+	want := map[string][]string{
+		"sam":  {VisibilityPublic, VisibilityPrivate},
+		"acme": {VisibilityPublic, VisibilityInternal, VisibilityPrivate},
+		"lab":  {VisibilityPublic, VisibilityPrivate},
+	}
+	if len(got) != len(want) {
+		t.Errorf("owners = %v, want %v (an organization that is closed is not offered)", got, want)
+	}
+	for login, w := range want {
+		if !slices.Equal(got[login], w) {
+			t.Errorf("%s allows %v, want %v", login, got[login], w)
+		}
+	}
+
+	found, err := s.SearchRepositories(ctx, "tools")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found.Repositories) != 1 || found.Repositories[0].Visibility != "INTERNAL" || found.Repositories[0].Description != "Shared tools" {
+		t.Errorf("a search for tools found %+v, want acme/tools, internal, with its description", found.Repositories)
+	}
+
+	d, err := s.PullRequest(ctx, "acme/tools", 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.PullRequest.MergeStateStatus != "BLOCKED" {
+		t.Errorf("#3 is %s, want BLOCKED", d.PullRequest.MergeStateStatus)
+	}
+	if _, err := s.PullRequest(ctx, "acme/tools", 4); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.MergePullRequest(ctx, "acme/tools", 4, MergeRequest{Method: MergeSquash}); err == nil || !strings.Contains(err.Error(), "signed commit") {
+		t.Errorf("the merge of #4 = %v, want GitHub's refusal", err)
 	}
 }

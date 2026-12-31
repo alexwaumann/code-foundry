@@ -29,9 +29,21 @@ type TrySeed struct {
 		Name  string `json:"name"`
 	} `json:"viewer"`
 	// Reviewers are who a review can be asked of.
-	Reviewers []string  `json:"reviewers"`
-	Repos     []TryRepo `json:"repos"`
-	Pulls     []TryPull `json:"pulls"`
+	Reviewers []string `json:"reviewers"`
+	// Orgs are the organizations the viewer belongs to: where else a new project is published.
+	Orgs  []TryOrg  `json:"orgs"`
+	Repos []TryRepo `json:"repos"`
+	Pulls []TryPull `json:"pulls"`
+}
+
+// TryOrg is an organization of the viewer's.
+type TryOrg struct {
+	Login string `json:"login"`
+	// Allows is what its members may make: public, private and internal (GitHub Enterprise's);
+	// public and private when left out.
+	Allows []string `json:"allows"`
+	// Closed: only its owners make repositories, so it is not offered (viewerCanCreateRepositories).
+	Closed bool `json:"closed"`
 }
 
 // TryRepo is a repository. One that a pull request names is made with passing checks.
@@ -39,6 +51,10 @@ type TryRepo struct {
 	Slug   string `json:"slug"`
 	Branch string `json:"branch"` // main when ""
 	Checks string `json:"checks"` // passing, failing, pending
+	// Description and Visibility (public, the default, private or internal) are what the Add
+	// Project dialog's search shows of it.
+	Description string `json:"description"`
+	Visibility  string `json:"visibility"`
 }
 
 // TryPull is a pull request. What is left out is what most pull requests have.
@@ -57,6 +73,11 @@ type TryPull struct {
 	Checks string `json:"checks"`
 	// Conflicts: the branch cannot be merged as it is.
 	Conflicts bool `json:"conflicts"`
+	// Merge is GitHub's mergeStateStatus where the rest does not say it: BLOCKED (a rule
+	// waits), BEHIND (the base moved on), UNSTABLE and the others.
+	Merge string `json:"merge"`
+	// Refuse is GitHub's answer to every merge of it, such as a rule the viewer cannot pass.
+	Refuse string `json:"refuse"`
 	// Requested are the logins asked for a review; the viewer's puts it in their review list.
 	Requested []string `json:"requested"`
 	Body      string   `json:"body"`
@@ -86,6 +107,7 @@ type tryRunner struct {
 
 	mu   sync.Mutex
 	read map[string]time.Time // seed file -> its modification time when read
+	orgs []TryOrg             // in the order read, the last of a login winning
 }
 
 func (r *tryRunner) GraphQL(_ context.Context, q string, vars map[string]any) (data json.RawMessage, err error) {
@@ -102,7 +124,60 @@ func (r *tryRunner) GraphQL(_ context.Context, q string, vars map[string]any) (d
 	}()
 	// An answer takes a moment, as GitHub's does, so that what waits for one shows.
 	time.Sleep(40 * time.Millisecond)
+	if m[1] == "PublishOwners" {
+		return r.publishOwners()
+	}
 	return r.g.respond(m[1], q, vars)
+}
+
+// publishOwners answers PublishOwners (owners.go): the viewer and their organizations.
+func (r *tryRunner) publishOwners() (json.RawMessage, error) {
+	r.mu.Lock()
+	nodes := []any{}
+	for _, o := range r.orgs {
+		nodes = append(nodes, map[string]any{"login": o.Login, "viewerCanCreateRepositories": !o.Closed})
+	}
+	r.mu.Unlock()
+	r.g.mu.Lock()
+	login := r.g.viewer.Login
+	r.g.mu.Unlock()
+	return json.Marshal(map[string]any{"viewer": map[string]any{"login": login, "organizations": map[string]any{"nodes": nodes}}})
+}
+
+// REST answers GET orgs/{org}, an organization's policy for new repositories (owners.go), as
+// GitHub answers its owners; and the commit counts of the activity chart.
+func (r *tryRunner) REST(_ context.Context, path string, params map[string]string) (json.RawMessage, error) {
+	if org, ok := strings.CutPrefix(path, "orgs/"); ok {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		for _, o := range slices.Backward(r.orgs) {
+			if !strings.EqualFold(o.Login, org) {
+				continue
+			}
+			allows := o.Allows
+			if allows == nil {
+				allows = []string{"public", "private"}
+			}
+			policy := map[string]any{"login": o.Login, "members_can_create_repositories": len(allows) > 0}
+			for _, v := range []string{"public", "private", "internal"} {
+				// GitHub leaves internal out where an organization cannot have such repositories.
+				if v != "internal" || slices.Contains(allows, v) {
+					policy["members_can_create_"+v+"_repositories"] = slices.Contains(allows, v)
+				}
+			}
+			return json.Marshal(policy)
+		}
+		return nil, fmt.Errorf("try GitHub: no organization %s: %w", org, ErrNotFound)
+	}
+	if path == "search/commits" {
+		// A few commits a month, the same each time it is asked.
+		var n int
+		for _, c := range params["q"] {
+			n = (n*31 + int(c)) % 997
+		}
+		return json.Marshal(map[string]any{"total_count": 4 + n%23, "incomplete_results": false, "items": []any{}})
+	}
+	return nil, fmt.Errorf("try GitHub: GET %s is not in the sample data: %w", path, ErrNotFound)
 }
 
 func (r *tryRunner) AuthStatus(context.Context) (AuthStatus, error) {
@@ -150,6 +225,7 @@ func (r *tryRunner) reload() {
 	}
 }
 
+// apply adds a seed to the fake. Called with r.mu held.
 func (r *tryRunner) apply(s TrySeed) {
 	g := r.g
 	g.mu.Lock()
@@ -161,8 +237,13 @@ func (r *tryRunner) apply(s TrySeed) {
 	}
 	viewer := g.viewer.Login
 	g.mu.Unlock()
+	for _, o := range s.Orgs { // r.mu is held: reload
+		r.orgs = slices.DeleteFunc(r.orgs, func(x TryOrg) bool { return strings.EqualFold(x.Login, o.Login) })
+		r.orgs = append(r.orgs, o)
+	}
 	for _, repo := range s.Repos {
 		g.setRepo(repo.Slug, &fakeRepo{branch: cmp.Or(repo.Branch, "main"), sha: "m1", rollup: tryChecks(repo.Checks)})
+		r.card(repo)
 	}
 	now := time.Now().UTC()
 	for _, p := range s.Pulls {
@@ -171,6 +252,7 @@ func (r *tryRunner) apply(s TrySeed) {
 		g.mu.Unlock()
 		if !known {
 			g.setRepo(p.Repo, &fakeRepo{branch: "main", sha: "m1", rollup: tryChecks("")})
+			r.card(TryRepo{Slug: p.Repo})
 		}
 		pr := fakePR(fmt.Sprintf("PR_%s_%d", strings.ReplaceAll(p.Repo, "/", "_"), p.Number), p.Repo, p.Number, now.Add(-tryAgo(p.Ago)))
 		pr.Title = cmp.Or(p.Title, pr.Title)
@@ -194,6 +276,9 @@ func (r *tryRunner) apply(s TrySeed) {
 			pr.Mergeable, pr.MergeStateStatus = MergeableConflicting, "DIRTY"
 		case pr.ReviewDecision == ReviewApproved && pr.Checks.State == RollupSuccess:
 			pr.MergeStateStatus = "CLEAN"
+		}
+		if p.Merge != "" {
+			pr.MergeStateStatus = MergeStateStatus(strings.ToUpper(p.Merge))
 		}
 		var lists []string
 		switch p.State {
@@ -225,10 +310,24 @@ func (r *tryRunner) apply(s TrySeed) {
 		}
 		g.mu.Unlock()
 		g.addPR(pr, lists...)
+		g.refuseMerge(pr.ID, p.Refuse)
 		if p.Body != "" {
 			g.setBody(pr.ID, p.Body)
 		}
 	}
+}
+
+// card puts repo in what the Add Project dialog finds, in place of one of the same name.
+func (r *tryRunner) card(repo TryRepo) {
+	owner, name, ok := strings.Cut(repo.Slug, "/")
+	if !ok {
+		return
+	}
+	c := Repository{Owner: owner, Name: name, Description: repo.Description, Visibility: strings.ToUpper(cmp.Or(repo.Visibility, "public"))}
+	r.g.mu.Lock()
+	r.g.cards = slices.DeleteFunc(r.g.cards, func(x Repository) bool { return strings.EqualFold(x.Slug(), c.Slug()) })
+	r.g.mu.Unlock()
+	r.g.addCards(c)
 }
 
 // tryChecks is a rollup of four checks in the state named.

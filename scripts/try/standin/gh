@@ -1,6 +1,175 @@
-#!/bin/sh
-# A try build's gh (scripts/try). The app's GitHub is the cftry build's stand-in, which needs no
-# gh: what is left (clone, publish, a pull request opened from a worktree, a release download)
-# fails here, saying so, rather than reach GitHub.
-echo "gh: this is a try build, which does not reach GitHub" >&2
-exit 1
+#!/bin/bash
+# A try build's gh (scripts/try). The app's GitHub is the cftry build's stand-in; what the app
+# still runs gh for is answered here from the try's folder, and nothing reaches GitHub:
+#
+#   auth status                    signed in as the stand-in GitHub's viewer
+#   repo create OWNER/NAME --source PATH --remote origin --push --VISIBILITY
+#                                  a bare repository in .try/remotes (Publish to GitHub), which
+#                                  the stand-in GitHub then knows
+#   repo clone OWNER/NAME DEST     from .try/remotes (Add project's GitHub tab)
+#   repo list [OWNER]              what .try/remotes holds
+#   release view [TAG] -R OWNER/NAME --json …, release download TAG -R OWNER/NAME -p FILE -O DEST
+#                                  the files of .try/releases/OWNER/NAME/TAG (a plugin's releases)
+#
+# The rest (an API call, a pull request opened from a worktree) fails, saying so.
+set -uo pipefail
+
+t=$(cd "$(dirname "$0")/.." && pwd -P) # <try>/.try
+seeds="${CODE_FOUNDRY_HOME:-$t/home}/try-github"
+
+refuse() {
+	echo "gh: this is a try build, which does not reach GitHub (gh $*)" >&2
+	exit 1
+}
+
+# viewer and org read what the stand-in GitHub reads (gh.TrySeed): the last file that says wins.
+viewer() {
+	local v
+	v=$(cat "$seeds"/*.json 2>/dev/null | /usr/bin/jq -rs '[.[].viewer.login // empty] | last // empty' 2>/dev/null)
+	echo "${v:-octocat}"
+}
+org() { # login: its TryOrg as JSON, or nothing
+	cat "$seeds"/*.json 2>/dev/null | /usr/bin/jq -c --arg o "$1" -s \
+		'[.[].orgs // [] | .[] | select((.login | ascii_downcase) == ($o | ascii_downcase))] | last // empty' 2>/dev/null
+}
+
+slug_ok() { [[ $1 =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; }
+
+repo_create() {
+	local slug="" source="" remote="origin" push="" vis="private"
+	while [ $# -gt 0 ]; do
+		case $1 in
+		--source) source=$2; shift ;;
+		--source=*) source=${1#*=} ;;
+		--remote) remote=$2; shift ;;
+		--push) push=1 ;;
+		--public | --private | --internal) vis=${1#--} ;;
+		-*) ;;
+		*) slug=$1 ;;
+		esac
+		shift
+	done
+	slug_ok "$slug" || { echo "gh: a repository is OWNER/NAME: $slug" >&2; exit 1; }
+	local owner=${slug%%/*} name=${slug#*/} bare="$t/remotes/${slug%%/*}/${slug#*/}.git"
+	if [ "$owner" != "$(viewer)" ]; then
+		local o
+		o=$(org "$owner")
+		if [ -z "$o" ] || [ "$(/usr/bin/jq -r '.closed // false' <<<"$o")" = true ]; then
+			echo "GraphQL: $(viewer) does not have the correct permissions to execute \`CreateRepository\` (createRepository)" >&2
+			exit 1
+		fi
+		if ! /usr/bin/jq -e --arg v "$vis" '(.allows // ["public", "private"]) | index($v)' <<<"$o" >/dev/null; then
+			echo "GraphQL: $owner does not allow its members to create $vis repositories (createRepository)" >&2
+			exit 1
+		fi
+	fi
+	if [ -e "$bare" ]; then
+		echo "GraphQL: Name already exists on this account (createRepository)" >&2
+		exit 1
+	fi
+	mkdir -p "$(dirname "$bare")"
+	git init -q --bare -b main "$bare" || exit 1
+	# The stand-in GitHub knows it from now on: the Add project dialog finds it, the app polls it.
+	mkdir -p "$seeds"
+	printf '{"repos": [{"slug": "%s", "visibility": "%s"}]}\n' "$slug" "$vis" >"$seeds/published-$owner-$name.json.tmp"
+	mv "$seeds/published-$owner-$name.json.tmp" "$seeds/published-$owner-$name.json"
+	echo "✓ Created repository $slug on GitHub"
+	echo "  https://github.com/$slug"
+	[ -n "$source" ] || exit 0
+	git -C "$source" remote add "$remote" "https://github.com/$slug.git" || exit 1
+	# git-remote-standin (beside this) takes it to the bare repository.
+	git -C "$source" config "remote.$remote.vcs" standin
+	echo "✓ Added remote https://github.com/$slug.git"
+	if [ -n "$push" ]; then
+		local branch
+		branch=$(git -C "$source" symbolic-ref --short HEAD) || exit 1
+		git -C "$source" push -q -u "$remote" "$branch" || exit 1
+		echo "✓ Pushed commits to https://github.com/$slug.git"
+	fi
+}
+
+repo_clone() {
+	local slug=$1 dest=${2:-}
+	slug=${slug#https://github.com/}
+	slug=${slug%.git}
+	slug_ok "$slug" || { echo "gh: a repository is OWNER/NAME: $1" >&2; exit 1; }
+	[ -n "$dest" ] && [ "$dest" != -- ] || dest=${slug#*/}
+	if [ ! -d "$t/remotes/$slug.git" ]; then
+		echo "GraphQL: Could not resolve to a Repository with the name '$slug'. (repository)" >&2
+		exit 1
+	fi
+	shift 2 2>/dev/null
+	[ "${1:-}" != -- ] || shift
+	# The clone's origin is GitHub's address, which git-remote-standin takes to the bare one.
+	exec git clone -c remote.origin.vcs=standin "$@" "https://github.com/$slug.git" "$dest"
+}
+
+repo_list() {
+	local owner=${1:-$(viewer)} d
+	for d in "$t/remotes/$owner"/*.git; do
+		[ -d "$d" ] || continue
+		printf '%s/%s\t\tpublic\n' "$owner" "$(basename "$d" .git)"
+	done
+}
+
+# releases are .try/releases/OWNER/NAME/TAG/FILE.
+release_view() {
+	local tag="" repo="" fields=""
+	while [ $# -gt 0 ]; do
+		case $1 in
+		-R | --repo) repo=$2; shift ;;
+		--json) fields=$2; shift ;;
+		-*) ;;
+		*) tag=$1 ;;
+		esac
+		shift
+	done
+	local dir="$t/releases/$repo"
+	if [ -z "$tag" ]; then
+		tag=$(ls "$dir" 2>/dev/null | sort -V | tail -n 1)
+	fi
+	if [ -z "$tag" ] || [ ! -d "$dir/$tag" ]; then
+		echo "release not found" >&2
+		exit 1
+	fi
+	[ -n "$fields" ] || { echo "$tag"; return; }
+	local f assets=()
+	for f in "$dir/$tag"/*; do
+		[ -f "$f" ] && assets+=("$(basename "$f")")
+	done
+	printf '%s\n' "${assets[@]}" | /usr/bin/jq -R -s -c --arg tag "$tag" --arg repo "$repo" \
+		'{tagName: $tag, assets: [split("\n")[] | select(. != "") | {name: ., url: ("https://github.com/" + $repo + "/releases/download/" + $tag + "/" + .)}]}'
+}
+
+release_download() {
+	local tag="" repo="" pattern="" out=""
+	while [ $# -gt 0 ]; do
+		case $1 in
+		-R | --repo) repo=$2; shift ;;
+		-p | --pattern) pattern=$2; shift ;;
+		-O | --output) out=$2; shift ;;
+		-*) ;;
+		*) tag=$1 ;;
+		esac
+		shift
+	done
+	local f="$t/releases/$repo/$tag/$pattern"
+	if [ -z "$pattern" ] || [ ! -f "$f" ]; then
+		echo "no assets match the file pattern" >&2
+		exit 1
+	fi
+	cp "$f" "${out:-$pattern}"
+}
+
+case "${1:-} ${2:-}" in
+"auth status")
+	echo "github.com"
+	echo "  ✓ Logged in to github.com account $(viewer) (try build stand-in)"
+	;;
+"repo create") shift 2; repo_create "$@" ;;
+"repo clone") shift 2; repo_clone "$@" ;;
+"repo list") shift 2; repo_list "$@" ;;
+"release view") shift 2; release_view "$@" ;;
+"release download") shift 2; release_download "$@" ;;
+*) refuse "$@" ;;
+esac

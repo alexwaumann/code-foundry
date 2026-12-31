@@ -11,7 +11,10 @@ case "$*" in
 		mkdir -p "$c/threads"
 		# A resumed thread plays its own capture again: taken once, kept by thread.
 		mv "$c/next.jsonl" "$f" 2>/dev/null || cp "$c/replies.jsonl" "$f"
+		mv "$c/next.stall" "${f%.jsonl}.stall" 2>/dev/null
 	fi
+	# A thread that works on and on (claude_stall): its turn never ends.
+	[ ! -e "${f%.jsonl}.stall" ] || export CF_FAKE_CLAUDE_STALL=1
 	CF_FAKE_CLAUDE="$f" CF_FAKE_CLAUDE_MCP="$c/captures/mcp.jsonl" exec "$t/app/fakeclaude" "$@"
 	;;
 "plugin marketplace list --json" | "plugin list --json") echo "[]" ;;

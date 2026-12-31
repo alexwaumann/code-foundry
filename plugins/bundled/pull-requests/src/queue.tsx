@@ -84,6 +84,8 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
   ]), [query, repository, attention, group]);
   const [cursor, setCursor] = useDraft("cursor", "");
   const [focus, setFocus] = useState<string>();
+  // The cursor's row should have the keyboard but did not take it (below, where the list takes it).
+  const unplaced = useRef(false);
   const rows = useMemo(() => queues(data), [data]);
   const repos = useMemo(() => [...new Set(groups.flatMap(g => rows[g].map(row => row.pr.repo.toLowerCase())))].sort(), [rows]);
   const filters = Boolean(query.trim() || attention || repository);
@@ -126,7 +128,8 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
       const { links } = items;
       if (!links.length) return;
       const index = active ? links.indexOf(active) : 0;
-      const focused = document.activeElement?.id === active;
+      const focused = document.activeElement?.id === active || (unplaced.current && document.activeElement === document.body);
+      unplaced.current = false;
       let next: string | undefined;
       switch (e.key) {
         case "j": case "ArrowDown": next = links[Math.min(links.length - 1, index + Number(focused))]; break;
@@ -148,23 +151,32 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
 
   // The list takes the keyboard as it opens. A page gets the keyboard from the app, or from a click
   // in it: given it without a click, the cursor's row has it, so the arrows start there.
+  // The row may not take it: it is not drawn yet (the lists are loading, or the virtual list draws
+  // a frame later), or WebKit refuses a frame's focus() for a moment after the frame was given the
+  // keyboard. The first arrow then goes on from the cursor's row all the same (unplaced), so that
+  // it lands on the same row however the race went.
   const cursorRow = useRef(active);
   cursorRow.current = active;
   useEffect(() => {
     let clicked = false;
-    const press = () => { clicked = true; };
+    const press = () => { clicked = true; unplaced.current = false; };
     const entered = () => {
-      if (!clicked && (!document.activeElement || document.activeElement === document.body) && cursorRow.current) {
-        document.getElementById(cursorRow.current)?.focus({ preventScroll: true });
+      if (!clicked && (!document.activeElement || document.activeElement === document.body)) {
+        const row = cursorRow.current ? document.getElementById(cursorRow.current) : null;
+        row?.focus({ preventScroll: true });
+        unplaced.current = !row || document.activeElement !== row;
       }
       clicked = false;
     };
+    const left = () => { unplaced.current = false; };
     window.addEventListener("pointerdown", press, true);
     window.addEventListener("focus", entered);
+    window.addEventListener("blur", left);
     if (document.hasFocus()) entered();
     return () => {
       window.removeEventListener("pointerdown", press, true);
       window.removeEventListener("focus", entered);
+      window.removeEventListener("blur", left);
     };
   }, []);
 

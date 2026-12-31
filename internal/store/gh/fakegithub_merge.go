@@ -14,6 +14,8 @@ type fakeMerge struct {
 	// refusalMsg, when set, is the GraphQL error every MergePullRequest gets, with the
 	// type refusal (FORBIDDEN: the viewer cannot push; empty: no type).
 	refusal, refusalMsg string
+	// refusedPR is the message the merges of one pull request get, by its id (FORBIDDEN).
+	refusedPR map[string]string
 }
 
 type fakeMergeCall struct{ id, method, head string }
@@ -31,6 +33,20 @@ func (g *fakeGitHub) refuseMerges(errType, msg string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.detail.merge.refusal, g.detail.merge.refusalMsg = errType, msg
+}
+
+// refuseMerge makes every merge of the pull request id fail with msg; "" lets them through.
+func (g *fakeGitHub) refuseMerge(id, msg string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.detail.merge.refusedPR == nil {
+		g.detail.merge.refusedPR = map[string]string{}
+	}
+	if msg == "" {
+		delete(g.detail.merge.refusedPR, id)
+	} else {
+		g.detail.merge.refusedPR[id] = msg
+	}
 }
 
 func (g *fakeGitHub) merges() []fakeMergeCall {
@@ -72,6 +88,8 @@ func (g *fakeGitHub) mergeOp(vars map[string]any, data map[string]any, errs *[]m
 	switch {
 	case g.detail.merge.refusalMsg != "":
 		refuse(g.detail.merge.refusal, g.detail.merge.refusalMsg)
+	case g.detail.merge.refusedPR[id] != "":
+		refuse("FORBIDDEN", g.detail.merge.refusedPR[id])
 	case !ok || p.State != PullRequestOpen:
 		refuse("UNPROCESSABLE", "Pull Request is not mergeable")
 	case p.Draft:

@@ -15,8 +15,10 @@ Start.command  Stop.command  Remove.command  README.md
 It runs beside the user's app: its own daemon, home, ports, Claude config and window (a bundle id of
 its own, `dev.alexwaumann.codefoundry.try.<name>`; the space tab reads "Try: <name>"). Its GitHub is a
 stand-in (the store tests' fake, the `cftry` build tag): sample pull requests, writes kept in
-memory, nothing sent. Its Claude is `cmd/fakeclaude` playing captures: no tokens. Several run at
-once; Start twice is harmless; Stop works after a crash.
+memory, nothing sent. Its `gh` is a stand-in too (`scripts/try/standin/gh`): it publishes to and
+clones from bare repositories in `.try/remotes`, serves plugin releases from `.try/releases`, and
+refuses the rest. Its Claude is `cmd/fakeclaude` playing captures: no tokens. Several run at once;
+Start twice is harmless; Stop works after a crash.
 
 Nothing in the branch is for the try: the machinery is `scripts/try`, the tag's files and the
 Makefile, maintained on main. What is the try's own (its seeds beyond the named ones, its README)
@@ -65,12 +67,25 @@ waits for a permission):
 | actions  | Test, which failed once, and Serve                                              |
 | plugin   | the example plugin Checklist, enabled                                           |
 | ember    | Ember on, with facts and tasks                                                  |
+| dialogs  | all of the above, and what puts each dialog within reach (not in `all`: busy)   |
+
+`dialogs` adds: worktrees to clean up and to remove; a workspace; a project of the app's own to
+publish or delete; organizations to publish in (acme allows internal, sample has an app already so
+publishing "app" there is refused, archive-team is closed); repositories to clone; pull requests
+#147 blocked, #148 whose merge is refused, #149 behind with checks running, #150 stacked on #142;
+a thread with threads under it, one in two projects, one without a project, one that failed, one
+that works on and one asking to run a command; a setup action that fails when a thread starts in
+a new worktree of app; Hello (a skill, a secret) and Radar (from a release, not enabled, with an
+update); a theme pair; a second space, memory, a saved page and a terminal that runs.
 
 What the change needs beyond them goes in a seed file of the try's own (`SEED_FILE`), with the
 helpers of `scripts/try/lib.sh`: `cf` (the try's CLI), `sample_repo`, `github` (a stand-in GitHub
-seed, the shape of `gh.TrySeed` in `internal/store/gh/try.go`), `claude_next` (the capture the
-next thread plays, from `internal/claudestream/testdata`), `new_thread`, `thread_id`,
-`wait_status`. A seed file:
+seed, the shape of `gh.TrySeed` in `internal/store/gh/try.go`: pull requests with their review,
+checks, merge state and a refusal; organizations; repositories), `claude_next` (the capture the
+next thread plays, from `internal/claudestream/testdata`), `claude_stall` (a thread that works on),
+`new_thread`, `thread_id`, `wait_status`. A seed's `# plugins:` line names example plugins
+(`plugins/examples`) that `make try` copies, built, into `.try/plugins` for it to install. A seed
+file:
 
 ```bash
 # release-dialog: a pull request with a release to edit.
@@ -134,7 +149,13 @@ days unless they say so; `make try-list` shows both.
 ## Rules
 
 - The user's app, daemon, `~/.code-foundry`, Keychain and `~/code-foundry-tries` are never touched.
-- A try reaches no GitHub: its pull requests are the stand-in's, and its `gh` fails.
+- A try reaches no GitHub: its pull requests are the stand-in's, and its `gh` answers only from the
+  try's folder.
+- Its Add project dialog's Local folder tab lists the user's home folder, as the app does (a project
+  must be under it): say in the README to add only the try's own folders, so that the try does not
+  make worktrees in a real repository.
+- `run.sh` acts only in a try's `.try` folder: it refuses anywhere else, the checkout's
+  `scripts/try` included.
 - `run.sh cf` is the only way to call a try's CLI: a bare `code-foundry` reaches the user's daemon.
 - A try is ~130 MB: dictation, ripgrep and fakeclaude are shared between tries (hard links), the
   daemon and the window are each try's own.

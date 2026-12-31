@@ -19,6 +19,8 @@ repo=$(cd "$here/../.." && pwd -P)
 tries="${CODE_FOUNDRY_TRIES:-$HOME/Code Foundry Builds}"
 # In the order they are made: a seed's "# needs:" line names the ones it builds on.
 all_seeds="projects prs threads snoozed actions plugin ember"
+# Seeds that all leaves out, in the order they come after it.
+extra_seeds="dialogs"
 # A try that ran in the last days may be in use: it is never offered for removal.
 recent_days=3
 
@@ -46,7 +48,7 @@ resolve() {
 		want="$want $(needs "$s" | tr '\n' ' ')"
 	done
 	echo -n base
-	for s in $all_seeds; do
+	for s in $all_seeds $extra_seeds; do
 		case " $want " in *" $s "*) echo -n ",$s" ;; esac
 	done
 	echo
@@ -85,10 +87,30 @@ build() { # app-dir name
 	rmdir "$repo/gui/bin/try-$name"
 }
 
+# examples copies the example plugins that a seed of order names on a "# plugins:" line into
+# .try/plugins, built: a seed installs them from there.
+examples() { # t order
+	local t=$1 s p
+	for s in ${2//,/ }; do
+		for p in $(sed -n 's/^# plugins: //p' "$here/seeds/$s.sh" 2>/dev/null); do
+			[ -f "$repo/plugins/examples/$p/plugin.json" ] || die "seed $s names no example plugin $p"
+			rm -rf "$t/plugins/$p"
+			mkdir -p "$t/plugins/$p"
+			(cd "$repo/plugins/examples/$p" && cp -R plugin.json $(ls -d ui skills 2>/dev/null) "$t/plugins/$p/")
+			if [ -f "$repo/plugins/examples/$p/main.go" ]; then
+				echo "try: building the example plugin $p"
+				(cd "$repo" && go build -trimpath -ldflags "-s -w" -o "$t/plugins/$p/bin/$p" "./plugins/examples/$p")
+			fi
+		done
+	done
+}
+
 # reset takes away a try's data and what macOS keeps for its window, keeping its build.
 reset() {
 	local t=$1/.try bundle
 	bundle=$(info_of "$1" bundle)
+	# The app keeps a saved page's versions read-only (artifact-versions): rm would leave them.
+	chmod -R u+w "$t" 2>/dev/null || true
 	rm -rf "$t/home" "$t/projects" "$t/remotes" "$t/claude/threads" "$t/claude/config" "$t/gh" "$t/seeded" "$t/started"
 	case $bundle in dev.alexwaumann.codefoundry.try.?*)
 		defaults delete "$bundle" >/dev/null 2>&1 || true
@@ -147,6 +169,7 @@ cmd_make() {
 	rm -rf "$t/plugins/checklist"
 	mkdir -p "$t/plugins/checklist"
 	cp -R "$repo/plugins/examples/checklist/plugin.json" "$repo/plugins/examples/checklist/ui" "$t/plugins/checklist/"
+	examples "$t" "$order"
 
 	local made branch
 	made=$(info_of "$dir" made)
