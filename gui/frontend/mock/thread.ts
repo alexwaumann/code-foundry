@@ -135,6 +135,10 @@ export interface ThreadWorld {
   statusOf(id: string): ThreadStatus;
   /** Presence is attended: a GUI window is visible and focused, so an open thread view counts as seen (mock/clients.ts). */
   attended(): boolean;
+  /** The thread's mark is held against the view it was made in front of: no look sees it (World.unreadHeld). */
+  unreadHeld(id: string): boolean;
+  /** A view of the thread opens, before it is seen: a held mark ends unless the thread is focused (World.viewOpened). */
+  viewOpened(id: string): void;
   /** The thread's status reason ("snooze ended", "finished"). */
   reasonOf(id: string): string;
   /** Throws the daemon's refusal when Claude Code deleted the thread's transcript (World.refuseTranscriptMissing). */
@@ -791,6 +795,7 @@ export class MockThreadLogs {
   private async *watchLive(id: string, signal: AbortSignal): AsyncGenerator<ThreadEventInit> {
     const l = this.log(id);
     l.watchers++;
+    this.world.viewOpened(id);
     this.seen(id);
     try {
       const live = this.hub.subscribe(signal);
@@ -847,12 +852,19 @@ export class MockThreadLogs {
     for (const [id, l] of this.logs) if (l.watchers > 0) this.seen(id);
   }
 
+  /** The thread gained the window's focus (unread.go FocusChanged): a watched thread is seen. */
+  focused(id: string): void {
+    this.seen(id);
+  }
+
   /** A viewer counts as the user seeing the thread only while presence is attended. */
   private attendedBy(l: { watchers: number }): boolean {
     return l.watchers > 0 && this.world.attended();
   }
 
   private seen(id: string): void {
+    // A mark held against the view it was made in front of stays (unread.go unreadHold).
+    if (this.world.unreadHeld(id)) return;
     const l = this.log(id);
     if (this.attendedBy(l) && this.world.clearWakeLimit(id) && this.world.reasonOf(id) === "wake limit") {
       this.world.setStatus(id, ThreadStatus.IDLE, "at prompt", true);

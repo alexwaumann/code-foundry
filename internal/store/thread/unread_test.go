@@ -55,8 +55,15 @@ func TestMarkUnread(t *testing.T) {
 		{"stopped, viewed and focused: held; its view comes back: still held; the focus again: seen", []step{focus, stop, mark, isFinished, unwatch, watch, isFinished, focusNone, focus, isIdle}},
 		{"running, viewed, another thread focused: held; its view comes back: seen", []step{focusOther, mark, isFinished, unwatch, watch, isIdle}},
 		{"stopped, viewed, another thread focused: held; its view comes back: seen", []step{focusOther, stop, mark, isFinished, unwatch, watch, isIdle}},
-		{"running, focused, no view: marked; a view opens: seen", []step{focus, unwatch, mark, isFinished, watch, isIdle}},
-		{"stopped, focused, no view: marked; a view opens: seen", []step{focus, unwatch, stop, mark, isFinished, watch, isIdle}},
+		// The window shows the focused thread before its view's stream is up: a click, then
+		// cmd+shift+U before WatchThread reached the daemon. That view is the one the mark was
+		// made in front of, not a new look.
+		{"running, focused, no view yet: held; its view opens: still held; the focus again: seen", []step{focus, unwatch, mark, isFinished, watch, isFinished, focusOther, focus, isIdle}},
+		{"stopped, focused, no view yet: held; its view opens: still held; the focus again: seen", []step{focus, unwatch, stop, mark, isFinished, watch, isFinished, focusNone, focus, isIdle}},
+		// With presence away (no window showing it: a mark from the CLI with the window
+		// closed), the focus is only where the layout was left: the window that opens sees it.
+		{"running, focused, no view, away: marked; the window opens: seen", []step{focus, unwatch, leave, mark, isFinished, watch, attend, isIdle}},
+		{"stopped, focused, no view, away: marked; the window opens: seen", []step{focus, unwatch, stop, leave, mark, isFinished, watch, attend, isIdle}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

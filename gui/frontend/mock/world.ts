@@ -18,7 +18,7 @@ import { afterClick, dialogCaller, checkRequired, confirmDigest, expandPath, fro
 import { areaCommands } from "./areas";
 import { readCommands } from "./areas/data";
 import { declaredSelection } from "./pageResults";
-import { findTab } from "./layoutcore/model";
+import { findTab, focusedThread } from "./layoutcore/model";
 import { threadTotal } from "./threadReads";
 import { listItems } from "./search";
 // The user's own reads, for the commands that print them.
@@ -1034,6 +1034,10 @@ export class World {
       },
       statusOf: (id) => this.passUpOverlay.get(id)?.raw.status ?? this.rawOf(this.thread(id)).status,
       attended: () => this.clients.presence().attended,
+      unreadHeld: (id) => this.unreadHeld(id),
+      viewOpened: (id) => {
+        this.viewOpened(id);
+      },
       reasonOf: (id) => this.passUpOverlay.get(id)?.raw.reason ?? this.rawOf(this.thread(id)).reason,
       refuseTranscriptMissing: (id) => {
         this.refuseTranscriptMissing(id);
@@ -1370,7 +1374,10 @@ export class World {
   });
   /** The window shell's layout (mock/layout.ts); LayoutService and the EventService layout source. */
   readonly layout = new MockLayout({
-    publish: (v) => this.events.publish({ source: EventSource.LAYOUT, event: { event: { case: "layout", value: v } } }),
+    publish: (v) => {
+      this.events.publish({ source: EventSource.LAYOUT, event: { event: { case: "layout", value: v } } });
+      this.focusMoved();
+    },
     applied: (op, result) => {
       this.endClosedTerminals(op, result);
       this.restoreShown(false);
@@ -1386,6 +1393,44 @@ export class World {
       return out;
     },
   });
+  /** The window's focused thread at the last layout commit (thread_focus.go): "" for none. */
+  private focused = "";
+  /**
+   * Marks held against the view they were made in front of (unread.go unreadHold): the
+   * thread's status change the mark made, so that any later change ends the hold.
+   */
+  private readonly unreadHolds = new Map<string, Date>();
+
+  /** A layout commit (thread_focus.go startThreadFocus): a thread gaining the focus ends its mark's hold and is seen (unread.go FocusChanged). */
+  private focusMoved(): void {
+    const id = focusedThread(this.layout.state());
+    if (id === this.focused) return;
+    this.focused = id;
+    if (!id || !this.threads.has(id)) return;
+    this.unreadHolds.delete(id);
+    this.logs.focused(id);
+  }
+
+  /** Whether thread `id`'s mark is held: no view opening sees it (unread.go unreadHold). */
+  unreadHeld(id: string): boolean {
+    const at = this.unreadHolds.get(id);
+    return at !== undefined && this.threads.get(id)?.statusChangedAt === at;
+  }
+
+  /** A view of thread `id` opens (unread.go addViewer): a held mark ends unless it is the focused thread's own view. */
+  viewOpened(id: string): void {
+    if (this.focused !== id) this.unreadHolds.delete(id);
+  }
+
+  /**
+   * thread.unread's mark is held against a view there now, or the focused thread's while
+   * presence is attended, whose view's stream may not be up yet (unread.go showingLocked).
+   */
+  holdUnread(s: MockThread): void {
+    if (this.logs.viewed(s.id) || (this.focused === s.id && this.clients.presence().attended)) this.unreadHolds.set(s.id, s.statusChangedAt);
+    else this.unreadHolds.delete(s.id);
+  }
+
   /** The setting layout.threads_open_as as the daemon reads it (unknown: tabs). */
   private threadsOpenAs(): ThreadsOpenAs {
     const v = this.settings.value("layout.threads_open_as");
@@ -1621,6 +1666,7 @@ export class World {
     this.attachmentBytes.clear();
     this.composerHeld.clear();
     this.logs.reset();
+    this.unreadHolds.clear();
     this.passUpOverlay.clear();
     this.wakeLimited.clear();
     this.waitShown.clear();
@@ -4649,29 +4695,6 @@ export class World {
     if (s.status !== ThreadStatus.NEEDS_ATTENTION || s.statusReason !== "snooze ended") return false;
     this.setStatus(s, ThreadStatus.IDLE, "at prompt");
     return true;
-  }
-
-  /**
-   * The daemon's rule for thread.unread (internal/store/thread/unread.go): an idle thread at
-   * its prompt, not starting, archived, snoozed, saved or setting up.
-   */
-  canMarkUnread(s: MockThread): boolean {
-    const setupOk = s.setup === null || s.setup.phase === ThreadSetupPhase.DONE || s.setup.phase === ThreadSetupPhase.UNSPECIFIED;
-    return s.status === ThreadStatus.IDLE && s.statusReason === "at prompt" && s.state !== ThreadState.STARTING && s.archivedAt === null && s.snoozedUntil === null && s.savedAt === null && setupOk && !s.transcriptMissing;
-  }
-
-  /**
-   * thread.unread: an idle thread goes back to "finished" (Done), as after a turn not seen; the
-   * view already open keeps it (the mock sees a thread only when a view opens, mock/thread.ts).
-   * Anything else is refused like the daemon. Returns the message.
-   */
-  markUnread(id: string): string {
-    const s = this.thread(id);
-    const label = s.name ? `${s.name} (${s.id})` : s.id;
-    if (!this.canMarkUnread(s)) throw new CommandError("unavailable", `thread ${s.id} is not idle at its prompt; only an idle thread at its prompt can be marked unread`);
-    this.setStatus(s, ThreadStatus.NEEDS_ATTENTION, "finished");
-    this.publishThread(s);
-    return `marked thread ${label} unread`;
   }
 
   /**
