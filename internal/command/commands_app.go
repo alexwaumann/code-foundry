@@ -434,8 +434,8 @@ func RegisterApp(r *Registry, d AppDeps) error {
 				}
 				return ""
 			},
-			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) string {
-				return d.unsavedNote("") + restartConfirm(restartWhat(updateStatus(d.Update)), restartCost(ctx, d.Thread))
+			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) (string, string) {
+				return d.unsavedNote("") + restartConfirm(restartWhat(updateStatus(d.Update)), restartCost(ctx, d.Thread)), ""
 			},
 			BindConfirm: askedUnsavedArg.Name,
 			ConfirmBind: d.bindUnsaved,
@@ -557,8 +557,8 @@ func RegisterApp(r *Registry, d AppDeps) error {
 			Args:         []ArgSpec{askedUnsavedArg},
 			Confirm:      stopConfirm(RestartCost{}),
 			ConfirmLabel: "Stop",
-			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) string {
-				return d.unsavedNote(stopUnless) + stopConfirm(restartCost(ctx, d.Thread))
+			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) (string, string) {
+				return d.unsavedNote(stopUnless) + stopConfirm(restartCost(ctx, d.Thread)), ""
 			},
 			BindConfirm: askedUnsavedArg.Name,
 			ConfirmBind: d.bindUnsaved,

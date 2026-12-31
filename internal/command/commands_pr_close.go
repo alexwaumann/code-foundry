@@ -35,7 +35,7 @@ func closeCommand(b GhBackend, slug, number ArgSpec) Command {
 		ConfirmIf: func(_ context.Context, _ Context, a Args) bool {
 			return a.Bool("closed") && checkPullRequestArgs(a) == nil
 		},
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string { return closeConfirm(ctx, b, a) },
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) { return closeConfirm(ctx, b, a), "" },
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			if err := checkPullRequestArgs(a); err != nil {
 				return Result{}, err

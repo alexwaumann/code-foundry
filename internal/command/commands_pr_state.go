@@ -73,7 +73,7 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 			_, ok := mergeMethods[a.String("method")]
 			return ok && !turnedOff(a, "on") && checkPullRequestArgs(a) == nil && checkHeadSHA(uctx, a) == nil
 		},
-		DynamicConfirm: func(_ context.Context, _ Context, a Args) string { return autoMergeConfirm(a) },
+		DynamicConfirm: func(_ context.Context, _ Context, a Args) (string, string) { return autoMergeConfirm(a), "" },
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			if err := checkPullRequestArgs(a); err != nil {
 				return Result{}, err

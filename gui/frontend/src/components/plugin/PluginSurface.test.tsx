@@ -1903,7 +1903,7 @@ describe("custom plugin pages", () => {
       await tick();
       vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
       const done = { ok: true, exitCode: 0, asked: false, message: text, data: null };
-      const question = { id: "once", caller: "Hello", title: "Merge Pull Request", message: "Merge #2?", label: "Merge", tone: "success" };
+      const question = { id: "once", caller: "Hello", title: "Merge Pull Request", message: "Merge #2?", detail: "", label: "Merge", tone: "success" };
       let end!: () => void;
       pageCall.mockReset().mockResolvedValueOnce({ ...done, message: "", asked: true, question })
         .mockReturnValueOnce(new Promise((resolve, reject) => {
@@ -1944,7 +1944,7 @@ describe("custom plugin pages", () => {
     render(<ShellPaneContext.Provider value={{ paneId: "pane", focused: true, background: false }}><PluginSurface tab={makeTab("plugin.hello.demo", "Hello Demo")} /><ConfirmDialog /></ShellPaneContext.Provider>);
     await tick();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
-    const question = { id: "once", caller: "Hello", title: "Merge Pull Request", message: "Merge #2?", label: "Merge", tone: "success" };
+    const question = { id: "once", caller: "Hello", title: "Merge Pull Request", message: "Merge #2?", detail: "", label: "Merge", tone: "success" };
     pageCall.mockReset().mockImplementation((_call, _signal, answer) =>
       Promise.resolve(answer ? { ok: true, exitCode: 0, asked: false, message: "", data: null } : { ok: true, exitCode: 0, asked: true, message: "", data: null, question }));
     const page = { key: "custom", title: "Queue", html, preferencesId: "key", bundle: { entry: "ui/index.html", assets: {}, reads: [], commands: ["pr.merge"] } };

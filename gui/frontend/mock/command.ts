@@ -77,13 +77,13 @@ export interface CmdDef {
    */
   whyUnavailable?: (ctx: UiContext | undefined) => string;
   /**
-   * The confirmation's message. For a daemon command with a Confirm template the template
-   * is the message, and this is Command.DynamicConfirm: used only where the daemon computes
-   * one, and only when it returns words ("" keeps the template). For a command without a
-   * template (a plugin's, or one whose question the daemon's Run raises) it makes the
-   * command ask, with these words.
+   * The confirmation: the question alone, or the question and the text under it. For a daemon
+   * command with a Confirm template the templates are the question and its detail, and this is
+   * Command.DynamicConfirm: used only where the daemon computes one, and only when it returns a
+   * question ("" keeps the templates). For a command without a template (a plugin's, or one whose
+   * question the daemon's Run raises) it makes the command ask, with these words.
    */
-  confirm?: (ctx: UiContext | undefined, args: Record<string, string>) => string;
+  confirm?: (ctx: UiContext | undefined, args: Record<string, string>) => string | readonly [question: string, detail: string];
   /** Command.ConfirmIf: whether this call needs the confirmation at all; unset, always. */
   confirmIf?: (ctx: UiContext | undefined, args: Record<string, string>) => boolean;
   /**

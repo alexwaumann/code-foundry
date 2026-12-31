@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { notify } from "@/lib/notify";
 import { threadBatch, type ThreadBatch } from "@/lib/threadBatch";
-import { callOf, confirmationOf, confirmButtonLabel, invokeCommand, listCommands, type CommandView, type InvokeResultView, type UiContextView } from "@/api/command";
+import { callOf, confirmationOf, confirmButtonLabel, confirmWords, invokeCommand, listCommands, type CommandView, type InvokeResultView, type UiContextView } from "@/api/command";
 import type { KnownArgs } from "@/api/commandCall";
 import { invalidateOnTransportError } from "@/api/endpoint";
 import { isGitOpFailure, isGitOpResult } from "@/api/gitops";
@@ -156,7 +156,7 @@ export async function invokeConfirmed(
       const title = confirm.title || commandTitle(name, args);
       const ask = opts.ask ?? (confirm.args ? secondStagePresenter(name) : confirmPresenter(name)) ?? requestConfirm;
       const confirmLabel = confirmButtonLabel(title, confirm.confirmLabel);
-      const req = { title, message: confirm.message, confirmLabel, command: name, args: callArgs, ...(caller ? { caller } : {}), ...(confirm.tone ? { tone: confirm.tone } : {}) };
+      const req = { ...confirmWords(title, confirm.message, confirm.detail), confirmLabel, command: name, args: callArgs, ...(caller ? { caller } : {}), ...(confirm.tone ? { tone: confirm.tone } : {}) };
       const yes = await ask(req);
       if (!yes) return confirm.declined ?? null;
       confirmed = true;

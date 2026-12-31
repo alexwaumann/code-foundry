@@ -89,13 +89,13 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 		Confirm:        cleanupConfirm,
 		ConfirmLabel:   "Clean up",
 		// Without a dry run's list, the question names the project rather than its id.
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
 			if res, err := cleanup(ctx, a, true); err == nil {
 				if p := cleanupPrompt(onlyPicked(res, pickedWorktrees(a))); p != "" {
-					return p
+					return p, ""
 				}
 			}
-			return strings.ReplaceAll(cleanupConfirm, "{project}", r.projectNamer(ctx)(a.String("project")))
+			return strings.ReplaceAll(cleanupConfirm, "{project}", r.projectNamer(ctx)(a.String("project"))), ""
 		},
 		// With ask: the window's Clean Up Worktrees dialog, as the project menu opens it, where the user
 		// picks which go. The dialog is the question, so its own run answers it yes. With nothing that

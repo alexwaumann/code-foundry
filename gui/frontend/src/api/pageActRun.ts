@@ -5,7 +5,8 @@ import type { PageResult } from "@/pagelib/result";
 
 /** A question that a page's act asks, for the window and never for the page. */
 export interface PageQuestion {
-  id: string; caller: string; title: string; message: string; label: string; tone: string;
+  /** title is the command's, message the question (the dialog's title) and detail the text under it. */
+  id: string; caller: string; title: string; message: string; detail: string; label: string; tone: string;
 }
 
 /** What an act of a page did, the same for a plugin's page and a trusted HTML file. With a question nothing has run yet. */
@@ -47,8 +48,8 @@ function replyOf(view: PageActView): PageReply {
     const { message, resultJson, exitCode } = view;
     return { ok: true, message, data: resultJson ? JSON.parse(resultJson) as unknown : null, exitCode, asked: false };
   }
-  const { id, caller, title, message, label, tone } = view.asked;
-  return { ok: true, message: "", data: null, exitCode: 0, asked: true, question: { id, caller, title, message, label, tone } };
+  const { id, caller, title, message, detail, label, tone } = view.asked;
+  return { ok: true, message: "", data: null, exitCode: 0, asked: true, question: { id, caller, title, message, detail, label, tone } };
 }
 
 /** One act of a page, after its click or key: CommandService.Invoke with the page and the gesture,

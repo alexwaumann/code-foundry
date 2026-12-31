@@ -324,7 +324,7 @@ func (h *Page) answerPage(ctx context.Context, doc *page.ArtifactDocument, mount
 }
 
 func pageQuestion(q *plugin.FrontendConfirmation, id string) *v1.PageQuestion {
-	return &v1.PageQuestion{Id: id, Caller: q.Caller, Title: q.Title, Message: q.Message, Label: q.Label, Tone: q.Tone}
+	return &v1.PageQuestion{Id: id, Caller: q.Caller, Title: q.Title, Message: q.Message, Detail: q.Detail, Label: q.Label, Tone: q.Tone}
 }
 
 // htmlAsker is whose count an HTML page's questions are in: its path, whichever document or tab.

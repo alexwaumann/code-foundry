@@ -165,11 +165,11 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				p, err := pluginNamed(ctx, b, a.String("plugin"))
 				return err != nil || p.GetNeedsConsent()
 			},
-			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
+			DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
 				if p, ok := pluginByName(ctx, b, a.String("plugin")); ok && a.Bool("enabled") {
-					return p.GetConsentText()
+					return p.GetConsentText(), ""
 				}
-				return ""
+				return "", ""
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				name := a.String("plugin")

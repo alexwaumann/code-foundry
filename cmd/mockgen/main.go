@@ -303,10 +303,12 @@ type DeclaredIDKind struct {
 
 // DeclaredCommand is one command's part of Declared. Empty fields are left out.
 type DeclaredCommand struct {
-	// Confirm is the confirmation template ({arg} placeholders); set, the command asks.
-	Confirm      string `json:"confirm,omitempty"`
-	ConfirmLabel string `json:"confirmLabel,omitempty"`
-	ConfirmTone  string `json:"confirmTone,omitempty"`
+	// Confirm is the confirmation template ({arg} placeholders), the question; set, the command asks.
+	Confirm string `json:"confirm,omitempty"`
+	// ConfirmDetail is the template of the text under the question.
+	ConfirmDetail string `json:"confirmDetail,omitempty"`
+	ConfirmLabel  string `json:"confirmLabel,omitempty"`
+	ConfirmTone   string `json:"confirmTone,omitempty"`
 	// BindConfirm names the arg the confirmation fills in with a digest of its message.
 	BindConfirm string `json:"bindConfirm,omitempty"`
 	// Consent: no yes up front answers it (Command.Consent).
@@ -387,7 +389,7 @@ func declared(reg *command.Registry, listed []command.Listed) (Declared, error) 
 	for _, l := range listed {
 		c, _ := reg.Get(l.Name)
 		d := DeclaredCommand{
-			Confirm: c.Confirm, ConfirmLabel: c.ConfirmLabel, ConfirmTone: c.ConfirmTone, BindConfirm: c.BindConfirm, Consent: c.Consent,
+			Confirm: c.Confirm, ConfirmDetail: c.ConfirmDetail, ConfirmLabel: c.ConfirmLabel, ConfirmTone: c.ConfirmTone, BindConfirm: c.BindConfirm, Consent: c.Consent,
 			SpeaksForUser: c.SpeaksForUser, NoKeybinding: c.NoKeybinding, KeybindingsYield: c.KeybindingsYield, Internal: internalNames[c.Internal],
 		}
 		for name, set := range map[string]bool{

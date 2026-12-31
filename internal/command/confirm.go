@@ -25,7 +25,10 @@ var ErrNeedsConfirmation = errors.New("confirmation required")
 type ConfirmError struct {
 	Command string
 	Title   string
+	// Message is the question ("Remove “Fix resize race”?"), the title of the GUI's dialog.
 	Message string
+	// Detail is the text under the question (Command.ConfirmDetail), "" for none.
+	Detail string
 	// Label is the confirm button's words when the command names them
 	// (Command.ConfirmLabel); empty, clients derive them from Title.
 	Label string
@@ -50,7 +53,16 @@ func ConfirmDigest(message string) string {
 	return hex.EncodeToString(sum[:16])
 }
 
-func (e *ConfirmError) Error() string { return e.Message }
+func (e *ConfirmError) Error() string { return e.Text() }
+
+// Text is the question and the text under it, a line apart: what the CLI prints, and what a
+// digest of the question binds (Command.BindConfirm).
+func (e *ConfirmError) Text() string {
+	if e.Detail == "" {
+		return e.Message
+	}
+	return e.Message + "\n" + e.Detail
+}
 
 // Unwrap makes errors.Is(err, ErrNeedsConfirmation) true.
 func (e *ConfirmError) Unwrap() error { return ErrNeedsConfirmation }

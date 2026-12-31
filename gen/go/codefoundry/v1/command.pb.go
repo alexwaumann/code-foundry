@@ -1365,7 +1365,8 @@ func (x *InvokeCommandResponse) GetSettled() uint64 {
 type ConfirmationRequired struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Command string                 `protobuf:"bytes,1,opt,name=command,proto3" json:"command,omitempty"`
-	// Rendered prompt, e.g. "Remove worktree /x? This deletes files on disk."
+	// The question alone, rendered: "Remove “Fix resize race”?". The GUI's dialog has it
+	// for its title, and the CLI prints it before detail.
 	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	// Command title, for the dialog's confirm button.
 	Title string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
@@ -1393,10 +1394,14 @@ type ConfirmationRequired struct {
 	// The confirm button's words when the command names them ("Forget all"); empty: the
 	// title without a "Category: " prefix.
 	ConfirmLabel string `protobuf:"bytes,7,opt,name=confirm_label,json=confirmLabel,proto3" json:"confirm_label,omitempty"`
-	// How the GUI draws the question: "" a warning (it ends or deletes something: a red
-	// icon and a destructive confirm button), "success" a step the user is taking
-	// forward (a merge: the success tone, never an error's look). The CLI ignores it.
-	Tone          string `protobuf:"bytes,8,opt,name=tone,proto3" json:"tone,omitempty"`
+	// How the GUI draws the question: "" a warning (it ends or deletes something: a
+	// destructive confirm button), "success" a step the user is taking forward (a merge:
+	// the success tone, never an error's look). The CLI ignores it.
+	Tone string `protobuf:"bytes,8,opt,name=tone,proto3" json:"tone,omitempty"`
+	// The text under the question: what it costs ("Its conversation and terminals are
+	// deleted. This cannot be undone."), "" for none. A blank line starts a paragraph, and
+	// lines that start with "- " are a list.
+	Detail        string `protobuf:"bytes,9,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1483,6 +1488,13 @@ func (x *ConfirmationRequired) GetConfirmLabel() string {
 func (x *ConfirmationRequired) GetTone() string {
 	if x != nil {
 		return x.Tone
+	}
+	return ""
+}
+
+func (x *ConfirmationRequired) GetDetail() string {
+	if x != nil {
+		return x.Detail
 	}
 	return ""
 }
@@ -1676,7 +1688,7 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x05asked\x18\a \x01(\v2\x1c.codefoundry.v1.PageQuestionR\x05asked\x12\x1d\n" +
 	"\asettled\x18\b \x01(\x04H\x00R\asettled\x88\x01\x01B\n" +
 	"\n" +
-	"\b_settled\"\xd6\x03\n" +
+	"\b_settled\"\xee\x03\n" +
 	"\x14ConfirmationRequired\x12\x18\n" +
 	"\acommand\x18\x01 \x01(\tR\acommand\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x14\n" +
@@ -1685,7 +1697,8 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\bdeclined\x18\x05 \x01(\v2%.codefoundry.v1.InvokeCommandResponseR\bdeclined\x12B\n" +
 	"\x04bind\x18\x06 \x03(\v2..codefoundry.v1.ConfirmationRequired.BindEntryR\x04bind\x12#\n" +
 	"\rconfirm_label\x18\a \x01(\tR\fconfirmLabel\x12\x12\n" +
-	"\x04tone\x18\b \x01(\tR\x04tone\x1a7\n" +
+	"\x04tone\x18\b \x01(\tR\x04tone\x12\x16\n" +
+	"\x06detail\x18\t \x01(\tR\x06detail\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a7\n" +

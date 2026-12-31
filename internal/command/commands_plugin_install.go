@@ -125,20 +125,20 @@ func pluginInstallCommand(r *Registry, b PluginRegistryBackend, dev PluginBacken
 			res, err := dev.Dev(ctx, p)
 			return err != nil && !saysWhatIsWrong(err) || err == nil && res.NeedsConsent
 		},
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
 			if !runsFolder(a) {
-				return installConsent(ctx, b, a.String("ref"), a.Bool("force"))
+				return installConsent(ctx, b, a.String("ref"), a.Bool("force")), ""
 			}
 			if dev == nil {
-				return ""
+				return "", ""
 			}
 			p := devParams(a)
 			p.DryRun = true
 			res, err := dev.Dev(ctx, p)
 			if err != nil {
-				return ""
+				return "", ""
 			}
-			return res.ConsentText
+			return res.ConsentText, ""
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			if err := installRefused(a); err != nil {

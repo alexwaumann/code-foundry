@@ -48,7 +48,8 @@ type Asker[A any] interface {
 // Question is what the dialog asks. Label is on the button that says yes. Tone is
 // command.ConfirmToneSuccess, ToneNeutral, or empty for a warning.
 type Question struct {
-	Title, Message, Label, Tone string
+	// Title is the command's; Message the question, the dialog's title; Detail the text under it.
+	Title, Message, Detail, Label, Tone string
 }
 
 // ToneNeutral is the tone of a question about something that does no harm.
@@ -239,7 +240,7 @@ func namedCommandStep(m *Manager, c namedCommand, args map[string]string, agreed
 			bound := maps.Clone(args)
 			maps.Copy(bound, ce.Bind)
 			return stepResult{
-				asks:    &Question{Title: ce.Title, Message: ce.Message, Label: ce.Label, Tone: ce.Tone},
+				asks:    &Question{Title: ce.Title, Message: ce.Message, Detail: ce.Detail, Label: ce.Label, Tone: ce.Tone},
 				yes:     namedCommandStep(m, c, bound, true),
 				confirm: &commandConfirm{err: ce, args: args, command: c.name},
 			}, nil

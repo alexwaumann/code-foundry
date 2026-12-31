@@ -265,12 +265,12 @@ func (l layout) spaceRemove() Command {
 			{Name: "archive", Type: Bool, Description: "Archive its threads instead of moving them"},
 		},
 		Confirm: "Remove space {space}?",
-		DynamicConfirm: func(ctx context.Context, uctx Context, a Args) string {
+		DynamicConfirm: func(ctx context.Context, uctx Context, a Args) (string, string) {
 			rm, err := l.removal(ctx, uctx, a)
 			if err != nil {
-				return ""
+				return "", ""
 			}
-			return rm.question()
+			return rm.question(), ""
 		},
 		// A removal Run would refuse (the last space, an unknown space, a bad --to) is not asked
 		// about: Run refuses it at once with its own error, never "Remove space (none)?".

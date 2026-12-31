@@ -10,8 +10,10 @@ export interface PageAskView {
   id: string;
   /** What the user knows the page by. */
   caller: string;
+  /** The command's title, the question alone (the dialog's title), and the text under it. */
   title: string;
   message: string;
+  detail: string;
   /** The words on the button that says yes, "" for the command's own. */
   label: string;
   /** "success", "neutral", or "" for a warning. */
@@ -52,7 +54,7 @@ function actView(res: InvokeCommandResponse): PageActView {
       ...(res.layoutTab && { opened: { tabId: res.layoutTab, revision: Number(res.layoutRevision) } }) };
   }
   return { asked: {
-    id: q.id, caller: q.caller, title: q.title, message: q.message, label: q.label, tone: q.tone,
+    id: q.id, caller: q.caller, title: q.title, message: q.message, detail: q.detail, label: q.label, tone: q.tone,
   } };
 }
 

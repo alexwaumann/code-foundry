@@ -22,7 +22,7 @@ const act = vi.mocked(actPage), answer = vi.mocked(answerPage), read = vi.mocked
 const req = { instance: "board", binding: "bound", command: "pr.merge", argsJson: "{}", version: 2, readOnly: false };
 const page = { page: { case: "plugin", value: { instance: "board", binding: "bound", version: 2n, tabId: "" } } };
 const told = { ok: true, message: "Merged", data: null };
-const question = { id: "once", caller: "Review board", title: "Merge", message: "Merge #2?", label: "Merge this", tone: "success" };
+const question = { id: "once", caller: "Review board", title: "Merge", message: "Merge #2?", detail: "", label: "Merge this", tone: "success" };
 // The daemon's failure of a call, with its page error code.
 const failedWith = (code: string) => new ConnectError(code, Code.FailedPrecondition, undefined, [{ desc: CommandFailedSchema, value: { command: "pr.merge", code } }]);
 // The answers the window sent, as [id, allow].
@@ -53,6 +53,16 @@ it("acts for the page it names, and answers the question that the act asked, eac
   answerConfirm(true);
   expect(await action).toEqual(told);
   expect(answer).toHaveBeenCalledExactlyOnceWith(page, "once", true, expect.objectContaining({ timeoutMs }));
+});
+
+it("asks a question with its detail as the title over the detail", async () => {
+  act.mockReset().mockResolvedValue(asks({ ...question, id: "detailed", message: "Merge #2 into main?", detail: "Its branch is deleted." }));
+  const action = runFrontendCall(req, new AbortController().signal);
+  await vi.waitFor(() => {
+    expect(useConfirmStore.getState().pending).toMatchObject({ title: "Merge #2 into main?", message: "Its branch is deleted.", confirmLabel: question.label });
+  });
+  answerConfirm(false);
+  await action;
 });
 
 it("reports a declined confirmation and lets go of the question", async () => {

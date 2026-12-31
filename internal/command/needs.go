@@ -30,7 +30,7 @@ func (c *Command) withoutState() {
 		c.DynamicTitle = func(Context) string { return "" }
 	}
 	if c.DynamicConfirm != nil {
-		c.DynamicConfirm = text
+		c.DynamicConfirm = func(context.Context, Context, Args) (string, string) { return "", "" }
 	}
 	if c.DynamicConfirmLabel != nil {
 		c.DynamicConfirmLabel = text

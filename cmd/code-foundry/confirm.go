@@ -110,7 +110,11 @@ func (cl *cli) invoke(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, 
 			}
 			return nil, cl.unanswered(name, cr, "Re-run with --yes to confirm.")
 		}
-		fmt.Fprintf(cl.stderr, "%s [y/N] ", cr.GetMessage())
+		if cr.GetDetail() == "" {
+			fmt.Fprintf(cl.stderr, "%s [y/N] ", cr.GetMessage())
+		} else {
+			fmt.Fprintf(cl.stderr, "%s\n[y/N] ", confirmText(cr))
+		}
 		if stdin == nil {
 			stdin = bufio.NewReader(cl.stdin)
 		}
@@ -135,7 +139,15 @@ func (cl *cli) invoke(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, 
 // unanswered is a command that asks first and got no answer: nothing was done (exit 3). how
 // says what answers it.
 func (cl *cli) unanswered(name string, cr *v1.ConfirmationRequired, how string) error {
-	return cl.failedWith(name, pageapi.ConfirmationRequired, cr.GetMessage()+"\n"+how)
+	return cl.failedWith(name, pageapi.ConfirmationRequired, confirmText(cr)+"\n"+how)
+}
+
+// confirmText is the question and, on the lines under it, its detail.
+func confirmText(cr *v1.ConfirmationRequired) string {
+	if cr.GetDetail() == "" {
+		return cr.GetMessage()
+	}
+	return cr.GetMessage() + "\n" + cr.GetDetail()
 }
 
 // mergeArgs returns a copy of args with over merged in.
@@ -155,7 +167,7 @@ func (cl *cli) notAnsweredByYes(name string, cr *v1.ConfirmationRequired) (*v1.I
 	flags := argFlags(cr.GetArgs())
 	if d := cr.GetDeclined(); d != nil {
 		fmt.Fprintf(cl.stderr, "code-foundry %s: this was not asked, so nothing more was done (--yes does not answer it; %s does):\n%s\n",
-			name, flags, cr.GetMessage())
+			name, flags, confirmText(cr))
 		return d, nil
 	}
 	return nil, cl.unanswered(name, cr, fmt.Sprintf("--yes does not answer this; re-run with %s to.", flags))

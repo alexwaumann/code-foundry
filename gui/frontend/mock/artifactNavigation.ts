@@ -8,7 +8,7 @@ export interface Destination {
   data?: { existing: boolean; focused: boolean };
   /** The tab that took the user's focus, and the layout's revision with it there: the window's alone. */
   opened?: { tab: string; rev: number };
-  question?: { title: string; message: string; label: string; tone: string };
+  question?: { title: string; message: string; detail: string; label: string; tone: string };
 }
 
 /** The arguments of an action or a navigation, which are plain values. */

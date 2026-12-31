@@ -51,8 +51,10 @@ export interface DeclaredArg {
 
 /** One command's part (cmd/mockgen DeclaredCommand). */
 export interface DeclaredCommand {
-  /** Command.Confirm: the confirmation template; set, the command asks. */
+  /** Command.Confirm: the confirmation template, the question; set, the command asks. */
   confirm?: string;
+  /** Command.ConfirmDetail: the template of the text under the question. */
+  confirmDetail?: string;
   confirmLabel?: string;
   confirmTone?: string;
   /** Command.BindConfirm: the arg the confirmation fills in with a digest of its message. */

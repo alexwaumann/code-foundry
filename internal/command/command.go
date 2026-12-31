@@ -138,19 +138,27 @@ type Command struct {
 	// which asks no more than the user's own call does: thread.remove of a thread it started.
 	CallersOwn func(ctx context.Context, uctx Context, args Args) bool
 	// Confirm, when set, makes the command destructive: Invoke refuses to run it unless
-	// the caller passes Confirmed(true) or Yes, returning a *ConfirmError whose message is this
-	// template with each {arg-name} replaced by the arg's value, e.g.
-	// "Remove worktree {path}? This deletes files on disk." The GUI shows the message in
-	// a dialog and the CLI prompts (or takes --yes), then they invoke again.
+	// the caller passes Confirmed(true) or Yes, returning a *ConfirmError whose Message is this
+	// template with each {arg-name} replaced by the arg's value. It is the question alone,
+	// "Remove “{thread}”?", which the GUI's dialog and a thread's card have for their title;
+	// what it costs goes in ConfirmDetail. The CLI prints both and prompts (or takes --yes),
+	// then they invoke again. (A question with no detail is still drawn as before, under the
+	// command's title, until every built-in one is written as a question and its detail.)
 	Confirm string
+	// ConfirmDetail, when set with Confirm, is the text under the question, a template as
+	// Confirm is: "Its conversation and terminals are deleted. This cannot be undone." A blank
+	// line starts a paragraph, and lines that start with "- " are a list, which the GUI draws
+	// as rows.
+	ConfirmDetail string
 	// Consent, when set with Confirm, says that the question is the user's consent to run
 	// somebody's code: a page or a plugin cannot give it for them, so their Yes leaves it
 	// asked (TestConsentIsNeverGivenForTheUser keeps the list).
 	Consent bool
-	// DynamicConfirm, when set with Confirm and returning non-empty, replaces the
-	// rendered Confirm message at invoke time (e.g. "Close 3 threads and restart the
-	// daemon?"). It sees the effective context and validated args.
-	DynamicConfirm func(ctx context.Context, uctx Context, args Args) string
+	// DynamicConfirm, when set with Confirm and returning a question, replaces the rendered
+	// Confirm and ConfirmDetail at invoke time, both ("Remove 3 threads?", "Their
+	// conversations …"; a detail of "" has none). It sees the effective context and
+	// validated args.
+	DynamicConfirm func(ctx context.Context, uctx Context, args Args) (question, detail string)
 	// ConfirmLabel, when set with Confirm, is the GUI confirm button's words ("Forget
 	// all"), in sentence case; empty, the GUI uses the title without a "Category: "
 	// prefix. Every built-in command with Confirm sets it (TestConfirmingCommandsHaveLabels).
@@ -170,14 +178,14 @@ type Command struct {
 	// their confirm flag. It sees the effective context and validated args.
 	ConfirmIf func(ctx context.Context, uctx Context, args Args) bool
 	// BindConfirm, when set with Confirm, names a ForQuestion arg the confirmation fills in:
-	// the ConfirmError carries Bind {BindConfirm: ConfirmDigest(message)}, which clients
+	// the ConfirmError carries Bind {BindConfirm: ConfirmDigest(its Text)}, which clients
 	// send back on the confirmed re-invoke, so Run can refuse when what it would ask now
 	// differs from what the user agreed to (plugin consent). A call confirmed without
 	// being asked (the CLI's --yes) has it empty.
 	BindConfirm string
 	// ConfirmBind, when set with BindConfirm, is the value Bind carries in place of
-	// ConfirmDigest(message). It sees the message asked, so it can bind what that message
-	// names (thread.unsubscribe --all --shells: the ids of the shells it names).
+	// ConfirmDigest(message). It sees what was asked (ConfirmError.Text), so it can bind what
+	// that names (thread.unsubscribe --all --shells: the ids of the shells it names).
 	ConfirmBind func(ctx context.Context, uctx Context, args Args, message string) string
 	// AskedAgain, when set with BindConfirm, reports that what the yes of args was given for has
 	// changed since the question (app.restart: unsaved text of a file that it did not name), so
@@ -519,6 +527,12 @@ func (c *Command) validate() error {
 	}
 	if err := validateConfirm(c.Confirm, c.Args); err != nil {
 		return invalid("%v", err)
+	}
+	if err := validateConfirm(c.ConfirmDetail, c.Args); err != nil {
+		return invalid("%v", err)
+	}
+	if c.ConfirmDetail != "" && c.Confirm == "" {
+		return invalid("ConfirmDetail without Confirm")
 	}
 	if err := c.validateInternal(); err != nil {
 		return invalid("%v", err)

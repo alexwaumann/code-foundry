@@ -241,9 +241,9 @@ func RegisterSettings(r *Registry, d SettingsDeps) error {
 				msg, _ := threadsOpenAsQuestion(d.Layout, settingPairs(a))
 				return msg != ""
 			},
-			DynamicConfirm: func(_ context.Context, _ Context, a Args) string {
+			DynamicConfirm: func(_ context.Context, _ Context, a Args) (string, string) {
 				msg, _ := threadsOpenAsQuestion(d.Layout, settingPairs(a))
-				return msg
+				return msg, ""
 			},
 			DynamicConfirmLabel: func(_ context.Context, _ Context, a Args) string {
 				_, label := threadsOpenAsQuestion(d.Layout, settingPairs(a))

@@ -78,8 +78,8 @@ func threadRestartCmd(b ThreadBackend) Command {
 		ConfirmIf: func(ctx context.Context, _ Context, a Args) bool {
 			return threadRestartConfirm(ctx, b, a) != ""
 		},
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-			return threadRestartConfirm(ctx, b, a)
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
+			return threadRestartConfirm(ctx, b, a), ""
 		},
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 			id := a.String("thread")

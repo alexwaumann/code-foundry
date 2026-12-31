@@ -615,15 +615,27 @@ export class ConfirmNeeded extends Error {
     readonly bind: Record<string, string> = {},
     /** ConfirmationRequired.declined: what the command already did and answers when the user declines a second stage. */
     readonly declined?: { message: string; resultJson: string; exitCode?: number; warnings?: string[] },
+    /** ConfirmationRequired.detail: the text under the question (the message), "" for none. */
+    readonly detail = "",
   ) {
     super(message);
   }
+
+  /** ConfirmError.Text: the question and the text under it, a line apart. */
+  text(): string {
+    return this.detail ? `${this.message}\n${this.detail}` : this.message;
+  }
+}
+
+/** A verb's confirm: the question alone, or the question and the text under it (Command.DynamicConfirm). */
+function questionOf(q: string | readonly [question: string, detail: string]): [string, string] {
+  return typeof q === "string" ? [q, ""] : [q[0], q[1]];
 }
 
 /** Registry.sealQuestion: the question with what its answer carries back sealed. */
 function sealQuestion(q: ConfirmNeeded, declared: DeclaredCommand | undefined): ConfirmNeeded {
   const bind = Object.fromEntries(Object.entries(q.bind).map(([arg, v]) => [arg, declared?.args?.[arg]?.internal === "question" ? sealed(q.command, arg, v) : v]));
-  return new ConfirmNeeded(q.command, q.title, q.message, q.confirmLabel, q.args, q.tone, bind, q.declined);
+  return new ConfirmNeeded(q.command, q.title, q.message, q.confirmLabel, q.args, q.tone, bind, q.declined, q.detail);
 }
 
 // In its own module so mock/thread.ts can throw it without importing the world.
@@ -4119,8 +4131,8 @@ export class World {
 
   /** Sets status and reason, stamping statusChangedAt when either changes (Thread.setStatus). */
   /** A command's question for a page's call (asks.go pageQuestion), sealed as Invoke seals its own. */
-  confirmNeeded(name: string, title: string, message: string, label: string, bind: Record<string, string>): ConfirmNeeded {
-    return sealQuestion(new ConfirmNeeded(name, title, message, label, {}, "", bind), declaredCommand(name));
+  confirmNeeded(name: string, title: string, message: string, label: string, bind: Record<string, string>, detail = ""): ConfirmNeeded {
+    return sealQuestion(new ConfirmNeeded(name, title, message, label, {}, "", bind, undefined, detail), declaredCommand(name));
   }
 
   /**
@@ -6745,12 +6757,18 @@ export class World {
     // Command.question: the daemon's template, with what it computes when asked from the entry.
     const question = (confirm: string): ConfirmNeeded => {
       let message = renderConfirm(confirm, cmd.args, args);
-      if (computed.has("confirm")) message = cmd.confirm?.(call, values) || message;
+      let detail = renderConfirm(decl?.confirmDetail ?? "", cmd.args, args);
+      if (computed.has("confirm") && cmd.confirm) {
+        // DynamicConfirm: a question replaces both, with its own detail or none.
+        const [q, d] = questionOf(cmd.confirm(call, values));
+        if (q) [message, detail] = [q, d];
+      }
       let label = decl?.confirmLabel ?? "";
       if (computed.has("confirmLabel") && typeof cmd.confirmLabel === "function") label = cmd.confirmLabel(call, values) || label;
+      const text = detail ? `${message}\n${detail}` : message;
       const bind: Record<string, string> = {};
-      if (decl?.bindConfirm) bind[decl.bindConfirm] = computed.has("confirmBind") && cmd.confirmBind ? cmd.confirmBind(call, values, message) : confirmDigest(message);
-      return new ConfirmNeeded(name, title, message, label, {}, decl?.confirmTone ?? "", bind);
+      if (decl?.bindConfirm) bind[decl.bindConfirm] = computed.has("confirmBind") && cmd.confirmBind ? cmd.confirmBind(call, values, text) : confirmDigest(text);
+      return new ConfirmNeeded(name, title, message, label, {}, decl?.confirmTone ?? "", bind, undefined, detail);
     };
     if (ask) return openDialog(this, name, call, args.values);
     if (decl?.speaksForUser && decl.confirm) {
@@ -6769,13 +6787,17 @@ export class World {
     if (decl?.confirm) {
       if (!confirmed && confirmWanted()) {
         const q = question(decl.confirm);
-        throw sealQuestion(isUnnamed ? new ConfirmNeeded(name, title, unnamedConfirm(name, cmd.args, decl, args, q.message), q.confirmLabel, {}, q.tone, q.bind) : q, decl);
+        const unnamedOf = () => {
+          const [message, detail] = unnamedConfirm(name, cmd.args, decl, args, q.message, q.detail);
+          return new ConfirmNeeded(name, title, message, q.confirmLabel, {}, q.tone, q.bind, undefined, detail);
+        };
+        throw sealQuestion(isUnnamed ? unnamedOf() : q, decl);
       }
     } else if (cmd.confirm && !confirmed && (cmd.confirmIf?.(call, values) ?? true)) {
       // No template: a plugin's command, or a question the daemon's own Run raises.
       const label = typeof cmd.confirmLabel === "function" ? cmd.confirmLabel(call, values) : cmd.confirmLabel;
-      const message = cmd.confirm(call, values);
-      throw new ConfirmNeeded(name, title, isUnnamed ? unnamedConfirm(name, cmd.args, decl, args, message) : message, label, {}, cmd.confirmTone ?? "");
+      const [message, detail] = isUnnamed ? unnamedConfirm(name, cmd.args, decl, args, ...questionOf(cmd.confirm(call, values))) : questionOf(cmd.confirm(call, values));
+      throw new ConfirmNeeded(name, title, message, label, {}, cmd.confirmTone ?? "", {}, undefined, detail);
     }
     if (!confirmed && isUnnamed && !cmd.readOnly) {
       throw new ConfirmNeeded(name, title, unnamedQuestion(name, cmd.args, decl, args, cmd.callDetail?.(call, values) ?? ""), "Allow");

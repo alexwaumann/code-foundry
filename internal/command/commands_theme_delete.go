@@ -61,13 +61,13 @@ func themeDeleteCommand(d ThemeDeps, values func(context.Context) (map[string]st
 			_, ok := resolve(a)
 			return ok
 		},
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
 			t, ok := resolve(a)
 			switch {
 			case !ok:
-				return ""
+				return "", ""
 			case t.file != "":
-				return fmt.Sprintf("Delete the file %s from the themes directory? It did not load: %s.", t.file, strings.TrimSuffix(t.why, "."))
+				return fmt.Sprintf("Delete the file %s from the themes directory? It did not load: %s.", t.file, strings.TrimSuffix(t.why, ".")), ""
 			}
 			f := t.theme
 			msg := fmt.Sprintf("Delete the theme %s? Its file in the themes directory is removed.", f.Name)
@@ -75,7 +75,7 @@ func themeDeleteCommand(d ThemeDeps, values func(context.Context) (map[string]st
 				next := themeAfterDelete(set(), f)
 				msg += fmt.Sprintf(" It is your %s theme; the %s theme becomes %s.", f.Scheme, f.Scheme, next.Name)
 			}
-			return msg
+			return msg, ""
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			if themes == nil {

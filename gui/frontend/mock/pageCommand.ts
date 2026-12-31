@@ -65,10 +65,10 @@ export function pluginCommand(world: World, name: string, args: Record<string, s
       if (error instanceof CommandError && error.kind === "notfound" && error.message === `unknown command ${goQuote(name)}`) throw unknown(name);
       if (!(error instanceof ConfirmNeeded)) throw error;
       if (yes || error.command !== name || error.declined || Object.keys(error.args).length) {
-        throw pageReadFailed(`${error.command} asks the user first: ${error.message}`);
+        throw pageReadFailed(`${error.command} asks the user first: ${error.text().replaceAll("\n", " ")}`);
       }
       Object.assign(args, error.bind);
-      return { question: { title: error.title, message: error.message, label: error.confirmLabel, tone: error.tone } };
+      return { question: { title: error.title, message: error.message, detail: error.detail, label: error.confirmLabel, tone: error.tone } };
     }
   };
 }

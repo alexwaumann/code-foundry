@@ -392,8 +392,8 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				_, err := targetThreads(c, a)
 				return err == nil && notSelf(c, a, "removing") == nil
 			},
-			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-				return removeConfirm(ctx, b, o.deletedWith, a, false)
+			DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
+				return removeConfirm(ctx, b, o.deletedWith, a, false), ""
 			},
 			// The card names every thread that goes, which the user's question names some of.
 			CardQuestion: func(ctx context.Context, _ Context, a Args) (string, string) {

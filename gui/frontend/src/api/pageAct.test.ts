@@ -13,7 +13,7 @@ describe("settledReply", () => {
     expect(settledReply(undefined, ran(4))).toBeUndefined();
     expect(settledReply("", ran(4))).toBeUndefined();
     expect(settledReply("s", ran())).toBeUndefined();
-    expect(settledReply("s", { asked: { id: "q", caller: "", title: "", message: "", label: "", tone: "" } })).toBeUndefined();
+    expect(settledReply("s", { asked: { id: "q", caller: "", title: "", message: "", detail: "", label: "", tone: "" } })).toBeUndefined();
   });
 });
 

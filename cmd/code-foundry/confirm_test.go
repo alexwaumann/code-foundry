@@ -31,15 +31,17 @@ func TestInvokeSecondStage(t *testing.T) {
 		name     string
 		declined *command.Result
 		asker    string // the command the second stage names (another one: a notification's action)
+		detail   string // the text under the first question
 	}{
 		{name: "x.remove"},
+		{name: "x.delete", detail: "Its files are deleted."},
 		{name: "x.cleanup", declined: &command.Result{Message: "kept 1 worktree: cf/d (uncommitted changes)"}},
 		{name: "x.act", asker: "x.remove"},
 	} {
 		if err := reg.Register(command.Command{
 			Name: c.name, Title: "X", Category: "X",
 			Args:    []command.ArgSpec{{Name: "path", Type: command.String}, {Name: "force", Type: command.Bool}},
-			Confirm: "Remove {path}?",
+			Confirm: "Remove {path}?", ConfirmDetail: c.detail,
 			Run: func(_ context.Context, _ command.Context, a command.Args) (command.Result, error) {
 				if a.Bool("force") {
 					forced = append(forced, c.name+" "+a.String("path"))
@@ -85,6 +87,9 @@ func TestInvokeSecondStage(t *testing.T) {
 		{name: "--yes: the declined result stands", cmd: "x.cleanup", yes: true, wantMsg: "kept 1 worktree: cf/d (uncommitted changes)",
 			wantStderr: []string{"--yes does not answer it; --force does"}},
 		{name: "no terminal, no --yes: the first question", cmd: "x.remove", wantErr: exits(3), wantStderr: []string{"Remove /wt/d?\nRe-run with --yes to confirm."}},
+		{name: "terminal: the detail under the question", cmd: "x.delete", interactive: true, stdin: "n\n", wantErr: exits(1),
+			wantStderr: []string{"Remove /wt/d?\nIts files are deleted.\n[y/N] "}},
+		{name: "no terminal: the detail under the question", cmd: "x.delete", wantErr: exits(3), wantStderr: []string{"Remove /wt/d?\nIts files are deleted.\nRe-run with --yes to confirm."}},
 		{name: "another command's second stage", cmd: "x.act", interactive: true, stdin: "y\ny\n", wantErr: exits(3), wantStderr: []string{"Run x.remove itself to answer this."}},
 	}
 	for _, tt := range tests {

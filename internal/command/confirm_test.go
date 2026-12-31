@@ -155,9 +155,9 @@ func TestOverrides(t *testing.T) {
 	}
 }
 
-// ConfirmIf decides per call whether Confirm applies; DynamicConfirm returning "" keeps
-// the static message (it never means "no confirmation": pr.merge, app.restart and
-// worktree.cleanup fall back on it).
+// ConfirmIf decides per call whether Confirm applies; DynamicConfirm returning no question keeps
+// the static one (it never means "no confirmation": pr.merge, app.restart and worktree.cleanup
+// fall back on it).
 func TestInvokeConfirmIf(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -182,8 +182,8 @@ func TestInvokeConfirmIf(t *testing.T) {
 				Args:      []ArgSpec{{Name: "id", Type: String}, {Name: "hot", Type: Bool}},
 				Confirm:   "Archive {id}?",
 				ConfirmIf: tt.confirmIf,
-				DynamicConfirm: func(context.Context, Context, Args) string {
-					return tt.dynamic
+				DynamicConfirm: func(context.Context, Context, Args) (string, string) {
+					return tt.dynamic, ""
 				},
 				Run: func(context.Context, Context, Args) (Result, error) {
 					ran = true
@@ -204,5 +204,58 @@ func TestInvokeConfirmIf(t *testing.T) {
 				t.Fatalf("err = %v, ran = %v; want confirm %q", err, ran, tt.wantMsg)
 			}
 		})
+	}
+}
+
+// The question is Confirm alone and the text under it ConfirmDetail, each a template; a
+// DynamicConfirm with a question replaces both, its detail too when it gives none.
+func TestConfirmDetail(t *testing.T) {
+	tests := []struct {
+		name                string
+		dynamic             [2]string
+		wantMsg, wantDetail string
+	}{
+		{name: "the templates", wantMsg: "Remove “s1”?", wantDetail: "Its conversation in s1 is deleted."},
+		{name: "a dynamic question and detail", dynamic: [2]string{"Remove 2 threads?", "Their conversations are deleted."}, wantMsg: "Remove 2 threads?", wantDetail: "Their conversations are deleted."},
+		{name: "a dynamic question alone has no detail", dynamic: [2]string{"Remove 2 threads?", ""}, wantMsg: "Remove 2 threads?"},
+		{name: "a dynamic detail alone keeps the templates", dynamic: [2]string{"", "Ignored."}, wantMsg: "Remove “s1”?", wantDetail: "Its conversation in s1 is deleted."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := NewRegistry()
+			if err := r.Register(Command{
+				Name: "thread.remove", Title: "Remove", Category: "Thread",
+				Args:          []ArgSpec{{Name: "id", Type: String}},
+				Confirm:       "Remove “{id}”?",
+				ConfirmDetail: "Its conversation in {id} is deleted.",
+				DynamicConfirm: func(context.Context, Context, Args) (string, string) {
+					return tt.dynamic[0], tt.dynamic[1]
+				},
+				Run: func(context.Context, Context, Args) (Result, error) { return Result{}, nil },
+			}); err != nil {
+				t.Fatal(err)
+			}
+			_, err := r.Invoke(t.Context(), Context{}, "thread.remove", map[string]string{"id": "s1"})
+			var ce *ConfirmError
+			if !errors.As(err, &ce) || ce.Message != tt.wantMsg || ce.Detail != tt.wantDetail {
+				t.Fatalf("err = %#v; want %q and %q", err, tt.wantMsg, tt.wantDetail)
+			}
+			if want := strings.TrimSuffix(tt.wantMsg+"\n"+tt.wantDetail, "\n"); ce.Text() != want || ce.Error() != want {
+				t.Errorf("Text() = %q; want %q", ce.Text(), want)
+			}
+		})
+	}
+}
+
+func TestRegisterChecksConfirmDetail(t *testing.T) {
+	for name, c := range map[string]Command{
+		"without Confirm": {ConfirmDetail: "It goes."},
+		"an unknown arg":  {Confirm: "Remove it?", ConfirmDetail: "{what} goes."},
+	} {
+		c.Name, c.Title, c.Category = "x.remove", "Remove", "X"
+		c.Run = func(context.Context, Context, Args) (Result, error) { return Result{}, nil }
+		if err := NewRegistry().Register(c); err == nil {
+			t.Errorf("%s: registered", name)
+		}
 	}
 }

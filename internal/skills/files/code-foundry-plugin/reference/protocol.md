@@ -142,7 +142,7 @@ a line in the plugin's log.
 | -32603 | `CodeInternal` | any other error, a panic |
 | -32001 | `CodePermissionDenied` | the call is never open to a plugin (a `plugin.<verb>` management command) |
 | -32002 | `CodeUnavailable` | not available in that context (the message says why), an archived thread |
-| -32003 | `CodeConfirmationRequired` | the command asks the user first (`data.message`); send `confirm: ask`, or `yes` (`host-api.md`). With `data.args`, only those arguments answer it |
+| -32003 | `CodeConfirmationRequired` | the command asks the user first (`data.message`, the question, and `data.detail`, the text under it); send `confirm: ask`, or `yes` (`host-api.md`). With `data.args`, only those arguments answer it |
 | -32004 | `CodeNotFound` | no such command, surface, instance or thread |
 | -32005 | `CodeRateLimited` | too fast (notifications, toasts) |
 

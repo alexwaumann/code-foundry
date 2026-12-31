@@ -84,8 +84,8 @@ func TestWhoIsAsked(t *testing.T) {
 				_, err := reg.Invoke(context.Background(), c.ctx, k.verb, nil)
 				var ce *command.ConfirmError
 				switch asked := errors.As(err, &ce); {
-				case asked && ce.Message != want:
-					t.Fatalf("asked %q, want %q", ce.Message, want)
+				case asked && ce.Text() != want:
+					t.Fatalf("asked %q, want %q", ce.Text(), want)
 				case !asked && want != "", !asked && err != nil:
 					t.Fatalf("err = %v, want the question %q", err, want)
 				}
@@ -240,8 +240,9 @@ func TestUnnamedConfirmShowsTheCall(t *testing.T) {
 				}
 				return
 			}
-			if ce.Message != tt.want {
-				t.Errorf("message = %q, want %q", ce.Message, tt.want)
+			// The call is under the question, with its detail.
+			if ce.Text() != tt.want {
+				t.Errorf("asked %q, want %q", ce.Text(), tt.want)
 			}
 			if ce.Label != "Remove" {
 				t.Errorf("label = %q", ce.Label)

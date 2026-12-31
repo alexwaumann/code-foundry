@@ -258,9 +258,12 @@ type PageQuestion struct {
 	// The id that the window's answer names (InvokeCommandRequest.answer).
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// What the user knows the page by.
-	Caller  string `protobuf:"bytes,2,opt,name=caller,proto3" json:"caller,omitempty"`
+	Caller string `protobuf:"bytes,2,opt,name=caller,proto3" json:"caller,omitempty"`
+	// The command's title, the question alone (the dialog's title) and the text under it
+	// (ConfirmationRequired's message and detail).
 	Title   string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
 	Message string `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	Detail  string `protobuf:"bytes,9,opt,name=detail,proto3" json:"detail,omitempty"`
 	// The words on the button that says yes, and how it is drawn: "success", "neutral", or "" for
 	// a warning.
 	Label         string `protobuf:"bytes,5,opt,name=label,proto3" json:"label,omitempty"`
@@ -323,6 +326,13 @@ func (x *PageQuestion) GetTitle() string {
 func (x *PageQuestion) GetMessage() string {
 	if x != nil {
 		return x.Message
+	}
+	return ""
+}
+
+func (x *PageQuestion) GetDetail() string {
+	if x != nil {
+		return x.Detail
 	}
 	return ""
 }
@@ -872,12 +882,13 @@ const file_codefoundry_v1_data_proto_rawDesc = "" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x12\x18\n" +
 	"\abinding\x18\x02 \x01(\tR\abinding\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x04R\aversion\x12\x15\n" +
-	"\x06tab_id\x18\x04 \x01(\tR\x05tabId\"\xb0\x01\n" +
+	"\x06tab_id\x18\x04 \x01(\tR\x05tabId\"\xc8\x01\n" +
 	"\fPageQuestion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06caller\x18\x02 \x01(\tR\x06caller\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12\x18\n" +
-	"\amessage\x18\x04 \x01(\tR\amessage\x12\x14\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\x12\x16\n" +
+	"\x06detail\x18\t \x01(\tR\x06detail\x12\x14\n" +
 	"\x05label\x18\x05 \x01(\tR\x05label\x12\x12\n" +
 	"\x04tone\x18\x06 \x01(\tR\x04toneJ\x04\b\a\x10\bJ\x04\b\b\x10\tR\x06threadR\n" +
 	"expires_at\"\x8a\x01\n" +
