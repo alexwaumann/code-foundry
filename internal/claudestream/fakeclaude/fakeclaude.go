@@ -60,6 +60,11 @@
 // and ignores SIGTERM (its event loop is stuck): control requests go unanswered, and a
 // write bigger than the pipe's buffer blocks. SIGKILL ends it.
 //
+// A Claude that works on: with CF_FAKE_CLAUDE_WORK_ON set, the first user message starts its
+// turn (the turn's lines but its result) and the turn stays open, while the process answers
+// as Claude does. A message sent meanwhile joins the turn. An interrupt ends it with the result
+// held back, as the user's Stop does.
+//
 // Turns Claude starts by itself (a background shell or agent ended while the thread was
 // idle): with CF_FAKE_CLAUDE_UNPROMPTED=<dir>, only the first turn waits for a user
 // message; turn n (2, 3, …) replays once the file <dir>/turn-<n> exists, and pauses
@@ -239,6 +244,8 @@ func Run(fixture string) int {
 	waiting := map[string]chan struct{}{}
 	var replay sync.WaitGroup
 	next := 0
+	// held is the result of a turn that works on (CF_FAKE_CLAUDE_WORK_ON), until an interrupt.
+	held := ""
 	unprompted := os.Getenv("CF_FAKE_CLAUDE_UNPROMPTED")
 	stdinClosed := make(chan struct{})
 	// waitFile waits for path to exist; false once stdin closed.
@@ -378,6 +385,11 @@ func Run(fixture string) int {
 				mu.Unlock()
 			}
 			r, _ := resp["response"].(map[string]any)
+			// The turn that works on ends after the interrupt's answer, as Claude ends it.
+			ended := ""
+			if m.Request["subtype"] == "interrupt" {
+				ended, held = held, ""
+			}
 			echo := m.Request["subtype"] == "set_cwd" && r["status"] == "ok"
 			if echo {
 				for _, l := range echoBefore {
@@ -391,6 +403,9 @@ func Run(fixture string) int {
 					write(l)
 				}
 			}
+			if ended != "" {
+				write(ended)
+			}
 		case "control_response":
 			mu.Lock()
 			if ch, ok := waiting[m.Response.RequestID]; ok {
@@ -399,7 +414,19 @@ func Run(fixture string) int {
 			}
 			mu.Unlock()
 		case "user":
+			// A message sent while the turn works on joins it rather than ending it.
+			if held != "" {
+				continue
+			}
 			if next >= len(turns) || (unprompted != "" && next > 0) {
+				continue
+			}
+			if os.Getenv("CF_FAKE_CLAUDE_WORK_ON") != "" && next == 0 {
+				if turn := turns[0]; len(turn) > 0 {
+					play(turn[:len(turn)-1], "")
+					held = turn[len(turn)-1]
+				}
+				next++
 				continue
 			}
 			if os.Getenv("CF_FAKE_CLAUDE_STALL") != "" {

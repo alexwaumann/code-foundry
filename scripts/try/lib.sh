@@ -13,7 +13,7 @@
 #   claude_next CAPTURE...        what the next thread's Claude plays (internal/claudestream/
 #                                 testdata/CAPTURE.jsonl, then a reply to each later message)
 #   claude_stall CAPTURE          the next thread's Claude works on and on: its first turn
-#                                 plays all but its end, at each start of the try
+#                                 plays all but its end, until the user stops it
 #   new_thread ARGS...            thread.new, after which the next thread's capture has been
 #                                 taken; prints the thread's id
 #   thread_id NAME                the id of the thread named NAME, if there is one
