@@ -636,7 +636,7 @@ describe("settings that follow a switch", () => {
     const api = (await import("@/ember/testing")).emberResetApi;
     const read = vi.spyOn(api, "reviewEmberReset").mockResolvedValueOnce({
       token: "review", threadId: "", enabled: false, blockers: [],
-      memories: 0, requests: 0, tasks: 0, followUps: 0, questions: 0, timers: 0, proposals: 0, messages: 0,
+      memories: 0, requests: 0, tasks: 0, followUps: 0, questions: 0, timers: 0, proposals: 0, messages: 0, earlierChats: 0,
     });
     try {
       open("ember");

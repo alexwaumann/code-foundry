@@ -31,10 +31,6 @@ var (
 	EmberTaskVersion = read[EmberVersionArgs, EmberVersionFiles]("ember.task.version", AnyPage, "The files that differ in a saved result, as they were then, also when the checkout is gone.")
 	// EmberTaskVersionFile is ember.task.version.file.
 	EmberTaskVersionFile = read[EmberVersionFileArgs, EmberVersionFile]("ember.task.version.file", AnyPage, "Both sides of one file of a saved result. A file of the list whose contents were not saved is not-found.")
-	// EmberArchiveList is ember.archive.list.
-	EmberArchiveList = watch[None, EmberArchiveListResult]("ember.archive.list", AnyPage, "Ember's chats from before it was reset, newest first.")
-	// EmberArchiveRead is ember.archive.read.
-	EmberArchiveRead = read[EmberArchiveArgs, EmberArchivePage]("ember.archive.read", AnyPage, "One of those chats, 50 messages at a time, the oldest first.")
 )
 
 // EmberState is ember.status's result.
@@ -457,36 +453,4 @@ type EmberVersionFile struct {
 	Base  GitFileVersion `json:"base"`
 	Head  GitFileVersion `json:"head"`
 	Error string         `json:"error,omitempty" doc:"Why the file could not be read when the result was saved."`
-}
-
-// EmberArchiveListResult is ember.archive.list's result.
-type EmberArchiveListResult struct {
-	Items []EmberArchive `json:"items"`
-}
-
-// EmberArchive is a chat from before a reset.
-type EmberArchive struct {
-	ID         string    `json:"id"`
-	ArchivedAt time.Time `json:"archivedAt,omitzero" doc:"When Ember was reset."`
-	Messages   int       `json:"messages"`
-}
-
-// EmberArchiveArgs are ember.archive.read's.
-type EmberArchiveArgs struct {
-	ID    string `json:"id" doc:"As ember.archive.list gives it."`
-	After string `json:"after,omitempty" doc:"next of the page before."`
-}
-
-// EmberArchivePage is ember.archive.read's result.
-type EmberArchivePage struct {
-	Items []EmberArchivedMessage `json:"items"`
-	More  bool                   `json:"more" doc:"There are later messages."`
-	Next  string                 `json:"next,omitempty" doc:"Give it as after for them. Left out on the last page."`
-}
-
-// EmberArchivedMessage is a message of such a chat.
-type EmberArchivedMessage struct {
-	CreatedAt time.Time `json:"createdAt,omitzero"`
-	User      bool      `json:"user" doc:"The user's. Any other is Ember's."`
-	Text      string    `json:"text"`
 }

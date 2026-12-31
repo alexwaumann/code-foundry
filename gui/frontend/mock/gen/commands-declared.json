@@ -522,19 +522,6 @@
         }
       }
     },
-    "ember.archive.list": {
-      "noKeybinding": true,
-      "internal": "user"
-    },
-    "ember.archive.read": {
-      "noKeybinding": true,
-      "internal": "user",
-      "args": {
-        "id": {
-          "required": true
-        }
-      }
-    },
     "ember.followup.act": {
       "noKeybinding": true,
       "internal": "ember",

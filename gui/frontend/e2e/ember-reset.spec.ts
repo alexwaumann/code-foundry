@@ -8,7 +8,7 @@ async function settings(page: Page) {
   return page.getByTestId("ember-reset-dialog");
 }
 
-test("a reset leaves a clean composer and a separate read-only conversation across reload", async ({ page }) => {
+test("a reset leaves a clean composer and an empty chat, with no copy of the old one, across reload", async ({ page }) => {
   await resetMock();
   await mockPost("ember?enabled=true&followups=upcoming");
   await openApp(page);
@@ -17,6 +17,7 @@ test("a reset leaves a clean composer and a separate read-only conversation acro
   const pane = page.getByTestId("ember-pane");
   const editor = pane.getByTestId("thread-composer").locator('[contenteditable="true"]');
   await expect(pane.getByTestId("ember-follow-up-clock")).toBeVisible();
+  await expect(pane.getByTestId("thread-text").first()).toBeVisible();
   await editor.fill("Draft from the previous conversation");
   const dialog = await settings(page);
   await expect(dialog).toHaveAttribute("data-step", "confirm");
@@ -26,19 +27,15 @@ test("a reset leaves a clean composer and a separate read-only conversation acro
   await expect(editor).toBeVisible();
   await expect(editor).toHaveText("");
   await expect(pane.getByTestId("ember-follow-up-clock")).toHaveCount(0);
-  await pane.getByTestId("ember-previous-chat").click();
-  const archive = page.getByTestId("ember-archive");
-  await expect(archive.getByTestId("ember-archive-messages").locator("li").first()).toBeVisible();
-  await expect(archive).not.toContainText("Draft from the previous conversation");
-  await page.keyboard.press("Escape");
-  await expect(archive).toHaveCount(0);
+  await expect(pane.getByTestId("ember-empty")).toBeVisible();
+  await expect(pane.getByTestId("thread-text")).toHaveCount(0);
   await editor.fill("Fresh draft");
   await expect(editor).toHaveText("Fresh draft");
   await page.reload();
   await sidebar.click();
   await expect(editor).not.toContainText("Draft from the previous conversation");
-  await pane.getByTestId("ember-previous-chat").click();
-  await expect(archive.getByTestId("ember-archive-messages").locator("li").first()).toBeVisible();
+  await expect(pane.getByTestId("ember-empty")).toBeVisible();
+  await expect(pane.getByTestId("thread-text")).toHaveCount(0);
 });
 
 test("a live Ember review cannot stop work and Cancel returns to the same chat", async ({ page }) => {

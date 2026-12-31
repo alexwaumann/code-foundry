@@ -30,7 +30,6 @@ export type WatchName =
   | "dictation.vocabulary.list"
   | "diff.file"
   | "diff.get"
-  | "ember.archive.list"
   | "ember.followup.list"
   | "ember.memory.list"
   | "ember.request.list"
@@ -81,7 +80,6 @@ export type PrefetchName =
   | "dictation.vocabulary.list"
   | "diff.file"
   | "diff.get"
-  | "ember.archive.list"
   | "ember.followup.list"
   | "ember.memory.list"
   | "ember.request.list"
@@ -234,15 +232,6 @@ export interface ReadTypes {
     /** next of the page before, with the same other arguments. If the result is another one by now, the error is changed: start again without it. */
     after?: string;
   }, Differences];
-  /** Ember's chats from before it was reset, newest first. */
-  "ember.archive.list": [Record<string, never>, EmberArchiveListResult];
-  /** One of those chats, 50 messages at a time, the oldest first. */
-  "ember.archive.read": [{
-    /** As ember.archive.list gives it. */
-    id: string;
-    /** next of the page before. */
-    after?: string;
-  }, EmberArchivePage];
   /** What Ember is to come back to at a certain time, the soonest first, and the changes to that which wait for the user's yes. Its times are in zone. */
   "ember.followup.list": [{
     /** Only the follow-up with this id. */
@@ -2786,36 +2775,6 @@ export interface Patch {
 
 /** DiffSide is the side of a diff that a comment is on. */
 export type DiffSide = "base" | "head";
-
-/** EmberArchiveListResult is ember.archive.list's result. */
-export interface EmberArchiveListResult {
-  items: EmberArchive[];
-}
-
-/** EmberArchive is a chat from before a reset. */
-export interface EmberArchive {
-  id: string;
-  /** When Ember was reset. */
-  archivedAt?: string;
-  messages: number;
-}
-
-/** EmberArchivePage is ember.archive.read's result. */
-export interface EmberArchivePage {
-  items: EmberArchivedMessage[];
-  /** There are later messages. */
-  more: boolean;
-  /** Give it as after for them. Left out on the last page. */
-  next?: string;
-}
-
-/** EmberArchivedMessage is a message of such a chat. */
-export interface EmberArchivedMessage {
-  createdAt?: string;
-  /** The user's. Any other is Ember's. */
-  user: boolean;
-  text: string;
-}
 
 /** EmberFollowUpState is how a follow-up stands. */
 export type EmberFollowUpState = "scheduled" | "running" | "attention" | "missed" | "delivered" | "cancelled";

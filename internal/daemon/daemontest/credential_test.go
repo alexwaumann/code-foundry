@@ -85,8 +85,6 @@ func TestAThreadsCredential(t *testing.T) {
 		{"thread.agents", "is Ember's chat", map[string]any{"thread": ember}},
 		{"thread.request", "only its window runs it", map[string]any{"thread": other, "item": "i-1"}},
 		{"ember.request.list", "is Ember's own", nil},
-		{"ember.archive.list", "is the user's alone", nil},
-		{"ember.archive.read", "is the user's alone", map[string]any{"id": "x"}},
 		{"file.read", "is in Ember's chat", map[string]any{"path": attachment}},
 		{"request.list", "is Ember's chat", map[string]any{"thread": ember}},
 		{"artifact.open", "no artifact", map[string]any{"artifact": embers}},
@@ -217,10 +215,6 @@ func TestAThreadsCredential(t *testing.T) {
 			if res, err := run(t, d.as(t, ember), claim, "thread.read", map[string]any{"thread": ember}); err != nil || !strings.Contains(res, "Hello") {
 				t.Errorf("thread.read of its chat: %q, %v", res, err)
 			}
-			// What was said before a reset was to be forgotten: the user reads it, Ember does not.
-			if _, err := run(t, d.as(t, ember), claim, "ember.archive.list", nil); err == nil || !strings.Contains(err.Error(), "is the user's alone") {
-				t.Errorf("ember.archive.list: %v, want it refused", err)
-			}
 		}
 	})
 
@@ -272,12 +266,6 @@ func TestAThreadsCredential(t *testing.T) {
 		}
 		if res, err := d.runAs(t, worker, "thread.list", map[string]any{"thread": ember}); err != nil || !strings.Contains(res, `"residentName":"ember"`) {
 			t.Errorf("thread.list by a worker: %q, %v", res, err)
-		}
-	})
-
-	t.Run("the user reads Ember's old chats in a terminal", func(t *testing.T) {
-		if _, err := run(t, d.Client, &v1.UiContext{Origin: cli}, "ember.archive.list", nil); err != nil {
-			t.Errorf("ember.archive.list: %v", err)
 		}
 	})
 

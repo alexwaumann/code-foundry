@@ -145,7 +145,7 @@ func TestWatches(t *testing.T) {
 		"worktree.list": true, "diff.get": true, "diff.file": true, "git.branch.list": true, "file.stat": true,
 		"workspace.list": true,
 		"ember.status":   true, "ember.task.list": true, "ember.request.list": true, "ember.request.messages": true, "ember.followup.list": true,
-		"ember.memory.list": true, "ember.task.versions": true, "ember.archive.list": true, "memory.list": true, "search.list": true,
+		"ember.memory.list": true, "ember.task.versions": true, "memory.list": true, "search.list": true,
 		"dictation.status": true, "dictation.vocabulary.list": true, "request.list": true,
 		"action.list": true, "action.runs": true, "action.output": true,
 		"terminal.list": true, "terminal.text": true,

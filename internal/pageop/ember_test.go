@@ -80,13 +80,6 @@ func (f *fakeEmber) GetVersion(context.Context, string, uint32) (project.Worktre
 func (f *fakeEmber) GetVersionFile(context.Context, string, uint32, string) (project.CompareSides, error) {
 	return f.sides, nil
 }
-func (f *fakeEmber) ListArchives() ([]ember.Archive, error) {
-	return []ember.Archive{{ID: "A", AtMs: 2000, Messages: 1}}, nil
-}
-func (f *fakeEmber) ReadArchive(string, int) (ember.ArchivePage, error) {
-	next := 1
-	return ember.ArchivePage{Messages: []ember.ArchiveMessage{{AtMs: 1000, User: true, Text: "before"}}, NextOffset: &next}, nil
-}
 
 func at(sec int64) time.Time { return time.Unix(sec, 0) }
 
@@ -168,8 +161,6 @@ func TestEmberReads(t *testing.T) {
 		{"ember.recall", `{"around":"i-1","query":"tea"}`, []string{"around is in place of a search"}},
 		{"ember.memory.list", `{}`, []string{`{"items":[{"id":"m-1","kind":"project","text":"likes tea","date":"2026-12-01"}]}`}},
 		{"ember.task.versions", `{"id":"t-1"}`, []string{`{"items":[{"taskId":"t-1","version":2,"updatedAt":"1970-01-01T00:00:01.500Z","title":"One"}]}`}},
-		{"ember.archive.list", `{}`, []string{`{"items":[{"id":"A","archivedAt":"1970-01-01T00:00:02Z","messages":1}]}`}},
-		{"ember.archive.read", `{"id":"A"}`, []string{`{"items":[{"createdAt":"1970-01-01T00:00:01Z","user":true,"text":"before"}],"more":true,"next":"1.A"}`}},
 	} {
 		got := told(m.ReadData(t.Context(), plugin.DataCall{Resource: tc.op, Args: tc.args, Thread: emberThread}))
 		for _, want := range tc.want {
@@ -189,7 +180,6 @@ func TestEmberKeepsPagesOut(t *testing.T) {
 		"ember.status": "", "ember.task.list": "",
 		"ember.request.list": "", "ember.request.messages": "", "ember.followup.list": "", "ember.recall": "", "ember.memory.list": "",
 		"ember.task.versions": `{"id":"t-1"}`, "ember.task.version": `{"id":"t-1","version":2}`, "ember.task.version.file": `{"id":"t-1","version":2,"path":"a"}`,
-		"ember.archive.list": "", "ember.archive.read": `{"id":"A"}`,
 	} {
 		want := op == "ember.status" || op == "ember.task.list"
 		if args == "" {
@@ -203,27 +193,26 @@ func TestEmberKeepsPagesOut(t *testing.T) {
 				t.Errorf("%s by %s: %s", op, how, got)
 			}
 		}
-		if _, err := m.WatchData(t.Context(), plugin.DataCall{Resource: op, Args: args, By: command.Asker{Outside: true}}); (err == nil) != want && op != "ember.task.version.file" && op != "ember.archive.read" {
+		if _, err := m.WatchData(t.Context(), plugin.DataCall{Resource: op, Args: args, By: command.Asker{Outside: true}}); (err == nil) != want && op != "ember.task.version.file" {
 			t.Errorf("%s watched by a page: %v", op, err)
 		}
 	}
 }
 
 // At the command line another thread's agent gets no more than Ember's status and tasks, as from
-// the ember commands, and nobody but the user what was said before a reset.
+// the ember commands.
 func TestEmberKeepsThreadsOut(t *testing.T) {
 	d, f := emberDeps(t)
 	m := manager(t, d)
-	everyone, hers, users := []string{"", "s-other", emberThread}, []string{"", emberThread}, []string{""}
+	everyone, hers := []string{"", "s-other", emberThread}, []string{"", emberThread}
 	for op, want := range map[string][]string{
 		"ember.status": everyone, "ember.task.list": everyone,
 		"ember.request.list": hers, "ember.request.messages": hers, "ember.followup.list": hers, "ember.recall": hers, "ember.memory.list": hers,
 		"ember.task.versions": hers, "ember.task.version": hers, "ember.task.version.file": hers,
-		"ember.archive.list": users, "ember.archive.read": users,
 	} {
 		args := map[string]string{
 			"ember.task.versions": `{"id":"t-1"}`, "ember.task.version": `{"id":"t-1","version":2}`,
-			"ember.task.version.file": `{"id":"t-1","version":2,"path":"a"}`, "ember.archive.read": `{"id":"A"}`,
+			"ember.task.version.file": `{"id":"t-1","version":2,"path":"a"}`,
 		}[op]
 		var got []string
 		for _, id := range everyone {

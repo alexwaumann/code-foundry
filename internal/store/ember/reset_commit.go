@@ -41,25 +41,32 @@ func (s *Store) resetSeed() thread.ReseedOptions {
 	return reseedOptions(seedParts{system: SystemPrompt(rules, s.readFile(soulFile)), prefix: Prefix(defaultMemory, board, projects, recent)}, s.addDirs())
 }
 
-func (p resetIntent) encode(rows []ArchiveMessage) ([]byte, error) {
+// digest is what a resumed reset compares the conversation with. It is the hash that earlier
+// versions wrote of the chat they kept, so that a reset they left unfinished finishes too.
+func (p resetIntent) digest(rows []chatMessage) ([sha256.Size]byte, error) {
 	if len(rows) == 0 {
-		return nil, nil
+		return [sha256.Size]byte{}, nil
 	}
 	var b bytes.Buffer
 	e := json.NewEncoder(&b)
-	if err := e.Encode(Archive{p.ID, p.At.UnixMilli(), len(rows)}); err != nil {
-		return nil, err
+	header := struct {
+		ID       string `json:"id"`
+		AtMs     int64  `json:"atMs"`
+		Messages int    `json:"messages"`
+	}{p.ID, p.At.UnixMilli(), len(rows)}
+	if err := e.Encode(header); err != nil {
+		return [sha256.Size]byte{}, err
 	}
 	for _, row := range rows {
 		if err := e.Encode(row); err != nil {
-			return nil, err
+			return [sha256.Size]byte{}, err
 		}
 	}
-	return b.Bytes(), nil
+	return sha256.Sum256(b.Bytes()), nil
 }
 
-func (s *Store) prepareReset(p resetIntent, rows []ArchiveMessage) error {
-	dir := s.chatsDir()
+func (s *Store) prepareReset(p resetIntent, rows []chatMessage) error {
+	dir := s.resetDir()
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
@@ -78,31 +85,21 @@ func (s *Store) prepareReset(p resetIntent, rows []ArchiveMessage) error {
 			return fmt.Errorf("ember: expected a private directory at %s", name)
 		}
 	}
-	pending := filepath.Join(dir, p.ID+".pending")
-	if len(rows) > 0 {
-		b, err := p.encode(rows)
-		if err != nil {
-			return err
-		}
-		p.Transcript = sha256.Sum256(b)
-		if err := writeAtomicFile(pending, b, true); err != nil {
-			return err
-		}
+	var err error
+	if p.Transcript, err = p.digest(rows); err != nil {
+		return err
 	}
 	data, err := json.Marshal(p)
-	if err == nil {
-		err = writeAtomicFile(filepath.Join(dir, resetPending), data, true)
-	}
 	if err != nil {
-		_ = os.Remove(pending)
+		return err
 	}
-	return err
+	return writeAtomicFile(filepath.Join(dir, resetPending), data, true)
 }
 
 // Called during New before enabling Ember, loading requests or starting wakes.
 // A different resident or a later conversation must never be erased by replay.
 func (s *Store) resumeReset(ctx context.Context) error {
-	dir := s.chatsDir()
+	dir := s.resetDir()
 	data, err := os.ReadFile(filepath.Join(dir, resetPending))
 	if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
 		return nil
@@ -111,17 +108,8 @@ func (s *Store) resumeReset(ctx context.Context) error {
 		return err
 	}
 	var p resetIntent
-	if json.Unmarshal(data, &p) != nil || !archiveID.MatchString(p.ID) || p.At.IsZero() || p.Messages < 0 {
+	if json.Unmarshal(data, &p) != nil || !resetID.MatchString(p.ID) || p.At.IsZero() || p.Messages < 0 {
 		return errors.New("invalid pending reset")
-	}
-	if p.Messages > 0 {
-		b, err := os.ReadFile(filepath.Join(dir, p.ID+".pending"))
-		if errors.Is(err, os.ErrNotExist) {
-			b, err = os.ReadFile(filepath.Join(dir, p.ID+".jsonl"))
-		}
-		if err != nil || sha256.Sum256(b) != p.Transcript {
-			return errors.New("previous chat is missing or incomplete")
-		}
 	}
 	res, ok := residentOf(s.opts.Threads.Snapshot())
 	if res.ID != p.ThreadID {
@@ -135,11 +123,11 @@ func (s *Store) resumeReset(ctx context.Context) error {
 		switch {
 		case res.Epoch == p.Epoch:
 			rows := transcript(items.Items)
-			data, err := p.encode(rows)
+			digest, err := p.digest(rows)
 			if err != nil {
 				return err
 			}
-			if len(rows) != p.Messages || p.Messages > 0 && sha256.Sum256(data) != p.Transcript {
+			if len(rows) != p.Messages || digest != p.Transcript {
 				return errors.New("conversation changed during reset")
 			}
 			if err := s.opts.Threads.ResetResident(ctx, res.ID, items, s.resetSeed(), func() error { return nil }); err != nil {
@@ -182,20 +170,25 @@ func (s *Store) finishReset(ctx context.Context, p resetIntent) error {
 	if err := writeAtomicFile(filepath.Join(dir, stateFile), data, true); err != nil {
 		return err
 	}
-	chats := s.chatsDir()
-	if p.Messages > 0 {
-		path := filepath.Join(chats, p.ID+".jsonl")
-		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-			if err := os.Rename(filepath.Join(chats, p.ID+".pending"), path); err != nil {
-				return err
-			}
-		} else if err != nil {
-			return err
-		}
-	}
-	if err := os.Remove(filepath.Join(chats, resetPending)); err != nil {
+	// The chats that earlier versions kept go with the rest, before the intent: until it is
+	// gone, a restart finishes this reset, so it never leaves some of them.
+	reset := s.resetDir()
+	entries, err := os.ReadDir(reset)
+	if err != nil {
 		return err
 	}
+	for _, e := range entries {
+		if e.Name() != resetPending {
+			if err := os.RemoveAll(filepath.Join(reset, e.Name())); err != nil {
+				return err
+			}
+		}
+	}
+	if err := os.Remove(filepath.Join(reset, resetPending)); err != nil {
+		return err
+	}
+	// Empty now. Should it stay, the next reset uses it as it is.
+	_ = os.Remove(reset)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.st = st

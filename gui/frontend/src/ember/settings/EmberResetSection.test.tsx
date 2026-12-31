@@ -15,9 +15,9 @@ vi.mock("@/stores/views", () => ({ ...navigation, useViewsStore: { getState: () 
 
 const review: EmberResetReview = {
   token: "review-token", threadId: "old", enabled: true, memories: 18, requests: 12, tasks: 24,
-  followUps: 6, questions: 1, timers: 0, proposals: 3, messages: 39, blockers: [],
+  followUps: 6, questions: 1, timers: 0, proposals: 3, messages: 39, earlierChats: 2, blockers: [],
 };
-const result: EmberResetResult = { threadId: "fresh", enabled: true, resetId: "reset-id", archived: true };
+const result: EmberResetResult = { threadId: "fresh", enabled: true, resetId: "reset-id" };
 const blocker = { title: "Check the release build", detail: "Code Foundry · Running tests", threadId: "worker" };
 
 function deferred<T>() {
@@ -63,17 +63,26 @@ describe("Reset Ember", () => {
     const dialog = await screen.findByRole("dialog", { name: "Reset Ember?" });
     for (const text of [
       "18 memories", "12 requests", "24 tasks", "6 scheduled follow-ups", "1 open question", "3 proposals", "0 timers",
-      "39 messages", "read-only text", "Ember won’t use it again", "other threads, files, shared memory, settings and custom persona",
+      "39 messages in your chat with Ember", "2 earlier chats that previous resets kept", "No copy is kept",
+      "other threads, files, shared memory, settings and custom persona",
       "This can’t be undone.",
     ]) expect(dialog.textContent).toContain(text);
     expect(document.activeElement).toBe(input());
-    expect(screen.getByRole("textbox", { description: /18 memories.*read-only text.*custom persona/ })).toBe(input());
+    expect(screen.getByRole("textbox", { description: /18 memories.*39 messages in your chat.*custom persona/ })).toBe(input());
     for (const value of ["", "Reset", "reset", "RESE", "RESET ", " RESET", "RESET!", "RESET", "RESETS"]) {
       type(value);
       expect(confirm().disabled).toBe(value !== "RESET");
     }
     fireEvent.click(confirm());
     expect(api.resetEmber).not.toHaveBeenCalled();
+  });
+
+  it("names the chats that earlier resets kept, also with no chat now, since the reset deletes them", async () => {
+    api.reviewEmberReset.mockResolvedValueOnce({ ...review, messages: 0, earlierChats: 1 });
+    open();
+    const dialog = await screen.findByRole("dialog", { name: "Reset Ember?" });
+    expect(dialog.textContent).toContain("1 earlier chat with EmberKept by previous resets.");
+    expect(dialog.textContent).not.toContain("in your chat with Ember");
   });
 
   it.each(["Cancel", "Close confirmation", "Escape"])("discards a typed confirmation on %s and restores focus without changing anything", async (how) => {
@@ -160,7 +169,7 @@ describe("Reset Ember", () => {
     expect(screen.getByTestId("ember-flame").hasAttribute("data-asleep")).toBe(true);
     expect(screen.queryByRole("button")).toBeNull();
     await act(async () => { pending.resolve(result); await pending.promise; });
-    expect(screen.getByRole("dialog", { name: "Ember has been reset" }).textContent).toContain("Your previous chat is archived.");
+    expect(screen.getByRole("dialog", { name: "Ember has been reset" }).textContent).toContain("Ember will start fresh.");
     // Ember peeks out again, from nothing.
     expect(screen.getByTestId("ember-flame").querySelector('[data-part="sprite"]')?.getAttribute("opacity")).toBe("0");
     click("Open Ember");
@@ -202,18 +211,17 @@ describe("Reset Ember", () => {
     expect(screen.getByText("Ember has been reset")).toBeTruthy();
   });
 
-  it("resets while off without promising an empty archive, opening Ember or waking the flame", async () => {
-    const off = { ...review, enabled: false, messages: 0, threadId: "" };
+  it("resets while off without naming an empty chat, opening Ember or waking the flame", async () => {
+    const off = { ...review, enabled: false, messages: 0, earlierChats: 0, threadId: "" };
     api.reviewEmberReset.mockResolvedValueOnce(off);
-    api.resetEmber.mockResolvedValueOnce({ ...result, enabled: false, archived: false, threadId: "" });
+    api.resetEmber.mockResolvedValueOnce({ ...result, enabled: false, threadId: "" });
     open();
     await screen.findByText(/Ember will stay off/);
-    expect(screen.queryByText(/stays in the archive/)).toBeNull();
+    expect(screen.queryByText(/your chat with Ember|earlier chat/)).toBeNull();
     await submit();
     expect(api.resetEmber).toHaveBeenCalledExactlyOnceWith(off, "RESET");
     const dialog = await screen.findByRole("dialog", { name: "Ember has been reset" });
     expect(dialog.textContent).toContain("Ember is still off.");
-    expect(dialog.textContent).not.toContain("archived");
     expect(screen.getByTestId("ember-flame").dataset.asleep).toBe("true");
     expect(screen.queryByRole("button", { name: "Open Ember" })).toBeNull();
     click("Done");

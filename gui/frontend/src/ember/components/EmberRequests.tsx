@@ -9,12 +9,11 @@ import { ownMessage, requestIndex } from "@/ember/lib/emberRequests";
 import { threadDraftKey } from "@/lib/threadDraft";
 import { focusCiteTarget } from "@/stores/cite";
 import type { EmberTaskView } from "@/ember/api/ember";
-import { useEmberResetId, useEmberStore } from "@/ember/stores/ember";
+import { useEmberStore } from "@/ember/stores/ember";
 import { useThreadStore } from "@/stores/thread";
 import { useAgenda } from "./useAgenda";
 import { FollowUpsLink } from "./EmberAgendaHost";
 import { ReplyToWork } from "./EmberReply";
-import { EmberArchiveLink } from "./EmberArchive";
 import { jumpToRequestItem } from "./requestJump";
 import { EmberFocusContext } from "./useEmberFocus";
 
@@ -150,7 +149,6 @@ export function EmberRequests({ threadId, open, onOpenChange, returnTo }: {
   onOpenChange: (open: boolean) => void;
   returnTo: RefObject<HTMLElement | null>;
 }) {
-  const resetId = useEmberResetId(threadId);
   const agenda = useAgenda();
   /** Where the keyboard goes once the dialog has closed; the menu's button without one. */
   const next = useRef<Return>(null);
@@ -185,7 +183,6 @@ export function EmberRequests({ threadId, open, onOpenChange, returnTo }: {
           </DialogClose>
         </div>
         <FollowUpsLink open={() => { next.current = "agenda"; setOpen(false); }} />
-        {resetId && <EmberArchiveLink resetId={resetId} />}
         <RequestHistory threadId={threadId} close={(to) => { next.current = to; setOpen(false); }} />
       </DialogContent>
     </Dialog>

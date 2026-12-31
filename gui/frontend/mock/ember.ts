@@ -262,7 +262,6 @@ export class MockEmber {
   agenda = new MockFollowUps();
   emptyStart = false;
   resetId = "";
-  archives: { id: string; atMs: number; rows: { atMs: number; text: string; user: boolean }[] }[] = [];
   review?: { token: string; snapshot: string; expires: number };
   private tasks: MockTask[] = [];
   private timers: MockTimer[] = [];
@@ -280,7 +279,6 @@ export class MockEmber {
   /** The seeded state; republished so connected WatchBoard streams converge on it. */
   reset(empty = false, resetId = ""): void {
     this.resetId = resetId;
-    if (!resetId) this.archives = [];
     delete this.review;
     this.agenda = new MockFollowUps();
     this.emptyStart = empty;

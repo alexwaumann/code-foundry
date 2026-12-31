@@ -15,8 +15,8 @@ import (
 // through SetResidentGate before reading expected and until its own reset completes.
 // The gate may already be closed (a disabled resident).
 //
-// prepare durably archives expected and records the owner's intent to finish the
-// reset, so a failed transaction can be retried after a restart. It runs once,
+// prepare durably records the owner's intent to finish the reset, so a failed
+// transaction can be retried after a restart. It runs once,
 // with the process gone and the log frozen, and must not use the store or its DB.
 // On failure the conversation remains, though its idle process may have stopped.
 func (m *Manager) ResetResident(ctx context.Context, id string, expected ItemsSnapshot, o ReseedOptions, prepare func() error) error {

@@ -5,12 +5,11 @@ import { ThreadState, ThreadStatus } from "../src/gen/codefoundry/v1/thread_life
 import { verb } from "./command";
 import { recalledChat } from "./emberRecall";
 import { goJSON } from "./goJson";
-import { readSync } from "./readRegistry";
 import { confirmedIn } from "./invoke";
 import type { World } from "./world";
 
-function check(ctx: UiContext | undefined, settings = false) {
-  if (settings && ctx?.activeView !== "settings") {
+function check(ctx: UiContext | undefined) {
+  if (ctx?.activeView !== "settings") {
     throw new ConnectError("open Ember in Settings to do this", Code.PermissionDenied);
   }
 }
@@ -38,10 +37,11 @@ function inspectReset(world: World) {
     requests: ember.requestHistory().requests.length, tasks: ember.list().length, timers: ember.timerList().length,
     followUps: ember.agenda.followUps.filter((f) => f.state === "scheduled").length,
     questions: ember.agenda.followUps.filter((f) => f.state === "needs").length,
-    proposals: ember.agenda.proposals.length, blockers,
+    // The mock never ran an earlier version, so it has none of the chats that those kept.
+    proposals: ember.agenda.proposals.length, earlierChats: 0, blockers,
   };
   const snapshot = goJSON([review, rows, ember.memory, ember.resetId, ember.agenda, ember.derived(), ember.timerList()]);
-  return { review, snapshot, rows, threadId };
+  return { review, snapshot, threadId };
 }
 
 export function resetCommands(world: World) {
@@ -50,7 +50,7 @@ export function resetCommands(world: World) {
   return [
     verb("ember.reset.prepare", {
       run(ctx) {
-        check(ctx, true);
+        check(ctx);
         const { review, snapshot } = inspect();
         const token = review.blockers.length ? "" : randomUUID();
         ember.review = { snapshot, token, expires: Date.now() + 300_000 };
@@ -59,29 +59,16 @@ export function resetCommands(world: World) {
     }),
     verb("ember.reset.apply", {
       run(ctx, args) {
-        check(ctx, true);
-        const { review, snapshot, rows, threadId } = inspect();
+        check(ctx);
+        const { review, snapshot, threadId } = inspect();
         if (!confirmedIn(ctx) || args.confirmation !== "RESET" || !ember.review?.token || args.token !== ember.review.token ||
           snapshot !== ember.review.snapshot || ember.review.expires <= Date.now() || review.blockers.length) {
           throw new ConnectError("Review the reset again", Code.FailedPrecondition);
         }
         const resetId = randomUUID();
-        if (rows.length) ember.archives.unshift({ id: resetId, atMs: Date.now(), rows });
         if (threadId) world.logs.resetResident(threadId);
         ember.reset(true, resetId);
-        return result({ threadId, enabled: review.enabled, resetId, archived: rows.length > 0 });
-      },
-    }),
-    verb("ember.archive.list", {
-      run(ctx) {
-        check(ctx);
-        return result(readSync(world, "ember.archive.list", {}));
-      },
-    }),
-    verb("ember.archive.read", {
-      run(ctx, args) {
-        check(ctx);
-        return result(readSync(world, "ember.archive.read", { id: args.id, ...(args.after && { after: args.after }) }));
+        return result({ threadId, enabled: review.enabled, resetId });
       },
     }),
   ];

@@ -550,44 +550,6 @@
       ]
     },
     {
-      "name": "ember.archive.list",
-      "doc": "Ember's chats from before it was reset, newest first.",
-      "watch": true,
-      "args": [],
-      "paths": [
-        "items",
-        "items.id",
-        "items.archivedAt",
-        "items.messages"
-      ]
-    },
-    {
-      "name": "ember.archive.read",
-      "doc": "One of those chats, 50 messages at a time, the oldest first.",
-      "watch": false,
-      "args": [
-        {
-          "name": "id",
-          "type": "string",
-          "doc": "As ember.archive.list gives it."
-        },
-        {
-          "name": "after",
-          "type": "string",
-          "optional": true,
-          "doc": "next of the page before."
-        }
-      ],
-      "paths": [
-        "items",
-        "items.createdAt",
-        "items.user",
-        "items.text",
-        "more",
-        "next"
-      ]
-    },
-    {
       "name": "ember.followup.list",
       "doc": "What Ember is to come back to at a certain time, the soonest first, and the changes to that which wait for the user's yes. Its times are in zone.",
       "watch": true,
@@ -4456,7 +4418,6 @@
   },
   "unwatched": {
     "backdrop.read": "backdrop.read cannot be watched, only read",
-    "ember.archive.read": "ember.archive.read cannot be watched, only read",
     "ember.recall": "ember.recall cannot be watched, only read",
     "ember.task.version": "ember.task.version cannot be watched, only read",
     "ember.task.version.file": "ember.task.version.file cannot be watched, only read",

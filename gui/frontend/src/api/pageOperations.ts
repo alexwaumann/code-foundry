@@ -337,17 +337,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["layout.get"],
   }],
-  ["ember.archive.list", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
-    argsLimit: 8192,
-  }],
-  ["ember.archive.read", {
-    kind: "read", watch: false, needs: "", args: {
-      id: { type: "string", required: true },
-      after: { type: "string", required: false },
-    },
-    argsLimit: 8192,
-  }],
   ["ember.followup.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       id: { type: "string", required: false },

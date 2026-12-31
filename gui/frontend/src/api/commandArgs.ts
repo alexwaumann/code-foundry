@@ -53,8 +53,6 @@ export interface CommandArgNames {
   "diff.file": "etag" | "number" | "path" | "project" | "repo" | "select" | "side" | "watch" | "worktree";
   "diff.get": "after" | "base" | "head" | "number" | "paths" | "project" | "repo" | "select" | "watch" | "worktree";
   "diff.open": "base" | "commit" | "end-line" | "focus" | "head" | "hide" | "line" | "note" | "number" | "pane" | "path" | "project" | "repo" | "scope" | "side" | "thread" | "title" | "worktree";
-  "ember.archive.list": "select" | "watch";
-  "ember.archive.read": "after" | "id" | "select";
   "ember.followup.act": "action" | "at" | "choices" | "id" | "revision" | "text";
   "ember.followup.answer": "decision" | "id";
   "ember.followup.list": "day" | "exclude" | "from" | "id" | "move-to" | "project" | "request" | "select" | "state" | "title" | "to" | "watch" | "zone";

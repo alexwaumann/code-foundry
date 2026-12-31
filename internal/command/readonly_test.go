@@ -39,7 +39,7 @@ var readOnly = []string{
 	"diff.file", "diff.get", "file.match", "file.read", "file.search", "file.stat", "git.branch.list", "git.log", "pr.image", "pr.reviewers", "terminal.text",
 	"command.list",
 	"dictation.status",
-	"ember.archive.list", "ember.archive.read", "ember.reset.prepare",
+	"ember.reset.prepare",
 	"ember.followup.list",
 	"ember.memory.list", "ember.recall", "ember.request.list", "ember.request.messages", "ember.request.get", "ember.status", "ember.task.list", "ember.task.versions",
 	"memory.list", "notification.list", "page.check", "page.get",
