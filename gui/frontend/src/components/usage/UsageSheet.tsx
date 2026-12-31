@@ -1,5 +1,4 @@
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { useUiStore } from "@/stores/ui";
 import { closeUsage, useViewsStore } from "@/stores/views";
 import { UsagePage } from "./UsagePage";
 
@@ -41,9 +40,6 @@ export function UsageSheet() {
         onInteractOutside={(e) => {
           // A toast's button is not the backdrop.
           if (e.target instanceof Element && e.target.closest("[data-sonner-toaster]")) e.preventDefault();
-        }}
-        onCloseAutoFocus={(e) => {
-          if (useUiStore.getState().selection.kind === "thread") e.preventDefault();
         }}
       >
         <UsagePage />

@@ -8,7 +8,6 @@ import { imeKeyDown } from "@/lib/ime";
 import { requestLabel, reviewerInitials, reviewerKeys, reviewerPick, reviewerQuery, type Reviewer, type ReviewerGroup, type ReviewerRow } from "@/lib/pr/reviewerPick";
 import { useListSelection } from "@/lib/useListSelection";
 import { cn } from "@/lib/utils";
-import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail } from "@/stores/gh";
 import { closeRequestReviewDialog, confirmRequestReview, toggleReviewer, useRequestReviewDialogStore, type RequestReviewOpen } from "@/stores/requestReviewDialog";
 import { useRecentReviewers } from "@/stores/reviewerRecents";
@@ -121,8 +120,6 @@ export function RequestReviewDialog({
   refusal,
   onPick,
   guarded = false,
-  onOpenAutoFocus,
-  onCloseAutoFocus,
   onConfirm,
 }: {
   prRef: PrRef;
@@ -141,8 +138,6 @@ export function RequestReviewDialog({
   onPick: (row: ReviewerRow) => void;
   /** A caller's ask, with somebody picked already: the main button waits a moment, as the frame guards what something else asked. */
   guarded?: boolean;
-  onOpenAutoFocus?: (e: Event) => void;
-  onCloseAutoFocus?: (e: Event) => void;
   onConfirm: () => void;
 }) {
   const listId = useId();
@@ -186,7 +181,7 @@ export function RequestReviewDialog({
   const status = searchError || (keys.length === 0 ? (searching ? "Finding people…" : empty) : "");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent width={560} guarded={guarded} data-testid="request-review-dialog" onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogContent width={560} guarded={guarded} data-testid="request-review-dialog">
         <PrDialogHeading heading="Request a review" slug={prRef.slug} number={prRef.number} prTitle={detail?.pullRequest.title ?? ""} testId="request-review-dialog" />
         <DialogBody className="flex flex-col gap-3">
           <div className="flex h-9 items-center gap-2 rounded-md border border-cf-input px-2.5 focus-within:border-cf-focus">
@@ -280,11 +275,10 @@ export function RequestReviewDialog({
 export function RequestReviewDialogHost() {
   const open = useRequestReviewDialogStore((s) => s.open);
   const shown = useRequestReviewDialogStore((s) => s.shown);
-  const { remember, onCloseAutoFocus } = useKeyboardReturn();
-  return open && <OpenRequestReviewDialog key={open.seq} open={open} shown={shown} remember={remember} onCloseAutoFocus={onCloseAutoFocus} />;
+  return open && <OpenRequestReviewDialog key={open.seq} open={open} shown={shown} />;
 }
 
-function OpenRequestReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: RequestReviewOpen; shown: boolean; remember: () => void; onCloseAutoFocus: (e: Event) => void }) {
+function OpenRequestReviewDialog({ open, shown }: { open: RequestReviewOpen; shown: boolean }) {
   const { pr: ref } = open;
   const key = pullRequestKey(ref.slug, ref.number);
   useEffect(() => (shown ? pullRequestDetailResource.watch(key) : undefined), [key, shown]);
@@ -327,10 +321,6 @@ function OpenRequestReviewDialog({ open, shown, remember, onCloseAutoFocus }: { 
         toggleReviewer(row.person);
       }}
       guarded={open.asked !== null}
-      onOpenAutoFocus={() => {
-        remember();
-      }}
-      onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() => {
         void confirmRequestReview();
       }}

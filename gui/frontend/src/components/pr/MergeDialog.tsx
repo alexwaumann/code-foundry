@@ -4,7 +4,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogNotice } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
 import { branchDelete, defaultMergeMethod, MERGE_BUSY_LABELS, MERGE_BUTTON_LABELS, MERGE_SHORT_LABELS, mergeDialogState, mergeFacts, mergeMethodsOf, mergeOutcome, type MergeDialogState } from "@/lib/pr/merge";
-import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { runCommandForResult } from "@/stores/commands";
 import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail } from "@/stores/gh";
 import { setMergeMethodDefault, useMergeMethodDefault } from "@/stores/mergeDefaults";
@@ -56,8 +55,6 @@ export function MergeDialog({
   guardKey,
   onOpenPullRequest,
   onRetry,
-  onOpenAutoFocus,
-  onCloseAutoFocus,
   onConfirm,
 }: {
   prRef: PrRef;
@@ -80,9 +77,6 @@ export function MergeDialog({
   guardKey: string;
   onOpenPullRequest: () => void;
   onRetry: () => void;
-  onOpenAutoFocus?: (e: Event) => void;
-  /** Where the keyboard goes as it closes: it has no trigger, so Radix would leave it on <body>. */
-  onCloseAutoFocus?: (e: Event) => void;
   onConfirm: () => void;
 }) {
   const pr = detail?.pullRequest;
@@ -92,7 +86,7 @@ export function MergeDialog({
   const offers = state.offerRetry || state.offerOpen;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent width={448} guarded guardKey={guardKey} data-testid="pr-merge-dialog" onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogContent width={448} guarded guardKey={guardKey} data-testid="pr-merge-dialog">
         <PrDialogHeading heading="Merge pull request" slug={prRef.slug} number={prRef.number} prTitle={pr?.title ?? ""} testId="pr-merge-dialog" />
         {detail && pr && (
           <DialogBody>
@@ -212,11 +206,10 @@ export function MergeDialog({
 export function MergeDialogHost() {
   const open = useMergeDialogStore((s) => s.open);
   const shown = useMergeDialogStore((s) => s.shown);
-  const { remember, onCloseAutoFocus } = useKeyboardReturn();
-  return open && <OpenMergeDialog key={open.seq} open={open} shown={shown} remember={remember} onCloseAutoFocus={onCloseAutoFocus} />;
+  return open && <OpenMergeDialog key={open.seq} open={open} shown={shown} />;
 }
 
-function OpenMergeDialog({ open, shown, remember, onCloseAutoFocus }: { open: MergeDialogOpen; shown: boolean; remember: () => void; onCloseAutoFocus: (e: Event) => void }) {
+function OpenMergeDialog({ open, shown }: { open: MergeDialogOpen; shown: boolean }) {
   const { pr: ref } = open;
   const key = pullRequestKey(ref.slug, ref.number);
   useEffect(() => (shown ? pullRequestDetailResource.watch(key) : undefined), [key, shown]);
@@ -275,10 +268,6 @@ function OpenMergeDialog({ open, shown, remember, onCloseAutoFocus }: { open: Me
         if (detail === null) pullRequestDetailResource.invalidate(key);
         else void runCommandForResult("pr.get", { repo: ref.slug, number: String(ref.number), fresh: "true", select: "pullRequest.number" }, { quiet: true, expected: () => true });
       }}
-      onOpenAutoFocus={() => {
-        remember();
-      }}
-      onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() => {
         if (state.confirm === null) return;
         // Only a branch it offered to delete: a fork's is not the repository's to delete.

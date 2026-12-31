@@ -11,7 +11,6 @@ import { Tip } from "@/components/ui/tooltip";
 import { viewActions } from "@/keys/bindings";
 import { helpSections, type LocalChord } from "@/keys/help";
 import { cn } from "@/lib/utils";
-import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { getUiContext } from "@/stores/context";
 import { setHelpOpen, setHelpTab, useViewsStore, type HelpTab } from "@/stores/views";
 import { guideMarkdown, guideToc } from "./guide";
@@ -178,16 +177,12 @@ function HelpBody() {
  */
 export function HelpOverlay() {
   const open = useViewsStore((s) => s.helpOpen);
-  // Opened from a key or a menu, not a trigger: closing hands the keyboard back (shell/keyboardReturn.ts).
-  const { remember, onCloseAutoFocus } = useKeyboardReturn();
   return (
     <Dialog open={open} onOpenChange={setHelpOpen}>
       <DialogContent
         className="top-[8vh] max-w-3xl"
         data-testid="help-overlay"
-        onCloseAutoFocus={onCloseAutoFocus}
         onOpenAutoFocus={(e) => {
-          remember();
           // Focus the open tab's scrolling body rather than the first tab (which would
           // draw its focus ring): the arrow keys and space then scroll the guide.
           const scroll = e.currentTarget instanceof HTMLElement ? e.currentTarget.querySelector<HTMLElement>("[data-help-scroll]") : null;

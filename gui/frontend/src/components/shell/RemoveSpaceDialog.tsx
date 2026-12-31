@@ -3,7 +3,6 @@ import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogD
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDrawnValue } from "@/lib/dialogDrawn";
-import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { removeSpace } from "@/shell/spaceActions";
 import { defaultRemoveTarget, removeSpaceSummary, threadsOfSpace, type RemoveChoice } from "@/shell/spaces";
 import { useLayoutStore } from "@/stores/layout";
@@ -114,8 +113,6 @@ export function RemoveSpaceDialog() {
   // Its name until the dialog has gone: the space is removed before the dialog closes.
   const live = useLayoutStore((s) => s.spaces[spaceId]?.name ?? "");
   const name = useDrawnValue(live, live === "");
-  // Opened from a menu or the palette, not a trigger: closing hands the keyboard back (shell/keyboardReturn.ts).
-  const { remember, onCloseAutoFocus } = useKeyboardReturn();
   return (
     <Dialog
       open={spaceId !== ""}
@@ -123,7 +120,7 @@ export function RemoveSpaceDialog() {
         if (!open) closeRemoveSpaceDialog();
       }}
     >
-      <DialogContent width={448} data-testid="remove-space-dialog" data-space-id={spaceId} onOpenAutoFocus={remember} onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogContent width={448} data-testid="remove-space-dialog" data-space-id={spaceId}>
         <DialogHeader>
           <DialogTitle className="break-words">Remove the space “{name}”?</DialogTitle>
         </DialogHeader>

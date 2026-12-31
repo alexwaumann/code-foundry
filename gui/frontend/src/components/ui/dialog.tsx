@@ -6,6 +6,7 @@ import { DialogOpenContext } from "@/lib/dialogDrawn"
 import { ArmedContext, dialogStepBack, focusFirstField, FrameContext, frameKeys, frameTakes, newDialogFrame } from "@/lib/dialogFrame"
 import { useArmed } from "@/lib/useArmed"
 import { cn } from "@/lib/utils"
+import { giveWayBack, leaveWayBack, noteWayBack, triggerOf, type WayBack } from "@/shell/keyboardReturn"
 
 function Dialog({ open, defaultOpen, ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
   // Uncontrolled, it keeps its own open state, so that its content knows it too.
@@ -133,6 +134,7 @@ function DialogContent(live: DialogContentProps) {
     guardKey,
     children,
     onOpenAutoFocus,
+    onCloseAutoFocus,
     onEscapeKeyDown,
     onKeyDown,
     ref,
@@ -151,13 +153,39 @@ function DialogContent(live: DialogContentProps) {
     },
     [ref]
   )
+  const way = React.useRef<WayBack | null>(null)
+  const trigger = React.useRef<Element | null>(null)
+  /** As it opens: where the keyboard goes back to, and the trigger that Radix gives it to instead. */
+  const note = (el: Element) => {
+    way.current = noteWayBack(el)
+    trigger.current = triggerOf(el)
+  }
   React.useLayoutEffect(() => {
     const el = content.current
     // Opened again before its exit was over (one question right after another): Radix kept the
     // content, so its autofocus does not run, and what had the keyboard went with the old question.
-    if (framed && open && el && el === kept.current && !el.contains(document.activeElement)) focusFirstField(el)
+    if (open && el && el === kept.current && !el.contains(document.activeElement)) {
+      note(el)
+      if (framed) focusFirstField(el)
+    }
     kept.current = el
   }, [open, framed])
+  // Closed: the keyboard goes back to what had it when the dialog opened (shell/keyboardReturn.ts),
+  // at once, so that keys typed while it fades out land there. The focus trap has let go by then:
+  // React runs every effect's cleanup, the trap's too, before it runs an effect. A dialog with a
+  // Dialog.Trigger leaves it to Radix, which hands it to the trigger; one with an onCloseAutoFocus
+  // of its own decides once it has gone, and the keyboard goes back then unless it prevented that.
+  const ownClose = onCloseAutoFocus !== undefined
+  React.useEffect(() => {
+    if (open || ownClose || way.current === null || trigger.current?.isConnected) return
+    giveWayBack(way.current, content.current)
+  }, [open, ownClose])
+  React.useEffect(
+    () => () => {
+      if (way.current) leaveWayBack(way.current)
+    },
+    []
+  )
   return (
     <DialogPortal>
       <DialogOverlay className={overlayClassName} />
@@ -174,10 +202,18 @@ function DialogContent(live: DialogContentProps) {
           className
         )}
         onOpenAutoFocus={(e) => {
+          // Before anything moves the keyboard in: what has it now is where it goes back.
+          if (e.currentTarget instanceof Element) note(e.currentTarget)
           onOpenAutoFocus?.(e)
           if (!framed || e.defaultPrevented || !(e.currentTarget instanceof HTMLElement)) return
           e.preventDefault()
           focusFirstField(e.currentTarget)
+        }}
+        onCloseAutoFocus={(e) => {
+          onCloseAutoFocus?.(e)
+          if (e.defaultPrevented || way.current === null || trigger.current?.isConnected) return
+          e.preventDefault()
+          giveWayBack(way.current, e.currentTarget instanceof Element ? e.currentTarget : null)
         }}
         onEscapeKeyDown={(e) => {
           onEscapeKeyDown?.(e)
