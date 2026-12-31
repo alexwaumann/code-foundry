@@ -48,7 +48,7 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | The reads `thread.attachment`, `terminal.get`, `action.run.get`, `action.run.output`, `action.last`, `companion.status`, `editor.list`, `file.match.text`, `file.url` | `file.read` with the attachment's `path`, `terminal.list` with `terminal`, `action.runs` with `run`, `action.output`, `action.runs`, `terminal.list` with `key`, `file.apps`, `file.search`, the `url` of `file.stat` (a read, not a watch) |
 | The actions `editor.open`, `file.reveal`, `diff.show`, `pr.diff.show`, `view.open.gallery`, `companion.open`, `companion.focus`, `terminal.reset` | `file.open-in` (with `app: "com.apple.finder"` to show it in Finder), `diff.open` (with `repo` and `number` for a pull request), `file.open` with `images`, `terminal.new` with `key`, or with `replace` |
 | `action.run.output`'s `first`, and `before: data.start` there and in `terminal.text` | `before`, there when there is something earlier: give it back as `before` |
-| `skill.search`'s and `file.infer`'s `offset`; `ember.archive.read`'s `next`, a number | `after`: `next` of the page before, a text |
+| `skill.search`'s and `file.infer`'s `offset` | `after`: `next` of the page before, a text |
 | `file.match.text`'s `lines`, `lineCount`, `lineCountCapped` | `lines`: `{items, more, total}`, without `total` above 999 |
 | `thread.read`'s `last`, `more` and `next` | `limit`; `before` and `after`, there when there are more that way, and `mark`, to give as `after` later for what is new |
 | `thread.search`'s `threads` and `groups` lists, `totalHits`, `totalThreads`, `truncated` | `threads` and `groups` are `{items, more, total}`, a group's hits its `items`; `groups.hitCount` counts the hits in all groups; `partial` |
@@ -114,6 +114,7 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | `ember.task`, `thread.snooze-events` | `ember.task.list` with its `task`; what a thread can be snoozed until is the app's own |
 | The reads `thread.get`, `thread.pending`, `thread.removed` and `thread.reports`; `thread.transcript` and `thread.item`; `thread.usage`; `thread.prompts`, and their `id` | `thread.list`: `thread` for the threads you name, `pending`, `removed` and `report`. `thread.read`, with `item` for one whole. `usage.get`. `thread.search` with `role: "user"`. The thread is `thread` |
 | The reads `thread.commands` and `thread.snooze.events` | Nothing: only the app has a use for them |
+| The reads `ember.archive.list` and `ember.archive.read` | Nothing: a reset deletes Ember's chat and keeps no copy |
 | `cf.run` of `theme.show`, `memory.show`, `layout.show`, `ember.task.show`, `ember.request.show` | `cf.read` of `theme.list` (its `theme`), `memory.list` and `ember.task.list` (its `task`); `cf.read` of `layout.get`. Ember's requests are for the user and Ember alone |
 | `cf.run` of `usage.show`, `thread.placement.check`, `plugin.env`, `worktree.editors`, `skill.browse`, `settings.path` | `cf.read` of `usage.get`, `thread.placement`, `plugin.list`, `file.apps`, `skill.search`, `settings.get` |
 | `cf.run` of `thread.items`, `plugin.threads`, `plugin.terminals` | `cf.read` of `thread.read`, of `thread.list` and `terminal.list` with a `plugin` |

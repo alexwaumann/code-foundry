@@ -22,25 +22,26 @@ type ResetBlocker struct {
 }
 
 type ResetReview struct {
-	Token     string         `json:"token"`
-	ThreadID  string         `json:"threadId"`
-	Enabled   bool           `json:"enabled"`
-	Memories  int            `json:"memories"`
-	Requests  int            `json:"requests"`
-	Tasks     int            `json:"tasks"`
-	FollowUps int            `json:"followUps"`
-	Questions int            `json:"questions"`
-	Timers    int            `json:"timers"`
-	Proposals int            `json:"proposals"`
-	Messages  int            `json:"messages"`
-	Blockers  []ResetBlocker `json:"blockers"`
+	Token     string `json:"token"`
+	ThreadID  string `json:"threadId"`
+	Enabled   bool   `json:"enabled"`
+	Memories  int    `json:"memories"`
+	Requests  int    `json:"requests"`
+	Tasks     int    `json:"tasks"`
+	FollowUps int    `json:"followUps"`
+	Questions int    `json:"questions"`
+	Timers    int    `json:"timers"`
+	Proposals int    `json:"proposals"`
+	Messages  int    `json:"messages"`
+	// EarlierChats are the chats that earlier versions kept at a reset. This one deletes them.
+	EarlierChats int            `json:"earlierChats"`
+	Blockers     []ResetBlocker `json:"blockers"`
 }
 
 type ResetResult struct {
 	ThreadID string `json:"threadId"`
 	Enabled  bool   `json:"enabled"`
 	ResetID  string `json:"resetId"`
-	Archived bool   `json:"archived"`
 }
 
 var errResetting = fmt.Errorf("%w: Ember is resetting", ErrFailedPrecondition)
@@ -102,8 +103,12 @@ func (s *Store) reviewOrReset(ctx context.Context, token string) (review ResetRe
 	// and bind confirmation to the original bytes, including corrections.
 	doc, _ := parseMemory(string(memory))
 	rows := transcript(items.Items)
+	earlier, err := s.earlierChats()
+	if err != nil {
+		return
+	}
 	s.mu.Lock()
-	review, err = s.authorizeResetLocked(token, res, items, subs, memory, len(doc.rows), len(rows))
+	review, err = s.authorizeResetLocked(token, res, items, subs, memory, len(doc.rows), len(rows), earlier)
 	s.mu.Unlock()
 	if err != nil || token == "" {
 		return
@@ -145,12 +150,12 @@ func (s *Store) reviewOrReset(ctx context.Context, token string) (review ResetRe
 	if err = s.finishReset(context.WithoutCancel(ctx), pending); err != nil {
 		return
 	}
-	result = ResetResult{ThreadID: res.ID, Enabled: s.opts.Config().Enabled, ResetID: pending.ID, Archived: len(rows) > 0}
+	result = ResetResult{ThreadID: res.ID, Enabled: s.opts.Config().Enabled, ResetID: pending.ID}
 	return
 }
 
-func (s *Store) authorizeResetLocked(token string, res thread.Thread, items thread.ItemsSnapshot, subs []thread.Subscription, memory []byte, memories, messages int) (ResetReview, error) {
-	r := ResetReview{Enabled: s.opts.Config().Enabled, ThreadID: res.ID, Memories: memories, Messages: messages,
+func (s *Store) authorizeResetLocked(token string, res thread.Thread, items thread.ItemsSnapshot, subs []thread.Subscription, memory []byte, memories, messages, earlier int) (ResetReview, error) {
+	r := ResetReview{Enabled: s.opts.Config().Enabled, ThreadID: res.ID, Memories: memories, Messages: messages, EarlierChats: earlier,
 		Requests: len(s.book), Tasks: len(s.tasks), Timers: len(timersOf(subs)), Proposals: len(s.followUps.book.Proposals), Blockers: []ResetBlocker{}}
 	for _, f := range s.followUps.book.Entries {
 		switch f.State {

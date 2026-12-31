@@ -24,7 +24,7 @@ var noPalette = []string{
 	"app.open", "app.status", "daemon.start", "dictation.hold-key", "dictation.learn", "dictation.unlearn", "dictation.vocabulary.list", "palette.open",
 	"artifact.attach", "artifact.delete", "artifact.edit", "artifact.list", "artifact.open", "artifact.save", "command.list", "composer.stage",
 	"dictation.status",
-	"ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
+	"ember.reset.apply", "ember.reset.prepare",
 	"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
 	"ember.memory.add", "ember.memory.edit", "ember.memory.remove", "ember.memory.list",
 	"ember.recall", "ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.get", "ember.status", "ember.task.add", "ember.task.edit", "ember.open", "ember.task.done", "ember.task.versions", "ember.task.list",

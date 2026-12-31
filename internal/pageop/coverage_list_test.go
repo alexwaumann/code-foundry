@@ -94,8 +94,6 @@ var covered = map[string][]string{
 
 	"verb request.list":              {"request.list"},
 	"verb command.list":              {"command.list"},
-	"verb ember.archive.list":        {"ember.archive.list"},
-	"verb ember.archive.read":        {"ember.archive.read"},
 	"verb ember.memory.list":         {"ember.memory.list"},
 	"verb ember.recall":              {"ember.recall"},
 	"verb ember.request.messages":    {"ember.request.messages"},

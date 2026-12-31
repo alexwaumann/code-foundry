@@ -27,7 +27,6 @@ vi.mock("@/components/thread/ThreadComposer", () => ({
 vi.mock("@/stores/thread", async (orig) => ({ ...(await orig<typeof import("@/stores/thread")>()), startThreadWatch: () => () => undefined }));
 vi.mock("@/components/thread/cite/CiteLayer", () => ({ CiteLayer: () => null }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
-vi.mock("@/ember/api/emberReset", () => ({ listEmberArchives: () => Promise.resolve([{ id: "reset", atMs: 1000, messages: 1 }]) }));
 
 const { EmberBody } = await import("./EmberPane");
 const { useEmberStore } = await import("@/ember/stores/ember");
@@ -179,7 +178,7 @@ describe("EmberBody's dock", () => {
       useThreadsStore.setState((s) => ({ byId: { ...s.byId, [EMBER_THREAD]: { ...(s.byId[EMBER_THREAD] as ThreadView), ...o } } }));
     });
   };
-  it("replaces an open drawer and its reading position with the perched welcome on a reset of the same thread", async () => {
+  it("replaces an open drawer and its reading position with the perched welcome on a reset of the same thread", () => {
     const before = useThreadStore.getState();
     try {
       applyWatchBatch(EMBER_THREAD, [{ kind: "snapshot", threadId: EMBER_THREAD, seq: 1, items: [], pending: [], mcp: null, commands: [], agents: [] }]);
@@ -195,7 +194,7 @@ describe("EmberBody's dock", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(screen.queryByTestId("thread-jump-bottom")).toBeNull();
       expect(screen.getByTestId("ember-empty").querySelector('.perch [data-part="sprite"]')?.getAttribute("opacity")).toBe("0"); // It peeks out from nothing.
-      await screen.findByRole("button", { name: "View previous chat" });
+      expect(screen.queryByRole("button", { name: /previous chat/i })).toBeNull();
       act(() => {
         applyWatchBatch(EMBER_THREAD, [{ kind: "appended", threadId: EMBER_THREAD, seq: 2,
           item: { id: "new", kind: "text", text: "New conversation", ordinal: 1, createdAtMs: 2, updatedAtMs: 2, parentToolUseId: "", streaming: false } }]);

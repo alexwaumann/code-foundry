@@ -15,7 +15,7 @@ registerPageIcon("ember", FlameNavIcon);
 registerPageEnd("ember", {
   id: "reset",
   title: "Reset Ember",
-  description: "Permanently erase Ember’s private memory and work history, and cancel all follow-ups.",
+  description: "Permanently erase Ember’s private memory, your chat with it and its work history, and cancel all follow-ups.",
   keywords: ["clear", "forget", "delete", "archive", "start fresh"],
   component: EmberResetSection,
 });

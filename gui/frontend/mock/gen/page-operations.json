@@ -93,12 +93,6 @@
     "diff.open": {
       "result": "NavigationResult"
     },
-    "ember.archive.list": {
-      "result": "EmberArchiveListResult"
-    },
-    "ember.archive.read": {
-      "result": "EmberArchivePage"
-    },
     "ember.followup.list": {
       "result": "EmberFollowUpListResult"
     },
@@ -2416,65 +2410,6 @@
           "type": "AppIcon",
           "optional": true,
           "empty": true
-        }
-      ]
-    },
-    "EmberArchive": {
-      "fields": [
-        {
-          "name": "id",
-          "type": "string"
-        },
-        {
-          "name": "archivedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "messages",
-          "type": "number"
-        }
-      ]
-    },
-    "EmberArchiveListResult": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "EmberArchive[]"
-        }
-      ]
-    },
-    "EmberArchivePage": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "EmberArchivedMessage[]"
-        },
-        {
-          "name": "more",
-          "type": "boolean"
-        },
-        {
-          "name": "next",
-          "type": "string",
-          "optional": true
-        }
-      ]
-    },
-    "EmberArchivedMessage": {
-      "fields": [
-        {
-          "name": "createdAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "user",
-          "type": "boolean"
-        },
-        {
-          "name": "text",
-          "type": "string"
         }
       ]
     },

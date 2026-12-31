@@ -101,7 +101,7 @@ func (w *world) open(t *testing.T) {
 // have (internal/store/plugin keptFromPages). The story reads them as the user instead: what
 // it holds to Changes and Later is then what a new read gives before an action, when it has
 // resolved and at the end. That their watches are told of each change, pageop's tests show.
-var keptFromPages = []string{"ember.archive.list", "ember.followup.list", "ember.memory.list", "ember.request.list", "ember.request.messages", "ember.task.versions"}
+var keptFromPages = []string{"ember.followup.list", "ember.memory.list", "ember.request.list", "ember.request.messages", "ember.task.versions"}
 
 // emberChat are the reads of a thread that keep Ember's chat from a page (internal/pageop).
 var emberChat = []string{"thread.read", "thread.agents"}

@@ -21,7 +21,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"action.list", "action.output", "action.runs", "action.stop",
 		"artifact.attach", "artifact.delete", "artifact.edit", "artifact.list", "artifact.open", "artifact.save", "command.list", "composer.stage",
 		"dictation.status", "dictation.vocabulary.remove",
-		"ember.status", "ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
+		"ember.status", "ember.reset.apply", "ember.reset.prepare",
 		"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
 		"ember.memory.add", "ember.memory.edit", "ember.memory.remove", "ember.memory.list",
 		"ember.recall", "ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.get", "ember.task.add", "ember.task.edit", "ember.open", "ember.task.done", "ember.task.versions", "ember.task.start", "ember.task.list", "file.discard", "file.edit", "file.unsaved", "memory.list", "memory.add", "memory.remove", "memory.remove --all", "notification.act", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze", "notification.withdraw",

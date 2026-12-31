@@ -554,9 +554,9 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 
 **Yours alone.** They decide who is trusted, or hold secrets. Only the user can do them, in the window or in their own terminal. Nobody can ask for them, and the setting that turns asking off is the same.
 
-`page.trust`, `page.get`, `plugin.secrets.list`, `plugin.secrets.delete`, `request.answer`, `ember.followup.answer`, `ember.reset.prepare`, `ember.reset.apply`, `ember.archive.list`, `ember.archive.read`.
+`page.trust`, `page.get`, `plugin.secrets.list`, `plugin.secrets.delete`, `request.answer`, `ember.followup.answer`, `ember.reset.prepare`, `ember.reset.apply`.
 
-`ember.followup.answer` approves or turns down a batch of follow-ups that Ember proposed, until the request queue asks it. `ember.reset.*` stays the window's alone: the reset is reviewed on the Settings page. The user's own terminal reads the archive with `ember.archive.list` and `ember.archive.read`, which Ember does not.
+`ember.followup.answer` approves or turns down a batch of follow-ups that Ember proposed, until the request queue asks it. `ember.reset.*` stays the window's alone: the reset is reviewed on the Settings page.
 
 **Ember's own.** How Ember keeps its tasks, requests and memory, and what it knows of the user. Only Ember, the window and the user's own terminal can use them. Everybody else sends Ember a message. Its chat is as private: `thread.read`, `thread.search` and the reads of a transcript refuse it, or leave it out, to every other thread, page and plugin. Sending Ember a message and its workers' messages from Ember are not touched. A page and a plugin read only `ember.status` and `ember.task.list` of Ember's data.
 

@@ -90,17 +90,6 @@ func readAs[R any](ctx context.Context, r *Registry, uctx Context, name string, 
 	return out, true, nil
 }
 
-// withRead is res with the read called name as its JSON (sameRead, with more), or as it is
-// without data.
-func withRead[R any](ctx context.Context, r *Registry, uctx Context, name string, a Args, res Result, more map[string]any) (Result, error) {
-	v, ok, err := sameRead[R](ctx, r, uctx, name, a, more)
-	if err != nil || !ok {
-		return res, err
-	}
-	res.JSON = v
-	return res, nil
-}
-
 // readArgs are a's values as the read's arguments: a flag's name without its hyphens, in the
 // read's case (--per-thread is perThread), with the value of its type. A bool that the caller
 // did not give is left out, so that a read's yes/no/either (--pinned) stays either.

@@ -727,23 +727,6 @@ Effort has "medium"
 Effort has "high"
 Effort has "xhigh"
 func (Effort) Values() []string
-type EmberArchive struct
-EmberArchive.ArchivedAt time.Time `json:"archivedAt,omitzero"`
-EmberArchive.ID string `json:"id"`
-EmberArchive.Messages int `json:"messages"`
-type EmberArchiveArgs struct
-EmberArchiveArgs.After string `json:"after,omitempty"`
-EmberArchiveArgs.ID string `json:"id"`
-type EmberArchiveListResult struct
-EmberArchiveListResult.Items []EmberArchive `json:"items"`
-type EmberArchivePage struct
-EmberArchivePage.Items []EmberArchivedMessage `json:"items"`
-EmberArchivePage.More bool `json:"more"`
-EmberArchivePage.Next string `json:"next,omitempty"`
-type EmberArchivedMessage struct
-EmberArchivedMessage.CreatedAt time.Time `json:"createdAt,omitzero"`
-EmberArchivedMessage.Text string `json:"text"`
-EmberArchivedMessage.User bool `json:"user"`
 type EmberConsolidationUse struct
 EmberConsolidationUse.Last EmberUse `json:"last"`
 EmberConsolidationUse.Total EmberUse `json:"total"`
@@ -4239,8 +4222,6 @@ var DictationVocabularyRemove = action[DictationVocabularyRemoveArgs, *Dictation
 var DiffFile = watch[DiffFileArgs, GitFileVersion]("diff.file", AnyPage)
 var DiffGet = watch[DiffGetArgs, Differences]("diff.get", AnyPage)
 var DiffOpen = navigation[DiffOpenArgs, NavigationResult]("diff.open", AnyPage)
-var EmberArchiveList = watch[None, EmberArchiveListResult]("ember.archive.list", AnyPage)
-var EmberArchiveRead = read[EmberArchiveArgs, EmberArchivePage]("ember.archive.read", AnyPage)
 var EmberFollowUpList = watch[EmberFollowUpListArgs, EmberFollowUpListResult]("ember.followup.list", AnyPage)
 var EmberMemoryList = watch[None, EmberMemoryListResult]("ember.memory.list", AnyPage)
 var EmberOpen = navigation[EmberOpenArgs, NavigationResult]("ember.open", AnyPage)

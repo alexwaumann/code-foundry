@@ -1487,29 +1487,6 @@
       "watch": true
     },
     {
-      "name": "ember.archive.list",
-      "title": "Ember: List Previous Chats",
-      "description": "List read-only chats saved before previous resets.",
-      "category": "Ember",
-      "args": [
-        {
-          "name": "select",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
-          "repeatable": true
-        },
-        {
-          "name": "watch",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true,
-      "internal": true,
-      "watch": true
-    },
-    {
       "name": "ember.memory.list",
       "title": "Ember: List Private Memory",
       "description": "Show Ember's private facts and their sources, including bullet points in MEMORY.md.",
@@ -1655,34 +1632,6 @@
       ],
       "noPalette": true,
       "noIndex": true,
-      "internal": true
-    },
-    {
-      "name": "ember.archive.read",
-      "title": "Ember: Read Previous Chat",
-      "description": "Read one page of a previous chat in Ember.",
-      "category": "Ember",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Previous chat id"
-        },
-        {
-          "name": "after",
-          "type": "ARG_TYPE_STRING",
-          "description": "Go on after a page: its next"
-        },
-        {
-          "name": "select",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
-          "repeatable": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true,
       "internal": true
     },
     {

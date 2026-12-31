@@ -23,13 +23,6 @@
 .cf-ember-time + h3 + .cf-ember-entry[data-start] {
   padding-top: 8px;
 }
-/* Ember's mark beside its messages in a reset's archive (EmberArchive). */
-.cf-ember-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: linear-gradient(165deg, var(--cf-warning), color-mix(in oklab, var(--cf-warning) 60%, var(--cf-error)) 65%, var(--cf-error));
-}
 .cf-ember-entry[data-request]::after {
   content: none;
 }

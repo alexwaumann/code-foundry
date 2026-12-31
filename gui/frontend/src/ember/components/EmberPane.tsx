@@ -38,7 +38,6 @@ import { EmberPlace } from "./place/EmberPlace";
 import { noteEdit, noteSent } from "./place/ember";
 import { HeaderSparks } from "./EmberSparks";
 import { EmberWelcome } from "./EmberWelcome";
-import { EmberArchiveLink } from "./EmberArchive";
 import { RememberPrompt } from "./EmberMemory";
 import { EmberMore } from "./EmberMore";
 import { ReplyToMessage } from "./EmberReply";
@@ -288,7 +287,6 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
           }>
           {enabled && active && <EmberRecap threadId={threadId} />}
           {enabled && <BoardReplyLanding threadId={threadId} />}
-          {welcome && resetId && <EmberArchiveLink resetId={resetId} welcome />}
           <div className={cn("grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)]",
             focus.taskId && "grid-rows-[minmax(0,32%)_minmax(0,1fr)] @max-[760px]/ember:has-[[data-ember-feedback]]:grid-rows-[minmax(0,60%)_minmax(0,1fr)] @min-[760px]/ember:grid-cols-[1fr_min(45%,44rem)] @min-[760px]/ember:grid-rows-[minmax(0,1fr)]")}>
             {focus.taskId && <EmberPreview key={focus.taskId} taskId={focus.taskId} />}

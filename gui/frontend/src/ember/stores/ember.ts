@@ -38,7 +38,7 @@ export const EMBER_ENABLED = "ember.enabled";
 
 interface EmberState {
   /** The last reset observed here, including a local result that beat the board. */
-  reset: { threadId: string; resetId: string; archived?: boolean } | null;
+  reset: { threadId: string; resetId: string } | null;
   /** Only a change is played, by the flame that is active at that instant. */
   lastCelebration: Celebration | null;
   /** The last board WatchBoard sent; null before the first (or with no stream ever opened). */

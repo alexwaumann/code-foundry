@@ -29,7 +29,7 @@ it("lists the commands by name, a line each, and one in full", async () => {
   const items = (all.data as { items: { name: string; args: unknown[] }[] }).items;
   expect(items.map((c) => c.name)).toContain("plugin.hello.greet");
   expect(items.every((c) => c.args.length === 0)).toBe(true);
-  expect((await run(world, "command.list", { all: "true" })).message).toMatch(/\nember\.archive\.list \(RW?\): .* \(internal: user\)\n/);
+  expect((await run(world, "command.list", { all: "true" })).message).toMatch(/\nember\.followup\.answer: .* \(internal: user\)\n/);
   expect((await run(world, "command.list", { kind: "read" })).message).toMatch(/^\d+ reads \(W: --watch follows it\)\./);
   const one = await run(world, "command.list", { command: "worktree.list" });
   expect(one.message).toMatch(/^worktree\.list: List Worktrees \(a read that --watch follows, in Worktree\)\n[^]*\nWho may call it: anybody[^]*\nArguments:\n {2}--project <string>[^]*\nFields of --json \(--select\): [^]*items\.branch/);
@@ -45,10 +45,10 @@ it("asks for the registry once, however many commands the plugins have", () => {
 it("gives a page and a plugin only what they may call", () => {
   const world = new World();
   const page = { outside: true };
-  expect(names(commandList(world, { all: true }))).toContain("ember.archive.list");
-  expect(names(commandList(world, { all: true }, page))).not.toContain("ember.archive.list");
-  expect(() => commandList(world, { command: "ember.archive.list" }, page)).toThrow('there is no command "ember.archive.list" that a page or a plugin may call');
-  expect(commandList(world, { command: "ember.archive.list" }).items[0]?.internal).toBe("user");
+  expect(names(commandList(world, { all: true }))).toContain("ember.followup.answer");
+  expect(names(commandList(world, { all: true }, page))).not.toContain("ember.followup.answer");
+  expect(() => commandList(world, { command: "ember.followup.answer" }, page)).toThrow('there is no command "ember.followup.answer" that a page or a plugin may call');
+  expect(commandList(world, { command: "ember.followup.answer" }).items[0]?.internal).toBe("user");
 });
 
 it("lists what a menu offers of the plugins' commands", async () => {

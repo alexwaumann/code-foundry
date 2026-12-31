@@ -1567,9 +1567,9 @@ declare module "@cf/view" {
   /** Why a call of a page failed, the same list for every call. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "timeout" | "running" | "too-large" | "too-many" | "cancelled" | "declined" | "confirmation-required" | "gesture" | "untrusted" | "failed";
   /** The reads a page can also watch. */
-  export type WatchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "command.list" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "layout.get" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "usage.get" | "workspace.list" | "worktree.list";
+  export type WatchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "command.list" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "layout.get" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "usage.get" | "workspace.list" | "worktree.list";
   /** What a page may ask for ahead of the read or watch that needs it. */
-  export type PrefetchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "backdrop.read" | "command.list" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "git.log" | "layout.get" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "usage.get" | "workspace.list" | "worktree.list";
+  export type PrefetchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "backdrop.read" | "command.list" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "git.log" | "layout.get" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "usage.get" | "workspace.list" | "worktree.list";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
       /** The actions of one project or of all, each with the last time it ran, or with action the one. The runs of now are in action.runs. */
@@ -1711,18 +1711,6 @@ declare module "@cf/view" {
               after?: string;
           },
           Differences
-      ];
-      /** Ember's chats from before it was reset, newest first. */
-      "ember.archive.list": [Record<string, never>, EmberArchiveListResult];
-      /** One of those chats, 50 messages at a time, the oldest first. */
-      "ember.archive.read": [
-          {
-              /** As ember.archive.list gives it. */
-              id: string;
-              /** next of the page before. */
-              after?: string;
-          },
-          EmberArchivePage
       ];
       /** What Ember is to come back to at a certain time, the soonest first, and the changes to that which wait for the user's yes. Its times are in zone. */
       "ember.followup.list": [
@@ -4784,32 +4772,6 @@ declare module "@cf/view" {
   }
   /** DiffSide is the side of a diff that a comment is on. */
   export type DiffSide = "base" | "head";
-  /** EmberArchiveListResult is ember.archive.list's result. */
-  export interface EmberArchiveListResult {
-      items: EmberArchive[];
-  }
-  /** EmberArchive is a chat from before a reset. */
-  export interface EmberArchive {
-      id: string;
-      /** When Ember was reset. */
-      archivedAt?: string;
-      messages: number;
-  }
-  /** EmberArchivePage is ember.archive.read's result. */
-  export interface EmberArchivePage {
-      items: EmberArchivedMessage[];
-      /** There are later messages. */
-      more: boolean;
-      /** Give it as after for them. Left out on the last page. */
-      next?: string;
-  }
-  /** EmberArchivedMessage is a message of such a chat. */
-  export interface EmberArchivedMessage {
-      createdAt?: string;
-      /** The user's. Any other is Ember's. */
-      user: boolean;
-      text: string;
-  }
   /** EmberFollowUpState is how a follow-up stands. */
   export type EmberFollowUpState = "scheduled" | "running" | "attention" | "missed" | "delivered" | "cancelled";
   /** EmberFollowUpListResult is ember.followup.list's result. */

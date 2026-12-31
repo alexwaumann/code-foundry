@@ -23,7 +23,7 @@ const other = threadId + "-worker";
 const main = threadDraftKey(threadId);
 const focus = emberFocusDraftKey(threadId, "request:one");
 const worker = threadDraftKey(other);
-const result = { threadId, resetId: "one", enabled: true, archived: true };
+const result = { threadId, resetId: "one", enabled: true };
 const board = { ...new EmberWorld().board(), tasks: [], resetId: result.resetId };
 const feedback: FeedbackDraft = {
   threadId, taskId: "task", requestId: "one", updatedAtMs: 10, version: 1,
@@ -137,7 +137,7 @@ describe("Ember reset", () => {
     (first === "board" ? reply : publish)();
     publish();
     expect(getDraft(main).text).toBe("new");
-    expect(useEmberStore.getState().reset?.archived).toBe(true);
+    expect(useEmberStore.getState().reset).toEqual({ threadId, resetId: "one" });
     stop.pop()?.();
     stop.pop()?.();
     useEmberStore.setState(useEmberStore.getInitialState());

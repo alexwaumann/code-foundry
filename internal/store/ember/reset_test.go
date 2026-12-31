@@ -79,7 +79,7 @@ func TestResetPrivateHistory(t *testing.T) {
 		t.Fatalf("review: %+v", review)
 	}
 	result := e.resetEmber(review)
-	if !result.Enabled || result.ThreadID != res.ID || !result.Archived || result.ResetID == "" {
+	if !result.Enabled || result.ThreadID != res.ID || result.ResetID == "" {
 		t.Fatal(result)
 	}
 	for i := 0; i < 2; i++ {
@@ -109,12 +109,12 @@ func TestResetPrivateHistory(t *testing.T) {
 		if subs, err := e.threads.Subscriptions(ctx, worker.ID); err != nil || len(subs) != 1 {
 			t.Fatal("worker or timer changed", err)
 		}
-		if archives, err := e.s.ListArchives(); err != nil || len(archives) != 1 || archives[0].Messages != 3 {
-			t.Fatal(archives, err)
+		// The chat goes too, and no copy of it stays.
+		if items, err := e.threads.Items(ctx, res.ID); err != nil || len(items.Items) != 0 {
+			t.Fatal("chat kept", items.Items, err)
 		}
-		page, err := e.s.ReadArchive(result.ResetID, 0)
-		if err != nil || len(page.Messages) != 3 || page.Messages[2].Text != "I'll check tomorrow" || page.Messages[2].User {
-			t.Fatal(page, err)
+		if _, err := os.Stat(e.s.resetDir()); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("reset folder kept: %v", err)
 		}
 		if i == 0 {
 			e.reopenFollowUps()
@@ -247,40 +247,61 @@ func TestResetAfterBookkeeping(t *testing.T) {
 	}
 }
 
-func TestResetOffAndArchivePages(t *testing.T) {
+func TestResetOff(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	if _, err := e.s.Remember("Saved before enabling"); err != nil {
 		t.Fatal(err)
 	}
-	first := e.resetEmber(e.reviewReset())
-	if first.Enabled || first.ThreadID != "" || first.Archived {
-		t.Fatal(first)
-	}
-	e.set(on)
-	var messages []thread.Item
-	for i := range 53 {
-		messages = append(messages, thread.Item{ID: fmt.Sprint(i), Kind: thread.KindUserMessage, Text: fmt.Sprint(i), CreatedAt: now})
-	}
-	e.threads.PutItems(e.resident().ID, messages...)
-	result := e.resetEmber(e.reviewReset())
-	page, err := e.s.ReadArchive(result.ResetID, 0)
-	if err != nil || len(page.Messages) != 50 || page.NextOffset == nil || *page.NextOffset != 50 {
-		t.Fatal(page, err)
-	}
-	tail, err := e.s.ReadArchive(result.ResetID, *page.NextOffset)
-	if err != nil || len(tail.Messages) != 3 || tail.NextOffset != nil || tail.Messages[0].Text != "50" {
-		t.Fatal(tail, err)
-	}
-	if _, err := e.s.ReadArchive("../"+result.ResetID, 0); !errors.Is(err, ErrInvalidArgument) {
-		t.Fatal(err)
-	}
 	r := e.reviewReset()
-	if e.resetEmber(r).Archived {
-		t.Fatal("empty archive created")
+	if first := e.resetEmber(r); first.Enabled || first.ThreadID != "" {
+		t.Fatal(first)
 	}
 	if _, err := e.s.Reset(t.Context(), r.Token, "RESET"); !errors.Is(err, ErrFailedPrecondition) {
 		t.Fatal("review reused")
+	}
+}
+
+// earlierChat writes a chat as earlier versions kept it at a reset.
+func (e *env) earlierChat(id string) string {
+	e.t.Helper()
+	if err := os.MkdirAll(e.s.resetDir(), 0700); err != nil {
+		e.t.Fatal(err)
+	}
+	path := filepath.Join(e.s.resetDir(), id+".jsonl")
+	if err := os.WriteFile(path, []byte(`{"id":"`+id+`","atMs":1,"messages":1}`+"\n"+`{"atMs":1,"user":true,"text":"before"}`+"\n"), 0600); err != nil {
+		e.t.Fatal(err)
+	}
+	return path
+}
+
+// An update leaves the chats that earlier versions kept. The next reset's review counts them,
+// and the reset deletes them with the rest.
+func TestResetDeletesEarlierChats(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.set(on)
+	e.threads.PutItems(e.resident().ID, thread.Item{ID: "now", Kind: thread.KindUserMessage, Text: "now", CreatedAt: now})
+	if r := e.reviewReset(); r.EarlierChats != 0 {
+		t.Fatal(r)
+	}
+	e.earlierChat(rand.Text())
+	e.earlierChat(rand.Text())
+	r := e.reviewReset()
+	if r.EarlierChats != 2 || r.Messages != 1 {
+		t.Fatal(r)
+	}
+	// A chat kept since the review is not what was asked about.
+	e.earlierChat(rand.Text())
+	if _, err := e.s.Reset(t.Context(), r.Token, "RESET"); !errors.Is(err, ErrFailedPrecondition) {
+		t.Fatal(err)
+	}
+	e.resetEmber(e.reviewReset())
+	if _, err := os.Stat(e.s.resetDir()); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("earlier chats kept: %v", err)
+	}
+	if r := e.reviewReset(); r.EarlierChats != 0 || r.Messages != 0 {
+		t.Fatal(r)
 	}
 }
 
@@ -294,12 +315,17 @@ func TestResumeResetBeforeAndAfterResidentCommit(t *testing.T) {
 			if _, err := e.s.Remember("forget this"); err != nil {
 				t.Fatal(err)
 			}
+			earlier := e.earlierChat(rand.Text())
 			p := resetIntent{ID: rand.Text(), ThreadID: res.ID, At: now, Epoch: res.Epoch, Messages: 1}
 			items, err := e.threads.Items(t.Context(), res.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if err := e.s.prepareReset(p, transcript(items.Items)); err != nil {
+				t.Fatal(err)
+			}
+			// An earlier version's intent comes with the chat it was keeping.
+			if err := os.WriteFile(filepath.Join(e.s.resetDir(), p.ID+".pending"), []byte("kept"), 0600); err != nil {
 				t.Fatal(err)
 			}
 			if applied {
@@ -311,14 +337,18 @@ func TestResumeResetBeforeAndAfterResidentCommit(t *testing.T) {
 			if r := e.reviewReset(); r.Messages != 0 || r.Memories != 0 || e.s.Snapshot().ResetID != p.ID || e.resident().Epoch != res.Epoch+1 {
 				t.Fatal(r)
 			}
-			if chats, err := e.s.ListArchives(); err != nil || len(chats) != 1 || chats[0].ID != p.ID {
-				t.Fatal(chats, err)
+			if _, err := os.Stat(earlier); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("earlier chat kept", err)
+			}
+			if _, err := os.Stat(e.s.resetDir()); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("reset folder kept", err)
 			}
 		})
 	}
 }
 
-func TestResetArchiveIsDisplayText(t *testing.T) {
+// What a resumed reset compares is the chat as the user saw it, as earlier versions kept it.
+func TestResetTranscriptIsDisplayText(t *testing.T) {
 	rows := transcript([]thread.Item{
 		{ID: "one", Kind: thread.KindUserMessage, Text: "internal request header", ComposerText: "Use this one", CreatedAt: now},
 		{ID: "two", Kind: thread.KindUserMessage, Attachments: []string{"/staged/private/image.png"}, CreatedAt: now},
@@ -328,19 +358,19 @@ func TestResetArchiveIsDisplayText(t *testing.T) {
 	}
 }
 
-func TestResetRefusesUnwritableArchive(t *testing.T) {
+func TestResetRefusesAFileInPlaceOfItsFolder(t *testing.T) {
 	e := newEnv(t)
 	e.set(on)
 	if _, err := e.s.Remember("keep this"); err != nil {
 		t.Fatal(err)
 	}
 	e.threads.PutItems(e.resident().ID, thread.Item{ID: "keep", Kind: thread.KindUserMessage, Text: "keep", CreatedAt: now})
-	if err := os.WriteFile(e.s.chatsDir(), []byte("unrelated"), 0600); err != nil {
+	if err := os.WriteFile(e.s.resetDir(), []byte("unrelated"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	r := e.reviewReset()
 	if _, err := e.s.Reset(t.Context(), r.Token, "RESET"); err == nil {
-		t.Fatal("reset without archive")
+		t.Fatal("reset without its intent")
 	}
 	if next := e.reviewReset(); next.Messages != 1 || next.Memories != 1 || e.s.gate() != nil {
 		t.Fatalf("failed reset left Ember unusable: %+v", next)

@@ -15,8 +15,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// What Ember keeps on disk: its memory, the saved results of its tasks, and the chats from before
-// a reset.
+// What Ember keeps on disk: its memory and the saved results of its tasks.
 
 func init() {
 	provide(func(d Deps) plugin.Provider {
@@ -30,12 +29,6 @@ func init() {
 	})
 	provide(func(d Deps) plugin.Provider {
 		return plugin.OneShot(pageapi.EmberTaskVersionFile, emberVersionFile{emberPrivate{d}})
-	})
-	provide(func(d Deps) plugin.Provider {
-		return plugin.Watched(pageapi.EmberArchiveList, emberArchiveList{emberForUser{d}})
-	})
-	provide(func(d Deps) plugin.Provider {
-		return plugin.OneShot(pageapi.EmberArchiveRead, emberArchiveRead{emberForUser{d}})
 	})
 }
 
@@ -209,61 +202,4 @@ func savedSide(v project.FileVersion) pageapi.GitFileVersion {
 	s := string(fitting)
 	out.Text = &s
 	return out
-}
-
-// emberArchiveList is the chats from before a reset.
-type emberArchiveList struct{ emberForUser }
-
-func (emberArchiveList) Normalize(*pageapi.None) error { return nil }
-
-func (p emberArchiveList) Read(context.Context, pageapi.None) (pageapi.EmberArchiveListResult, error) {
-	list, err := p.Ember.ListArchives()
-	if err != nil {
-		return pageapi.EmberArchiveListResult{}, emberError(err)
-	}
-	out := pageapi.EmberArchiveListResult{Items: make([]pageapi.EmberArchive, len(list))}
-	for i, a := range list {
-		out.Items[i] = pageapi.EmberArchive{ID: a.ID, ArchivedAt: fromMillis(a.AtMs), Messages: a.Messages}
-	}
-	return out, nil
-}
-
-// Changes is a reset, the only thing that makes an archive.
-func (p emberArchiveList) Changes(pageapi.None) []plugin.Change {
-	return []plugin.Change{p.emberChangesOf(func(s *ember.Snapshot) string { return s.ResetID })}
-}
-
-// emberArchiveRead is a page of one of them.
-type emberArchiveRead struct{ emberForUser }
-
-func (emberArchiveRead) Normalize(a *pageapi.EmberArchiveArgs) error {
-	if a.ID == "" {
-		return errors.New("expected an archive's id")
-	}
-	return checkAfter(a.After)
-}
-
-func (p emberArchiveRead) Read(_ context.Context, a pageapi.EmberArchiveArgs) (pageapi.EmberArchivePage, error) {
-	// An archive never changes, so its id is the list's.
-	from, id, _ := cutCursor(a.After)
-	if a.After != "" && id != a.ID {
-		return pageapi.EmberArchivePage{}, errCursor
-	}
-	page, err := p.Ember.ReadArchive(a.ID, from)
-	if err != nil {
-		return pageapi.EmberArchivePage{}, emberError(err)
-	}
-	out := pageapi.EmberArchivePage{Items: make([]pageapi.EmberArchivedMessage, len(page.Messages))}
-	for i, m := range page.Messages {
-		out.Items[i] = pageapi.EmberArchivedMessage{CreatedAt: fromMillis(m.AtMs), User: m.User, Text: m.Text}
-	}
-	// Fifty long messages can be more than an answer holds.
-	n, err := pageSize(out.Items, len(out.Items))
-	if err != nil {
-		return pageapi.EmberArchivePage{}, err
-	}
-	if n < len(out.Items) || page.NextOffset != nil {
-		out.Items, out.More, out.Next = out.Items[:n:n], true, cursor(from+n, a.ID)
-	}
-	return out, nil
 }

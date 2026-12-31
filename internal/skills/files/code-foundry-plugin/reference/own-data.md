@@ -24,8 +24,6 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
 | "ember.task.version" | `{ id, version }` | no | `items`: the files that differ in one, as "diff.get" lists them; `more` if more differed than were saved. |
 | "ember.task.version.file" | `{ id, version, path }` | no | `base` and `head` of one file. |
 | "ember.recall" | `{ query?, from?, to?, limit?, after? }` or `{ around }` | no | `items`: messages, replies, tasks and reports that have all words of the query; `more`, and `next` to give as `after`. |
-| "ember.archive.list" | `{}` | yes | `items`: chats from before a reset. |
-| "ember.archive.read" | `{ id, after? }` | no | 50 messages as `items`; `more`, and `next` to give as `after`. |
 
 - The board is kept when Ember is off. `enabled` of "ember.status" says which it is.
 - A thread that works moves its task's `thread.lastActivityAt` all the time, so select what you

@@ -80,7 +80,6 @@ var watched = []string{
 	`command.list`,
 	`dictation.status`,
 	`dictation.vocabulary.list`,
-	`ember.archive.list`,
 	`ember.followup.list`,
 	`ember.memory.list`,
 	`ember.request.list`,
@@ -865,7 +864,7 @@ var emberStory = []Action{
 	{Name: "ember.memory.add", User: true, Args: Args{"text": "Likes lists", "kind": "personal"},
 		Changes: "ember.memory.list"},
 	{Name: "ember.reset.apply", User: true, Args: Args{"token": "$token", "confirmation": "RESET"}, Before: steps{with("ember.reset.prepare", nil, ids{"token": "token"})},
-		Changes: "ember.archive.list ember.followup.list ember.memory.list ember.request.list ember.request.messages ember.status ember.task.list ember.task.versions thread.read"},
+		Changes: "ember.followup.list ember.memory.list ember.request.list ember.request.messages ember.status ember.task.list ember.task.versions thread.read"},
 	{Name: "settings.set", User: true, Args: Args{"key": "ember.enabled", "value": false},
 		Changes: "ember.status settings.get"},
 }

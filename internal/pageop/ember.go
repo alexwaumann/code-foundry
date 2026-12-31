@@ -24,8 +24,6 @@ type Ember interface {
 	ListVersions(ctx context.Context, task string) ([]ember.Version, error)
 	GetVersion(ctx context.Context, task string, version uint32) (project.WorktreeCompare, error)
 	GetVersionFile(ctx context.Context, task string, version uint32, path string) (project.CompareSides, error)
-	ListArchives() ([]ember.Archive, error)
-	ReadArchive(id string, offset int) (ember.ArchivePage, error)
 	// Now is the store's clock, in the user's zone.
 	Now() time.Time
 }
@@ -152,14 +150,6 @@ func (p emberPrivate) CheckThread(id string) error {
 		return nil
 	}
 	return pageapi.Errorf(pageapi.Invalid, "only the user and Ember can read this at the command line, not another thread")
-}
-
-// emberForUser is for what Ember itself does not get either: what was said before a reset, which
-// was to be forgotten.
-type emberForUser struct{ Deps }
-
-func (emberForUser) CheckThread(string) error {
-	return pageapi.Errorf(pageapi.Invalid, "only the user can read this at the command line, not a thread")
 }
 
 // emberError is an error of the Ember store with a code.

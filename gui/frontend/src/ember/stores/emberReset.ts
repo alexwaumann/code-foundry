@@ -63,13 +63,10 @@ function forgetConversation(id: string) {
 /** Both streams and the command reply can arrive in any order. A window
  * already open at the reset must discard its own in-memory copies, even
  * when another window has already written the shared storage marker. */
-function observe(threadId: string, resetId: string, live: boolean, archived?: boolean) {
+function observe(threadId: string, resetId: string, live: boolean) {
   if (!threadId || !resetId) return;
   const { reset, board } = useEmberStore.getState();
-  if (reset?.threadId === threadId && reset.resetId === resetId) {
-    if (archived !== undefined && archived !== reset.archived) useEmberStore.setState({ reset: { ...reset, archived } });
-    return;
-  }
+  if (reset?.threadId === threadId && reset.resetId === resetId) return;
   const changed = live || storedReset(threadId) !== resetId;
   if (changed) {
     forgetConversation(threadId);
@@ -81,15 +78,15 @@ function observe(threadId: string, resetId: string, live: boolean, archived?: bo
     }
   }
   useEmberStore.setState({
-    reset: { threadId, resetId, ...(archived !== undefined && { archived }) },
+    reset: { threadId, resetId },
     ...(changed && { focus: null, lastCelebration: null }),
     ...(board?.status.threadId === threadId && board.resetId !== resetId && { board: null }),
   });
 }
 
 /** Called only after the daemon commits a reset. */
-export function applyEmberReset({ threadId, resetId, archived }: EmberResetResult): void {
-  observe(threadId, resetId, true, archived);
+export function applyEmberReset({ threadId, resetId }: EmberResetResult): void {
+  observe(threadId, resetId, true);
 }
 
 /** Follow the existing board stream, including a reset done while this

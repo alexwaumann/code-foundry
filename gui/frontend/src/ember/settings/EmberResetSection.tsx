@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { ArrowRight, Brain, CalendarClock, Layers, LoaderCircle, Trash2, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, Brain, CalendarClock, Layers, LoaderCircle, MessagesSquare, Trash2, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { resetEmber, reviewEmberReset, type EmberResetResult, type EmberResetReview } from "@/ember/api/emberReset";
 import type { SettingSectionView } from "@/api/settings";
 import { errorMessage } from "@/api/stream";
@@ -82,7 +82,7 @@ function Confirmation({ review, onReset }: { review: EmberResetReview; onReset: 
   return (
     <>
       <div className={body}>
-        <Header heading="Reset Ember?">This permanently clears Ember’s private data.</Header>
+        <Header heading="Reset Ember?">This permanently clears Ember’s private data and your chat with it.</Header>
         <ul id={inventory} className="my-4 divide-y divide-cf-border rounded-lg border border-cf-border">
           <InventoryRow icon={Brain} heading={<>{count(review.memories, "memory", "memories")} and learned preferences</>}>
             Including corrections, summaries and recent context
@@ -93,14 +93,17 @@ function Confirmation({ review, onReset }: { review: EmberResetReview; onReset: 
           <InventoryRow icon={CalendarClock} heading={<>{count(review.followUps, "scheduled follow-up")} and {count(review.questions, "open question")}</>}>
             Cancels all follow-ups, {count(review.proposals, "proposal")} and {count(review.timers, "timer")}.
           </InventoryRow>
+          {(review.messages > 0 || review.earlierChats > 0) && (
+            <InventoryRow icon={MessagesSquare} heading={review.messages > 0
+              ? <>{count(review.messages, "message")} in your chat with Ember</>
+              : <>{count(review.earlierChats, "earlier chat")} with Ember</>}>
+              {review.messages > 0 && review.earlierChats > 0
+                ? <>And {count(review.earlierChats, "earlier chat")} that previous resets kept. No copy is kept.</>
+                : review.messages > 0 ? "No copy is kept." : "Kept by previous resets."}
+            </InventoryRow>
+          )}
         </ul>
         <div id={preserved} className="space-y-1.5 text-body-sm text-cf-text-secondary">
-          {review.messages > 0 && (
-            <p>
-              <strong className="font-semibold text-cf-text">Your previous Ember chat stays in the archive.</strong>{" "}
-              Its {review.messages} {review.messages === 1 ? "message" : "messages"} will be saved as read-only text. Ember won’t use it again.
-            </p>
-          )}
           <p>Your other threads, files, shared memory, settings and custom persona stay unchanged.{!review.enabled && " Ember will stay off."}</p>
         </div>
         <label htmlFor={id} className="mt-4 block text-body-sm">
@@ -209,14 +212,14 @@ function Resetting({ animate }: { animate: boolean }) {
 }
 
 function Complete({ result }: { result: EmberResetResult }) {
-  const { enabled, archived, threadId } = result;
+  const { enabled, threadId } = result;
   return (
     <>
       <div className={body} role="status">
         <Header heading="Ember has been reset" complete
           icon={<Flame state="idle" size="setting" asleep={!enabled} peek={enabled} />}>
           {enabled ? "Ember will start fresh." : "Ember is still off. It will start fresh when you turn it on."}{" "}
-          {archived && "Your previous chat is archived. "}No follow-ups are scheduled.
+          No follow-ups are scheduled.
         </Header>
       </div>
       <Actions done>
@@ -269,7 +272,7 @@ export function EmberResetSection({ section }: { section: SettingSectionView }) 
       <div className="flex flex-col gap-3 rounded-lg border border-cf-error/30 bg-cf-error/5 px-4 py-3 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4">
         <div className="max-w-[54ch]">
           <p className="text-body-sm text-cf-text-secondary">{section.description}</p>
-          <p className="mt-1.5 text-caption-sm">Your chats and files stay. This can’t be undone.</p>
+          <p className="mt-1.5 text-caption-sm">Your threads and files stay. This can’t be undone.</p>
         </div>
         <Dialog open={state !== null} onOpenChange={(open) => {
           if (open) void reviewReset();
