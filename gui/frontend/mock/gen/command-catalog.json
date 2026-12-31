@@ -5636,6 +5636,12 @@
           "type": "bool",
           "description": "Only show it for a moment in the app's windows, and not in the bell",
           "values": []
+        },
+        {
+          "name": "action",
+          "type": "string",
+          "description": "With toast: the words of one button on it (at most 24 characters, such as Undo). The call waits until the user presses it or the toast goes, at most a minute, and says which (action: pressed or closed); the button goes when the caller does",
+          "values": []
         }
       ],
       "result": [
@@ -5670,7 +5676,8 @@
         "notification.arrivedAt",
         "notification.snoozedUntil",
         "reason",
-        "windows"
+        "windows",
+        "action"
       ]
     },
     {
@@ -5744,6 +5751,34 @@
         "arrivedAt",
         "snoozedUntil"
       ]
+    },
+    {
+      "name": "notification.toast.answer",
+      "title": "Notifications: Answer Toast",
+      "kind": "action",
+      "category": "Notifications",
+      "internal": "window",
+      "description": "Say that a toast's button was pressed, or that the toast went without a press, to the post that waits for it.",
+      "args": [
+        {
+          "name": "toast",
+          "type": "string",
+          "description": "The toast, as its link names it",
+          "required": true,
+          "values": []
+        },
+        {
+          "name": "answer",
+          "type": "enum",
+          "description": "What became of it",
+          "required": true,
+          "values": [
+            "pressed",
+            "closed"
+          ]
+        }
+      ],
+      "result": []
     },
     {
       "name": "notification.withdraw",

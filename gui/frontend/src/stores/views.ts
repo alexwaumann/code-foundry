@@ -6,7 +6,7 @@
  * keys/bindings.ts) or by a UiIntent.ShowView from the daemon. The window's own settings and
  * usage keys and buttons toggle (toggleView); a ShowView only shows.
  */
-import { notify } from "@/lib/notify";
+import { dismissNotice, notify } from "@/lib/notify";
 import { create } from "zustand";
 import { useUiStore } from "./ui";
 import { parsePluginView, showPluginView } from "./pluginPanel";
@@ -184,6 +184,11 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     case "pane.fullscreen":
       // pane.fullscreen: the shell window's full screen pane (shell/fullscreen.ts); the classic window has none.
       return !shellDrawn() || presentFullscreen(params);
+    case "notification.toast.close":
+      // A page's toast whose post stopped waiting (a press in another window, its caller gone):
+      // its button would answer no one, so it goes everywhere.
+      if (params?.toast) dismissNotice(params.toast);
+      return true;
     case "composer.history":
       // composer.history: the focused composer's Previous prompts, else the palette's.
       return presentPromptHistory();

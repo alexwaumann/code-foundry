@@ -63,7 +63,7 @@ var (
 	// NotificationDismiss is notification.dismiss.
 	NotificationDismiss = action[NotificationDismissArgs, *NotificationsDismissed]("notification.dismiss", AnyPage, changes("notification.list"), "Dismiss notifications, or with all every one in the bell (snoozed and scheduled ones stay). Its source posting one again with the same content leaves it dismissed.")
 	// NotificationPost is notification.post.
-	NotificationPost = action[NotificationPostArgs, *NotificationPosted]("notification.post", AnyPage, changes("notification.list"), "Tell the user something: in the bell, or with toast only for a moment. One per key: posting a key again with the same content changes nothing, with new content updates it in place; a key the user dismissed stays dismissed until its content changes. Without a key, the title and body are the key; about a thread, the thread is: it asks the user to look at the thread (a warning and time-sensitive unless said otherwise), the next post about it replaces this one, nothing is posted while the thread is on screen where the user looks, and it goes once they open it.")
+	NotificationPost = action[NotificationPostArgs, *NotificationPosted]("notification.post", AnyPage, changes("notification.list"), "Tell the user something: in the bell, or with toast only for a moment. One per key: posting a key again with the same content changes nothing, with new content updates it in place; a key the user dismissed stays dismissed until its content changes. Without a key, the title and body are the key; about a thread, the thread is: it asks the user to look at the thread (a warning and time-sensitive unless said otherwise), the next post about it replaces this one, nothing is posted while the thread is on screen where the user looks, and it goes once they open it.", takes(time.Minute))
 	// NotificationSnooze is notification.snooze.
 	NotificationSnooze = action[NotificationSnoozeArgs, *Notification]("notification.snooze", AnyPage, changes("notification.list"), "Hide a notification until a time, when it comes back to the bell as if it had just arrived.")
 	// NotificationWithdraw is notification.withdraw.
@@ -442,6 +442,7 @@ type NotificationPostArgs struct {
 	TimeSensitive *bool                 `json:"timeSensitive,omitempty" doc:"Sort it first and count it in the Dock badge"`
 	ShowAt        string                `json:"showAt,omitempty" doc:"Keep it out of the bell until then: a duration (1h, 3h, 90m, 1h30m), tomorrow, next-week, a weekday (mon..sun), a date (2026-10-20, 9:00 AM), a local date and time (2026-10-20 14:00) or RFC 3339"`
 	Toast         *bool                 `json:"toast,omitempty" doc:"Only show it for a moment in the app's windows, and not in the bell"`
+	Action        string                `json:"action,omitempty" doc:"With toast: the words of one button on it (at most 24 characters, such as Undo). The call waits until the user presses it or the toast goes, at most a minute, and says which (action: pressed or closed); the button goes when the caller does"`
 }
 
 // NotificationSnoozeArgs are the arguments of notification.snooze.

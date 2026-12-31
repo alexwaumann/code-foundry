@@ -1094,7 +1094,7 @@ export interface CommandTypes {
     /** Every one in the bell */
     all?: boolean;
   }, NotificationsDismissed | null];
-  /** Tell the user something: in the bell, or with toast only for a moment. One per key: posting a key again with the same content changes nothing, with new content updates it in place; a key the user dismissed stays dismissed until its content changes. Without a key, the title and body are the key; about a thread, the thread is: it asks the user to look at the thread (a warning and time-sensitive unless said otherwise), the next post about it replaces this one, nothing is posted while the thread is on screen where the user looks, and it goes once they open it. The result waits for the page's watches of notification.list. */
+  /** Tell the user something: in the bell, or with toast only for a moment. One per key: posting a key again with the same content changes nothing, with new content updates it in place; a key the user dismissed stays dismissed until its content changes. Without a key, the title and body are the key; about a thread, the thread is: it asks the user to look at the thread (a warning and time-sensitive unless said otherwise), the next post about it replaces this one, nothing is posted while the thread is on screen where the user looks, and it goes once they open it. A call may take up to a minute. The result waits for the page's watches of notification.list. */
   "notification.post": [{
     /** The title, one line of at most 120 characters (several words need no quotes) */
     title: string;
@@ -1112,6 +1112,8 @@ export interface CommandTypes {
     showAt?: string;
     /** Only show it for a moment in the app's windows, and not in the bell */
     toast?: boolean;
+    /** With toast: the words of one button on it (at most 24 characters, such as Undo). The call waits until the user presses it or the toast goes, at most a minute, and says which (action: pressed or closed); the button goes when the caller does */
+    action?: string;
   }, NotificationPosted | null];
   /** Hide a notification until a time, when it comes back to the bell as if it had just arrived. The result waits for the page's watches of notification.list. */
   "notification.snooze": [{
@@ -4029,6 +4031,8 @@ export interface NotificationPosted {
   reason?: string;
   /** With toast: the app windows that showed it. 0: nobody saw it. */
   windows?: number;
+  /** With action: pressed when the user pressed the toast's button, closed when it went without a press or nobody saw it. */
+  action?: string;
 }
 
 /**

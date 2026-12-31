@@ -3573,6 +3573,33 @@
       "watch": true
     },
     {
+      "name": "notification.toast.answer",
+      "title": "Notifications: Answer Toast",
+      "description": "Say that a toast's button was pressed, or that the toast went without a press, to the post that waits for it.",
+      "category": "Notifications",
+      "args": [
+        {
+          "name": "toast",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The toast, as its link names it"
+        },
+        {
+          "name": "answer",
+          "type": "ARG_TYPE_ENUM",
+          "required": true,
+          "description": "What became of it",
+          "enumValues": [
+            "pressed",
+            "closed"
+          ]
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true,
+      "internal": true
+    },
+    {
       "name": "notification.dismiss",
       "title": "Notifications: Dismiss",
       "description": "Dismiss notifications, or with all every one in the bell (snoozed and scheduled ones stay). Its source posting one again with the same content leaves it dismissed.",
@@ -3726,6 +3753,11 @@
           "name": "toast",
           "type": "ARG_TYPE_BOOL",
           "description": "Only show it for a moment in the app's windows, and not in the bell"
+        },
+        {
+          "name": "action",
+          "type": "ARG_TYPE_STRING",
+          "description": "With toast: the words of one button on it (at most 24 characters, such as Undo). The call waits until the user presses it or the toast goes, at most a minute, and says which (action: pressed or closed); the button goes when the caller does"
         }
       ],
       "noPalette": true,

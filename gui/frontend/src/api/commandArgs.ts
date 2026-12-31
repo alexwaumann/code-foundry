@@ -116,9 +116,10 @@ export interface CommandArgNames {
   "notification.act": "action" | "notification";
   "notification.dismiss": "all" | "notification";
   "notification.list": "after" | "all" | "closed" | "notification" | "select" | "watch";
-  "notification.post": "body" | "key" | "level" | "show-at" | "thread" | "time-sensitive" | "title" | "toast";
+  "notification.post": "action" | "body" | "key" | "level" | "show-at" | "thread" | "time-sensitive" | "title" | "toast";
   "notification.seen": "notification";
   "notification.snooze": "notification" | "until";
+  "notification.toast.answer": "answer" | "toast";
   "notification.withdraw": "key";
   "page.check": "path" | "settle" | "shot" | "thread" | "width";
   "page.export": "path" | "replaces" | "to";

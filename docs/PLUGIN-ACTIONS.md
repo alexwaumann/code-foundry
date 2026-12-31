@@ -496,7 +496,7 @@ The app itself.
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `notification.list` ᴿ | notification, closed, after, all | The bell's notifications: those it shows, and those that are snoozed or wait for their time. | `notification.get` |
-| `notification.post` | **title**, body, level, key, thread, time-sensitive, show-at, toast | Tell the user something: in the bell, or with `toast` only for a moment. A toast's `thread` gives it the app's Open button, which opens that thread when the user clicks it. | `ui.notify`, `thread.look` |
+| `notification.post` | **title**, body, level, key, thread, time-sensitive, show-at, toast, action | Tell the user something: in the bell, or with `toast` only for a moment. A toast's `thread` gives it the app's Open button, which opens that thread when the user clicks it. A toast's `action` is the caller's own button instead (such as Undo): the call waits until the user presses it or the toast goes, at most a minute, and answers `action: pressed` or `closed`, to that caller alone; the button goes when the caller does. | `ui.notify`, `thread.look` |
 | `notification.dismiss` | notification (several) or all | Dismiss a notification. | `notification.clear` |
 | `notification.snooze` | **notification**, **until** | Hide a notification until a time, when it comes back to the bell as if it had just arrived. |  |
 | `notification.withdraw` | **key** | Take back a notification notification post put up with a key, once what it says no longer holds. |  |

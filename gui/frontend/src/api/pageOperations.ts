@@ -717,7 +717,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["notification.post", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 60000, needs: "", args: {
       title: { type: "string", required: true },
       body: { type: "string", required: false },
       level: { type: "string", required: false, values: ["info", "warning", "error", "success"] },
@@ -726,6 +726,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       timeSensitive: { type: "boolean", required: false },
       showAt: { type: "string", required: false },
       toast: { type: "boolean", required: false },
+      action: { type: "string", required: false },
     },
     argsLimit: 8192,
     changes: ["notification.list"],

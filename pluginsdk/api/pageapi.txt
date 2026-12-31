@@ -1627,6 +1627,7 @@ NotificationListArgs.After string `json:"after,omitempty"`
 NotificationListArgs.Closed int32 `json:"closed,omitempty" min:"0"`
 NotificationListArgs.Notification string `json:"notification,omitempty"`
 type NotificationPostArgs struct
+NotificationPostArgs.Action string `json:"action,omitempty"`
 NotificationPostArgs.Body string `json:"body,omitempty"`
 NotificationPostArgs.Key string `json:"key,omitempty"`
 NotificationPostArgs.Level NotificationPostLevel `json:"level,omitempty"`
@@ -1648,6 +1649,7 @@ NotificationPostOutcome has "updated"
 NotificationPostOutcome has "unchanged"
 func (NotificationPostOutcome) Values() []string
 type NotificationPosted struct
+NotificationPosted.Action *string `json:"action,omitempty"`
 NotificationPosted.Notification *Notification `json:"notification,omitempty"`
 NotificationPosted.Outcome NotificationPostOutcome `json:"outcome,omitempty"`
 NotificationPosted.Reason string `json:"reason,omitempty"`

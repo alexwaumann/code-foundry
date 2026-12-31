@@ -1214,6 +1214,18 @@
         }
       }
     },
+    "notification.toast.answer": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "answer": {
+          "required": true
+        },
+        "toast": {
+          "required": true
+        }
+      }
+    },
     "notification.withdraw": {
       "noKeybinding": true,
       "args": {

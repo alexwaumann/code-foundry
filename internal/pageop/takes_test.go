@@ -117,7 +117,7 @@ var takes = map[string]struct {
 	"memory.add":                  {0, "a line in the memory file"},
 	"memory.remove":               {0, "a line in the memory file"},
 	"notification.dismiss":        {0, "a record"},
-	"notification.post":           {0, "a record"},
+	"notification.post":           {time.Minute, "a record; with action, the user's press of the toast's button, which it waits for at most a minute (command.toastActionWait)"},
 	"notification.snooze":         {0, "a record"},
 	"notification.withdraw":       {0, "a record"},
 	"settings.open":               {0, "a tab"},

@@ -29,7 +29,7 @@ var noPalette = []string{
 	"ember.memory.add", "ember.memory.edit", "ember.memory.remove", "ember.memory.list",
 	"ember.recall", "ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.get", "ember.status", "ember.task.add", "ember.task.edit", "ember.open", "ember.task.done", "ember.task.versions", "ember.task.list",
 	"ember.task.start", "file.discard", "file.edit", "file.unsaved", "memory.add", "memory.remove",
-	"memory.list", "notification.act", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze",
+	"memory.list", "notification.act", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze", "notification.toast.answer",
 	"notification.withdraw", "page.check", "page.export", "page.get", "page.open", "page.trust", "page.update.dismiss",
 	"mcp.list", "mcp.reconnect", "plugin.act", "plugin.check", "plugin.enable", "plugin.enable --enabled=false",
 	"plugin.install", "plugin.install --enable", "plugin.list", "plugin.logs", "plugin.new", "plugin.open", "plugin.restart",

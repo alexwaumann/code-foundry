@@ -58,6 +58,21 @@ const GITHUB_SOURCE = "github";
 /** The daemon's own notices about the app itself (notification.SourceApp). */
 const APP_SOURCE = "app";
 
+/** toastActionWait and maxToastAction (commands_notification_toast.go). */
+const TOAST_ACTION_WAIT_MS = 60_000;
+const MAX_TOAST_ACTION = 24;
+
+/** notification.post's --action, checked as toastAction does: "" for none. */
+function toastAction(a: Record<string, string>): string {
+  if (a.action === undefined) return "";
+  const label = a.action.trim();
+  if (label === "" || /[\r\n]/.test(label)) throw new CommandError("invalid", `argument "action": the button's words: one line, such as Undo`);
+  // Code points, as Go counts runes.
+  if (Array.from(label).length > MAX_TOAST_ACTION) throw new CommandError("invalid", `argument "action": the button's words take at most ${String(MAX_TOAST_ACTION)} characters`);
+  if (a.thread) throw new CommandError("invalid", `argument "action": a toast has one button: the thread's Open, or the action`);
+  return label;
+}
+
 /** notification.SourceCommand: what notification.post posts as. */
 export const COMMAND_SOURCE = "command";
 
@@ -245,7 +260,9 @@ export class MockNotifications {
       /** Whether a thread's own tab is open in the space the window shows (a post about it skips it); false when unknown. */
       onScreen?: (threadId: string) => boolean;
       /** notification.post --toast: shows it in the app's windows for a moment; the windows that did. */
-      toast?: (level: string, title: string, body: string, link: string) => number;
+      toast?: (level: string, title: string, body: string, link: string, linkLabel?: string) => number;
+      /** Takes a toast whose post stopped waiting down in every window (notification.toast.close). */
+      closeToast?: (id: string) => void;
       /** The plugin-health control's shortcut: sets a plugin's state, whose card the plugin store posts. */
       pluginState?: (name: string, state: string, reason: string) => void;
       /** The github control: turns the dashboard into one whose rules post the four cards (World.githubCardsFixture). */
@@ -255,6 +272,40 @@ export class MockNotifications {
     setInterval(() => {
       this.tick();
     }, 1000).unref();
+  }
+
+  /** The toasts whose post waits for its button, by id (commands_notification_toast.go toastAnswers). */
+  private readonly toastWaits = new Map<string, { answer: (answer: "pressed" | "closed") => void }>();
+
+  /**
+   * notification.post --toast --action: shows the toast with the caller's button and waits until a
+   * window says it was pressed, every window that showed it says it went, or a minute passes
+   * (waitToastAction). The mock has no caller that goes before its answer.
+   */
+  private waitToastAction(a: Record<string, string>, label: string): Promise<InvokeOut> {
+    const id = `toast-${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
+    const windows = this.deps.toast?.(a.level ?? "info", a.title ?? "", a.body ?? "", `answer:${id}`, label) ?? 0;
+    const result = (action: "pressed" | "closed", message: string): InvokeOut => ({ message, resultJson: goJSON({ windows, action }) });
+    if (windows === 0) return Promise.resolve(result("closed", NO_WINDOW_MESSAGE));
+    return new Promise((resolve) => {
+      let went = 0;
+      const settle = (action: "pressed" | "closed", close: boolean) => {
+        clearTimeout(timer);
+        this.toastWaits.delete(id);
+        if (close) this.deps.closeToast?.(id);
+        resolve(result(action, action === "pressed" ? `the user pressed ${label}` : `the toast went without a press of ${label}`));
+      };
+      const timer = setTimeout(() => {
+        settle("closed", true);
+      }, TOAST_ACTION_WAIT_MS);
+      this.toastWaits.set(id, {
+        answer: (answer) => {
+          // The other windows' toasts go with a press: it was answered.
+          if (answer === "pressed") settle("pressed", true);
+          else if (++went >= windows) settle("closed", false);
+        },
+      });
+    });
   }
 
   /** A fresh daemon's state (its version 0, as after a restart), published to the watchers. */
@@ -721,9 +772,12 @@ export class MockNotifications {
             }
             // A thread gives the toast an Open button; one the daemon does not know is not found.
             if (a.thread && !this.deps.hasThread(a.thread)) throw new CommandError("notfound", `not found: no thread ${a.thread}`);
+            const label = toastAction(a);
+            if (label) return this.waitToastAction(a, label);
             const windows = this.deps.toast?.(a.level ?? "info", a.title ?? "", a.body ?? "", a.thread ? `thread:${a.thread}` : "") ?? 0;
             return out(windows === 0 ? NO_WINDOW_MESSAGE : `windows=${String(windows)}`, { windows });
           }
+          if (a.action !== undefined) throw new CommandError("invalid", `argument "action": a button goes on a toast (--toast): the bell's notifications have none of a caller's own`);
           if (a.level === "success") throw new CommandError("invalid", `argument "level": success is for a toast (--toast); the bell takes info, warning or error`);
           const now = new Date();
           let showAt: Date | undefined;
@@ -758,6 +812,16 @@ export class MockNotifications {
                   ? `updated notification ${n.id} in place (${st}): ${n.title}`
                   : `unchanged: notification ${n.id} says this already (${st})`;
           return out(message, { outcome: res.outcome, notification: this.view(n) });
+        },
+      }),
+      verb("notification.toast.answer", {
+        run: (_c, a) => {
+          const id = a.toast ?? "";
+          // An answer after the post stopped waiting changes nothing: another window's, or late.
+          const w = this.toastWaits.get(id);
+          if (!w) return out(`nobody waits for ${id} any more`, null);
+          w.answer(a.answer === "pressed" ? "pressed" : "closed");
+          return out(`told the post of ${id}: ${a.answer ?? ""}`, null);
         },
       }),
       verb("notification.list", {

@@ -89,7 +89,7 @@ var notificationIDArg = ArgSpec{Name: "notification", Type: String, Required: tr
 	Description: "Notification id (notification list)" + IDHelp}
 
 // RegisterNotification registers notification.post, .list, .dismiss, .snooze, .withdraw, and
-// the window's .act and .seen: the bell's notifications. A notification posted here has the
+// the window's .act, .seen and .toast.answer: the bell's notifications. A notification posted here has the
 // source "command"; a plugin's come through the plugin protocol.
 func RegisterNotification(r *Registry, d NotificationDeps) error {
 	s := d.Store
@@ -100,6 +100,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 	if now == nil {
 		now = time.Now
 	}
+	toasts := &toastAnswers{}
 	r.SetIDLister(NotificationID, func(context.Context) ([]string, error) {
 		var ids []string
 		for _, n := range s.List(true) {
@@ -109,8 +110,9 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 	})
 	return r.RegisterAll(
 		Command{
-			Name:      "notification.post",
-			Page:      &PageAction{Changes: []string{"notification.list"}},
+			Name: "notification.post",
+			// A toast with an action waits for the user's press (toastActionWait).
+			Page:      &PageAction{Changes: []string{"notification.list"}, Takes: toastActionWait},
 			JSON:      reflect.TypeFor[pageapi.NotificationPosted](),
 			NoIndex:   true,
 			NoPalette: true,
@@ -132,6 +134,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 				{Name: "time-sensitive", Type: Bool, Description: "Sort it first and count it in the Dock badge"},
 				{Name: "show-at", Type: String, Description: "Keep it out of the bell until then: " + SnoozeUntilHelp},
 				{Name: "toast", Type: Bool, Description: "Only show it for a moment in the app's windows, and not in the bell"},
+				{Name: "action", Type: String, Description: fmt.Sprintf("With toast: the words of one button on it (at most %d characters, such as Undo). The call waits until the user presses it or the toast goes, at most a minute, and says which (action: pressed or closed); the button goes when the caller does", maxToastAction)},
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if a.Bool("toast") {
@@ -140,7 +143,10 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 							return Result{}, err
 						}
 					}
-					return postToast(d.Emitter, a)
+					return postToast(ctx, d.Emitter, toasts, a)
+				}
+				if a.Has("action") {
+					return Result{}, InvalidArg("action", "a button goes on a toast (--toast): the bell's notifications have none of a caller's own")
 				}
 				if a.String("level") == levelSuccess {
 					return Result{}, InvalidArg("level", "success is for a toast (--toast); the bell takes info, warning or error")
@@ -339,6 +345,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 			},
 		},
 		notificationAct(r, s),
+		notificationToastAnswer(toasts),
 		Command{
 			// The window's: opening the bell runs it (every shown one), and acting on a
 			// notification marks that one seen in the store.
@@ -403,8 +410,9 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 // postToast is notification.post --toast: the notification is shown in the app's windows for a
 // moment, and nowhere kept. A thread (one the daemon knows) gives it an Open button that opens
 // the thread on the user's click: the label is the window's own, so that a page's words cannot
-// dress the button up as something else.
-func postToast(e Emitter, a Args) (Result, error) {
+// dress the button up as something else. An action is a button with the caller's own words, whose
+// press goes back to the call (waitToastAction).
+func postToast(ctx context.Context, e Emitter, toasts *toastAnswers, a Args) (Result, error) {
 	for _, arg := range []string{"key", "time-sensitive", "show-at"} {
 		if a.Has(arg) {
 			return Result{}, InvalidArg(arg, "a toast is only shown: give it no key, time-sensitive or show-at")
@@ -413,7 +421,15 @@ func postToast(e Emitter, a Args) (Result, error) {
 	if e == nil {
 		return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon shows no toasts"))
 	}
+	action, err := toastAction(a)
+	if err != nil {
+		return Result{}, err
+	}
 	n := &v1.UiIntent_Notify{Level: toastLevels[a.String("level")], Title: a.String("title"), Body: a.String("body")}
+	if action != "" {
+		posted, message := toasts.waitToastAction(ctx, e, n, action)
+		return Result{Message: message, JSON: posted}, nil
+	}
 	if id := a.String("thread"); id != "" {
 		n.Link = "thread:" + id
 	}

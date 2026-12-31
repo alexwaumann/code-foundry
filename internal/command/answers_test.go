@@ -31,6 +31,8 @@ var notAnswers = map[string]string{
 	// What became of the app's own dialog, which the user answered there.
 	"dialog.answered": "answer",
 	"file.picked":     "answer",
+	// What became of a page's toast, whose button the user pressed there or let go.
+	"notification.toast.answer": "answer",
 	// Files a message the user wrote as one of their decisions: it decides nothing itself.
 	"ember.request.link": "decision",
 }
