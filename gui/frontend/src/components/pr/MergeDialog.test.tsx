@@ -381,8 +381,14 @@ describe("what it cannot merge now", () => {
     await settle();
     expect(merges()).toEqual([[{ repo: SLUG, number: "162", method: "squash", "delete-branch": "false", head: world.detail(162)?.pullRequest.headSha, auto: "true" }, true]]);
     expect(queryTestId("pr-merge-dialog")).toBeNull();
-    expect(notified()).toEqual([["success", "Auto-merge on for #162", undefined]]);
+    // No question before it, and Turn off in its toast (59 of the dialogs that went).
+    expect(notified()).toEqual([["success", "#162 merges when it is ready", undefined]]);
     expect(world.detail(162)?.autoMergeEnabled).toBe(true);
+    const turnOff = notify.mock.calls[0]?.[0].action;
+    expect(turnOff?.label).toBe("Turn off");
+    turnOff?.onClick();
+    await settle();
+    expect(world.detail(162)?.autoMergeEnabled).toBe(false);
   });
 
   it("#163 (blocked while its checks run): what the daemon knows, in its words", async () => {

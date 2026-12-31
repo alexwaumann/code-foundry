@@ -14,7 +14,7 @@ import { RunWaits, RUN_WAIT_MS, runOf } from "./runWait";
 import { credentialArgs } from "./credentialArgs";
 import { notSelected, selectedFields } from "./selectedFields";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
-import { followRevert, runFrontendCall } from "./frontendAction";
+import { runFrontendCall } from "./frontendAction";
 import { usePageReport } from "./usePageReport";
 import { usePageFind } from "./usePageFind";
 import { opensTab } from "./pageAction";
@@ -913,11 +913,6 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
             }
             if (controller.signal.aborted) return;
             respond(result);
-            if (!result.ok) return;
-            if (msg.type !== "cf:view:invoke") return;
-            if (inHostTab && command === "pr.revert" && page.bundle?.commands?.includes("pr.open")) {
-              void followRevert(request, given, result.data, controller.signal);
-            }
           }, (err: unknown) => {
             // The daemon refused it before any of it ran, as the page's run changed under it, which
             // the window had not heard yet: it goes again with the next run's page, within its wait.

@@ -48,7 +48,12 @@ you can mark ready, reopen, merge, set or cancel auto-merge, or create
 a revert PR. **Merge…** and **Merge when ready…** open the app's merge
 dialog, the one the palette's Merge opens, for the commit this tab shows:
 it asks how to merge and whether the branch goes, and merges now or once
-GitHub's requirements pass, as the pull request allows by then. The tab follows a successful revert to its pull request.
+GitHub's requirements pass, as the pull request allows by then. Close and
+Revert act at once, without a question (`yes`: each is its own clear step),
+and the toast that says so has the way back: **Reopen**, or **Open** for the
+revert's new pull request, which the line under the header keeps linked;
+Merge when ready's has **Turn off**. The tab stays on the pull request you
+reverted.
 
 Under **⋯**, choose a thread action. Ask a question, get an explanation,
 fix findings, or link the pull request to a thread open in this space: **Link to thread**

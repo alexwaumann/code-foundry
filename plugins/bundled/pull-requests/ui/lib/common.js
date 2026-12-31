@@ -26,6 +26,15 @@ export function toast(title, level = "success", more = {}) {
         void view.invoke("notification.post", { title, level, toast: true, ...(more.body && { body: more.body }), ...(more.thread && { thread: more.thread }) });
 }
 /**
+ * A toast with one button of the page's, its way back ("Undo", "Reopen"): notification.post with
+ * action. It answers once the user pressed the button (true), or the toast went without a press
+ * (false): the page acts on the press itself, a moment after the click that the toast followed.
+ */
+export async function offer(title, action, more = {}) {
+    const posted = await view.invoke("notification.post", { title, level: "success", toast: true, action, ...(more.body && { body: more.body }) });
+    return posted.ok && posted.data?.action === "pressed";
+}
+/**
  * The page's actions, one at a time (`busy` is the one running): what one did, or why it could
  * not, is said in a toast. An error that belongs to something still on screen is said beside it.
  */

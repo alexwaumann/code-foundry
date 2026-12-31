@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, CircleAlert, CircleCheck, Ellipsis, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, RotateCcw, X, Zap } from "@cf/icons";
 import { useDraft, useView, view } from "@cf/view";
 import { ActionMenu } from "./actionMenu.js";
-import { Time } from "./common.js";
+import { offer, Time } from "./common.js";
 import { askEnded } from "./feedback.js";
 import { readiness, stands } from "./readiness.js";
 const labels = {
     merge: "Merge…", auto: "Merge when ready…", cancel: "Cancel auto-merge", ready: "Ready for review",
-    draft: "Convert to draft", close: "Close pull request", reopen: "Reopen pull request", revert: "Revert…",
+    draft: "Convert to draft", close: "Close pull request", reopen: "Reopen pull request", revert: "Revert",
 };
 const commands = {
     merge: "pr.merge", auto: "pr.merge", cancel: "pr.auto-merge", ready: "pr.draft",
@@ -33,6 +33,12 @@ export function Lifecycle(props) {
     function record(operation, outcome) {
         setOutcome({ ...outcome, operation, fetchedAt: detail.fetchedAt });
     }
+    // Close and Revert answer their own question (the page's yes, InvokeOptions.yes): each is a clear
+    // step of its own, taken back from the toast that says it. Its Reopen and Open act on the press.
+    const open = (number) => void actions.run("open", () => hosted
+        ? view.invoke("pr.open", { repo: target.repo, number })
+        : view.invoke("plugin.open", { view: "detail", repo: target.repo, number }));
+    const reopen = () => void actions.run("reopen", () => view.invoke("pr.close", { ...target, closed: false }), message => record("reopen", { text: message || "Change requested" }));
     function change(key) {
         if (busy || !writable || !grants?.includes(commands[key]))
             return;
@@ -40,15 +46,27 @@ export function Lifecycle(props) {
             // The app's merge dialog asks how, and whether the branch goes, of the commit shown here; it
             // merges now or when ready, as the pull request allows by then. Its run is the answer.
             void actions.run(key, () => view.invoke("pr.merge", { ...target, head: commit.sha }, { ask: true }), (message, data) => {
+                // The merge dialog's toast says it, with Turn off.
                 if (data?.autoMerge)
-                    return record("auto", { text: message || "Auto-merge requested" });
+                    return record("auto", { text: message || "Auto-merge requested", toasted: true });
                 const pending = data?.merged === false;
                 record("merge", { text: message || (pending ? "GitHub accepted the merge. Waiting for completion." : "Merge requested"), pending });
             }, askEnded);
         }
         else if (key === "revert") {
-            void actions.run(key, () => view.invoke("pr.revert", target), (message, data) => {
+            void actions.run(key, () => view.invoke("pr.revert", target, { yes: true }), (message, data) => {
                 record(key, { text: data ? "Created a revert pull request" : message || "Revert requested", revert: data?.number });
+                const opened = data?.number;
+                if (opened)
+                    void offer("Opened #" + opened + ", which reverts #" + pr.number, "Open").then(pressed => { if (pressed)
+                        open(opened); });
+            });
+        }
+        else if (key === "close") {
+            void actions.run(key, () => view.invoke("pr.close", target, { yes: true }), message => {
+                record(key, { text: message || "Change requested", toasted: true });
+                void offer("Closed #" + pr.number, "Reopen").then(pressed => { if (pressed)
+                    reopen(); });
             });
         }
         else {
@@ -72,9 +90,7 @@ export function Lifecycle(props) {
                 change(key); }, children: [merge ? _jsx(GitMerge, {}) : key === "auto" ? _jsx(Zap, {}) : key === "revert" ? _jsx(RotateCcw, {}) : null, actions.busy === key ? "Working…" : label] }, key);
     }
     // What the last action said, until the pull request is no longer as that left it.
-    const told = outcome && stands(outcome, detail) ? outcome : null;
+    const told = outcome && !outcome.toasted && stands(outcome, detail) ? outcome : null;
     const revert = told?.revert;
-    return _jsxs("header", { className: "review-header wash-" + status.tone, children: [_jsxs("div", { className: "headline", children: [_jsxs("span", { className: "repo text-caption muted", children: [pr.repo, " ", _jsxs("span", { children: ["#", pr.number] })] }), _jsx(ActionMenu, { label: "Pull request actions", icon: _jsx(Ellipsis, {}), open: menuOpen, onOpenChange: setMenuOpen, onClosed: props.menuClosed, children: props.menu(status.secondary.map(key => control(key, true)), () => setMenuOpen(false)) })] }), _jsx("h1", { className: "text-heading", tabIndex: -1, children: pr.title || "#" + pr.number }), _jsxs("div", { className: "branches muted text-caption", title: into + " ← " + from, children: [_jsx("span", { children: into }), _jsx(ArrowLeft, {}), _jsx("span", { children: from })] }), _jsxs("div", { className: "headline readiness", "aria-label": "Merge status", children: [_jsxs("div", { className: "status text-heading " + status.tone, children: [_jsx(Icon, {}), status.title] }), merged && detail.mergeCommitSha && _jsx("code", { title: detail.mergeCommitSha, children: detail.mergeCommitSha.slice(0, 7) }), _jsx(Time, { value: merged ? pr.mergedAt : detail.closedAt, now: now, relative: true }), _jsxs("div", { className: "tools push decisions", children: [props.review, status.main && control(status.main)] })] }), told && _jsxs("div", { className: "headline outcome", role: "status", children: [told.pending || told.warning ? _jsx(CircleAlert, { className: "warning" }) : _jsx(CircleCheck, { className: "success" }), _jsx("span", { children: told.text }), revert && _jsxs("button", { className: "text-link", disabled: busy, onClick: () => void actions.run("open", () => hosted
-                            ? view.invoke("pr.open", { repo: target.repo, number: revert })
-                            : view.invoke("plugin.open", { view: "detail", repo: target.repo, number: revert })), children: ["Open #", revert] }), _jsx("button", { className: "icon push", "aria-label": "Dismiss outcome", onClick: () => setOutcome(null), children: _jsx(X, {}) })] })] });
+    return _jsxs("header", { className: "review-header wash-" + status.tone, children: [_jsxs("div", { className: "headline", children: [_jsxs("span", { className: "repo text-caption muted", children: [pr.repo, " ", _jsxs("span", { children: ["#", pr.number] })] }), _jsx(ActionMenu, { label: "Pull request actions", icon: _jsx(Ellipsis, {}), open: menuOpen, onOpenChange: setMenuOpen, onClosed: props.menuClosed, children: props.menu(status.secondary.map(key => control(key, true)), () => setMenuOpen(false)) })] }), _jsx("h1", { className: "text-heading", tabIndex: -1, children: pr.title || "#" + pr.number }), _jsxs("div", { className: "branches muted text-caption", title: into + " ← " + from, children: [_jsx("span", { children: into }), _jsx(ArrowLeft, {}), _jsx("span", { children: from })] }), _jsxs("div", { className: "headline readiness", "aria-label": "Merge status", children: [_jsxs("div", { className: "status text-heading " + status.tone, children: [_jsx(Icon, {}), status.title] }), merged && detail.mergeCommitSha && _jsx("code", { title: detail.mergeCommitSha, children: detail.mergeCommitSha.slice(0, 7) }), _jsx(Time, { value: merged ? pr.mergedAt : detail.closedAt, now: now, relative: true }), _jsxs("div", { className: "tools push decisions", children: [props.review, status.main && control(status.main)] })] }), told && _jsxs("div", { className: "headline outcome", role: "status", children: [told.pending || told.warning ? _jsx(CircleAlert, { className: "warning" }) : _jsx(CircleCheck, { className: "success" }), _jsx("span", { children: told.text }), revert && _jsxs("button", { className: "text-link", disabled: busy, onClick: () => open(revert), children: ["Open #", revert] }), _jsx("button", { className: "icon push", "aria-label": "Dismiss outcome", onClick: () => setOutcome(null), children: _jsx(X, {}) })] })] });
 }

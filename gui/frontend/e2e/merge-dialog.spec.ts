@@ -70,5 +70,5 @@ test("Merge #162 (behind) from the palette: the daemon's reason, and Merge when 
   await expect(dialog(page)).toHaveCount(0);
   const inv = await invoked("pr.merge");
   expect(inv.args).toMatchObject({ number: "162", auto: "true", "delete-branch": "false" });
-  await expect(page.locator("[data-sonner-toast]", { hasText: /auto-merge/i })).toBeVisible();
+  await expect(page.locator("[data-sonner-toast]", { hasText: "#162 merges when it is ready" })).toBeVisible();
 });
