@@ -96,3 +96,16 @@ func TestShutdownKillsAStuckRunner(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// A Claude that works on (CF_FAKE_CLAUDE_WORK_ON), as a try build's busy threads have: it stays
+// busy, and the user's Stop ends its turn, so a question that waits for it can be answered.
+func TestInterruptEndsATurnThatWorksOn(t *testing.T) {
+	t.Parallel()
+	e := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_WORK_ON=1"})
+	s := e.create(CreateOptions{InitialPrompt: "work on"})
+	e.waitFor(s.ID, "the turn that works on", func(s Thread) bool { return s.State == StateConnected && s.Status == StatusBusy })
+	if err := e.m.Interrupt(e.ctx(), s.ID, ""); err != nil {
+		t.Fatalf("interrupt: %v", err)
+	}
+	e.waitFor(s.ID, "the turn's end", func(s Thread) bool { return s.State == StateConnected && s.Status != StatusBusy })
+}

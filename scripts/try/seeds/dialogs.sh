@@ -112,9 +112,15 @@ JSON
 # (Close tabs asks), the thread that works on, and the one that asks to run a command.
 start() {
 	local id
-	# One, also when the try is started again while it runs.
+	# One, also when the try is started again while it runs. After a stop, the app gives it back
+	# as a fresh shell in its folder: the command runs there again rather than in a second tab.
 	if [ "$(cf terminal list --json | /usr/bin/jq '[.items[] | select(.busy)] | length')" = 0 ]; then
-		cf terminal new --cwd "$(sample_repo sample/app)" --run "tail -f README.md" --focus=false >/dev/null
+		id=$(cf terminal list --json | /usr/bin/jq -r --arg d "$(sample_repo sample/app)" 'first(.items[] | select(.cwd == $d) | .id) // empty')
+		if [ -n "$id" ]; then
+			cf terminal send "$id" --run "tail -f README.md" >/dev/null
+		else
+			cf terminal new --cwd "$(sample_repo sample/app)" --run "tail -f README.md" --focus=false >/dev/null
+		fi
 	fi
 	for n in "Index the docs" "Gather the release notes"; do
 		id=$(thread_id "$n")
