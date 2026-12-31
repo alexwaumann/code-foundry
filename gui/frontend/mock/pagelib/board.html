@@ -12,8 +12,8 @@
   // Dialog per row, lucide icons; e2e/page-library.spec.ts.
   import { useEffect, useState } from "react";
   import { createRoot } from "react-dom/client";
-  import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription,
-    DialogFooter, DialogHeader, DialogTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsContent,
+  import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog, DialogBody, DialogButton, DialogButtons,
+    DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsContent,
     TabsList, TabsTrigger } from "@cf/ui";
   import { Info, LayoutList } from "@cf/icons";
 
@@ -60,9 +60,10 @@
           </CardContent>
         </Card>
         <Dialog open={open !== null} onOpenChange={(o) => { if (!o) setOpen(null); }}>
-          <DialogContent className="flex max-w-md flex-col gap-4 p-5">
-            <DialogHeader><DialogTitle>{open?.name}</DialogTitle><DialogDescription>Status: {open?.status}</DialogDescription></DialogHeader>
-            <DialogFooter><Button onClick={() => setOpen(null)}>Close</Button></DialogFooter>
+          <DialogContent>
+            <DialogHeader><DialogTitle>{open?.name ?? ""}</DialogTitle></DialogHeader>
+            <DialogBody><DialogDescription>Status: {open?.status}</DialogDescription></DialogBody>
+            <DialogButtons><DialogClose asChild><DialogButton main>Close</DialogButton></DialogClose></DialogButtons>
           </DialogContent>
         </Dialog>
       </div>

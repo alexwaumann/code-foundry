@@ -50,12 +50,14 @@ const file: FileTarget = { project: "p1", base: "/w", path: "src/a.ts" };
 
 const messages: Record<string, unknown>[] = [];
 const mounts = () => messages.filter((m) => m.type === "mount").map((m) => m.id as string);
+// A page with dialogs has its own origin, and its messages come from it (NativePage.tsx).
+const originOf = (id: string) => (messages.some((m) => m.type === "mount" && m.id === id && m.dialogs) ? "cf-document://" + id : "null");
 const posts = () => messages.filter((m) => m.id === mounts().at(-1) && m.type === "post").map((m) => m.data as Record<string, unknown>);
 const snapshots = () => posts().filter((m) => m.type === "cf:view:snapshot");
 
 function receive(data: object) {
   act(() => {
-    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: mounts().at(-1), packet: { type: "message", origin: "null", json: JSON.stringify(data) }, present: true } }));
+    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: mounts().at(-1), packet: { type: "message", origin: originOf(mounts().at(-1) ?? ""), json: JSON.stringify(data) }, present: true } }));
   });
 }
 const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });

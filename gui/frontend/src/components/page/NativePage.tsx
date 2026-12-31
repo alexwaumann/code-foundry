@@ -54,9 +54,19 @@ export type PageHandle = {
   document: PageDocument;
   /** The document had another tab before this one. It has drawn what that one showed. */
   taken: boolean;
+  /**
+   * The origin its messages come from: its own, cf-document://<its id>, for a plugin's page in the
+   * window, which may open its dialogs' windows; opaque ("null") otherwise, as in the browser's stand-in.
+   */
+  origin: string;
+  /** A packet to the window about this document (its dialogs: PageDialogs.tsx). */
+  native: (packet: Record<string, unknown>) => void;
 };
 
-type Packet = { type: "navigate" | "missing"; url: string } | { type: "failed"; reason?: string } | { type: "ready" | "load" | "enter" | "leave" } | { type: "message"; json: string; origin: string } | { type: "hold"; cmd: boolean } | { type: "fullscreen"; on: boolean };
+/** What the window says of a page's dialogs (pageview_darwin.m, browserPageViews.ts). */
+export type DialogPacket = { type: "dialog-opened" | "dialog-closed"; key: string };
+
+type Packet = DialogPacket | { type: "navigate" | "missing"; url: string } | { type: "failed"; reason?: string } | { type: "ready" | "load" | "enter" | "leave" } | { type: "message"; json: string; origin: string } | { type: "hold"; cmd: boolean } | { type: "fullscreen"; on: boolean };
 
 /**
  * How long a chord waits for its page to leave full screen: WebKit's exit takes AppKit's animation
@@ -284,6 +294,7 @@ export function NativePage(props: ({
   fresh?: never;
   assets?: never;
   fullscreen?: never;
+  dialogs?: never;
 } | {
   srcDoc: string;
   packageSession?: string | undefined;
@@ -298,6 +309,8 @@ export function NativePage(props: ({
    * spare and the press's documents, which only a plugin's page takes, may too.
    */
   fullscreen?: boolean | undefined;
+  /** A plugin's page, which may open its dialogs' windows over the whole app (an artifact may not). */
+  dialogs?: boolean | undefined;
   src?: never;
   previewID?: never;
   onNavigate?: never;
@@ -321,8 +334,10 @@ export function NativePage(props: ({
   onFailed: (reason: string) => void;
   /** The document asked for a file that its package does not have. */
   onMissing?: ((url: string) => void) | undefined;
+  /** What the window says of the page's dialogs. */
+  onDialog?: ((packet: DialogPacket) => void) | undefined;
 }) {
-  const { attach, src, srcDoc, assets, packageSession, group, sandbox, previewID, fullscreen, scheme, background } = props;
+  const { attach, src, srcDoc, assets, packageSession, group, sandbox, previewID, fullscreen, dialogs, scheme, background } = props;
   const slot = useRef<HTMLDivElement>(null);
   const current = useRef(props);
   useLayoutEffect(() => {
@@ -443,6 +458,8 @@ export function NativePage(props: ({
       evict: () => { if (packageSession && !group) write({ type: "evict" }); },
       document: doc,
       taken: !!left,
+      origin: dialogs && !channel.documentsOnly ? `cf-document://${id}` : "null",
+      native: write,
     });
     // Time out the native bridge only. The file can take as long as it needs.
     const timer = left ? undefined : setTimeout(() => { current.current.onFailed("WebKit did not open the page within 4 seconds"); }, 4000);
@@ -481,6 +498,10 @@ export function NativePage(props: ({
           doc.fullscreen = packet.on;
           if (!packet.on) release();
           break;
+        case "dialog-opened":
+        case "dialog-closed":
+          current.current.onDialog?.(packet);
+          break;
         case "failed":
           failedIn(place.current.paneId, id);
           current.current.onFailed(packet.reason ?? "WebKit could not open the page");
@@ -510,7 +531,7 @@ export function NativePage(props: ({
     window.addEventListener("cf-page-view", receive);
     window.addEventListener("pagehide", close);
     const source = srcDoc === undefined ? (previewID ? { src, previewID, name: current.current.name } : { src, sandbox }) : {
-      srcDoc, name: current.current.name, ...(assets && { assets }), ...(packageSession && { packageSession }), ...(fullscreen && { fullscreen }),
+      srcDoc, name: current.current.name, ...(assets && { assets }), ...(packageSession && { packageSession }), ...(fullscreen && { fullscreen }), ...(dialogs && { dialogs }),
     };
     const given = left ?? preloaded;
     if (!given) write({ type: "mount", ...source, scheme: current.current.scheme, background: current.current.background, ...(spare && { take: true }) });
@@ -539,7 +560,7 @@ export function NativePage(props: ({
       else if (box && !current.current.backgrounded && leavesFor(group, doc)) standIn(place.current.paneId, place.current.tabId, id, box);
       leaveDocument(group, doc);
     };
-  }, [attach, src, srcDoc, assets, packageSession, group, sandbox, previewID, fullscreen]);
+  }, [attach, src, srcDoc, assets, packageSession, group, sandbox, previewID, fullscreen, dialogs]);
   useLayoutEffect(() => {
     const el = slot.current;
     const write = send.current;

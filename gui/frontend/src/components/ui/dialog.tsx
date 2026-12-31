@@ -3,6 +3,7 @@ import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 import { buttonVariants } from "@/components/ui/button"
 import { DialogOpenContext } from "@/lib/dialogDrawn"
+import { ArmedContext, dialogStepBack, focusFirstField, FrameContext, frameKeys, newDialogFrame } from "@/lib/dialogFrame"
 import { useArmed } from "@/lib/useArmed"
 import { cn } from "@/lib/utils"
 
@@ -25,9 +26,6 @@ function Dialog({ open, defaultOpen, ...props }: React.ComponentProps<typeof Dia
   )
 }
 
-function DialogTrigger({ ...props }: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
-}
 
 function DialogPortal({ ...props }: React.ComponentProps<typeof DialogPrimitive.Portal>) {
   return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
@@ -117,40 +115,6 @@ function useDrawnWhileClosing(props: DialogContentProps): DialogContentProps {
   return held
 }
 
-/** The steps of a framed dialog that can go back (DialogStep `onBack`), for Escape. */
-interface Frame {
-  readonly backs: Set<{ shown: () => boolean; back: () => void }>
-}
-
-const FrameContext = React.createContext<Frame | null>(null)
-
-/** Whether a guarded dialog's main and destructive buttons take a press yet (always, unguarded). */
-const ArmedContext = React.createContext(true)
-
-/** What takes the keyboard when a framed dialog or a step opens: a field to type in, or one marked `data-dialog-focus`. */
-const FIELD =
-  'input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]), textarea, select, [contenteditable="true"], [data-dialog-focus]'
-
-/** Focuses the first field in `root` that shows, otherwise the dialog itself: never a button. */
-function focusFirstField(root: HTMLElement): void {
-  const field = [...root.querySelectorAll<HTMLElement>(FIELD)].find((el) => !el.closest("[inert]") && !(el as HTMLInputElement).disabled)
-  ;(field ?? root.closest<HTMLElement>("[data-slot=dialog-content]") ?? root).focus({ preventScroll: true })
-}
-
-/** The frame's keys (DialogContent `width`): ⌘Enter presses the main button that shows, plain Enter nothing. */
-function frameKeys(e: React.KeyboardEvent<HTMLElement>): void {
-  if (e.key !== "Enter" || e.nativeEvent.isComposing) return
-  if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
-    e.preventDefault()
-    if (e.repeat) return
-    const main = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("[data-dialog-main]")].find((b) => !b.closest("[inert]"))
-    if (main && !main.disabled) main.click()
-    return
-  }
-  // A field's Enter does not send its form. A button's Enter is the button's own, and a list's or
-  // picker's handled its row before it got here.
-  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) e.preventDefault()
-}
 
 /** Hands the content's element to the ref its user passed too, as Radix's composeRefs does. */
 function passRef<T>(ref: React.Ref<T> | undefined, node: T | null): void {
@@ -176,7 +140,7 @@ function DialogContent(live: DialogContentProps) {
   } = useDrawnWhileClosing(live)
   const open = React.useContext(DialogOpenContext) !== false
   const armed = useArmed(guarded && open, guardKey)
-  const [frame] = React.useState<Frame>(() => ({ backs: new Set() }))
+  const [frame] = React.useState(newDialogFrame)
   const framed = width !== undefined
   const content = React.useRef<HTMLDivElement | null>(null)
   const kept = React.useRef<HTMLDivElement | null>(null)
@@ -218,10 +182,7 @@ function DialogContent(live: DialogContentProps) {
         onEscapeKeyDown={(e) => {
           onEscapeKeyDown?.(e)
           if (e.defaultPrevented) return
-          const step = [...frame.backs].find((s) => s.shown())
-          if (!step) return
-          e.preventDefault()
-          step.back()
+          if (dialogStepBack(frame)) e.preventDefault()
         }}
         onKeyDown={(e) => {
           onKeyDown?.(e)
@@ -247,230 +208,16 @@ function DialogContent(live: DialogContentProps) {
   )
 }
 
-function DialogClose({ ...props }: React.ComponentProps<typeof DialogPrimitive.Close>) {
-  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
-}
-
-/** The title and the muted lines under it (DialogTitle, then DialogSubtitle), stacked. */
-function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="dialog-header" className={cn("flex flex-col gap-1", className)} {...props} />
-}
-
-/**
- * The muted lines under the title: what the dialog is about, a name that could be read as part of the
- * title (a thread's under "Snooze until"). Each child is a line: a pull request's `owner/repo #142`, then
- * its title. No dot between two things: a line each, or `project @ branch`.
- */
-function DialogSubtitle({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="dialog-subtitle" className={cn("flex min-w-0 flex-col text-caption break-words", className)} {...props} />
-}
-
-/** What the dialog shows or asks for, under its header: fields, a list, its text (DialogDescription, muted). */
-function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="dialog-body" className={cn("mt-4 grid min-w-0 gap-3.5 text-body-sm", className)} {...props} />
-}
-
-/**
- * A line above the buttons in the theme's warning or error colour, with no icon: what keeps the main
- * button from going ahead, what will be lost, why it was refused.
- */
-function DialogNotice({ tone = "warning", className, ...props }: React.ComponentProps<"p"> & { tone?: "warning" | "error" }) {
-  return (
-    <p
-      data-slot="dialog-notice"
-      data-tone={tone}
-      role={tone === "error" ? "alert" : "status"}
-      className={cn("mt-4 text-caption break-words", tone === "error" ? "text-cf-error-text" : "text-cf-warning-text", className)}
-      {...props}
-    />
-  )
-}
-
-/**
- * The buttons' row, at the end: the main button at the right, the others to its left, and `start`, a
- * group at the left (Show diff, Open pull request, a step's way to delete). Only DialogButtons in it.
- */
-function DialogButtons({ start, className, children, ...props }: React.ComponentProps<"div"> & { start?: React.ReactNode }) {
-  return (
-    <div data-slot="dialog-buttons" className={cn("mt-5 flex items-center gap-2", className)} {...props}>
-      {Boolean(start) && (
-        // Its first button's text lines up with the dialog's text, as the sketch has it.
-        <div data-slot="dialog-buttons-start" className="-ml-3 mr-auto flex min-w-0 items-center gap-1">
-          {start}
-        </div>
-      )}
-      <div className="ml-auto flex shrink-0 items-center gap-2">{children}</div>
-    </div>
-  )
-}
-
-type DialogButtonProps = Omit<React.ComponentProps<"button">, "children" | "autoFocus" | "type"> & {
-  /** Words alone: a dialog's buttons have no icons. It says what happens ("Remove worktree", not "OK"). */
-  children: string
-  /** The one filled button, at the right, in the theme's primary colour; ⌘Enter presses it. */
-  main?: boolean
-  /** It destroys: as the main button filled in the theme's destructive colour, otherwise its text in the error colour. */
-  destructive?: boolean
-}
-
-/**
- * A button of a dialog's row: a text button, or the main one. None takes the keyboard when the dialog
- * opens (no autoFocus). In a guarded dialog the main and destructive ones take no press until it is
- * armed, and look as they will then: nothing dims.
- */
-function DialogButton({ main = false, destructive = false, className, onClick, ...props }: DialogButtonProps) {
-  const armed = React.useContext(ArmedContext)
-  const answer = main || destructive
-  const waits = answer && !armed
-  return (
-    <button
-      type="button"
-      data-slot="dialog-button"
-      data-dialog-main={main || undefined}
-      data-destructive={destructive || undefined}
-      data-confirm-answer={answer || undefined}
-      aria-disabled={waits || undefined}
-      className={cn(
-        buttonVariants({ variant: main ? "default" : "ghost", size: "sm" }),
-        main && destructive && "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        !main && destructive && "text-cf-error-text hover:text-cf-error-text",
-        className
-      )}
-      onClick={(e) => {
-        if (waits) {
-          e.preventDefault()
-          return
-        }
-        onClick?.(e)
-      }}
-      {...props}
-    />
-  )
-}
-
-type DialogStepProps = React.ComponentProps<"div"> & {
-  /** Whether this step is the one on screen. The others stay as they were: their fields, scroll and cursor. */
-  shown: boolean
-  /** The way back to the step before it: its Back button calls this, and Escape does while it shows. */
-  onBack?: () => void
-}
-
-/**
- * One step of a dialog that asks a second question in itself (delete in the edit dialog, the follow-up
- * of Add project): the steps sit side by side in DialogContent and one shows. A step that is not shown
- * stays mounted, out of sight and out of reach, so going back finds its text, scroll and cursor where
- * they were; the step that shows gets the keyboard on its first field, or the dialog, never a button.
- */
-function DialogStep({ shown, onBack, className, children, onFocus, ...props }: DialogStepProps) {
-  const frame = React.useContext(FrameContext)
-  const ref = React.useRef<HTMLDivElement>(null)
-  const back = React.useRef(onBack)
-  /** What had the keyboard in this step last, and its selection when the step went. */
-  const focused = React.useRef<HTMLElement | null>(null)
-  const selection = React.useRef<[number | null, number | null, "forward" | "backward" | "none" | null] | null>(null)
-  /** The dialog's own scroll while this step showed. */
-  const scroll = React.useRef(0)
-  const was = React.useRef(shown)
-
-  React.useLayoutEffect(() => {
-    back.current = onBack
-  })
-
-  React.useEffect(() => {
-    if (!frame) return
-    const entry = { shown: () => ref.current?.dataset.shown === "true" && back.current !== undefined, back: () => back.current?.() }
-    frame.backs.add(entry)
-    return () => {
-      frame.backs.delete(entry)
-    }
-  }, [frame])
-
-  // The dialog scrolls as one: its scroll is this step's while it shows. Read as it scrolls, since by
-  // the time the step goes the layout has already changed under it.
-  React.useEffect(() => {
-    const content = ref.current?.closest<HTMLElement>("[data-slot=dialog-content]")
-    if (!shown || !content) return
-    const read = () => {
-      scroll.current = content.scrollTop
-    }
-    content.addEventListener("scroll", read, { passive: true })
-    return () => {
-      content.removeEventListener("scroll", read)
-    }
-  }, [shown])
-
-  React.useLayoutEffect(() => {
-    if (was.current === shown) return
-    was.current = shown
-    const el = ref.current
-    if (!el) return
-    const f = focused.current
-    if (!shown) {
-      // A text field keeps its selection after it lost the keyboard; read it now all the same.
-      selection.current = f instanceof HTMLInputElement || f instanceof HTMLTextAreaElement ? [f.selectionStart, f.selectionEnd, f.selectionDirection] : null
-      return
-    }
-    const content = el.closest<HTMLElement>("[data-slot=dialog-content]")
-    if (content) content.scrollTop = scroll.current
-    if (!f?.isConnected || !el.contains(f)) {
-      focusFirstField(el)
-      return
-    }
-    f.focus({ preventScroll: true })
-    const kept = selection.current
-    if (kept && (f instanceof HTMLInputElement || f instanceof HTMLTextAreaElement)) {
-      try {
-        f.setSelectionRange(kept[0], kept[1], kept[2] ?? undefined)
-      } catch {
-        // An input type without a selection (number, email) keeps what focus gave it.
-      }
-    }
-  }, [shown])
-
-  return (
-    <div
-      ref={ref}
-      data-slot="dialog-step"
-      data-shown={shown}
-      inert={!shown}
-      aria-hidden={shown ? undefined : true}
-      className={cn(!shown && "invisible h-0 overflow-hidden", className)}
-      onFocus={(e) => {
-        focused.current = e.target
-        onFocus?.(e)
-      }}
-      {...props}
-    >
-      {children}
-    </div>
-  )
-}
 
 /** The buttons' row of a dialog that is not in the frame (no `width`); the frame's is DialogButtons. */
 function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="dialog-footer" className={cn("flex justify-end gap-2", className)} {...props} />
 }
 
-function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title data-slot="dialog-title" className={cn("text-heading", className)} {...props} />
-}
-
-/** Muted text: under the title of a dialog that is not in the frame, a question's text in its body (DialogBody). */
-function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) {
-  return (
-    <DialogPrimitive.Description
-      data-slot="dialog-description"
-      className={cn("text-caption", className)}
-      {...props}
-    />
-  )
-}
-
+// The frame's parts, which a page's dialog has too (pagelib/dialog.tsx).
 export {
-  Dialog,
   DialogTrigger,
   DialogClose,
-  DialogContent,
   DialogHeader,
   DialogSubtitle,
   DialogBody,
@@ -478,7 +225,8 @@ export {
   DialogButtons,
   DialogButton,
   DialogStep,
-  DialogFooter,
   DialogTitle,
   DialogDescription,
-}
+} from "@/components/ui/dialog-frame"
+
+export { Dialog, DialogContent, DialogFooter }

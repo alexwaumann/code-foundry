@@ -3,6 +3,7 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 import { CheckIcon, ChevronRightIcon, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { itemLeaveWhileClosing } from "@/components/ui/menuItemLeave"
+import { usePortalContainer } from "@/lib/portalContainer"
 
 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
@@ -17,8 +18,10 @@ function DropdownMenuTrigger({ ...props }: React.ComponentProps<typeof DropdownM
  * passes itself, since nothing outside the full-screen element is drawn.
  */
 function DropdownMenuContent({ className, sideOffset = 4, alignOffset, collisionPadding, container, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & { container?: HTMLElement | null }) {
+  // In a page's dialog over the whole app: that dialog's document (lib/portalContainer.ts).
+  const portal = usePortalContainer()
   return (
-    <DropdownMenuPrimitive.Portal container={container}>
+    <DropdownMenuPrimitive.Portal container={container ?? portal}>
       <DropdownMenuPrimitive.Content
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
@@ -151,8 +154,10 @@ function DropdownMenuSubTrigger({ className, inset, children, chevron = true, ..
 }
 
 function DropdownMenuSubContent({ className, sideOffset, alignOffset, collisionPadding, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
+  // In a page's dialog over the whole app: that dialog's document (lib/portalContainer.ts).
+  const portal = usePortalContainer()
   return (
-    <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPrimitive.Portal container={portal}>
       <DropdownMenuPrimitive.SubContent
         data-slot="dropdown-menu-sub-content"
         sideOffset={sideOffset}

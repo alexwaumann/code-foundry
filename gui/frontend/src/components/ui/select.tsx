@@ -4,6 +4,7 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 import { Select as SelectPrimitive } from "radix-ui"
+import { usePortalContainer } from "@/lib/portalContainer"
 
 function Select({
   ...props
@@ -64,8 +65,10 @@ function SelectContent({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
   const popper = position === "popper"
+  // In a page's dialog over the whole app: that dialog's document (lib/portalContainer.ts).
+  const portal = usePortalContainer()
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal container={portal}>
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(

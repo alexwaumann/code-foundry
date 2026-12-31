@@ -51,7 +51,7 @@ function messageLimit(type: string): number {
 }
 
 type Assets = Record<string, { mime: string; data: string }>;
-type Packet = { type: string; id: string; srcDoc?: string; assets?: Assets; fullscreen?: boolean; name?: string; scheme?: string; background?: string; data?: unknown; blocked?: boolean; held?: boolean; x?: number; y?: number; w?: number; h?: number; exclude?: { x: number; y: number; w: number; h: number }[] };
+type Packet = { type: string; id: string; key?: string; top?: boolean; srcDoc?: string; assets?: Assets; fullscreen?: boolean; name?: string; scheme?: string; background?: string; data?: unknown; blocked?: boolean; held?: boolean; x?: number; y?: number; w?: number; h?: number; exclude?: { x: number; y: number; w: number; h: number }[] };
 type Doc = {
   id: string;
   key: string;
@@ -71,6 +71,16 @@ type Doc = {
   closed: boolean;
   /** The dev server's answer to storing the document: it is forgotten only after that. */
   stored?: Promise<unknown>;
+  /**
+   * The page's dialogs open (pagelib/dialog.tsx), each with whether it is the shell's top layer. The
+   * page draws each in its own document, over its pane, as WebKit lets no other document reach a
+   * sandboxed frame's: the page lies over the shell's dim, and takes input and the keyboard, while
+   * one is on top. Under one of the app's questions it is blocked as any page, and the question lies
+   * over it.
+   */
+  dialogs: Map<string, boolean>;
+  /** Its last layout, laid out again as its dialogs open and close. */
+  laid?: Packet;
 };
 
 const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -113,7 +123,7 @@ export function installBrowserPageViews(): void {
   const mount = (p: Packet) => {
     const old = docs.get(p.id);
     if (old) close(old);
-    const doc: Doc = { id: p.id, key: hex(16), secret: hex(16), frame: document.createElement("iframe"), input: -Infinity, typed: -Infinity, entered: false, fullscreen: false, blocked: true, shown: false, loads: 0, closed: false };
+    const doc: Doc = { id: p.id, key: hex(16), secret: hex(16), frame: document.createElement("iframe"), input: -Infinity, typed: -Infinity, entered: false, fullscreen: false, blocked: true, shown: false, loads: 0, closed: false, dialogs: new Map() };
     docs.set(p.id, doc);
     port.documents++;
     if (p.srcDoc === undefined) {
@@ -158,7 +168,10 @@ export function installBrowserPageViews(): void {
 
   const layout = (doc: Doc, p: Packet) => {
     const { x = 0, y = 0, w = 0, h = 0 } = p;
-    doc.blocked = !!p.blocked;
+    doc.laid = p;
+    // The shell's layer for the page's own dialog blocks it as any other, but here that dialog is in
+    // the page's frame.
+    doc.blocked = !!p.blocked && !Array.from(doc.dialogs.values()).some(Boolean);
     doc.shown = w > 0 && h > 0;
     if (doc.blocked || !doc.shown) {
       // As the window does (pageview_darwin.m layoutPage): a page behind a tab or under a layer is
@@ -258,6 +271,27 @@ export function installBrowserPageViews(): void {
       case "close":
         close(doc);
         break;
+      // The page's dialog: the page draws it in its own document once the shell has answered it, so
+      // it is open as soon as the shell expects it. Its layout is the page's own.
+      case "dialog-expect":
+        if (typeof p.key !== "string" || doc.dialogs.size >= 3) break;
+        doc.dialogs.set(p.key, false);
+        tell(doc, { type: "dialog-opened", key: p.key });
+        break;
+      case "dialog-layout":
+        if (typeof p.key !== "string" || !doc.dialogs.has(p.key) || doc.dialogs.get(p.key) === !!p.top) break;
+        doc.dialogs.set(p.key, !!p.top);
+        if (doc.laid) layout(doc, doc.laid);
+        break;
+      case "dialog-close": {
+        if (typeof p.key !== "string" || !doc.dialogs.has(p.key)) break;
+        const top = doc.dialogs.get(p.key);
+        doc.dialogs.delete(p.key);
+        // One on top hands the keyboard back to its page, as the window's does: the page stays as it
+        // is until the shell's next layout, which comes as the dialog's layer goes.
+        if (!top && doc.laid) layout(doc, doc.laid);
+        break;
+      }
       // "evict" frees a hidden page's process in the window; a browser keeps the frame.
     }
   };

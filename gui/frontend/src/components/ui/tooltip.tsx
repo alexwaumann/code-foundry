@@ -2,6 +2,7 @@ import * as React from "react"
 import { flushSync } from "react-dom"
 import { Tooltip as TooltipPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
+import { usePortalContainer } from "@/lib/portalContainer"
 
 /**
  * shadcn-style wrapper of Radix Tooltip. Unlike upstream shadcn, Tooltip brings a provider
@@ -38,8 +39,10 @@ function tooltipContainer(): Element | undefined {
 }
 
 function TooltipContent({ className, sideOffset = 6, alignOffset, collisionPadding, children, ...props }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+  // In a page's dialog over the whole app: that dialog's document (lib/portalContainer.ts).
+  const portal = usePortalContainer()
   return (
-    <TooltipPrimitive.Portal container={tooltipContainer()}>
+    <TooltipPrimitive.Portal container={tooltipContainer() ?? portal}>
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
         sideOffset={sideOffset}

@@ -34,10 +34,12 @@ const viewer = { name: "diff-viewer", displayName: "Diff Viewer", enabled: true,
 
 const messages: Record<string, unknown>[] = [];
 const mounts = () => messages.filter((m) => m.type === "mount").map((m) => m.id as string);
+// A page with dialogs has its own origin, and its messages come from it (NativePage.tsx).
+const originOf = (id: string) => (messages.some((m) => m.type === "mount" && m.id === id && m.dialogs) ? "cf-document://" + id : "null");
 const locations = () => messages.filter((m) => m.type === "post").map((m) => m.data as Record<string, unknown>).filter((m) => m.type === "cf:view:snapshot").map((m) => m.location);
 function say(instance: string, data: object) {
   act(() => {
-    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: mounts().at(-1), packet: { type: "message", origin: "null", json: JSON.stringify({ instance, ...data }) }, present: true } }));
+    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: mounts().at(-1), packet: { type: "message", origin: originOf(mounts().at(-1) ?? ""), json: JSON.stringify({ instance, ...data }) }, present: true } }));
   });
 }
 const setLocation = (instance: string, change: unknown) => { say(instance, { type: "cf:view:location", change }); };

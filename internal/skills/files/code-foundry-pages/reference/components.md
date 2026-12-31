@@ -10,7 +10,7 @@ Icons come from `@cf/icons`: any Lucide name (`Archive`, `GitPullRequest`, `Chec
 by `className="size-4"`; inside a Button they size themselves.
 
 ```tsx
-import { Button, Dialog, DialogContent, DialogTitle } from "@cf/ui";
+import { Button, Dialog, DialogButton, DialogButtons, DialogContent } from "@cf/ui";
 import { Archive } from "@cf/icons";
 ```
 
@@ -81,22 +81,44 @@ import { Archive } from "@cf/icons";
 
 ## Overlays
 
-These draw inside the page's viewer, never over the app: give the page room for a dialog or a long menu with a root `min-h-112` (448px; sizes go in 4px steps, `min-h-96` is 384px). An arbitrary value (`min-h-[420px]`) does nothing without `/cf/v1/tailwind.js`.
+A plugin's page's `Dialog` lies over the whole app, as the app's own do, drawn by the page's React with its state and calls at hand. It opens only while the page is on screen in front: behind another tab or over one of the app's own dialogs it does not, and `onOpenChange(false, "gone")` says so. In an HTML page it lies over the page. The other overlays draw inside the page's viewer: give the page room for a long menu with a root `min-h-112` (448px; sizes go in 4px steps, `min-h-96` is 384px). An arbitrary value (`min-h-[420px]`) does nothing without `/cf/v1/tailwind.js`.
 
-- `Dialog`: `open` + `onOpenChange`, or a `DialogTrigger` inside it.
+```tsx
+<Dialog open={open} onOpenChange={(next) => { if (!next && dirty) return; setOpen(next); }}>
+  <DialogContent width={448}>
+    <DialogStep shown={!deleting}>
+      <DialogHeader><DialogTitle>Edit v0.30.0</DialogTitle></DialogHeader>
+      <DialogBody><Input value={notes} onChange={(e) => setNotes(e.target.value)} /></DialogBody>
+      <DialogButtons start={<DialogButton onClick={() => setDeleting(true)}>Delete release…</DialogButton>}>
+        <DialogClose asChild><DialogButton>Cancel</DialogButton></DialogClose>
+        <DialogButton main onClick={save}>Save</DialogButton>
+      </DialogButtons>
+    </DialogStep>
+    <DialogStep shown={deleting} onBack={() => setDeleting(false)}>
+      <DialogHeader><DialogTitle>Delete v0.30.0?</DialogTitle></DialogHeader>
+      <DialogBody><DialogDescription>Its tag stays. This cannot be undone.</DialogDescription></DialogBody>
+      <DialogButtons>
+        <DialogButton onClick={() => setDeleting(false)}>Back</DialogButton>
+        <DialogButton main destructive onClick={remove}>Delete</DialogButton>
+      </DialogButtons>
+    </DialogStep>
+  </DialogContent>
+</Dialog>
+```
+
+- `Dialog`: `open` + `onOpenChange(open, reason)`, or a `DialogTrigger` inside it. Every close the user asks for (`reason` escape, outside or close) goes through `onOpenChange`: keep `open` to refuse it, as while text is unsaved.
 - `DialogTrigger`: what opens it (`asChild` around a `Button`).
-- `DialogContent`: the panel. `width={448}` (a question, a short form) or `width={560}` puts it in the app's dialog frame, with its padding and keys: ⌘Enter presses the main button, plain Enter does not, and its first field (or the dialog) has the keyboard when it opens, never a button. Without `width` it has no padding of its own: `className="max-w-md p-5"`. `closeButton` adds a ×, only where there is no button row. In a page it stops at the viewer's bottom edge and scrolls, so a long one keeps its buttons in reach.
+- `DialogContent`: the dialog, in the app's frame with its padding and keys: ⌘Enter presses the main button, plain Enter does not, also not from a field, and its first field (or the dialog) has the keyboard when it opens, never a button. `width` 448 (a question, a short form; the default), 560 (a form with more in it), or the plugin's own in pixels; `height` to fix it, else it follows the content and scrolls past the window's. No ×: Escape, a press outside and the row's Cancel close it.
 - `DialogHeader`: the title and the lines under it, stacked.
 - `DialogTitle`: required for accessibility; it names the thing and the action ("Remove this worktree?").
 - `DialogSubtitle`: muted lines under the title, one per child (a pull request's `owner/repo #142`, then its title).
 - `DialogBody`: what the dialog shows or asks for, under the header.
 - `DialogDescription`: muted text, a question's text in `DialogBody`.
-- `DialogNotice`: a line above the buttons in the theme's warning colour, or `tone="error"`; no icon.
-- `DialogButtons`: the frame's button row; `start` is a group at its left.
-- `DialogButton`: a button of the row, words alone: a text button, or with `main` the one filled button at the right; `destructive` for one that deletes.
-- `DialogStep`: one step of a dialog that asks a second question in itself: `shown`, and `onBack`, which Escape calls too; a step that is not shown keeps its fields as they were.
-- `DialogFooter`: the buttons' row of a dialog that is not in the frame.
-- `DialogClose`: closes it (`asChild` around a `Button` or a `DialogButton`).
+- `DialogNotice`: a line above the buttons in the theme's warning colour, or `tone="error"`; no icon: what went wrong, the dialog left open.
+- `DialogButtons`: the button row; `start` is a group at its left, its first button's text on the content's edge.
+- `DialogButton`: a button of the row, words alone: a text button, or with `main` the one filled button at the right; `destructive` for one that deletes. The main and destructive ones take no press in the dialog's first moment, which was meant for what was under it.
+- `DialogStep`: one step of a dialog that asks a second question in itself, `shown` and `onBack`: a confirmation is a step with Back in the same dialog, never a second dialog. Escape calls `onBack`. A step that is not shown keeps its fields as they were.
+- `DialogClose`: closes it (`asChild` around a `DialogButton`): the row's Cancel.
 - `Popover`: `open` + `onOpenChange` or uncontrolled. It closes on a click outside it, in the page or elsewhere in the app, and when its tab is left; going to another app closes nothing. One that holds the user's own words (a comment, a note) keeps itself open: `onInteractOutside={(e) => e.preventDefault()}` on its content, so that only Escape or its own buttons close it.
 - `PopoverTrigger`: what opens it (`asChild`).
 - `PopoverAnchor`: positions it against another element.
