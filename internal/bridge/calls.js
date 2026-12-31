@@ -17,7 +17,7 @@
     // that carries a file's contents has its own (carries).
     invokeArgs: 392 * KB,
     readMs: 16000, // how long a read may take at the app, which gives up by itself after 15 s
-    // How long a credential or a dictation waits at the app. An action has no limit here: it may
+    // How long a credential waits at the app. An action has no limit here: it may
     // wait for the user's answer, which takes as long as they take, and the app bounds each of
     // its own calls by itself.
     invokeMs: 125000,

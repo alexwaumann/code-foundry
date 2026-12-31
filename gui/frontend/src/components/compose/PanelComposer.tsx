@@ -45,7 +45,7 @@ interface PanelComposerTestIds {
 }
 
 /**
- * The composer in the dialogs a page asks the window for (ComposeDialog, WindowPrompt): a
+ * The composer in the pull request's Ask dialog (ThreadDialog) and a page's window prompt (WindowPrompt): a
  * label, a textarea of 3 rows growing to 6, then a hint, a quiet Cancel and the submit button.
  *
  * Keys (composerKeyAction): `submitKey` "enter" sends on Enter, "cmd-enter" only on

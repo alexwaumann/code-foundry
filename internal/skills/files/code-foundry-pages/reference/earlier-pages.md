@@ -100,7 +100,7 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | --- | --- |
 | `await s.set(key, value)` of `cf.storage` rejected (also `remove`, `clear`) | `{ok: true}`, or `{ok: false, code, error}`: a `catch` no longer hears of it |
 | `if (await cfView.act(key))` | `const {ok, error} = await cfView.act(key)`: the result itself is always true |
-| `cfView.dictate()`'s `data`, a string | `text` in `data` |
+| `cfView.dictate()` | Gone: a page does not ask for dictated text |
 | `cfView.remember(value)`, `rememberDraft(value)` replaced all that was kept | They change the members they name, null removes one, and `remember(null)` all. No need to spread the state before into it |
 | `cfView.rememberShared(change)` returned false | The result: `too-large` |
 | `cfView.credentials.connect(key, origin)` | `cfView.credentials.configure(key, {origin})` |

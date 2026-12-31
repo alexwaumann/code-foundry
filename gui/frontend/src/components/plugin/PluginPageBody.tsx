@@ -16,7 +16,6 @@ import { notSelected, selectedFields } from "./selectedFields";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
 import { followRevert, runFrontendCall } from "./frontendAction";
 import { useWindowDialog } from "./windowDialog";
-import { usePageDictation } from "./usePageDictation";
 import { usePageReport } from "./usePageReport";
 import { usePageFind } from "./usePageFind";
 import { opensTab } from "./pageAction";
@@ -57,7 +56,6 @@ import { tabTitleOf } from "./tabTitle";
 import { BuiltInFailure, type Elsewhere } from "./StateNotice";
 
 const WindowPrompt = lazy(() => import("./WindowPrompt"));
-const ComposeDialog = lazy(() => import("./ComposeDialog"));
 
 const probeInterval = 3000;
 /** How long a document that another tab left has to come to its new target. One that is still busy
@@ -69,7 +67,7 @@ const ofDocument = new Set(["cf:view:pong", "cf:view:tabMenu", "cf:view:saves", 
 /** Answers to what a page asks, by the message. The rest of its messages get none. */
 const answers: Readonly<Record<string, "response" | "resource">> = {
   "cf:view:act": "response", "cf:view:read": "response", "cf:view:invoke": "response", "cf:view:request": "response", "cf:view:dialog": "response",
-  "cf:view:dictate": "response", "cf:view:fetch": "response", "cf:view:credential": "response", "cf:view:credentialStatus": "response", "cf:view:credentialFetch": "response",
+  "cf:view:fetch": "response", "cf:view:credential": "response", "cf:view:credentialStatus": "response", "cf:view:credentialFetch": "response",
 };
 
 /**
@@ -218,8 +216,6 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const caller = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
   // The thread the page is of: a pull request's task goes there when it links the pull request.
   const windowDialog = useWindowDialog(tabId, identity, provider ?? caller ?? instance, opened);
-  const dictation = usePageDictation(provider ?? caller ?? instance, !!page.preferencesId && !capture && !hidden);
-  const canDictate = !!page.preferencesId && !capture && dictation.available;
   const handle = useRef<PageHandle | null>(null);
   const [menu, setMenu] = useState<{ port: PageHandle; revision: number; items: PageMenuItem[] }>();
   const [saves, setSaves] = useState<{ port: PageHandle; revision: number }>();
@@ -505,7 +501,6 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     ready.post({
       type: "cf:view:snapshot",
       capture: !!capture,
-      controls: { dictation: canDictate },
       instance,
       inHostTab,
       model: page.model ?? null,
@@ -525,7 +520,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       ...(primes.length && { primes: primes.map(({ command, argsJson }) => ({ name: command, args: JSON.parse(argsJson) as unknown })) }),
     }, "*");
     primePage(ready, primes);
-  }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, told, setLocation, canDictate]);
+  }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, told, setLocation]);
 
   // After the snapshot, so a page with another target has ended what waited.
   useEffect(() => {
@@ -724,12 +719,11 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     }
     if (fetches.receive(msg, port, { instance, binding: id ?? "" }, !id ? noCalls : hidden && !background && failed("unavailable", "requests are paused while this tab is hidden"), () => gesture.hold(port.press()))) return;
     const windowPrompt = msg.type === "cf:view:dialog";
-    const dictate = msg.type === "cf:view:dictate";
     const backend = msg.type === "cf:view:request";
     const service = msg.type === "cf:view:credentialFetch";
     const credential = service || msg.type === "cf:view:credential" || msg.type === "cf:view:credentialStatus";
     const watch = watchEntry in msg && !!listed.current;
-    if (windowPrompt || dictate || credential || backend || msg.type === "cf:view:read" || msg.type === "cf:view:invoke" || watch) {
+    if (windowPrompt || credential || backend || msg.type === "cf:view:read" || msg.type === "cf:view:invoke" || watch) {
       const { id: seq, command, args } = msg;
       if (typeof seq !== "number" || !Number.isSafeInteger(seq) || calls.current.has(seq)) return;
       const hostRead = watch || msg.type === "cf:view:read";
@@ -754,7 +748,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       let pressed: boolean | undefined;
       const allows = () => (pressed ??= gesture.allows(port.press()));
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
-      const known = typeof command === "string" && (windowPrompt || dictate
+      const known = typeof command === "string" && (windowPrompt
         || (credential ? !!input && /^[A-Za-z0-9._-]{1,128}$/.test(command) : !!allowed?.includes(command)));
       const given = !!args && typeof args === "object" && !Array.isArray(args) ? args : null;
       const handsIn = msg.type === "cf:view:invoke" && command === HANDS_IN;
@@ -766,8 +760,6 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
           : `this plugin has no ${backend ? "request" : readOnly ? "read" : "action"} ${JSON.stringify(command)} for its pages`)
         : capture && (credential || !readOnly) ? picture
         : hidden && !readOnly && !handsIn ? offScreen
-        : windowPrompt && dictation.request || dictate && windowDialog.request ? failed("unavailable", "another dialog is open")
-        : dictate && !canDictate ? failed("unavailable", "dictation is not available")
         : !readOnly && !handsIn && !allows() ? noGesture
         : !watch && calls.current.size >= 8 ? tooManyCalls
         : entry?.error ? away
@@ -860,7 +852,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         const session = readOnly ? undefined : resources.current?.settleSession();
         const settle = session ? { session, got: (reply: SettledReply | undefined) => { replied = reply; } } : undefined;
         const promise: Promise<PageResult<unknown>> = windowPrompt ? windowDialog.open(args, controller.signal)
-          : dictate ? dictation.start(controller.signal) : input?.url
+          : input?.url
           ? credentialFetch({ instance, binding: id }, command, input.url, controller.signal)
           : credential
           ? pageCredential(port.id, instance, id, command, !readOnly, controller.signal, input?.origin)
@@ -878,7 +870,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
             if (!readOnly && HOLDS_TEXT.has(command)) pageTextAnswered(tabId, command, given, result);
             const path = result.ok && keyed ? handedIn(result.data) : null;
             if (path !== null) setTyped(now => now?.path === path ? now : { path, held: false });
-            if (result.ok && (windowPrompt || dictate || credential)) acts?.agreed();
+            if (result.ok && (windowPrompt || credential)) acts?.agreed();
             if (call.acts && !call.left && result.ok && !controller.signal.aborted) {
               call.done = true;
               // A request to the plugin's backend may have done anything; an action says what it changes.
@@ -1020,7 +1012,6 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         }}
       />
       {!hidden && windowDialog.request && <Suspense fallback={null}><WindowPrompt {...windowDialog.request} scheme={theme.scheme} /></Suspense>}
-      {!hidden && dictation.request && <Suspense fallback={null}><ComposeDialog {...dictation.request} /></Suspense>}
       {covered ? <div className="absolute inset-0 bg-cf-surface" role="status" aria-label="Loading view" data-page-cover="" />
         : (!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view" data-page-cover=""><Skeleton className="h-20" /></div>}
     </div>

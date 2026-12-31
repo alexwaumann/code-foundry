@@ -185,10 +185,6 @@ export interface LocationChange {
 }
 
 export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
-  /** Live host controls. */
-  controls?: {
-    dictation?: boolean;
-  };
   /** True when selected as the contents of a host tab, false in a standalone plugin tab. */
   inHostTab?: boolean;
   /** Names the plugin, the surface and the target: all that `model` says is of this one. Another
@@ -399,8 +395,6 @@ export interface ViewClient {
    * press, as `useUnsavedText`'s `save` does. The last one given is the one. Dispose to remove it.
    */
   onSave?(handler: () => void): () => void;
-  /** Gesture required. The user records and approves text in Code Foundry. No audio is shared. */
-  dictate?(options?: CallOptions): Promise<PageResult<{ text: string }>>;
   /**
    * An HTTP request made by Code Foundry, for a service whose CORS rules refuse the page's own
    * fetch. Every HTTP status is an answer, so look at `data.status` too. No gesture needed.
