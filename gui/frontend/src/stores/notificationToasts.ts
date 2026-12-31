@@ -3,8 +3,9 @@
  * notify, with its level, its title, its body, its buttons (each running notification.act) and,
  * at the title line's end, the bell card's own Snooze and Dismiss
  * (components/notifications/NotificationCorner.tsx). Dismiss there is the card's: the
- * notification leaves the bell. Left alone, every toast closes after ARRIVAL_TOAST_MS, a
- * time-sensitive one too, and the notification stays in the bell; nothing on the toast only
+ * notification leaves the bell. Left alone, every toast closes after the time of a toast with a
+ * button (lib/notify BUTTON_TOAST_MS), a time-sensitive one too, and the notification stays in
+ * the bell; nothing on the toast only
  * closes it. The first ARRIVAL_TOAST_CAP arrivals of a burst toast one by one, the rest as one
  * "N more notifications" toast whose Open opens the bell (lib/notifications.ts). A toast whose
  * notification left the bell (acted on, dismissed, snoozed, withdrawn) goes with it, so no button
@@ -18,9 +19,6 @@ import { NotificationCorner } from "@/components/notifications/NotificationCorne
 import { actOnNotification } from "./notificationActions";
 import { setBellOpen, useNotificationsStore } from "./notifications";
 
-/** How long an arrival's toast stays: time to start acting on it (sonner pauses it while hovered). */
-export const ARRIVAL_TOAST_MS = 5000;
-
 /** The toast id of a notification's arrival: it arrives again in place. */
 export function arrivalToastId(id: string): string {
   return `notification:${id}`;
@@ -30,7 +28,7 @@ export const MORE_TOAST_ID = "notification:more";
 
 /**
  * The notice an arrival shows. `held` (its snooze menu is open) keeps it up: the pointer may
- * leave the toast for the menu, and sonner's timer would close both.
+ * leave the toast for the menu, and the toast's timer would close both.
  */
 export function arrivalNotice(n: NotificationView, held = false): Notice {
   return {
@@ -54,7 +52,7 @@ export function arrivalNotice(n: NotificationView, held = false): Notice {
         lower(n.id);
       },
     }),
-    duration: held ? Infinity : ARRIVAL_TOAST_MS,
+    ...(held ? { duration: Infinity } : {}),
     onClose: () => {
       raised.delete(n.id);
     },
@@ -67,7 +65,6 @@ export function moreNotice(more: number): Notice {
     id: MORE_TOAST_ID,
     level: "info",
     title: `${String(more)} more notification${more === 1 ? "" : "s"}`,
-    duration: ARRIVAL_TOAST_MS,
     action: {
       label: "Open",
       onClick: () => {

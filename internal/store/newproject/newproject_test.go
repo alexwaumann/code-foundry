@@ -330,7 +330,7 @@ func TestPublish(t *testing.T) {
 		opts      PublishOptions
 		ghErr     error
 		err       error
-		errExact  string // the whole message, for gh's verbatim errors
+		errExact  string // the whole message, for gh's refusals
 		wantArgs  []string
 		refreshed bool
 	}{
@@ -340,8 +340,9 @@ func TestPublish(t *testing.T) {
 			wantArgs: []string{"gh", "repo", "create", "octo-org/demo-app", "--source", "/home/me/projects/demo", "--remote", "origin", "--push", "--internal"}, refreshed: true},
 		{name: "a remote other than origin is fine", opts: PublishOptions{ProjectID: "r4", Owner: "me", Visibility: Private},
 			wantArgs: []string{"gh", "repo", "create", "me/fork", "--source", "/home/me/fork", "--remote", "origin", "--push", "--private"}, refreshed: true},
-		{name: "gh refuses: its words verbatim, refreshed anyway", opts: PublishOptions{ProjectID: "r1", Owner: "octo-org", Visibility: Private},
-			ghErr: &clone.ExitError{ExitCode: 1, Tail: []string{ghTail}}, err: ErrFailed, errExact: ghTail,
+		{name: "gh refuses: GitHub's words, refreshed anyway", opts: PublishOptions{ProjectID: "r1", Owner: "octo-org", Visibility: Private},
+			ghErr: &clone.ExitError{ExitCode: 1, Tail: []string{ghTail}}, err: ErrFailed,
+			errExact: "Visibility can't be private. Organization policy: only internal and public repositories",
 			wantArgs: []string{"gh", "repo", "create", "octo-org/demo", "--source", "/home/me/projects/demo", "--remote", "origin", "--push", "--private"}, refreshed: true},
 		{name: "gh missing", opts: PublishOptions{ProjectID: "r1", Owner: "me", Visibility: Public},
 			ghErr: &clone.ExitError{ExitCode: -1, Err: exec.ErrNotFound}, err: ErrFailed,
@@ -374,7 +375,11 @@ func TestPublish(t *testing.T) {
 					t.Fatalf("err = %v, want %v", err, tt.err)
 				}
 				if tt.errExact != "" && err.Error() != tt.errExact {
-					t.Errorf("message = %q, want gh's %q", err.Error(), tt.errExact)
+					t.Errorf("message = %q, want %q", err.Error(), tt.errExact)
+				}
+				// The log keeps what gh said, verbatim.
+				if ge, ok := errors.AsType[*GhError](err); ok && ge.Tail != ghTail {
+					t.Errorf("Tail = %q, want gh's %q", ge.Tail, ghTail)
 				}
 			} else if err != nil {
 				t.Fatal(err)
@@ -393,6 +398,24 @@ func TestPublish(t *testing.T) {
 			}
 			if (len(projects.refreshed) > 0) != tt.refreshed {
 				t.Errorf("refreshed = %v, want %t", projects.refreshed, tt.refreshed)
+			}
+		})
+	}
+}
+
+func TestGhSaid(t *testing.T) {
+	tests := []struct{ name, tail, want string }{
+		{"a taken name says whose", "GraphQL: Name already exists on this account (createRepository)", "sample already has a repository named app"},
+		{"a taken name after other lines", "something gh printed first\nGraphQL: Name already exists on this account (createRepository)", "sample already has a repository named app"},
+		{"another refusal keeps GitHub's words", "GraphQL: sample does not allow its members to create private repositories (createRepository)",
+			"sample does not allow its members to create private repositories"},
+		{"words gh wrote itself stay", "HTTP 401: Bad credentials (https://api.github.com/graphql)\nTry authenticating with:  gh auth login",
+			"HTTP 401: Bad credentials (https://api.github.com/graphql)\nTry authenticating with:  gh auth login"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ghSaid(tt.tail, "sample/app"); got != tt.want {
+				t.Errorf("ghSaid = %q, want %q", got, tt.want)
 			}
 		})
 	}

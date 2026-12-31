@@ -143,8 +143,8 @@ func TestDeleteProject(t *testing.T) {
 func TestPublishProject(t *testing.T) {
 	newProjects, _, h, _ := newCreateServer(t, true)
 	newProjects.AddProject(project.Project{ID: "r1", Name: "demo", Path: "/home/me/demo", Git: true})
-	ghTail := "GraphQL: Visibility can't be private. (createRepository)"
-	newProjects.FailPublish("octo-org/demo", &newproject.GhError{Tail: ghTail})
+	ghSaid := "Visibility can't be private."
+	newProjects.FailPublish("octo-org/demo", &newproject.GhError{Tail: "GraphQL: " + ghSaid + " (createRepository)", Said: ghSaid})
 	newProjects.FailPublish("me/taken", fmt.Errorf("%w: demo is being published", newproject.ErrFailedPrecondition))
 	ctx := context.Background()
 
@@ -163,8 +163,8 @@ func TestPublishProject(t *testing.T) {
 		code connect.Code
 		msg  string // the exact message, when it matters
 	}{
-		{"gh refuses: verbatim", command.PublishProjectParams{ProjectID: "r1", Owner: "octo-org", Visibility: v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PRIVATE},
-			connect.CodeUnknown, ghTail},
+		{"gh refuses: GitHub's words", command.PublishProjectParams{ProjectID: "r1", Owner: "octo-org", Visibility: v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PRIVATE},
+			connect.CodeUnknown, ghSaid},
 		{"precondition", command.PublishProjectParams{ProjectID: "r1", Owner: "me", Name: "taken", Visibility: v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PUBLIC},
 			connect.CodeFailedPrecondition, ""},
 		{"no visibility", command.PublishProjectParams{ProjectID: "r1", Owner: "me"}, connect.CodeInvalidArgument, ""},

@@ -11,6 +11,7 @@
 package newproject
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -60,13 +62,15 @@ var (
 	ErrFailed = errors.New("failed")
 )
 
-// GhError is a failed `gh repo create`. Its message is gh's last output lines,
-// verbatim, so the user reads exactly what gh said. It matches ErrFailed.
+// GhError is a failed `gh repo create`. It matches ErrFailed.
 type GhError struct {
+	// Tail is gh's last output lines, verbatim: what the log keeps.
 	Tail string
+	// Said is what the user reads: GitHub's refusal in plain words (ghSaid).
+	Said string
 }
 
-func (e *GhError) Error() string { return e.Tail }
+func (e *GhError) Error() string { return cmp.Or(e.Said, e.Tail) }
 
 // Is makes errors.Is(err, ErrFailed) true.
 func (e *GhError) Is(target error) bool { return target == ErrFailed }
@@ -342,8 +346,12 @@ func (s *Store) publish(ctx context.Context, r project.Project, slug string, vis
 	defer refreshCancel()
 	refreshErr := s.opts.Projects.Refresh(refreshCtx, r.ID)
 	if runErr != nil {
-		err := s.classify(ctx, runCtx, runErr)
-		log.Warn("publish failed", "dur", dur, "err", err)
+		err := s.classify(ctx, runCtx, runErr, slug)
+		if ge, ok := errors.AsType[*GhError](err); ok {
+			log.Warn("publish failed", "dur", dur, "err", ge.Tail)
+		} else {
+			log.Warn("publish failed", "dur", dur, "err", err)
+		}
 		return project.Project{}, err
 	}
 	log.Info("published", "dur", dur)
@@ -472,7 +480,7 @@ func (s *Store) Deletable(path string) bool {
 }
 
 // classify turns a runner error into one of the package errors.
-func (s *Store) classify(ctx, runCtx context.Context, err error) error {
+func (s *Store) classify(ctx, runCtx context.Context, err error, slug string) error {
 	switch {
 	case ctx.Err() != nil:
 		return fmt.Errorf("publish canceled: %w", ctx.Err())
@@ -486,7 +494,26 @@ func (s *Store) classify(ctx, runCtx context.Context, err error) error {
 	if errors.Is(ee.Err, os.ErrNotExist) || errors.Is(ee.Err, exec.ErrNotFound) {
 		return fmt.Errorf("%w: %s not found; install the GitHub CLI or set advanced.gh_path", ErrFailed, s.opts.Gh)
 	}
-	return &GhError{Tail: ee.Error()}
+	return &GhError{Tail: ee.Error(), Said: ghSaid(ee.Error(), slug)}
+}
+
+// graphQLPath is the mutation that gh names after a GraphQL error: " (createRepository)".
+var graphQLPath = regexp.MustCompile(`\s*\([a-z][A-Za-z]*\)$`)
+
+// ghSaid is what gh's refusal of slug says, in plain words: a name that is taken says whose it
+// is, and of another the words stay GitHub's, without gh's "GraphQL: " and the mutation after
+// them, which mean nothing to the user.
+func ghSaid(tail, slug string) string {
+	owner, name, _ := strings.Cut(slug, "/")
+	lines := strings.Split(strings.TrimSpace(tail), "\n")
+	for i, l := range lines {
+		l = strings.TrimSpace(l)
+		if strings.Contains(l, "Name already exists on this account") {
+			return owner + " already has a repository named " + name
+		}
+		lines[i] = graphQLPath.ReplaceAllString(strings.TrimPrefix(l, "GraphQL: "), "")
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (s *Store) claim(id string) bool {

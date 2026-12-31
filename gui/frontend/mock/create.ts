@@ -33,10 +33,10 @@ export const publishOwners: PublishOwnerInit[] = [
   { login: "octo-org", kind: PublishOwnerKind.ORGANIZATION, allowed: [PUBLIC, INTERNAL], known: true },
 ];
 
-/** gh's errors for the refusals the mock plays. */
+/** The refusals the mock plays, in the words the daemon says them (newproject ghSaid). */
 export const GH_PRIVATE_REFUSED =
-  "GraphQL: Repository creation failed: Private repositories are disabled for this organization. Visibility must be public or internal. (createRepository)";
-export const GH_NAME_TAKEN = "GraphQL: Name already exists on this account (createRepository)";
+  "Repository creation failed: Private repositories are disabled for this organization. Visibility must be public or internal.";
+export const ghNameTaken = (owner: string, name: string) => `${owner} already has a repository named ${name}`;
 
 /** What World offers this module (mock/world.ts). */
 export interface ProjectWorld {
@@ -127,7 +127,7 @@ export async function publishProject(world: ProjectWorld, projectId: string, raw
   try {
     await new Promise((r) => setTimeout(r, 400));
     if (owner === "octo-org" && vis === "private") throw new ConnectError(GH_PRIVATE_REFUSED, Code.Unknown);
-    if (ghName.toLowerCase() === "taken") throw new ConnectError(GH_NAME_TAKEN, Code.Unknown);
+    if (ghName.toLowerCase() === "taken") throw new ConnectError(ghNameTaken(owner, ghName), Code.Unknown);
     world.setOrigin(projectId, slug);
     return { name: project.name, slug };
   } finally {

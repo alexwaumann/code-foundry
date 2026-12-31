@@ -21,6 +21,12 @@
       "timeoutSeconds": 300
     },
     {
+      "name": "ask",
+      "title": "Ask How to Greet",
+      "description": "Ask the user a question in the app's dialog (dialog.show), with three buttons, and say which they pressed.",
+      "timeoutSeconds": 300
+    },
+    {
       "name": "send",
       "title": "Send Hello to Thread",
       "description": "Send a message to a thread through Code Foundry (thread.send).",

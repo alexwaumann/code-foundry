@@ -16,17 +16,21 @@ import { respondThread } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
 import "@/components/thread/thread.css";
 
-/** The thread the ask comes from: its place's icon, the project (or "No project"), its name. */
+/**
+ * The thread the ask comes from: its place's icon and the project (or "No project") muted on one
+ * line, its name on its own under it. No dot between them: they are two things, not one title.
+ */
 function ThreadOf({ threadId }: { threadId: string }) {
   const { project, noProject, set, inFolder } = useThreadPlace(threadId);
   const name = useThreadsStore((s) => s.byId[threadId]?.name ?? "");
   return (
-    <span className="flex min-w-0 items-center gap-1.5 text-body-sm text-cf-text-muted" data-testid="needs-card-thread">
-      <PlaceIcon id={threadId} noProject={noProject} set={set !== null} />
-      <span className="shrink-0">{noProject ? "No project" : inFolder ? set : project}</span>
-      <span aria-hidden>·</span>
-      <span className="min-w-0 truncate font-medium text-cf-text">{name || threadId}</span>
-    </span>
+    <div className="grid min-w-0 gap-0.5 text-body-sm" data-testid="needs-card-thread">
+      <span className="flex min-w-0 items-center gap-1.5 text-cf-text-muted" data-testid="needs-card-place">
+        <PlaceIcon id={threadId} noProject={noProject} set={set !== null} />
+        <span className="min-w-0 truncate">{noProject ? "No project" : inFolder ? set : project}</span>
+      </span>
+      <span className="min-w-0 truncate font-medium text-cf-text" data-testid="needs-card-name">{name || threadId}</span>
+    </div>
   );
 }
 

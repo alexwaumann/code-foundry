@@ -8,8 +8,10 @@ import { runCommandForResult } from "@/stores/commands";
 import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail } from "@/stores/gh";
 import { setMergeMethodDefault, useMergeMethodDefault } from "@/stores/mergeDefaults";
 import { closeMergeDialog, confirmMerge, mergeRunning, setMergeDialogMethod, useMergeDialogStore, type MergeDialogOpen } from "@/stores/mergeDialog";
+import { useLayoutStore, type TabEntry } from "@/stores/layout";
 import { openPullRequestInPanel } from "@/stores/prPanel";
-import type { PrRef } from "@/surfaces/pullrequestTarget";
+import { focusedTab } from "@/stores/selectionBridge";
+import { PULL_REQUEST_KIND, prRefOfTab, type PrRef } from "@/surfaces/pullrequestTarget";
 import { PrDialogHeading } from "./PrDialogHeading";
 
 /** One labelled row of the summary. */
@@ -203,6 +205,13 @@ export function MergeDialog({
  * review as it comes (the daemon reads GitHub again every 15 s while GitHub is still working out
  * whether it can merge), and says what changed.
  */
+/** Whether tab is ref's own page: Open pull request would open what the user is looking at. */
+function isPageOf(tab: TabEntry | null, ref: PrRef): boolean {
+  if (tab?.kind !== PULL_REQUEST_KIND) return false;
+  const shown = prRefOfTab(tab);
+  return shown !== null && shown.number === ref.number && shown.slug.toLowerCase() === ref.slug.toLowerCase();
+}
+
 export function MergeDialogHost() {
   const open = useMergeDialogStore((s) => s.open);
   const shown = useMergeDialogStore((s) => s.shown);
@@ -225,7 +234,10 @@ function OpenMergeDialog({ open, shown }: { open: MergeDialogOpen; shown: boolea
   if (first === "" && head !== "") setFirst(head);
   const moved = first !== "" && head !== "" && head !== first ? { from: first, to: head } : null;
 
-  const state = mergeDialogState(ref.number, detail ? { detail } : { detail: null, error: loadError });
+  const onItsPage = useLayoutStore((s) => isPageOf(focusedTab(s), ref));
+  const said = mergeDialogState(ref.number, detail ? { detail } : { detail: null, error: loadError });
+  // Its page in front already: no button to open it.
+  const state = onItsPage && said.offerOpen ? { ...said, offerOpen: false } : said;
   const methods = detail ? mergeMethodsOf(detail) : [];
   const method = open.method && methods.includes(open.method) ? open.method : defaultMergeMethod(methods, picked);
   const facts = mergeFacts(detail);

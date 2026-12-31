@@ -372,6 +372,18 @@ describe("what it cannot merge now", () => {
     expect(merges()).toEqual([]);
   });
 
+  it("#161 on its own page in front: no Open pull request, which would open what the user looks at", async () => {
+    await seedLayout(layoutOf([space(pane("p-1", [tab("t-pr", "pullrequest", "", { params: { slug: SLUG.toUpperCase(), number: "161" } })]), "p-1")]));
+    await open(161);
+    expect(byTestId("pr-merge-dialog-reason").textContent).toBe("Resolve conflicts first");
+    expect(queryTestId("pr-merge-dialog-open")).toBeNull();
+    // Another pull request's page, or its diff, in front: the button is there.
+    await seedLayout(layoutOf([space(pane("p-1", [tab("t-diff", "prdiff", "", { params: { slug: SLUG, number: "161" } })]), "p-1")], 2));
+    await settle();
+    expect(queryTestId("pr-merge-dialog-open")).not.toBeNull();
+    resetLayout();
+  });
+
   it("#162 (behind): the daemon's reason, and Merge when ready turns GitHub's auto-merge on; no branch to delete", async () => {
     await open(162);
     expect(byTestId("pr-merge-dialog-reason").textContent).toBe("Behind main: this repository merges only up-to-date branches");

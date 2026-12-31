@@ -21,7 +21,7 @@ import (
 func pluginFixture(t *testing.T) (*command.Registry, *commandtest.Plugin) {
 	t.Helper()
 	b := &commandtest.Plugin{Plugins: []*v1.Plugin{
-		{Name: "hello", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_DISABLED, NeedsConsent: true,
+		{Name: "hello", DisplayName: "Hello", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_DISABLED, NeedsConsent: true,
 			ConsentText: "Enable Hello 0.1.0? It comes from the folder /src/hello. It can read your files and runs programs as you (bin/hello).", DevPath: "/src/hello",
 			Consent:  helloConsent(),
 			Commands: []*v1.PluginCommand{{Name: "plugin.hello.greet", Title: "Greet"}},
@@ -72,9 +72,9 @@ func TestPluginCommands(t *testing.T) {
 			wantMsg: "linked /src/hello as dev plugin hello", want: command.DevPluginParams{Path: "/src/hello", Consent: true, Watch: new(true), Build: "make"}},
 		{name: "secrets list", cmd: "plugin.secrets.list", args: map[string]string{"plugin": "hello"}, wantMsg: "KEY    SET\ntoken  "},
 		{name: "secrets delete asks", cmd: "plugin.secrets.delete", args: map[string]string{"plugin": "hello", "key": "token"},
-			wantErr: "Delete the secret “token”?\nhello uses it. To use it again you have to enter it again."},
+			wantErr: "Delete the secret “token”?\nHello uses it. To use it again you have to enter it again."},
 		{name: "secrets delete", cmd: "plugin.secrets.delete", args: map[string]string{"plugin": "hello", "key": "token"}, confirmed: true,
-			wantMsg: "deleted secret token of plugin hello", want: commandtest.DeletePluginSecret{Name: "hello", Key: "token"}},
+			wantMsg: "deleted secret token of plugin Hello", want: commandtest.DeletePluginSecret{Name: "hello", Key: "token"}},
 		{name: "skill off", cmd: "skill.enable", args: map[string]string{"plugin": "hello", "skill": "hello", "enabled": "false"},
 			wantMsg: "turned off skill hello of plugin hello", want: commandtest.SetPluginSkill{Name: "hello", Skill: "hello"}},
 		{name: "skill on", cmd: "skill.enable", args: map[string]string{"plugin": "hello", "skill": "/hello"},

@@ -180,7 +180,8 @@ export const addProjectApiFakes = {
   },
 };
 
-export const GH_NAME_TAKEN = "GraphQL: Name already exists on this account (createRepository)";
+/** The daemon's words for a name that is taken on GitHub (newproject ghSaid). */
+export const GH_NAME_TAKEN = "dev already has a repository named taken";
 
 export const publishFakes = {
   listPublishOwners: (): Promise<PublishOwnersResult> => {

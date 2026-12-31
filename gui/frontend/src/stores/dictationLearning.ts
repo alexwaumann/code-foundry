@@ -13,8 +13,6 @@ import { useSettingsStore } from "./settings";
 
 /** The one id these toasts have: a newer one replaces the one showing. */
 const TOAST_ID = "dictation-learned";
-/** As long as the other Undo toast (stores/putAwayUndo.ts). */
-const TOAST_MS = 5000;
 
 export function learnCorrections(corrections: readonly DictationCorrection[] | undefined): void {
   if (!corrections || corrections.length === 0) return;
@@ -42,6 +40,5 @@ function say(learned: readonly LearnedTermView[]): void {
       },
     },
     closable: true,
-    duration: TOAST_MS,
   });
 }

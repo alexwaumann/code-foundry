@@ -22,7 +22,7 @@ func TestProjectCreateAndPublish(t *testing.T) {
 	notGit := func(c command.Context) bool { return c.ActiveProjectID == "r-plain" }
 	hasOrigin := func(c command.Context) bool { return c.ActiveProjectID == "r-origin" }
 	deletable := func(c command.Context) bool { return c.ActiveProjectID == "r-made" }
-	ghErr := connect.NewError(connect.CodeUnknown, errors.New("GraphQL: Name already exists on this account (createRepository)"))
+	ghErr := connect.NewError(connect.CodeUnknown, errors.New("me already has a repository named demo"))
 	tests := []struct {
 		name     string
 		cmd      string
@@ -52,9 +52,9 @@ func TestProjectCreateAndPublish(t *testing.T) {
 			args: map[string]string{"owner": "me", "visibility": "public"}, wantErr: "project is not a git repository"},
 		{name: "publish is unavailable with origin", cmd: "project.publish", uctx: command.Context{ActiveProjectID: "r-origin"},
 			args: map[string]string{"owner": "me", "visibility": "public"}, wantErr: "project already has an origin remote"},
-		{name: "gh's error passes through as is", cmd: "project.publish", uctx: command.Context{ActiveProjectID: "r1"},
+		{name: "the refusal passes through as is", cmd: "project.publish", uctx: command.Context{ActiveProjectID: "r1"},
 			args: map[string]string{"owner": "me", "visibility": "private"}, err: ghErr,
-			wantErr:  "GraphQL: Name already exists on this account (createRepository)",
+			wantErr:  "me already has a repository named demo",
 			wantCall: "{r1 me REPOSITORY_VISIBILITY_PRIVATE}"},
 		{name: "delete a project in the projects directory", cmd: "project.delete", uctx: command.Context{ActiveProjectID: "r-made"},
 			wantMsg: "deleted r-made: its folder is in the Trash", wantCall: "{r-made false}"},

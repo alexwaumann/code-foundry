@@ -350,6 +350,8 @@ export const commands: AreaCommands = (world) => {
   // A change to plugin name: msg, and the plugin as plugin.list has it now.
   const pluginOf = async (name: string) => ((await world.operationResult("plugin.list", { plugin: name })) as Plugins).items[0];
   const pluginResult = async (msg: string, name: string) => out(msg, await pluginOf(name));
+  // The name the user sees for plugin name: its display name, else name.
+  const shownName = (name: string) => plugins.uninstallFacts(name)?.displayName || name;
   // plugin.install of a folder that it enables, and builds with --watch.
   const linkFolder = async (a: Record<string, string>): Promise<InvokeOut> => {
     const path = folderPath(a.ref ?? "");
@@ -441,10 +443,12 @@ export const commands: AreaCommands = (world) => {
     }),
     verb("plugin.secrets.delete", {
       confirmIf: byUser,
+      confirm: (_ctx, a) => [`Delete the secret “${a.key ?? ""}”?`, `${shownName(a.plugin ?? "")} uses it. To use it again you have to enter it again.`],
       run: (ctx, a) => {
         secretsAccess(ctx);
+        const shown = shownName(a.plugin ?? "");
         plugins.deleteSecret(a.plugin ?? "", a.key ?? "");
-        return `deleted secret ${a.key ?? ""} of plugin ${a.plugin ?? ""}`;
+        return `deleted secret ${a.key ?? ""} of plugin ${shown}`;
       },
     }),
     verb("plugin.new", {

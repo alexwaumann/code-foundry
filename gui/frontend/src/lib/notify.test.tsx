@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Toaster } from "@/components/ui/sonner";
-import { dismissNotice, notify, notifyProgress } from "./notify";
+import { BUTTON_TOAST_MS, dismissNotice, notify, notifyProgress } from "./notify";
 import { dropToasterTimers } from "@/test/toaster";
 
 /**
@@ -178,5 +178,107 @@ describe("notify", () => {
     await waitFor(() => {
       expect(toasts().filter((x) => x.dataset.removed !== "true").map((x) => x.querySelector("[data-title]")?.textContent)).toEqual(["B"]);
     });
+  });
+});
+
+describe("a toast with a button", () => {
+  const up = () => toasts().filter((x) => x.dataset.removed !== "true");
+  const wait = (ms: number) => {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  };
+  const reopen = (onClose?: () => void) => {
+    act(() => {
+      notify({ level: "success", title: "Closed #148", action: { label: "Reopen", onClick: () => undefined }, ...(onClose && { onClose }) });
+    });
+    return shown("Closed #148");
+  };
+
+  // The pointer starts away from the toasts, whatever an earlier test did with it.
+  beforeEach(() => {
+    fireEvent.pointerOver(document.body);
+  });
+
+  it("stays BUTTON_TOAST_MS, longer than one without, then goes and says so", async () => {
+    const closed = vi.fn();
+    await reopen(closed);
+    act(() => {
+      notify({ level: "info", title: "Saved" });
+    });
+    await shown("Saved");
+    wait(4100);
+    expect(up().map((x) => x.querySelector("[data-title]")?.textContent)).toEqual(["Closed #148"]);
+    wait(BUTTON_TOAST_MS - 4100 - 100);
+    expect(up()).toHaveLength(1);
+    wait(200);
+    await waitFor(() => {
+      expect(up()).toHaveLength(0);
+    });
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it("does not go while the keyboard is on it, and has the rest of its time after", async () => {
+    const t = await reopen();
+    wait(3000);
+    const button = t.querySelector<HTMLButtonElement>("button[data-button]");
+    act(() => {
+      button?.focus();
+    });
+    wait(BUTTON_TOAST_MS * 3);
+    expect(up()).toHaveLength(1);
+    act(() => {
+      button?.blur();
+    });
+    wait(BUTTON_TOAST_MS - 3000 - 100);
+    expect(up()).toHaveLength(1);
+    wait(200);
+    await waitFor(() => {
+      expect(up()).toHaveLength(0);
+    });
+  });
+
+  it("does not go while the pointer is on the toasts", async () => {
+    const t = await reopen();
+    fireEvent.pointerOver(t);
+    wait(BUTTON_TOAST_MS * 3);
+    expect(up()).toHaveLength(1);
+    // Out of the window: the pointer is nowhere on the toasts.
+    fireEvent.pointerOut(t, { relatedTarget: null });
+    wait(BUTTON_TOAST_MS + 100);
+    await waitFor(() => {
+      expect(up()).toHaveLength(0);
+    });
+  });
+
+  it("a row of buttons and a corner count as buttons; Infinity holds one up", async () => {
+    act(() => {
+      notify({ level: "info", title: "Deploy", buttons: [{ label: "Continue", onClick: () => undefined }] });
+      notify({ level: "info", title: "Assigned", corner: <button type="button">Later</button> });
+      notify({ level: "info", title: "Held", action: { label: "Open", onClick: () => undefined }, duration: Infinity });
+    });
+    await shown("Held");
+    wait(BUTTON_TOAST_MS - 100);
+    expect(up()).toHaveLength(3);
+    wait(200);
+    await waitFor(() => {
+      expect(up().map((x) => x.querySelector("[data-title]")?.textContent)).toEqual(["Held"]);
+    });
+  });
+
+  it("shown again in place, it has its whole time again", async () => {
+    await reopen();
+    wait(BUTTON_TOAST_MS - 1000);
+    act(() => {
+      notify({ level: "success", id: "undo", title: "Archived", action: { label: "Undo", onClick: () => undefined } });
+    });
+    await shown("Archived");
+    wait(BUTTON_TOAST_MS - 2000);
+    act(() => {
+      notify({ level: "success", id: "undo", title: "Archived 2", action: { label: "Undo", onClick: () => undefined } });
+    });
+    await shown("Archived 2");
+    wait(BUTTON_TOAST_MS - 100);
+    expect(up().map((x) => x.querySelector("[data-title]")?.textContent)).toEqual(["Archived 2"]);
   });
 });

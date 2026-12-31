@@ -209,11 +209,13 @@ describe("the toast's words", () => {
 });
 
 describe("after a put-away from this window", () => {
-  it("shows one neutral toast bottom left, with Undo and its chord, a close button and 5 seconds, in place of the success toast", async () => {
+  it("shows one neutral toast bottom left, with Undo and its chord, a close button and the time of every button toast, in place of the success toast", async () => {
     await snoozeThread("s-1", TOMORROW_9);
     expect(notify).toHaveBeenCalledTimes(1);
     const n = lastUndo();
-    expect(n).toMatchObject({ level: "neutral", position: "bottom-left", title: "Snoozed until tomorrow, 9:00 AM", closable: true, duration: 5000 });
+    expect(n).toMatchObject({ level: "neutral", position: "bottom-left", title: "Snoozed until tomorrow, 9:00 AM", closable: true });
+    // The time of every toast with a button (lib/notify), none of its own.
+    expect(n.duration).toBeUndefined();
     expect(n.action).toMatchObject({ label: "Undo", chord: "cmd+z" });
     expect(undoShowing()).toBe(true);
   });

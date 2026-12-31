@@ -50,7 +50,7 @@ export function planGitOpToasts(shown: ReadonlySet<string>, ev: GitOpsEventView)
   return { shown: next, actions };
 }
 
-/** Success toasts linger briefly; failures stay until dismissed (they may need reading). */
+/** Success toasts without a button linger briefly; failures stay until dismissed (they may need reading). */
 const SUCCESS_MS = 5000;
 
 function show(a: GitOpToastAction): void {
@@ -69,7 +69,8 @@ function show(a: GitOpToastAction): void {
   }
   // A created PR offers to open it; pr-open and open-url have already opened theirs.
   const openPr = op.kind === "pr-create" && op.url ? { label: "Open", onClick: () => void runCommand("url.open", { url: op.url }) } : undefined;
-  notify({ level: "success", id: op.id, title: op.title, description: <GitOpResult op={op} />, duration: SUCCESS_MS, ...(openPr ? { action: openPr } : {}) });
+  // With its Open, it stays as long as every toast with a button (lib/notify).
+  notify({ level: "success", id: op.id, title: op.title, description: <GitOpResult op={op} />, ...(openPr ? { action: openPr } : { duration: SUCCESS_MS }) });
 }
 
 /** Failure toast; toggling the output re-issues it so sonner re-measures its height. */

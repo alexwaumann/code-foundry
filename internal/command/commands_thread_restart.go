@@ -89,7 +89,7 @@ func threadRestartCmd(b ThreadBackend) Command {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "trying the setup of thread " + threadLabel(s) + " again; thread wait follows it",
+				return Result{Message: "trying the setup of thread " + threadNameOrID(s) + " again; thread wait follows it",
 					JSON: pageapi.ThreadRestarted{Thread: publicrecord.Thread(s), Setup: true}}, nil
 			}
 			res, err := b.Restart(ctx, id)
@@ -97,9 +97,9 @@ func threadRestartCmd(b ThreadBackend) Command {
 				return Result{}, err
 			}
 			s := res.Thread
-			msg := "restarting Claude for thread " + threadLabel(s) + "; the conversation continues"
+			msg := "restarting Claude for thread " + threadNameOrID(s) + "; the conversation continues"
 			if !res.Restarted {
-				msg = "Claude is not running for thread " + threadLabel(s) + "; its next message starts it with the current environment"
+				msg = "Claude is not running for thread " + threadNameOrID(s) + "; its next message starts it with the current environment"
 			}
 			return Result{Message: msg, JSON: pageapi.ThreadRestarted{Thread: publicrecord.Thread(s), Restarted: res.Restarted}}, nil
 		},

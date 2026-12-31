@@ -58,7 +58,10 @@ function Confirmation({ review, onReset }: { review: EmberResetReview; onReset: 
         <DialogTitle>Reset Ember?</DialogTitle>
       </DialogHeader>
       <DialogBody>
-        <DialogDescription>Ember forgets everything. This cannot be undone{rows.length > 0 ? ":" : "."}</DialogDescription>
+        {/* The chat goes too, also when the list has no row for it; with no chat there is none to name. */}
+        <DialogDescription>
+          Ember forgets everything{review.threadId ? ", and your chat with Ember is deleted" : ""}. This cannot be undone{rows.length > 0 ? ":" : "."}
+        </DialogDescription>
         {rows.length > 0 && (
           <ul id={list} className="divide-y divide-cf-border rounded-lg border border-cf-border">
             {rows.map(({ label, count, detail }) => (

@@ -48,24 +48,25 @@ describe("the undo toast", () => {
     expect(screen.getByRole("button", { name: /close/i })).toBeTruthy();
   });
 
-  it("closes after 5 seconds, and not while the pointer is over it", () => {
+  it("closes after the 8 seconds of every toast with a button, and not while the pointer is over it", () => {
     act(() => {
       showUndo(p);
-      vi.advanceTimersByTime(1);
-    });
-    const ol = list(screen.getByText("Archived"));
-    act(() => {
-      fireEvent.mouseEnter(ol);
-    });
-    act(() => {
-      vi.advanceTimersByTime(8000);
+      vi.advanceTimersByTime(7000);
     });
     expect(screen.queryByText("Archived")).not.toBeNull();
     act(() => {
-      fireEvent.mouseLeave(ol);
+      fireEvent.pointerOver(screen.getByText("Archived"));
+      vi.advanceTimersByTime(20_000);
     });
+    expect(screen.queryByText("Archived")).not.toBeNull();
+    // Off the toast, it goes after the second that was left.
     act(() => {
-      vi.advanceTimersByTime(5500);
+      fireEvent.pointerOver(document.body);
+      vi.advanceTimersByTime(1100);
+    });
+    // sonner takes the card away a moment after it is dismissed.
+    act(() => {
+      vi.advanceTimersByTime(500);
     });
     expect(screen.queryByText("Archived")).toBeNull();
   });

@@ -67,6 +67,13 @@ export function isUnreachable(err: unknown): boolean {
 /** A store's sentinel repeats the error code in words; the CLI drops it too (cmd/code-foundry invokeFailed). */
 const SENTINEL_PREFIX = /^(?:failed precondition|invalid argument|not found): /;
 
+/**
+ * The sentinel before GitHub's own words (internal/store/gh ErrPermissionDenied, ErrNotFound;
+ * internal/store/clone ErrNotFound): the user reads GitHub's sentence. The code keeps what it
+ * says, and the CLI keeps the words, which tell an agent who refused.
+ */
+const GITHUB_PREFIX = /^(?:permission denied|(?:repository )?not found) on github: (?=\S)/;
+
 /** Whether an error from the host says the daemon was stopped on purpose (internal/client ErrDaemonStopped). */
 export function daemonStopped(error: string | null | undefined): boolean {
   return !!error?.includes("the daemon was stopped");
@@ -74,7 +81,12 @@ export function daemonStopped(error: string | null | undefined): boolean {
 
 export function errorMessage(err: unknown): string {
   if (isUnreachable(err)) return `${DAEMON_UNREACHABLE}.`;
-  if (err instanceof ConnectError) return err.rawMessage.replace(SENTINEL_PREFIX, "") || Code[err.code];
+  if (err instanceof ConnectError) {
+    const message = err.rawMessage.replace(SENTINEL_PREFIX, "");
+    const github = message.replace(GITHUB_PREFIX, "");
+    if (github !== message) return github.charAt(0).toUpperCase() + github.slice(1);
+    return message || Code[err.code];
+  }
   return err instanceof Error ? err.message : String(err);
 }
 
