@@ -59,7 +59,7 @@ import { Archive } from "@cf/icons";
 
 ## Forms
 
-- `Input`: a text box; `value` + `onChange`, `placeholder`, `type` (password for a token).
+- `Input`: a text box; `value` + `onChange`, `placeholder`, `type` (password for a token). It checks no spelling unless `spellCheck`: a correction the Mac shows takes the first Escape, so a dialog would not close on it. Prose goes in a `Textarea`.
 - `Textarea`: a multi-line box, grows with its text.
 - `Checkbox`: `checked` + `onCheckedChange(checked)`; pair with a `Label`; `checked="indeterminate"` draws a dash (some of a list ticked).
 - `Switch`: `checked` + `onCheckedChange(checked)`; `size` default or sm.
