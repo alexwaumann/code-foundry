@@ -2459,6 +2459,17 @@ export class MockPlugins {
     return { message: `Hello, ${who.name}!`, resultJson: JSON.stringify({ greeting: `Hello, ${who.name}!` }) };
   }
 
+  /** hello's ask (plugins/examples/hello/main.go ask): a question with three buttons, and which the user pressed. */
+  private async askHow(ctx: UiContext | undefined): Promise<InvokeOut> {
+    const buttons = [{ id: "wave", label: "Wave" }, { id: "nod", label: "Nod" }, { id: "hug", label: "Hug" }];
+    const call = { ...ctx, origin: CallOrigin.PLUGIN, dialogCaller: { name: "Hello", forUser: true } } as UiContext;
+    const out = await this.deps.invoke?.("dialog.show", { title: "How should Hello greet you?", text: "Pick one, and the command says which you pressed.", buttons: JSON.stringify(buttons) }, call);
+    const pressed = typeof out === "object" ? (JSON.parse(out.resultJson || "{}") as { button?: string }).button : undefined;
+    const button = buttons.find((b) => b.id === pressed);
+    if (!button) return { message: "You closed the question", resultJson: "" };
+    return { message: `You pressed ${button.label}`, resultJson: JSON.stringify({ pressed: button.id }) };
+  }
+
   /** runCommand: refused while the plugin is not running; else what the plugin answers. */
   private runCommand(name: string, cmd: string, ctx: UiContext | undefined, given: Record<string, string>): string | Promise<InvokeOut> {
     const p = this.plugins.get(name);
@@ -2481,6 +2492,9 @@ export class MockPlugins {
       case "greet-pick":
         // Who to greet, picked in the palette (picker.show) while the command runs for the user.
         return this.greetPick(ctx);
+      case "ask":
+        // A question in the app's dialog (dialog.show) while the command runs for the user.
+        return this.askHow(ctx);
       case "send":
         this.deps.sendToThread(thread, a.text || "Hello from the hello plugin.");
         return `sent: sent to thread ${thread}`;

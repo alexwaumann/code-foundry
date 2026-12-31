@@ -87,6 +87,7 @@ func plugin() pluginsdk.Plugin {
 			"greet":      greet,
 			"greet-pr":   greetPR,
 			"greet-pick": greetPick,
+			"ask":        ask,
 			"send":       send,
 			"remember":   remember,
 			"recall":     recall,
@@ -153,6 +154,38 @@ func greetPick(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequ
 		}
 	}
 	return pluginsdk.CommandResult{Message: "nobody greeted"}, nil
+}
+
+// greetings are the buttons ask offers, left to right: the last is the main one.
+var greetings = []pageapi.DialogButton{{ID: "wave", Label: "Wave"}, {ID: "nod", Label: "Nod"}, {ID: "hug", Label: "Hug"}}
+
+// ask asks the user how to greet them in the app's dialog (dialog.show) and says which button
+// they pressed. As with greetPick, the user runs it, and its timeoutSeconds is their time to
+// answer; Cancel, or closing the dialog, is an answer too.
+func ask(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+	buttons, err := json.Marshal(greetings)
+	if err != nil {
+		return pluginsdk.CommandResult{}, err
+	}
+	res, err := h.Invoke(ctx, pluginsdk.InvokeParams{
+		Command: "dialog.show",
+		Args:    map[string]string{"title": "How should Hello greet you?", "text": "Pick one, and the command says which you pressed.", "buttons": string(buttons)},
+		Context: req.Context,
+	})
+	if err != nil {
+		return pluginsdk.CommandResult{}, fmt.Errorf("dialog.show: %w", err)
+	}
+	var answer pageapi.DialogShowResult
+	if err := json.Unmarshal(res.JSON, &answer); err != nil {
+		return pluginsdk.CommandResult{}, fmt.Errorf("dialog.show's answer: %w", err)
+	}
+	for _, b := range greetings {
+		if b.ID == answer.Button {
+			js, _ := json.Marshal(map[string]string{"pressed": b.ID})
+			return pluginsdk.CommandResult{Message: "You pressed " + b.Label, JSON: js}, nil
+		}
+	}
+	return pluginsdk.CommandResult{Message: "You closed the question"}, nil
 }
 
 // greetPR greets the pull request its menu ran it for: the host fills the pr arg

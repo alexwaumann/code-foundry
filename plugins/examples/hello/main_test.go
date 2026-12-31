@@ -50,6 +50,14 @@ func TestCommands(t *testing.T) {
 	h := plugintest.Start(t, plugin(), plugintest.Options{
 		Name: "hello",
 		Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.InvokeResult, error) {
+			if p.Command == "dialog.show" {
+				// The user presses the main button, the last one.
+				var buttons []pageapi.DialogButton
+				if err := json.Unmarshal([]byte(p.Args["buttons"]), &buttons); err != nil || len(buttons) != 3 || p.Args["title"] == "" {
+					return pluginsdk.InvokeResult{}, fmt.Errorf("dialog.show %v: %w", p.Args, err)
+				}
+				return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{JSON: json.RawMessage(`{"button":"` + buttons[2].ID + `"}`)}}, nil
+			}
 			if p.Command == "picker.show" {
 				// The user picks the second row offered.
 				var items []pageapi.PickerItem
@@ -75,6 +83,7 @@ func TestCommands(t *testing.T) {
 		{"greet", map[string]string{"name": "Ada"}, pluginsdk.UiContext{}, "Hello, Ada!"},
 		{"greet-pr", map[string]string{"pr": "octo/repo#12"}, pluginsdk.UiContext{}, "Hello, octo/repo#12!"},
 		{"greet-pick", nil, pluginsdk.UiContext{}, "Hello, Sam!"},
+		{"ask", nil, pluginsdk.UiContext{}, "You pressed Hug"},
 		{"send", map[string]string{"text": "hi"}, pluginsdk.UiContext{ThreadID: "t-1"}, "sent: to t-1: hi"},
 		{"send", map[string]string{"text": "hi", "thread": "t-2"}, pluginsdk.UiContext{ThreadID: "t-1"}, "sent: to t-2: hi"},
 		{"recall", nil, pluginsdk.UiContext{}, "nothing remembered yet"},
