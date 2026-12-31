@@ -36,7 +36,9 @@ export interface NotificationCornerProps {
   /**
    * On an arrival toast (stores/notificationToasts.ts): no tooltips, the menu opens upward and
    * over the Toaster, and its pointer events stay out of the toast's swipe handling (a portal's
-   * events bubble through the React tree).
+   * events bubble through the React tree). Its focus moves stay out of the Toaster too: sonner
+   * hands the keyboard back to what had it before when the keyboard leaves the toast's own
+   * elements, which the menu's are not, so a move between its items closed it.
    */
   inToast?: boolean;
   /** The snooze menu opened or shut. */
@@ -70,6 +72,8 @@ export function NotificationCorner({ id, inToast = false, onMenuOpenChange, onAc
           onPointerDown={inToast ? (e) => { e.stopPropagation(); } : undefined}
           onPointerMove={inToast ? (e) => { e.stopPropagation(); } : undefined}
           onPointerUp={inToast ? (e) => { e.stopPropagation(); } : undefined}
+          onFocus={inToast ? (e) => { e.stopPropagation(); } : undefined}
+          onBlur={inToast ? (e) => { e.stopPropagation(); } : undefined}
           data-testid="notification-snooze-menu"
         >
           <SnoozeItems id={id} onAct={onAct} />

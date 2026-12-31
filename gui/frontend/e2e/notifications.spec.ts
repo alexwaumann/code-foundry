@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockPost, mockUrl, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { mockPost, mockUrl, openApp, resetMock, row, threadPrompt, threadsOpenAsTabs } from "./fixtures";
 
 /**
  * The bell, what only a real browser shows: the popover under the bell inside the window and
@@ -75,12 +75,23 @@ test("an arrival toasts over the app; its button runs the action, and its × dis
   await expect.poll(async () => (await notifications()).notifications.find((n) => n.title === "Rotate the key")?.status).toBe("dismissed");
 });
 
-test("a toast's snooze menu opens over the Toaster's layer, where a preset can be pressed", async ({ page }) => {
+// Opened with the keyboard in a prompt: sonner handed it back there as the menu took it, and again
+// as it moved between presets (components/ui/sonner.tsx, NotificationCorner.tsx), closing the menu.
+test("a toast's snooze menu opens over the Toaster's layer and keeps the keyboard, where a preset can be pressed", async ({ page }) => {
   await openApp(page);
+  await row(page, "s:s-1").click();
+  await threadPrompt(page).click();
+  await expect(threadPrompt(page)).toBeFocused();
   await post(`title=${enc("Renew the cert")}`);
   const third = page.locator("[data-sonner-toast]").filter({ has: page.locator("[data-title]", { hasText: "Renew the cert" }) });
   await third.getByTestId("notification-snooze").click();
-  await page.getByTestId("notification-snooze-preset").first().click();
+  const presets = page.getByTestId("notification-snooze-preset");
+  await expect(page.getByTestId("notification-snooze-menu")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(presets.first()).toBeFocused();
+  await presets.nth(1).hover();
+  await expect(presets.nth(1)).toBeFocused();
+  await presets.first().click();
   await expect(third).toBeHidden();
   await expect.poll(async () => (await notifications()).notifications.find((n) => n.title === "Renew the cert")?.status).toBe("snoozed");
 });

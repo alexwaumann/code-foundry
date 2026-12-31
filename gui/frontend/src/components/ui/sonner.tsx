@@ -1,5 +1,6 @@
 import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { Toaster as Sonner, toast, type ToasterProps } from "sonner"
+import type { MouseEvent } from "react"
 
 /**
  * The toast card. Sonner draws it unstyled and these classes are the whole look, so the
@@ -65,21 +66,36 @@ const classNames: NonNullable<ToasterProps["toastOptions"]>["classNames"] = {
  */
 function Toaster({ toastOptions, ...props }: ToasterProps) {
   return (
-    <Sonner
-      className="toaster group"
-      icons={{
-        success: <CircleCheckIcon />,
-        info: <InfoIcon />,
-        warning: <TriangleAlertIcon />,
-        error: <OctagonXIcon />,
-        loading: <Loader2Icon className="animate-spin" />,
-        close: <XIcon className="size-3.5" />,
-      }}
-      {...props}
-      theme="light"
-      toastOptions={{ ...toastOptions, unstyled: true, classNames: withClassNames(toastOptions?.classNames) }}
-    />
+    // A box for the handler alone: `contents` draws none, so the toaster places itself as before.
+    <div className="contents" onMouseDownCapture={keepKeyboard}>
+      <Sonner
+        className="toaster group"
+        icons={{
+          success: <CircleCheckIcon />,
+          info: <InfoIcon />,
+          warning: <TriangleAlertIcon />,
+          error: <OctagonXIcon />,
+          loading: <Loader2Icon className="animate-spin" />,
+          close: <XIcon className="size-3.5" />,
+        }}
+        {...props}
+        theme="light"
+        toastOptions={{ ...toastOptions, unstyled: true, classNames: withClassNames(toastOptions?.classNames) }}
+      />
+    </div>
   )
+}
+
+/**
+ * A press on a toast's button leaves the keyboard where it was. Otherwise the card takes it (sonner
+ * makes the card focusable) and sonner hands it back to what had it as it leaves the card. When the
+ * button opens a dialog or a menu, that hand-back runs inside their own move to take the keyboard,
+ * and wins: the dialog opened with the keyboard behind it, the menu closed as it opened. Text on the
+ * card can still be selected: a press there is not a button's.
+ */
+function keepKeyboard(e: MouseEvent<HTMLElement>): void {
+  if (e.button !== 0 || !(e.target instanceof Element) || !e.currentTarget.contains(e.target)) return
+  if (e.target.closest("button")) e.preventDefault()
 }
 
 /** The card's classes with a caller's (a page's Toaster) after them, key by key. */
