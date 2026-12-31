@@ -142,7 +142,7 @@ func unsnoozeThreads(ctx context.Context, b ThreadBackend, c Context, a Args, id
 var snoozeConditions = []string{"checks-done", "checks-passed", "checks-failed", "review", "comment", "review-requested", "head-pushed", "merged", "closed"}
 
 // ViewThreadSnooze is the ShowView of thread.snooze with ask: the Snooze dialog (a date and a
-// time, or save for later) for the threads ("thread", comma-separated), on the time that at gives
+// time) for the threads ("thread", comma-separated), on the time that at gives
 // ("at", in Unix ms) when the call gives one.
 const ViewThreadSnooze = "thread.snooze"
 

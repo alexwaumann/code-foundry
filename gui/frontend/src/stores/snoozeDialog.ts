@@ -76,11 +76,11 @@ function declineSnoozeAsk(): void {
 }
 
 /**
- * The dialog's Snooze or Save for later when a caller's ask opened it: one thread.snooze of its
- * threads whose result answers the caller. The dialog stays open until it succeeds, so that a
- * refusal (toasted) leaves the caller waiting on what the user does next. Resolves whether it ran.
+ * The dialog's Snooze when a caller's ask opened it: one thread.snooze of its threads whose result
+ * answers the caller. The dialog stays open until it succeeds, so that a refusal (toasted) leaves the
+ * caller waiting on what the user does next. Resolves whether it ran.
  */
-export async function snoozeForAsk(args: { at: string } | { save: "true" }): Promise<boolean> {
+export async function snoozeForAsk(args: { at: string }): Promise<boolean> {
   const s = useSnoozeDialogStore.getState();
   const ids = s.ids.length > 0 ? s.ids : [s.threadId];
   const res = await runCommandForResult(THREAD_COMMANDS.snooze, { ...args, thread: ids.join(","), ...askedArgs(s.asked) }, { ctx: threadContext(s.threadId), inView: true });
@@ -91,7 +91,7 @@ export async function snoozeForAsk(args: { at: string } | { save: "true" }): Pro
 
 /**
  * thread.snooze's presenter (the palette, a chord, the menu bar's Snooze…): a snoozed or saved thread is
- * unsnoozed, any other opens the custom dialog (which offers Save for later too), since the command needs a time the palette would not ask
+ * unsnoozed, any other opens the custom dialog, since the command needs a time the palette would not ask
  * for (until is optional, so it is not prompted). False without such a thread, so the
  * command falls back to its default presentation.
  */

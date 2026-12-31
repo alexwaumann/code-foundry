@@ -3,11 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadView } from "@/api/threads";
 
 const snoozeThread = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
-const saveThreadForLater = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
-vi.mock("@/stores/threadActions", async (orig) => ({ ...(await orig<typeof import("@/stores/threadActions")>()), snoozeThread, saveThreadForLater }));
+vi.mock("@/stores/threadActions", async (orig) => ({ ...(await orig<typeof import("@/stores/threadActions")>()), snoozeThread }));
 const snoozeThreads = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
-const saveThreadsForLater = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
-vi.mock("@/stores/bulkThreadActions", () => ({ snoozeThreads, saveThreadsForLater }));
+vi.mock("@/stores/bulkThreadActions", () => ({ snoozeThreads }));
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 const { daemon, invocationsOf, refuse, resetDaemon } = await import("@/test/daemonFakes");
 
@@ -42,9 +40,10 @@ function open(): void {
 const day = (iso: string) => document.querySelector<HTMLButtonElement>(`[data-day="${iso}"]`);
 
 describe("SnoozeDialog", () => {
-  it("titles the thread, shows this month with tomorrow selected, today outlined, past days disabled, 9:00 AM", () => {
+  it("asks until when, the thread's name under it; this month with tomorrow selected, today outlined, past days disabled, 9:00 AM", () => {
     open();
-    expect(screen.getByRole("heading", { name: "Snooze “Bump wails to v3.1”" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Snooze until" })).toBeTruthy();
+    expect(screen.getByTestId("snooze-dialog-thread").textContent).toBe("Bump wails to v3.1");
     expect(screen.getByTestId("snooze-month").textContent).toBe("October 2026");
     expect(day("2026-10-15")?.getAttribute("aria-selected")).toBe("true");
     expect(day("2026-10-14")?.dataset.today).toBe("true");
@@ -52,7 +51,7 @@ describe("SnoozeDialog", () => {
     expect(day("2026-10-13")?.disabled).toBe(true);
     expect(day("2026-09-27")?.disabled).toBe(true);
     expect(screen.getByTestId<HTMLInputElement>("snooze-time").value).toBe("09:00");
-    expect(screen.getByTestId("snooze-summary").textContent).toBe("Thu, Oct 15");
+    expect(screen.getByTestId("snooze-summary").textContent).toBe("Thu, Oct 15 at 9:00 AM");
     expect(screen.getByTestId<HTMLButtonElement>("snooze-prev-month").disabled).toBe(true);
   });
 
@@ -60,20 +59,22 @@ describe("SnoozeDialog", () => {
     open();
     fireEvent.click(day("2026-10-16") as HTMLButtonElement);
     fireEvent.change(screen.getByTestId("snooze-time"), { target: { value: "14:30" } });
-    expect(screen.getByTestId("snooze-summary").textContent).toBe("Fri, Oct 16");
+    expect(screen.getByTestId("snooze-summary").textContent).toBe("Fri, Oct 16 at 2:30 PM");
     fireEvent.click(screen.getByTestId("snooze-submit"));
     expect(snoozeThread).toHaveBeenCalledWith("s-1", new Date(2026, 9, 16, 14, 30).getTime());
     expect(useSnoozeDialogStore.getState().open).toBe(false);
   });
 
-  it("a time already past today disables Snooze; a later one today enables it", () => {
+  it("a time already past today disables Snooze and says so in a line of its own; a later one today enables it", () => {
     open();
     fireEvent.click(day("2026-10-14") as HTMLButtonElement);
     const submit = screen.getByTestId<HTMLButtonElement>("snooze-submit");
     expect(submit.disabled).toBe(true);
-    expect(screen.getByTestId("snooze-summary").textContent).toBe("In the past");
+    expect(screen.getByTestId("snooze-past").textContent).toBe("That time has passed: pick a later one.");
+    expect(screen.getByTestId("snooze-summary").textContent).toBe("Wed, Oct 14 at 9:00 AM");
     fireEvent.change(screen.getByTestId("snooze-time"), { target: { value: "17:00" } });
     expect(submit.disabled).toBe(false);
+    expect(screen.queryByTestId("snooze-past")).toBeNull();
     fireEvent.change(screen.getByTestId("snooze-time"), { target: { value: "" } });
     expect(submit.disabled).toBe(true);
   });
@@ -85,25 +86,24 @@ describe("SnoozeDialog", () => {
     expect(screen.getByTestId<HTMLButtonElement>("snooze-prev-month").disabled).toBe(false);
     fireEvent.click(day("2026-12-03") as HTMLButtonElement); // a trailing day of November's last week
     expect(screen.getByTestId("snooze-month").textContent).toBe("December 2026");
-    expect(screen.getByTestId("snooze-summary").textContent).toBe("Thu, Dec 3");
+    expect(screen.getByTestId("snooze-summary").textContent).toBe("Thu, Dec 3 at 9:00 AM");
     fireEvent.click(screen.getByTestId("snooze-prev-month"));
     fireEvent.click(screen.getByTestId("snooze-prev-month"));
     expect(screen.getByTestId("snooze-month").textContent).toBe("October 2026");
   });
 
-  it("Save for later saves the thread with no time, and closes", () => {
+  it("has Cancel and Snooze alone: Save for later is the Snooze menu's own entry", () => {
     open();
-    fireEvent.click(screen.getByTestId("snooze-dialog-save"));
-    expect(saveThreadForLater).toHaveBeenCalledWith("s-1");
-    expect(snoozeThread).not.toHaveBeenCalled();
-    expect(useSnoozeDialogStore.getState().open).toBe(false);
+    expect(screen.getAllByRole("button").filter((b) => b.dataset.slot === "dialog-button").map((b) => b.textContent)).toEqual(["Cancel", "Snooze"]);
   });
 
-  it("a thread already saved says so instead of offering it", () => {
-    useThreadsStore.setState({ byId: { "s-1": { id: "s-1", name: "Bump wails to v3.1", savedAtMs: NOW } as ThreadView }, order: ["s-1"] });
+  it("⌘Enter snoozes; Enter in the time field does not", () => {
     open();
-    expect(screen.getByTestId("snooze-dialog-saved").textContent).toBe("Saved for later");
-    expect(screen.queryByTestId("snooze-dialog-save")).toBeNull();
+    const time = screen.getByTestId("snooze-time");
+    fireEvent.keyDown(time, { key: "Enter" });
+    expect(snoozeThread).not.toHaveBeenCalled();
+    fireEvent.keyDown(time, { key: "Enter", metaKey: true });
+    expect(snoozeThread).toHaveBeenCalledWith("s-1", new Date(2026, 9, 15, 9, 0).getTime());
   });
 
   it("Cancel closes without snoozing", () => {
@@ -113,7 +113,7 @@ describe("SnoozeDialog", () => {
     expect(snoozeThread).not.toHaveBeenCalled();
   });
 
-  it("for several threads (the sidebar's selection): titled by the count, one snooze or save for all of them", () => {
+  it("for several threads (the sidebar's selection): the count under the title, one snooze for all of them", () => {
     useThreadsStore.setState({
       byId: { "s-1": { id: "s-1", name: "A", savedAtMs: null } as ThreadView, "s-2": { id: "s-2", name: "B", savedAtMs: null } as ThreadView },
       order: ["s-1", "s-2"],
@@ -123,30 +123,10 @@ describe("SnoozeDialog", () => {
       openSnoozeDialogFor(["s-1", "s-2"]);
       vi.runAllTicks();
     });
-    expect(screen.getByRole("dialog").textContent).toContain("Snooze 2 threads");
+    expect(screen.getByTestId("snooze-dialog-thread").textContent).toBe("2 threads");
     fireEvent.click(screen.getByTestId("snooze-submit"));
     expect(snoozeThreads).toHaveBeenCalledWith(["s-1", "s-2"], new Date(2026, 9, 15, 9, 0).getTime());
     expect(snoozeThread).not.toHaveBeenCalled();
-    act(() => {
-      openSnoozeDialogFor(["s-1", "s-2"]);
-      vi.runAllTicks();
-    });
-    fireEvent.click(screen.getByTestId("snooze-dialog-save"));
-    expect(saveThreadsForLater).toHaveBeenCalledWith(["s-1", "s-2"]);
-  });
-
-  it("for several threads, one already saved: no Save for later", () => {
-    useThreadsStore.setState({
-      byId: { "s-1": { id: "s-1", name: "A", savedAtMs: 5 } as ThreadView, "s-2": { id: "s-2", name: "B", savedAtMs: null } as ThreadView },
-      order: ["s-1", "s-2"],
-    });
-    render(<SnoozeDialog />);
-    act(() => {
-      openSnoozeDialogFor(["s-1", "s-2"]);
-      vi.runAllTicks();
-    });
-    expect(screen.queryByTestId("snooze-dialog-save")).toBeNull();
-    expect(screen.queryByTestId("snooze-dialog-saved")).toBeNull();
   });
 });
 
@@ -179,7 +159,7 @@ describe("SnoozeDialog for a caller's ask", () => {
     expect(invocationsOf("dialog.answered")).toHaveLength(0);
   });
 
-  it("a refused snooze leaves it open for the caller; Save for later is an answer too", async () => {
+  it("a refused snooze leaves it open for the caller, whose answer is the next Snooze that runs", async () => {
     daemon.handlers.set("thread.snooze", () => {
       throw refuse("no thread s-1");
     });
@@ -191,10 +171,10 @@ describe("SnoozeDialog for a caller's ask", () => {
     expect(useSnoozeDialogStore.getState()).toMatchObject({ open: true, asked });
     daemon.handlers.delete("thread.snooze");
     await act(async () => {
-      fireEvent.click(screen.getByTestId("snooze-dialog-save"));
+      fireEvent.click(screen.getByTestId("snooze-submit"));
       await Promise.resolve();
     });
-    expect(invocationsOf("thread.snooze").at(-1)?.args).toEqual({ save: "true", thread: "s-1", dialog: "d1", window: "w1" });
+    expect(invocationsOf("thread.snooze").at(-1)?.args).toEqual({ at: new Date(2026, 9, 15, 9, 0).toISOString(), thread: "s-1", dialog: "d1", window: "w1" });
     expect(useSnoozeDialogStore.getState()).toMatchObject({ open: false, asked: null });
   });
 
