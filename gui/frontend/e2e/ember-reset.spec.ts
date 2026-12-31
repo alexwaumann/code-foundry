@@ -23,7 +23,9 @@ test("a reset leaves a clean composer and an empty chat, with no copy of the old
   await expect(dialog).toHaveAttribute("data-step", "confirm");
   await dialog.getByTestId("ember-reset-phrase").fill("RESET");
   await dialog.getByTestId("ember-reset-confirm").click();
-  await dialog.getByTestId("ember-reset-open").click();
+  // Done is a message, not another dialog: the question closes and the toast opens Ember.
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Open Ember" }).click();
   await expect(editor).toBeVisible();
   await expect(editor).toHaveText("");
   await expect(pane.getByTestId("ember-follow-up-clock")).toHaveCount(0);

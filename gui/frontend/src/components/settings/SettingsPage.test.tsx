@@ -644,6 +644,9 @@ describe("settings that follow a switch", () => {
       fireEvent.click(button);
       const field = await screen.findByRole("textbox", { name: /Type RESET to confirm/ });
       expect(document.activeElement).toBe(field);
+      // The question opens with its field, in one render; Radix hands Escape from the sheet to its
+      // layer in the effects after it (DismissableLayer's update), which a user's key never beats.
+      await act(async () => { await Promise.resolve(); });
       press(field, "Escape");
       await waitFor(() => { expect(document.activeElement).toBe(button); });
       expect(screen.queryByTestId("ember-reset-dialog")).toBeNull();
