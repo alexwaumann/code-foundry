@@ -1092,11 +1092,11 @@ export const commands: AreaCommands = (w) => {
         // After a setup failed or was canceled it runs the setup again instead, which asks nothing.
         if (was && setupEnded(was)) {
           const s = msg(w, B.retrySetup(w, id, askingThread(c)));
-          return out(result(`trying the setup of thread ${threadLabel(s)} again; thread wait follows it`, JSON.stringify({ thread: threadRecord(s), restarted: false, setup: true })));
+          return out(result(`trying the setup of thread ${threadNameOrId(s)} again; thread wait follows it`, JSON.stringify({ thread: threadRecord(s), restarted: false, setup: true })));
         }
         const { s, restarted } = B.restart(w, id);
         const t = msg(w, s);
-        const m = restarted ? `restarting Claude for thread ${threadLabel(t)}; the conversation continues` : `Claude is not running for thread ${threadLabel(t)}; its next message starts it with the current environment`;
+        const m = restarted ? `restarting Claude for thread ${threadNameOrId(t)}; the conversation continues` : `Claude is not running for thread ${threadNameOrId(t)}; its next message starts it with the current environment`;
         return out(result(m, JSON.stringify({ thread: threadRecord(t), restarted, setup: false })));
       },
     }),

@@ -1581,6 +1581,7 @@
       "confirmDetail": "{plugin} uses it. To use it again you have to enter it again.",
       "confirmLabel": "Delete secret",
       "computed": [
+        "confirm",
         "confirmIf"
       ],
       "args": {

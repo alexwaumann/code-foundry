@@ -1,6 +1,7 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -73,6 +74,14 @@ type PluginBackend interface {
 func pluginByName(ctx context.Context, b PluginBackend, name string) (*v1.Plugin, bool) {
 	p, err := pluginNamed(ctx, b, name)
 	return p, err == nil && p != nil
+}
+
+// pluginShownName is the name the user sees for plugin name: its display name, else name.
+func pluginShownName(ctx context.Context, b PluginBackend, name string) string {
+	if p, ok := pluginByName(ctx, b, name); ok {
+		return cmp.Or(p.GetDisplayName(), name)
+	}
+	return name
 }
 
 // pluginNamed is the plugin called name in the backend's list, nil when none is: an error says
@@ -298,16 +307,22 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 			Confirm:       "Delete the secret “{key}”?",
 			ConfirmDetail: "{plugin} uses it. To use it again you have to enter it again.",
 			ConfirmLabel:  "Delete secret",
+			// The detail names the plugin as the user sees it ("Hello", not its id "hello").
+			DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
+				return "Delete the secret “" + a.String("key") + "”?",
+					pluginShownName(ctx, b, a.String("plugin")) + " uses it. To use it again you have to enter it again."
+			},
 			// Who may not is told so, not asked: Run refuses.
 			ConfirmIf: func(_ context.Context, uctx Context, _ Args) bool { return uctx.ByUser() },
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				if err := secretsAccess(uctx); err != nil {
 					return Result{}, err
 				}
+				shown := pluginShownName(ctx, b, a.String("plugin"))
 				if err := b.DeleteSecret(ctx, a.String("plugin"), a.String("key")); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "deleted secret " + a.String("key") + " of plugin " + a.String("plugin")}, nil
+				return Result{Message: "deleted secret " + a.String("key") + " of plugin " + shown}, nil
 			},
 		},
 	)...)
