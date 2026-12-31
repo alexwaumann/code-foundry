@@ -43,7 +43,8 @@ export function AskDialog({ open, onOpenChange, target, title, actions }: {
         </DialogSubtitle>
       </DialogHeader>
       <DialogBody>
-        <Textarea aria-label="Question" placeholder="What would you like to know?" rows={4} value={question}
+        {/* The size of the app's own Comment dialog's field (PrTextDialog). */}
+        <Textarea aria-label="Question" placeholder="What would you like to know?" rows={4} value={question} className="text-body-sm"
           onChange={e => setQuestion(e.target.value)} />
       </DialogBody>
       {failed && <DialogNotice tone="error">{"Couldn’t start the thread: " + failed}</DialogNotice>}
