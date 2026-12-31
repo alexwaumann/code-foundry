@@ -1,17 +1,14 @@
-import { MessageSquare } from "lucide-react";
-import { commentDialogState, commentHint, reviewFacts } from "@/lib/pr/review";
+import { commentDialogState, reviewFacts } from "@/lib/pr/review";
 import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { closeCommentDialog, commentDraft, commentRunning, confirmComment, setCommentDraft, useCommentDialogStore, type CommentDialogOpen } from "@/stores/commentDialog";
-import { pickToComment } from "@/stores/prPick";
 import { PrTextDialog } from "./PrTextDialog";
 import { useDialogPullRequest } from "./useDialogPullRequest";
 
 /**
  * The window's comment dialog (stores/commentDialog.ts), mounted in App, in the frame of the
- * dialogs that send a text about a pull request (PrTextDialog): a speech bubble in the quiet tone
- * of a review's Comment, "Comment", Write and Preview over the text, and Comment. A comment goes on
- * any pull request's conversation, merged and closed ones too, so only one not read yet keeps it
- * from being sent.
+ * dialogs that send a text about a pull request (PrTextDialog): "Comment on pull request", Write and
+ * Preview over the text, and Comment. A comment goes on any pull request's conversation, merged
+ * and closed ones too, so only one not read yet keeps it from being sent.
  */
 export function CommentDialogHost() {
   const open = useCommentDialogStore((s) => s.open);
@@ -37,18 +34,8 @@ function OpenCommentDialog({ open, shown, remember, onCloseAutoFocus }: { open: 
       remember={remember}
       onCloseAutoFocus={onCloseAutoFocus}
       testId="pr-comment-dialog"
-      badge={
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-cf-surface-sunken text-cf-text-muted" data-testid="pr-comment-dialog-badge" aria-hidden>
-          <MessageSquare className="size-4" />
-        </span>
-      }
-      heading="Comment"
+      heading="Comment on pull request"
       prTitle={detail?.pullRequest.title ?? ""}
-      onPickAnother={() => {
-        // The draft stays: Comment on #N again finds it.
-        closeCommentDialog(shownRefusal);
-        pickToComment();
-      }}
       text={text}
       setText={(t) => {
         setCommentDraft(prRef, t);
@@ -56,17 +43,15 @@ function OpenCommentDialog({ open, shown, remember, onCloseAutoFocus }: { open: 
       latestText={() => commentDraft(useCommentDialogStore.getState(), prRef).text}
       label="Comment"
       placeholder="Leave a comment"
-      preview
       state={state}
       onRetry={retry}
       refusal={shownRefusal}
       onClose={() => {
         closeCommentDialog(shownRefusal);
       }}
-      hint={state.sendable ? commentHint(text) : ""}
       canSend={(t) => t.trim() !== ""}
       busy={running}
-      confirm={{ label: "Comment", busy: "Commenting…", icon: MessageSquare, ariaLabel: `Comment on #${String(prRef.number)}` }}
+      confirm={{ label: "Comment", busy: "Commenting…", ariaLabel: `Comment on #${String(prRef.number)}` }}
       onConfirm={(t) => confirmComment(t, facts)}
     />
   );

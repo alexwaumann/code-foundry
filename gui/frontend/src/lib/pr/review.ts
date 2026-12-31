@@ -20,26 +20,20 @@ interface VerdictSpec {
   busy: string;
   /** GitHub (and the daemon) refuse a blank body: the confirm waits for text. */
   bodyRequired: boolean;
-  /** The dialog's hint while a required body is blank. */
-  emptyHint: string;
   placeholder: string;
 }
 
 export const VERDICT_SPECS: Record<Verdict, VerdictSpec> = {
-  approve: { title: "Approve", confirm: "Approve", busy: "Approving…", bodyRequired: false, emptyHint: "", placeholder: "Optional comment" },
+  approve: { title: "Approve", confirm: "Approve", busy: "Approving…", bodyRequired: false, placeholder: "Optional comment" },
   "request-changes": {
     title: "Request changes",
     confirm: "Request changes",
     busy: "Requesting changes…",
     bodyRequired: true,
-    emptyHint: "Say what should change",
     placeholder: "What needs to change before this merges?",
   },
-  comment: { title: "Comment", confirm: "Submit comment", busy: "Commenting…", bodyRequired: true, emptyHint: "Write a comment", placeholder: "Leave a comment" },
+  comment: { title: "Comment", confirm: "Submit comment", busy: "Commenting…", bodyRequired: true, placeholder: "Leave a comment" },
 };
-
-/** The dialog's keys hint while it can submit. */
-export const REVIEW_KEYS_HINT = "⌘⏎ submit · esc cancel";
 
 /** The dialog's line under the verdicts on the viewer's own pull request. */
 export const OWN_PULL_REQUEST_NOTE = "You can’t approve or request changes on your own pull request.";
@@ -47,11 +41,6 @@ export const OWN_PULL_REQUEST_NOTE = "You can’t approve or request changes on 
 /** Whether the dialog may submit this text (an approval needs none). */
 export function canSubmit(verdict: Verdict, text: string): boolean {
   return !VERDICT_SPECS[verdict].bodyRequired || text.trim() !== "";
-}
-
-/** The dialog's footer hint: what a blank required body waits for, else the keys. */
-export function reviewHint(verdict: Verdict, text: string): string {
-  return canSubmit(verdict, text) ? REVIEW_KEYS_HINT : VERDICT_SPECS[verdict].emptyHint;
 }
 
 /** The verdicts GitHub refuses here: approving or requesting changes on your own pull request. An unknown viewer ("") is refused nothing. */
@@ -128,8 +117,8 @@ export interface ReviewDialogState {
  * What the review dialog says for #number: still being read, not read, not open any more, or
  * pushed to since it opened (`moved`, the head it opened at and the one now). A review is of
  * the commit the reviewer looked at, and the daemon refuses one of a commit that is not the
- * head any more, so after a push the reviewer looks at the new commits first (Open diff) and
- * opens it again; the draft waits. A copy the daemon could not refresh still takes a review of
+ * head any more, so after a push the reviewer looks at the new commits first and opens it
+ * again; the draft waits. A copy the daemon could not refresh still takes a review of
  * what it shows: the daemon holds it to that head.
  */
 export function reviewDialogState(number: number, detail: DialogDetail | null, error: string | null, moved: { from: string; to: string } | null): ReviewDialogState {
@@ -162,11 +151,6 @@ function unread(number: number, error: string | null): ReviewDialogState {
 function read(number: number, detail: DialogDetail): ReviewDialogState {
   if (detail.fetchFailed) return { line: `Could not refresh #${String(number)}: ${detail.lastError || "GitHub did not answer"}. What is shown may be old`, warn: true, sendable: true, offerRetry: true };
   return { line: null, warn: false, sendable: true, offerRetry: false };
-}
-
-/** The comment dialog's hint: what a blank comment waits for, else the keys. */
-export function commentHint(text: string): string {
-  return text.trim() === "" ? VERDICT_SPECS.comment.emptyHint : REVIEW_KEYS_HINT;
 }
 
 /**

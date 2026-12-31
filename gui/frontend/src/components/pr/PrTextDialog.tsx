@@ -1,22 +1,18 @@
-import type { LucideIcon } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { DictationMic, DictationNote } from "@/components/compose/DictationMic";
 import { useComposerDictation } from "@/components/compose/useComposerDictation";
 import { useDictatedField } from "@/components/compose/useDictatedField";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogNotice } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
-import { Tip } from "@/components/ui/tooltip";
 import { LISTENING_PLACEHOLDER } from "@/lib/dictation";
-import { composerKeyAction } from "@/lib/pr/keys";
 import type { ReviewDialogState } from "@/lib/pr/review";
 import { cn } from "@/lib/utils";
 import { MarkdownText } from "@/pagelib/MarkdownText";
 import { learnCorrections } from "@/stores/dictationLearning";
 import { pullRequestKey } from "@/stores/gh";
 import type { PrTextDialogOpen } from "@/stores/prTextDialog";
-import { PickAnother, PrDialogHeading } from "./PrDialogHeading";
+import { PrDialogHeading } from "./PrDialogHeading";
 
 export interface PrTextDialogProps {
   open: PrTextDialogOpen;
@@ -28,13 +24,12 @@ export interface PrTextDialogProps {
   testId: string;
   /** More of the dialog's data attributes ("data-verdict"). */
   data?: Record<`data-${string}`, string>;
-  badge: ReactNode;
   heading: string;
   prTitle: string;
-  /** Pick another, which a dialog that the palette opened has (open.repick). */
-  onPickAnother: () => void;
   /** What the dialog asks besides the text, between the heading and the text: a review's verdict. */
   children?: ReactNode;
+  /** What the dialog says under the text: the commit a review is of. */
+  footnote?: ReactNode;
   text: string;
   setText: (text: string) => void;
   /** The text as the store has it now, which a send reads after dictation has written its last phrase. */
@@ -42,38 +37,36 @@ export interface PrTextDialogProps {
   /** The text box's name. */
   label: string;
   placeholder: string;
-  /** Write and Preview over the text: Preview draws its Markdown as the Pull Request page draws a comment. */
-  preview?: boolean;
   state: ReviewDialogState;
   onRetry: () => void;
   /** The refusal that the dialog shows, of its last try; null for none. */
   refusal: string | null;
   /** Cancel, Escape and a click outside: the draft stays. */
   onClose: () => void;
-  hint: string;
-  /** Whether the confirm may send this text. */
+  /** Whether the main button may send this text. */
   canSend: (text: string) => boolean;
   /** A send of this pull request's runs. */
   busy: boolean;
-  confirm: { label: string; busy: string; icon: LucideIcon; className?: string; ariaLabel: string };
+  confirm: { label: string; busy: string; ariaLabel: string };
   /** Sends the text; the dialog has stopped dictation and checked canSend and state.sendable. */
   onConfirm: (text: string) => Promise<void>;
 }
 
 /**
  * The frame of the app's dialogs that send a text about a pull request (stores/prTextDialog.ts):
- * the review and the comment dialog. The badge, the heading over owner/repo #number and the pull
- * request's title (PrDialogHeading), Pick another at its right when the palette opened it, what
- * the dialog asks besides (`children`), the text box, a line of why it cannot send, a refusal in
- * place, the keys hint, the mic, Try again, Cancel and the confirm. The box has the keyboard and
- * grows with the text; cmd+Enter sends, also from Preview, and Escape cancels (stopping dictation
- * first). The text is the store's draft, so nothing is lost by closing it.
+ * the review and the comment dialog, in the dialog frame. The heading over owner/repo #number and
+ * the pull request's title (PrDialogHeading), what the dialog asks besides (`children`), Write and
+ * Preview with the mic at their right, the text box, a line of why it cannot send, a refusal, Try
+ * again, Cancel and the main button. The box has the keyboard and grows with the text; ⌘Enter
+ * sends, also from Preview (the frame presses the main button), and Escape cancels (stopping
+ * dictation first). The text is the store's draft, so nothing is lost by closing it. A caller's
+ * ask is guarded, as the frame guards what something else asked.
  *
- * With `preview`, Write and Preview: Preview draws the Markdown in the box's place, at least as
- * tall as the box was, with the Pull Request page's renderer and the app's Markdown styles
- * (`cf-markdown`, index.css), without which the window's reset would take the list markers. The box stays where it was, only hidden, so that going back to Write keeps
- * its text, its cursor and its undo history. The mic is not offered meanwhile: what it writes goes
- * in the box.
+ * Preview draws the Markdown in the box's place, at least as tall as the box was, with the Pull
+ * Request page's renderer and the app's Markdown styles (`cf-markdown`, index.css), without which
+ * the window's reset would take the list markers. The box stays where it was, only hidden, so that
+ * going back to Write keeps its text, its cursor and its undo history. The mic is not offered
+ * meanwhile: what it writes goes in the box.
  */
 export function PrTextDialog(p: PrTextDialogProps) {
   const { open, testId, text, state } = p;
@@ -86,7 +79,7 @@ export function PrTextDialog(p: PrTextDialogProps) {
   const [mode, setMode] = useState<"write" | "preview">("write");
   const [previewHeight, setPreviewHeight] = useState(0);
   // Dictation writes in the box, which then shows.
-  const previewing = p.preview === true && mode === "preview" && !dictation.phase;
+  const previewing = mode === "preview" && !dictation.phase;
   const refocus = useRef(false);
   useLayoutEffect(() => {
     const el = field.current;
@@ -123,30 +116,6 @@ export function PrTextDialog(p: PrTextDialogProps) {
     }
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Enter") return;
-    const action = composerKeyAction(
-      {
-        key: e.key,
-        shiftKey: e.shiftKey,
-        metaKey: e.metaKey,
-        ctrlKey: e.ctrlKey,
-        altKey: e.altKey,
-        isComposing: e.nativeEvent.isComposing,
-        // Deprecated, but the only sign of WebKit's IME-confirming Enter (keys.ts).
-        // oxlint-disable-next-line typescript/no-deprecated
-        keyCode: e.nativeEvent.keyCode,
-      },
-      "cmd-enter",
-    );
-    if (action !== "send") return;
-    e.preventDefault();
-    e.stopPropagation();
-    void submit();
-  };
-
-  const Icon = p.confirm.icon;
-  const controls = p.children !== undefined || p.preview === true;
   return (
     <Dialog
       open={p.shown}
@@ -156,11 +125,13 @@ export function PrTextDialog(p: PrTextDialogProps) {
     >
       <DialogContent
         ref={rootRef}
-        className="max-w-md p-5"
+        width={448}
+        guarded={open.asked !== null}
         data-testid={testId}
         {...p.data}
         onOpenAutoFocus={(e) => {
           p.remember();
+          // The box, as the frame would, with the cursor after a draft's text.
           e.preventDefault();
           const el = field.current;
           if (!el) return;
@@ -172,104 +143,90 @@ export function PrTextDialog(p: PrTextDialogProps) {
           // Escape confirming an IME's text, or stopping dictation, is only that.
           if (e.isComposing || dictation.onEscape()) e.preventDefault();
         }}
-        onKeyDown={onKeyDown}
       >
-        <PrDialogHeading
-          badge={p.badge}
-          heading={p.heading}
-          slug={open.pr.slug}
-          number={open.pr.number}
-          prTitle={p.prTitle}
-          testId={testId}
-          action={open.repick && <PickAnother onClick={p.onPickAnother} testId={`${testId}-pick`} />}
-        />
-        {controls && (
-          <div className="mt-3 flex flex-col gap-1.5">
-            {p.children}
-            {p.preview && (
-              <RadioGroup
-                variant="segmented"
-                size="sm"
-                aria-label="Write or preview"
-                value={previewing ? "preview" : "write"}
-                onValueChange={(v) => {
-                  if (v === "preview") setPreviewHeight(field.current?.offsetHeight ?? 0);
-                  else refocus.current = true;
-                  setMode(v === "preview" ? "preview" : "write");
-                }}
-              >
-                <RadioGroupChoice value="write" data-testid={`${testId}-write`}>
-                  Write
-                </RadioGroupChoice>
-                <RadioGroupChoice value="preview" data-testid={`${testId}-preview`}>
-                  Preview
-                </RadioGroupChoice>
-              </RadioGroup>
-            )}
-          </div>
-        )}
-        <Textarea
-          ref={field}
-          rows={4}
-          value={text}
-          aria-label={p.label}
-          aria-describedby={`${testId}-hint`}
-          placeholder={dictation.listening ? LISTENING_PLACEHOLDER : p.placeholder}
-          className={cn("mt-3 max-h-[calc(10lh+1rem+2px)] min-h-0 resize-none overflow-y-auto text-body-sm", previewing && "hidden")}
-          data-testid={`${testId}-input`}
-          onChange={(e) => {
-            dictated.edit(e.target.value);
-          }}
-        />
-        {previewing && (
-          <div
-            className="cf-markdown mt-3 max-h-[calc(10lh+1rem+2px)] overflow-y-auto rounded-md border border-cf-input px-2.5 py-2 text-body-sm"
-            style={{ minHeight: previewHeight || undefined }}
-            data-testid={`${testId}-preview-body`}
-          >
-            {text.trim() === "" ? <p className="text-caption">Nothing to preview</p> : <MarkdownText text={text} />}
-          </div>
-        )}
-        {state.line && (
-          <p className={cn("mt-3 text-caption", state.warn && "text-cf-warning-text")} data-testid={`${testId}-reason`}>
-            {state.line}
-          </p>
-        )}
-        {p.refusal !== null && (
-          <p className="mt-3 text-caption text-cf-error-text" role="alert" data-testid={`${testId}-error`}>
-            {p.refusal}
-          </p>
-        )}
-        <div className="mt-4 flex min-w-0 items-center gap-2">
-          <Tip label={p.hint} whenTruncated align="start">
-            <span id={`${testId}-hint`} className="min-w-0 truncate text-caption-sm" data-testid={`${testId}-hint`}>
-              {p.hint}
-            </span>
-          </Tip>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            {!previewing && <DictationMic dictation={dictation} />}
-            {state.offerRetry && (
-              <Button variant="ghost" size="sm" onClick={p.onRetry} data-testid={`${testId}-retry`}>
-                Try again
-              </Button>
-            )}
-            <Button variant="ghost" size="sm" onClick={p.onClose} data-testid={`${testId}-cancel`}>
-              Cancel
-            </Button>
-            <Button
+        <PrDialogHeading heading={p.heading} slug={open.pr.slug} number={open.pr.number} prTitle={p.prTitle} testId={testId} />
+        <DialogBody className="gap-2">
+          {p.children}
+          <div className="flex min-w-0 items-center gap-2">
+            <RadioGroup
+              variant="segmented"
               size="sm"
-              disabled={!ready && !(dictation.listening && state.sendable && !p.busy)}
-              className={p.confirm.className}
-              aria-label={p.confirm.ariaLabel}
-              onClick={() => void submit()}
-              data-testid={`${testId}-confirm`}
+              aria-label="Write or preview"
+              value={previewing ? "preview" : "write"}
+              onValueChange={(v) => {
+                if (v === "preview") setPreviewHeight(field.current?.offsetHeight ?? 0);
+                else refocus.current = true;
+                setMode(v === "preview" ? "preview" : "write");
+              }}
             >
-              <Icon aria-hidden />
-              {p.busy ? p.confirm.busy : p.confirm.label}
-            </Button>
+              <RadioGroupChoice value="write" data-testid={`${testId}-write`}>
+                Write
+              </RadioGroupChoice>
+              <RadioGroupChoice value="preview" data-testid={`${testId}-preview`}>
+                Preview
+              </RadioGroupChoice>
+            </RadioGroup>
+            {!previewing && <DictationMic dictation={dictation} className="ml-auto" />}
           </div>
-        </div>
-        <DictationNote dictation={dictation} className="mt-2" />
+          <Textarea
+            ref={field}
+            rows={4}
+            value={text}
+            aria-label={p.label}
+            placeholder={dictation.listening ? LISTENING_PLACEHOLDER : p.placeholder}
+            className={cn("max-h-[calc(10lh+1rem+2px)] min-h-0 resize-none overflow-y-auto text-body-sm", previewing && "hidden")}
+            data-testid={`${testId}-input`}
+            onChange={(e) => {
+              dictated.edit(e.target.value);
+            }}
+          />
+          {previewing && (
+            <div
+              className="cf-markdown max-h-[calc(10lh+1rem+2px)] overflow-y-auto rounded-md border border-cf-input px-2.5 py-2 text-body-sm"
+              style={{ minHeight: previewHeight || undefined }}
+              data-testid={`${testId}-preview-body`}
+            >
+              {text.trim() === "" ? <p className="text-caption">Nothing to preview</p> : <MarkdownText text={text} />}
+            </div>
+          )}
+          {p.footnote}
+          <DictationNote dictation={dictation} />
+        </DialogBody>
+        {state.line &&
+          (state.warn ? (
+            <DialogNotice data-testid={`${testId}-reason`}>{state.line}</DialogNotice>
+          ) : (
+            <p className="mt-4 text-caption break-words" data-testid={`${testId}-reason`}>
+              {state.line}
+            </p>
+          ))}
+        {p.refusal !== null && (
+          <DialogNotice tone="error" data-testid={`${testId}-error`}>
+            {p.refusal}
+          </DialogNotice>
+        )}
+        <DialogButtons
+          start={
+            state.offerRetry && (
+              <DialogButton onClick={p.onRetry} data-testid={`${testId}-retry`}>
+                Try again
+              </DialogButton>
+            )
+          }
+        >
+          <DialogButton onClick={p.onClose} data-testid={`${testId}-cancel`}>
+            Cancel
+          </DialogButton>
+          <DialogButton
+            main
+            disabled={!ready && !(dictation.listening && state.sendable && !p.busy)}
+            aria-label={p.confirm.ariaLabel}
+            onClick={() => void submit()}
+            data-testid={`${testId}-confirm`}
+          >
+            {p.busy ? p.confirm.busy : p.confirm.label}
+          </DialogButton>
+        </DialogButtons>
       </DialogContent>
     </Dialog>
   );

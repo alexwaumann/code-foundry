@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { PrNeedView } from "@/api/gh";
-import { canSubmit, disabledVerdicts, initialVerdict, REVIEW_KEYS_HINT, reviewHint, reviewVisible, VERDICT_SPECS, VERDICTS, yourReview, type Verdict, type YourReview } from "./review";
+import { canSubmit, disabledVerdicts, initialVerdict, reviewVisible, VERDICT_SPECS, VERDICTS, yourReview, type Verdict, type YourReview } from "./review";
 
 describe("VERDICT_SPECS", () => {
   it.each([
@@ -17,18 +17,17 @@ describe("VERDICT_SPECS", () => {
   });
 });
 
-describe("canSubmit and reviewHint", () => {
+describe("canSubmit", () => {
   it.each([
-    ["approve", "", true, REVIEW_KEYS_HINT],
-    ["approve", "  ", true, REVIEW_KEYS_HINT],
-    ["request-changes", "", false, "Say what should change"],
-    ["request-changes", " \n ", false, "Say what should change"],
-    ["request-changes", "Rename it", true, REVIEW_KEYS_HINT],
-    ["comment", "", false, "Write a comment"],
-    ["comment", "Nice", true, REVIEW_KEYS_HINT],
-  ] as [Verdict, string, boolean, string][])("%s %j → submit %s, hint %s", (v, text, ok, hint) => {
+    ["approve", "", true],
+    ["approve", "  ", true],
+    ["request-changes", "", false],
+    ["request-changes", " \n ", false],
+    ["request-changes", "Rename it", true],
+    ["comment", "", false],
+    ["comment", "Nice", true],
+  ] as [Verdict, string, boolean][])("%s %j → submit %s", (v, text, ok) => {
     expect(canSubmit(v, text)).toBe(ok);
-    expect(reviewHint(v, text)).toBe(hint);
   });
 });
 

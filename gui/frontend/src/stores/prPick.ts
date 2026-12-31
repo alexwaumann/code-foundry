@@ -3,8 +3,8 @@
  * (pr.merge.pick, pr.review.pick, pr.comment.pick, the window's own): Go to Pull Request as a pick
  * of the open pull requests (a comment's of any that the list has), in groups, with those that
  * cannot be merged or reviewed now dimmed and the reason (lib/pr/palettePick.ts). The pick opens
- * the merge, review or comment dialog, which then has Pick another to come back here. The row of
- * the pull request in front ("Merge #142 …") is pr.merge's, and its dialog has Pick another too.
+ * the merge, review or comment dialog. The row of the pull request in front ("Merge #142 …") is
+ * pr.merge's.
  */
 import { prKey } from "@/lib/knownPrs";
 import { commentGroups, mergeGroups, mergeReason, reviewGroups, reviewReason } from "@/lib/pr/palettePick";
@@ -30,7 +30,7 @@ export function pickToMerge(): void {
     sections: mergeGroups(threadPullRequests()),
     reason: mergeReason,
     onPick: (pr) => {
-      openMergeDialog(pr, { repick: true });
+      openMergeDialog(pr);
     },
   });
 }
@@ -43,7 +43,7 @@ export function pickToReview(): void {
     sections: reviewGroups(threadPullRequests()),
     reason: reviewReason,
     onPick: (pr) => {
-      openReviewDialog(pr, { repick: true });
+      openReviewDialog(pr);
     },
   });
 }
@@ -57,7 +57,7 @@ export function pickToComment(): void {
     purpose: "Comment on a pull request",
     sections: commentGroups(threadPullRequests()),
     onPick: (pr) => {
-      openCommentDialog(pr, { repick: true });
+      openCommentDialog(pr);
     },
   });
 }

@@ -18,7 +18,7 @@ const { pullRequestDetailResource, pullRequestKey } = await import("@/stores/gh"
 const { resetLayout } = await import("@/stores/layout");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
-const { useGotoPickStore } = await import("@/stores/gotoPick");
+const { CONFIRM_ARM_MS } = await import("@/lib/useArmed");
 const { layoutOf, pane, seedLayout, space, tab } = await import("@/test/shellLayout");
 const { markdownBody } = await import("@/pagelib/parts");
 const { fakeDictation, dictationSnap } = await import("@/test/dictation");
@@ -67,13 +67,17 @@ async function open(number: number, opts: Parameters<typeof openCommentDialog>[1
   await settle();
 }
 
-/** The dialog that a caller's ask opens, read. */
-async function asked(params: Record<string, string>): Promise<void> {
+/** The dialog that a caller's ask opens, read, and armed unless `wait` (a caller's ask is guarded). */
+async function asked(params: Record<string, string>, wait = false): Promise<void> {
   host();
   act(() => {
     presentAskedComment({ repo: SLUG, number: "139", ...params, id: "d1", window: "w1" });
   });
   await settle();
+  if (wait) return;
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(CONFIRM_ARM_MS);
+  });
 }
 
 // Preview's renderer loads on first use; here once, before the fake timers.
@@ -100,9 +104,9 @@ afterEach(() => {
 });
 
 describe("the comment dialog", () => {
-  it("#139: Comment over owner/repo #N and its title, Write picked, no verdict; the box has the keyboard and Comment waits for text", async () => {
+  it("#139: Comment on pull request over owner/repo #N and its title, Write picked, no verdict; the box has the keyboard and Comment waits for text", async () => {
     await open(139);
-    expect(byTestId("pr-comment-dialog-title").textContent).toBe("Comment");
+    expect(byTestId("pr-comment-dialog-title").textContent).toBe("Comment on pull request");
     expect(byTestId("pr-comment-dialog-repo").textContent).toBe(`${SLUG} #139`);
     expect(byTestId("pr-comment-dialog-pr-title").textContent).toBe("feat(thread): JSONL transcript discovery");
     expect(screen.queryByRole("radiogroup", { name: "Verdict" })).toBeNull();
@@ -114,13 +118,12 @@ describe("the comment dialog", () => {
     expect(document.activeElement).toBe(input());
     expect(confirm().getAttribute("aria-label")).toBe("Comment on #139");
     expect(confirm().disabled).toBe(true);
-    expect(byTestId("pr-comment-dialog-hint").textContent).toBe("Write a comment");
     fireEvent.change(input(), { target: { value: "   " } });
     expect(confirm().disabled).toBe(true);
     fireEvent.change(input(), { target: { value: "Looks good" } });
-    expect(byTestId("pr-comment-dialog-hint").textContent).toBe("⌘⏎ submit · esc cancel");
-    // No Pick another on one opened for a pull request it named.
-    expect(queryTestId("pr-comment-dialog-pick")).toBeNull();
+    expect(confirm().disabled).toBe(false);
+    // No key hints in a dialog.
+    expect(byTestId("pr-comment-dialog").textContent).not.toContain("⌘");
   });
 
   it("cmd+Enter (not Enter) posts pr.comment, asked, with the text; it closes, says what GitHub did and forgets the draft", async () => {
@@ -227,9 +230,16 @@ describe("the mic beside Write and Preview", () => {
 });
 
 describe("a caller's ask (pr.comment with ask)", () => {
-  it("the caller's text fills an empty box; its run carries the ask, and the daemon answers with its result", async () => {
-    await asked({ body: "From the page" });
+  it("the caller's text fills an empty box; guarded, then its run carries the ask, and the daemon answers with its result", async () => {
+    await asked({ body: "From the page" }, true);
     expect(input().value).toBe("From the page");
+    // A press in its first moment, which the caller could time, sends nothing.
+    fireEvent.click(confirm());
+    await settle();
+    expect(comments()).toEqual([]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CONFIRM_ARM_MS);
+    });
     fireEvent.click(confirm());
     await settle();
     expect(comments()).toEqual([[{ repo: SLUG, number: "139", body: "From the page", dialog: "d1", window: "w1" }, true]]);
@@ -247,8 +257,8 @@ describe("a caller's ask (pr.comment with ask)", () => {
   });
 });
 
-describe("the palette's Comment on #139 (presentComment) and Pick another", () => {
-  it("opens the dialog for the pull request in front, with Pick another, which goes back to the pick of any pull request; the draft stays", async () => {
+describe("the palette's Comment on #139 (presentComment)", () => {
+  it("opens the dialog for the pull request in front; with none, the palette asks for the arguments", async () => {
     useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
     useThreadsStore.setState({ byId: {}, order: [] });
     expect(presentComment()).toBe(false);
@@ -258,19 +268,8 @@ describe("the palette's Comment on #139 (presentComment) and Pick another", () =
       expect(presentComment()).toBe(true);
     });
     await settle();
-    expect(useCommentDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 139 }, repick: true });
-    fireEvent.change(input(), { target: { value: "Half a thought" } });
-    fireEvent.click(byTestId("pr-comment-dialog-pick"));
-    await settle();
-    expect(dialog()).toBeNull();
-    const pick = useGotoPickStore.getState().pick;
-    expect(pick).toMatchObject({ kind: "pull request", purpose: "Comment on a pull request" });
-    // Merged and closed ones too, when the list has them.
-    expect(pick?.openOnly).toBeUndefined();
-    expect(draftOf(139)).toBe("Half a thought");
-    act(() => {
-      useUiStore.getState().closePalette();
-    });
+    expect(useCommentDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 139 } });
+    expect(dialog()).not.toBeNull();
     resetLayout();
   });
 });

@@ -43,7 +43,7 @@ const { useCommentDialogStore } = await import("@/stores/commentDialog");
  * The palette's Merge Pull Request…, Review Pull Request… and Comment on Pull Request…
  * (stores/prPick.ts, lib/pr/palettePick.ts): Go to Pull Request as a pick of the open pull
  * requests (comment's: any the list has), in groups, with those that cannot be merged or reviewed
- * now dimmed and the reason, whose pick opens the dialog with Pick another.
+ * now dimmed and the reason, whose pick opens the dialog.
  */
 
 const rows = () => screen.queryAllByTestId("goto-row");
@@ -122,12 +122,12 @@ describe("Merge Pull Request…", () => {
     expect(dimmed("other-org/lib#81")).toBe(true);
   });
 
-  it("opens the merge dialog for the one picked, a dimmed one too, with Pick another", async () => {
+  it("opens the merge dialog for the one picked, a dimmed one too", async () => {
     await open(pickToMerge);
     fireEvent.click(row(`${CF}#145`));
     expect(useUiStore.getState().palette.open).toBe(false);
     expect(useGotoPickStore.getState().pick).toBeNull();
-    expect(useMergeDialogStore.getState().open).toMatchObject({ pr: { slug: CF, number: 145 }, repick: true, asked: null });
+    expect(useMergeDialogStore.getState().open).toMatchObject({ pr: { slug: CF, number: 145 }, asked: null });
     expect(openedPr).toEqual([]);
   });
 
@@ -151,11 +151,11 @@ describe("Review Pull Request…", () => {
     expect([dimmed(`${CF}#145`), dimmed(`${CF}#142`), dimmed(`${CF}#139`), dimmed(`${CF}#149`)]).toEqual([true, true, false, false]);
   });
 
-  it("opens the review dialog for the one picked, with Pick another", async () => {
+  it("opens the review dialog for the one picked", async () => {
     await open(pickToReview);
     fireEvent.click(row(`${CF}#139`));
     expect(useUiStore.getState().palette.open).toBe(false);
-    expect(useReviewDialogStore.getState().open).toMatchObject({ pr: { slug: CF, number: 139 }, repick: true, asked: null });
+    expect(useReviewDialogStore.getState().open).toMatchObject({ pr: { slug: CF, number: 139 }, asked: null });
   });
 });
 
@@ -169,11 +169,11 @@ describe("Comment on Pull Request…", () => {
     expect(rows().filter((r) => r.querySelector("[data-dimmed]") !== null)).toEqual([]);
   });
 
-  it("opens the comment dialog for the one picked, a merged one too, with Pick another", async () => {
+  it("opens the comment dialog for the one picked, a merged one too", async () => {
     inThread();
     await open(pickToComment);
     fireEvent.click(row(`${CF}#138`));
     expect(useUiStore.getState().palette.open).toBe(false);
-    expect(useCommentDialogStore.getState().open).toMatchObject({ pr: { slug: CF, number: 138 }, repick: true, asked: null });
+    expect(useCommentDialogStore.getState().open).toMatchObject({ pr: { slug: CF, number: 138 }, asked: null });
   });
 });

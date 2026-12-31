@@ -20,7 +20,7 @@ const { requestConfirm, useConfirmStore } = await import("@/stores/confirm");
 const { resetLayout } = await import("@/stores/layout");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
-const { useGotoPickStore } = await import("@/stores/gotoPick");
+const { CONFIRM_ARM_MS } = await import("@/lib/useArmed");
 const { layoutOf, pane, seedLayout, space, tab } = await import("@/test/shellLayout");
 const { fakeDictation, dictationSnap, typeOver } = await import("@/test/dictation");
 const { useSettingsStore } = await import("@/stores/settings");
@@ -31,7 +31,7 @@ const { resetDictationForTests, useDictationStore } = await import("@/stores/dic
  * the mock's pull requests (src/test/prWorld.ts): #139 is a teammate's and asks for the
  * viewer's review, #142 is the viewer's own, #138 is merged. What it says of each is
  * lib/pr/review.test.ts's; this checks what it shows, sends and does with the answer.
- * e2e/review-dialog.spec.ts keeps the palette's row, Open diff and a real cmd+Enter.
+ * e2e/review-dialog.spec.ts keeps the palette's row and a real cmd+Enter.
  */
 
 let world = seedPrWorld();
@@ -98,9 +98,9 @@ afterEach(() => {
 });
 
 describe("the review dialog", () => {
-  it("#139, a teammate's: Review over owner/repo #N and its title, Comment | Approve | Request changes all on, Approve picked; the box has the keyboard", async () => {
+  it("#139, a teammate's: Review pull request over owner/repo #N and its title, Comment | Approve | Request changes all on, Approve picked; the box has the keyboard", async () => {
     await open(139);
-    expect(byTestId("pr-review-dialog-title").textContent).toBe("Review");
+    expect(byTestId("pr-review-dialog-title").textContent).toBe("Review pull request");
     expect(byTestId("pr-review-dialog-repo").textContent).toBe(`${SLUG} #139`);
     expect(byTestId("pr-review-dialog-pr-title").textContent).toBe("feat(thread): JSONL transcript discovery");
     const radios = within(screen.getByRole("radiogroup", { name: "Verdict" })).getAllByRole("radio");
@@ -137,17 +137,15 @@ describe("the review dialog", () => {
   it("Request changes and Comment wait for text (blank counts as none), by button and by cmd+Enter; Approve does not", async () => {
     await open(139, { verdict: "request-changes" });
     expect(confirm().disabled).toBe(true);
-    expect(byTestId("pr-review-dialog-hint").textContent).toBe("Say what should change");
     fireEvent.change(input(), { target: { value: "   " } });
     fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
     await settle();
     expect(reviews()).toEqual([]);
     expect(confirm().disabled).toBe(true);
     fireEvent.click(segment("comment"));
-    expect(byTestId("pr-review-dialog-hint").textContent).toBe("Write a comment");
+    expect(confirm().disabled).toBe(true);
     fireEvent.click(segment("approve"));
     expect(confirm().disabled).toBe(false);
-    expect(byTestId("pr-review-dialog-hint").textContent).toBe("⌘⏎ submit · esc cancel");
   });
 
   it("cmd+Enter (not Enter) sends pr.review, asked, of the commit it opened on; it closes, says what GitHub did and forgets the draft", async () => {
@@ -192,17 +190,6 @@ describe("the review dialog", () => {
     expect(reviews()).toEqual([]);
   });
 
-  it("Open diff closes it, keeps the draft and opens the pull request's diff", async () => {
-    await open(139);
-    fireEvent.change(input(), { target: { value: "Looks right so far" } });
-    fireEvent.click(byTestId("pr-review-dialog-diff"));
-    await settle();
-    expect(dialog()).toBeNull();
-    expect(invocationsOf("diff.open").map((i) => i.args)).toEqual([{ repo: SLUG, number: "139" }]);
-    await open(139);
-    expect(input().value).toBe("Looks right so far");
-  });
-
   it("a guarded question waits while it is open, and shows once it closes", async () => {
     await open(139);
     let answered: boolean | null = null;
@@ -229,7 +216,6 @@ describe("what it cannot send", () => {
     // The review would still be of the commit it opened on.
     expect(byTestId("pr-review-dialog-commit").textContent).toBe("Of commit a139000 on jsonl");
     expect(confirm().disabled).toBe(true);
-    expect(byTestId("pr-review-dialog-hint").textContent).toBe("");
     fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
     await settle();
     expect(reviews()).toEqual([]);
@@ -331,22 +317,36 @@ describe("a refusal", () => {
 });
 
 describe("a caller's ask (pr.review with ask)", () => {
-  /** The dialog that the caller's ask opens, read. */
-  async function asked(params: Record<string, string>): Promise<void> {
+  /** The dialog that the caller's ask opens, read, and armed unless `wait` (a caller's ask is guarded). */
+  async function asked(params: Record<string, string>, wait = false): Promise<void> {
     if (!document.querySelector("[data-review-host]")) render(<div data-review-host><ReviewDialogHost /></div>);
     act(() => {
       presentAskedReview({ repo: SLUG, number: "139", ...params, id: "d1", window: "w1" });
     });
     await settle();
+    if (wait) return;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CONFIRM_ARM_MS);
+    });
   }
   const answers = () => invocationsOf("dialog.answered").map((i) => i.args);
 
   it("#139: the caller's verdict and text fill an empty draft; its run carries the ask, and the daemon answers with its result", async () => {
     // A verdict picked with no text is no draft of the user's.
     setReviewDraft({ slug: SLUG, number: 139 }, { verdict: "approve", text: " " });
-    await asked({ verdict: "request-changes", body: "Rename the flag.", head: HEAD_139 });
+    await asked({ verdict: "request-changes", body: "Rename the flag.", head: HEAD_139 }, true);
     expect(segment("request-changes").getAttribute("aria-checked")).toBe("true");
     expect(input().value).toBe("Rename the flag.");
+    // Guarded: a press in its first moment, timed by the caller, sends nothing.
+    expect(confirm().getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(confirm());
+    fireEvent.keyDown(input(), { key: "Enter", code: "Enter", metaKey: true });
+    fireEvent.keyUp(input(), { key: "Enter", code: "Enter", metaKey: true });
+    await settle();
+    expect(reviews()).toEqual([]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CONFIRM_ARM_MS);
+    });
     fireEvent.click(confirm());
     await settle();
     expect(reviews()).toEqual([[{ repo: SLUG, number: "139", verdict: "request-changes", head: HEAD_139, body: "Rename the flag.", dialog: "d1", window: "w1" }, true]]);
@@ -354,12 +354,12 @@ describe("a caller's ask (pr.review with ask)", () => {
     expect(answers()).toEqual([]);
   });
 
-  it("closed, also by Open diff: the caller hears declined", async () => {
+  it("closed, by Cancel or Escape: the caller hears declined", async () => {
     await asked({});
     fireEvent.click(byTestId("pr-review-dialog-cancel"));
     await settle();
     await asked({});
-    fireEvent.click(byTestId("pr-review-dialog-diff"));
+    fireEvent.keyDown(input(), { key: "Escape" });
     await settle();
     expect(answers()).toEqual([
       { dialog: "d1", window: "w1", answer: "declined" },
@@ -515,40 +515,8 @@ describe("the palette's Review #139 (presentReview)", () => {
     expect(useReviewDialogStore.getState().shown).toBe(false);
     await seedLayout(layoutOf([space(pane("p-1", [tab("t-pr", "pullrequest", "", { params: { slug: SLUG, number: "139" } })]), "p-1")]));
     expect(presentReview()).toBe(true);
-    expect(useReviewDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 139 }, repick: true });
+    expect(useReviewDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 139 } });
     resetLayout();
-  });
-});
-
-describe("Pick another", () => {
-  it("on a dialog the palette opened: it closes, the draft stays, and the palette's pick comes back", async () => {
-    await open(139, { repick: true });
-    fireEvent.change(input(), { target: { value: "Half a thought" } });
-    fireEvent.click(screen.getByTestId("pr-review-dialog-pick"));
-    await settle();
-    expect(screen.queryByTestId("pr-review-dialog")).toBeNull();
-    expect(useGotoPickStore.getState().pick).toMatchObject({ kind: "pull request", purpose: "Review a pull request", openOnly: true });
-    expect(useUiStore.getState().palette).toMatchObject({ open: true, page: "pullrequests" });
-    expect(useReviewDialogStore.getState().drafts[pullRequestKey(SLUG, 139)]?.text).toBe("Half a thought");
-    expect(invocationsOf("pr.review")).toEqual([]);
-    act(() => {
-      useUiStore.getState().closePalette();
-    });
-  });
-
-  it("not on a caller's ask, nor on one opened for a pull request it named", async () => {
-    await open(139);
-    expect(screen.queryByTestId("pr-review-dialog-pick")).toBeNull();
-    act(() => {
-      closeReviewDialog();
-    });
-    // A caller's ask, which the window shows while no other such dialog does.
-    act(() => {
-      presentAskedReview({ repo: SLUG, number: "145", id: "d1", window: "w1" });
-    });
-    await settle();
-    expect(useReviewDialogStore.getState().open).toMatchObject({ pr: { number: 145 }, repick: false });
-    expect(screen.queryByTestId("pr-review-dialog-pick")).toBeNull();
   });
 });
 

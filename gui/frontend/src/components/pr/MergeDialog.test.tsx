@@ -28,7 +28,6 @@ const { pullRequestDetailResource, pullRequestKey } = await import("@/stores/gh"
 const { resetLayout } = await import("@/stores/layout");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
-const { useGotoPickStore } = await import("@/stores/gotoPick");
 const { layoutOf, pane, seedLayout, space, tab } = await import("@/test/shellLayout");
 
 /**
@@ -46,6 +45,11 @@ const queryTestId = (id: string) => screen.queryByTestId(id);
 const confirm = () => byTestId("pr-merge-dialog-confirm");
 const cancel = () => byTestId("pr-merge-dialog-cancel");
 const merges = () => invocationsOf("pr.merge").map((i) => [i.args, i.confirmed]);
+/** ⌘Enter, or plain Enter, in the dialog: the frame presses its main button for the first. */
+const enter = (metaKey = true) => {
+  fireEvent.keyDown(byTestId("pr-merge-dialog"), { key: "Enter", code: "Enter", metaKey });
+  fireEvent.keyUp(byTestId("pr-merge-dialog"), { key: "Enter", code: "Enter", metaKey });
+};
 const pushed = "b".repeat(40);
 
 /** Lets the daemon's answers and the detail's reads land. */
@@ -106,9 +110,9 @@ afterEach(() => {
 });
 
 describe("the merge dialog", () => {
-  it("#142: the method alone as its heading, the pull request, where and how it merges; the confirm has the keyboard", async () => {
+  it("#142: Merge pull request over the pull request's two lines, where and how it merges; no button has the keyboard", async () => {
     await open(142);
-    expect(byTestId("pr-merge-dialog-title").textContent).toBe("Squash and merge");
+    expect(byTestId("pr-merge-dialog-title").textContent).toBe("Merge pull request");
     expect(byTestId("pr-merge-dialog-repo").textContent).toBe(`${SLUG} #142`);
     expect(byTestId("pr-merge-dialog-pr-title").textContent).toBe("feat(gui): virtualized sidebar tree with thread rows");
     expect(byTestId("pr-merge-dialog-into").textContent).toBe("IntomainIts commits become 1");
@@ -120,33 +124,37 @@ describe("the merge dialog", () => {
     expect(queryTestId("pr-merge-dialog-reason")).toBeNull();
     expect(queryTestId("pr-merge-dialog-open")).toBeNull();
     expect(confirm().textContent).toBe("Squash and merge");
-    expect(document.activeElement).toBe(confirm());
+    expect(document.activeElement).toBe(byTestId("pr-merge-dialog"));
   });
 
-  it("#142: a press in its first moment sends nothing, nor a key held down; then Merge sends pr.merge once, asked, with the head on screen", async () => {
+  it("#142: a press in its first moment sends nothing, nor a key held down; plain Enter never; then ⌘Enter sends pr.merge once, asked, with the head on screen", async () => {
     render(<MergeDialogHost />);
     act(() => {
       openMergeDialog({ slug: SLUG, number: 142 });
     });
     await settle();
-    // The Enter that picked the palette's row, pressed again.
+    // A press meant for what was there before it opened. It looks as it will once it takes one.
     expect(confirm().getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(confirm());
     await settle();
     expect(merges()).toEqual([]);
-    // A key held down repeats; only its first press is an answer, and none while it is down.
-    expect(fireEvent.keyDown(confirm(), { key: "Enter", code: "Enter", repeat: true })).toBe(false);
+    // A key held down keeps it off until it is let go.
+    fireEvent.keyDown(byTestId("pr-merge-dialog"), { key: "Enter", code: "Enter", metaKey: true });
     await arm();
     expect(confirm().getAttribute("aria-disabled")).toBe("true");
-    fireEvent.keyUp(confirm(), { key: "Enter", code: "Enter" });
+    fireEvent.keyUp(byTestId("pr-merge-dialog"), { key: "Enter", code: "Enter", metaKey: true });
     await arm();
     expect(confirm().hasAttribute("aria-disabled")).toBe(false);
+    expect(merges()).toEqual([]);
+    enter(false);
+    await settle();
+    expect(merges()).toEqual([]);
     const release = world.hold("pr.merge");
-    fireEvent.click(confirm());
+    enter();
     await settle();
     // Busy in the method's words; a second press sends nothing.
     expect(confirm().textContent).toBe("Squashing and merging…");
-    expect(confirm().getAttribute("aria-disabled")).toBe("true");
+    expect(confirm()).toHaveProperty("disabled", true);
     fireEvent.click(confirm());
     release();
     await settle();
@@ -159,7 +167,7 @@ describe("the merge dialog", () => {
     await open(142);
     fireEvent.click(byTestId("pr-merge-dialog-method-merge"));
     await settle();
-    expect(byTestId("pr-merge-dialog-title").textContent).toBe("Merge");
+    expect(byTestId("pr-merge-dialog-title").textContent).toBe("Merge pull request");
     expect(byTestId("pr-merge-dialog-outcome").textContent).toBe("Its commits and a merge commit");
     expect(confirm().textContent).toBe("Merge");
     expect(mergeMethodDefault(SLUG)).toBe("merge");
@@ -195,7 +203,7 @@ describe("the merge dialog", () => {
     render(<button data-testid="opener">opener</button>);
     byTestId("opener").focus();
     await open(142);
-    expect(document.activeElement).toBe(confirm());
+    expect(document.activeElement).toBe(byTestId("pr-merge-dialog"));
     close();
     await settle();
     expect(queryTestId("pr-merge-dialog")).toBeNull();
@@ -218,7 +226,8 @@ describe("a caller's ask (pr.merge with ask)", () => {
 
   it("#142: the dialog has the caller's method and branch box; its run carries the ask, and the daemon answers with its result", async () => {
     await asked({ method: "rebase", "delete-branch": "false", head: HEAD_142 });
-    expect(byTestId("pr-merge-dialog-title").textContent).toBe("Rebase and merge");
+    expect(byTestId("pr-merge-dialog-method-rebase").getAttribute("aria-checked")).toBe("true");
+    expect(confirm().textContent).toBe("Rebase and merge");
     expect(byTestId("pr-merge-dialog-delete-branch").getAttribute("aria-checked")).toBe("false");
     fireEvent.click(confirm());
     await settle();
@@ -290,7 +299,7 @@ describe("a merge that still runs", () => {
     await settle();
     await open(142);
     expect(confirm().textContent).toBe("Squashing and merging…");
-    expect(confirm().getAttribute("aria-disabled")).toBe("true");
+    expect(confirm()).toHaveProperty("disabled", true);
     fireEvent.click(confirm());
     release();
     await settle();
@@ -350,11 +359,12 @@ describe("a refusal", () => {
 });
 
 describe("what it cannot merge now", () => {
-  it("#161 (conflicts): the reason under the rows, no confirm; the keyboard on Cancel; Open pull request", async () => {
+  it("#161 (conflicts): the reason above the buttons in the warning colour, no merge; Open pull request at the left", async () => {
     await open(161);
     expect(byTestId("pr-merge-dialog-reason").textContent).toBe("Resolve conflicts first");
+    expect(byTestId("pr-merge-dialog-reason").getAttribute("data-tone")).toBe("warning");
     expect(confirm()).toHaveProperty("disabled", true);
-    expect(document.activeElement).toBe(cancel());
+    expect(byTestId("pr-merge-dialog-open").closest("[data-slot=dialog-buttons-start]")).not.toBeNull();
     fireEvent.click(byTestId("pr-merge-dialog-open"));
     await settle();
     expect(queryTestId("pr-merge-dialog")).toBeNull();
@@ -395,26 +405,27 @@ describe("what it cannot merge now", () => {
     expect(queryTestId("pr-merge-dialog-open")).not.toBeNull();
   });
 
-  it("#142 merged elsewhere while it is open: the confirm goes off and the keyboard to Cancel", async () => {
+  it("#142 merged elsewhere while it is open: the merge goes off, and ⌘Enter does nothing", async () => {
     await open(142);
-    expect(document.activeElement).toBe(confirm());
     await change(142, (d) => ({ ...d, pullRequest: { ...d.pullRequest, state: "merged", mergedAtMs: Date.now() } }));
     expect(byTestId("pr-merge-dialog-reason").textContent).toBe("It is merged already");
     expect(confirm()).toHaveProperty("disabled", true);
-    expect(document.activeElement).toBe(cancel());
+    await arm();
+    enter();
+    await settle();
+    expect(merges()).toEqual([]);
   });
 });
 
 describe("what the confirm does changes while it is open", () => {
-  it("#162: a check passes and Merge when ready becomes a merge: it waits again, the keyboard on Cancel, and the branch box shows", async () => {
+  it("#162: a check passes and Merge when ready becomes a merge: it waits again, and the branch box shows", async () => {
     await open(162);
     expect(confirm().textContent).toBe("Merge when ready");
-    expect(document.activeElement).toBe(confirm());
     await change(162, (d) => ({ ...d, pullRequest: { ...d.pullRequest, mergeState: "clean" } }));
     expect(confirm().textContent).toBe("Squash and merge");
     expect(byTestId("pr-merge-dialog-branch")).not.toBeNull();
     expect(confirm().getAttribute("aria-disabled")).toBe("true");
-    expect(document.activeElement).toBe(cancel());
+    enter();
     fireEvent.click(confirm());
     await settle();
     expect(merges()).toEqual([]);
@@ -425,14 +436,12 @@ describe("what the confirm does changes while it is open", () => {
     expect(merges().at(-1)?.[0]).not.toHaveProperty("auto");
   });
 
-  it("#142: blocked now, a merge becomes Merge when ready: it waits again, the keyboard on Cancel", async () => {
+  it("#142: blocked now, a merge becomes Merge when ready: it waits again", async () => {
     await open(142);
-    expect(document.activeElement).toBe(confirm());
     await change(142, (d) => ({ ...d, pullRequest: { ...d.pullRequest, mergeState: "blocked", checks: { ...d.pullRequest.checks, state: "pending" } } }));
     expect(confirm().textContent).toBe("Merge when ready");
     expect(queryTestId("pr-merge-dialog-branch")).toBeNull();
     expect(confirm().getAttribute("aria-disabled")).toBe("true");
-    expect(document.activeElement).toBe(cancel());
     fireEvent.click(confirm());
     await settle();
     expect(merges()).toEqual([]);
@@ -444,12 +453,13 @@ describe("what the confirm does changes while it is open", () => {
 });
 
 describe("new commits", () => {
-  it("#142 pushed to while it is open: says so, the keyboard leaves the confirm, and it waits again; Merge then sends the new head", async () => {
+  it("#142 pushed to while it is open: says so in the warning colour, and it waits again; Merge then sends the new head", async () => {
     await open(142);
     await change(142, (d) => ({ ...d, pullRequest: { ...d.pullRequest, headSha: pushed } }));
     expect(byTestId("pr-merge-dialog-moved").textContent).toBe("New commits since this opened (5eb1d0a → bbbbbbb)");
-    expect(document.activeElement).toBe(cancel());
+    expect(byTestId("pr-merge-dialog-moved").getAttribute("data-tone")).toBe("warning");
     expect(confirm().getAttribute("aria-disabled")).toBe("true");
+    enter();
     fireEvent.click(confirm());
     await settle();
     expect(merges()).toEqual([]);
@@ -459,10 +469,9 @@ describe("new commits", () => {
     expect(merges().at(-1)?.[0]).toMatchObject({ head: pushed });
   });
 
-  it("#142 opened for a head that is not its head now (a caller's): says so at once, the keyboard on Cancel", async () => {
+  it("#142 opened for a head that is not its head now (a caller's): says so at once", async () => {
     await open(142, { head: "a".repeat(40) });
     expect(byTestId("pr-merge-dialog-moved").textContent).toBe("New commits since this opened (aaaaaaa → 5eb1d0a)");
-    expect(document.activeElement).toBe(cancel());
   });
 });
 
@@ -489,42 +498,7 @@ describe("the palette's Merge #142 (presentMerge)", () => {
     expect(useMergeDialogStore.getState().shown).toBe(false);
     await seedLayout(layoutOf([space(pane("p-1", [tab("t-pr", "pullrequest", "", { params: { slug: SLUG, number: "142" } })]), "p-1")]));
     expect(presentMerge()).toBe(true);
-    expect(useMergeDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 142 }, method: null, repick: true });
+    expect(useMergeDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 142 }, method: null });
     resetLayout();
-  });
-});
-
-describe("Pick another", () => {
-  it("on a dialog the palette opened: it closes and the palette's pick comes back", async () => {
-    await open(142, { repick: true });
-    fireEvent.click(byTestId("pr-merge-dialog-pick"));
-    await settle();
-    expect(queryTestId("pr-merge-dialog")).toBeNull();
-    expect(useGotoPickStore.getState().pick).toMatchObject({ kind: "pull request", purpose: "Merge a pull request", openOnly: true });
-    expect(useUiStore.getState().palette).toMatchObject({ open: true, page: "pullrequests" });
-    expect(merges()).toEqual([]);
-    act(() => {
-      useUiStore.getState().closePalette();
-    });
-  });
-
-  it("not on a caller's ask, nor on one opened for a pull request it named", async () => {
-    await open(142);
-    expect(queryTestId("pr-merge-dialog-pick")).toBeNull();
-    act(() => {
-      closeMergeDialog();
-    });
-    // A caller's ask, which the window shows while no other such dialog does.
-    act(() => {
-      presentAskedMerge({ repo: SLUG, number: "145", id: "d1", window: "w1" });
-    });
-    await settle();
-    expect(useMergeDialogStore.getState().open).toMatchObject({ pr: { number: 145 }, repick: false });
-    expect(queryTestId("pr-merge-dialog-pick")).toBeNull();
-    // Even when its opener asked for one: the caller waits for this pull request's answer.
-    act(() => {
-      openMergeDialog({ slug: SLUG, number: 142 }, { repick: true, asked: { id: "d2", window: "w1" } });
-    });
-    expect(useMergeDialogStore.getState().open?.repick).toBe(false);
   });
 });

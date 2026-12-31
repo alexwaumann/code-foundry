@@ -41,8 +41,6 @@ export interface CommentAsk {
   body?: string;
   /** The caller's ask that waits for the dialog. */
   asked?: AskedDialog | null;
-  /** The palette opens it: it has Pick another. */
-  repick?: boolean;
 }
 
 /** Opens the comment dialog for pr, with what the caller gives (CommentAsk). An opening that it replaces answers its caller. */
@@ -59,7 +57,7 @@ export const setCommentDraft = (ref: PrRef, text: string): void => {
   comment.setDraft(ref, { text });
 };
 
-/** The palette's Comment on #142: the comment dialog for the pull request in front of the user, with Pick another; false with none. */
+/** The palette's Comment on #142: the comment dialog for the pull request in front of the user; false with none. */
 export const presentComment = (): boolean => comment.present();
 
 /** pr.comment with ask (its ShowView): the dialog for the pull request that the call names, with its body filled in. */

@@ -57,8 +57,6 @@ export interface ReviewAsk {
   body?: string;
   /** The caller's ask that waits for the dialog. */
   asked?: AskedDialog | null;
-  /** The palette opens it: it has Pick another. */
-  repick?: boolean;
 }
 
 /**
@@ -82,7 +80,7 @@ export const setReviewDraft = (ref: PrRef, draft: Partial<ReviewDraft>): void =>
   review.setDraft(ref, draft);
 };
 
-/** The palette's Review #142: the review dialog for the pull request in front of the user, with Pick another; false with none. */
+/** The palette's Review #142: the review dialog for the pull request in front of the user; false with none. */
 export const presentReview = (): boolean => review.present();
 
 /** pr.review with ask (its ShowView): the dialog for the pull request that the call names, with what it gave filled in. */

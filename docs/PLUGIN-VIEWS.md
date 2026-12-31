@@ -316,9 +316,9 @@ that say why, for the palette's Merge and Review.
   closed", which has only those that the list has already: a comment goes on any of them. Those that cannot be merged or reviewed now are dimmed with the reason, and stay
   pickable: a merge's blocker in the Pull Requests page's words ("Draft", "Conflicts", "Behind base", "CI failing", ...), the
   user's own for a review ("Yours: comment only"). The reason takes the place of the row's status, which it often repeats.
-- The dialog shows the number, title, repository and branches, and one that the palette opened has "Pick another", which goes
-  back to the pick; a caller's ask has none. One that is not ready says what is missing, and offers to merge when it is ready or
-  to open it. A review names the commit it is for, and opens the diff.
+- The dialog names the pull request in three lines: what it does ("Merge pull request"), the repository and number, and the
+  pull request's title. To pick another the user closes it and picks again. One that is not ready says what is missing, in the
+  warning colour, and offers to merge when it is ready or to open it. A review names the commit it is for under its text.
 
 **A plugin's own dialog.** `Dialog` of the page library (pagelib/dialog.tsx) shows over the whole window, with the plugin's own
 React content in it and the page's state at hand. Inside are the parts of the app's frame (components/ui/dialog-frame.tsx), so that

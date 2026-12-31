@@ -7,8 +7,7 @@ import { openPrPageBeside } from "./prPages";
  * (pr.merge.pick, pr.review.pick, pr.comment.pick),
  * only what needs the whole app: the daemon offers them with or without a pull request in front,
  * after the row of the one in front; the pick opens in place of the palette that ran the command,
- * its pick opens the dialog, and the dialog's Pick another brings the pick back with the keyboard
- * in it. The groups, the reasons and the dialogs' Pick another are vitest
+ * and its pick opens the dialog. The groups and the reasons are vitest
  * (components/palette/PrPick.test.tsx, lib/pr/palettePick.test.ts, components/pr/*Dialog.test.tsx);
  * the commands are Go's (internal/command/commands_view_pr_pick_test.go).
  */
@@ -28,7 +27,7 @@ async function commands(page: Page, typed: string): Promise<void> {
   await page.keyboard.type(typed);
 }
 
-test("Merge Pull Request… with none in front: its pick, Enter on a dimmed row opens the dialog, and Pick another comes back to the pick", async ({ page }) => {
+test("Merge Pull Request… with none in front: its pick, and Enter on a dimmed row opens the dialog", async ({ page }) => {
   await openApp(page);
   await commands(page, "merge");
   await expect(verbRows(page, "pr.merge")).toHaveText([/^Merge Pull Request…/]);
@@ -47,12 +46,8 @@ test("Merge Pull Request… with none in front: its pick, Enter on a dimmed row 
   const dialog = page.getByTestId("pr-merge-dialog");
   await expect(page.getByTestId("pr-merge-dialog-repo")).toContainText("#145");
   await expect(page.getByTestId("pr-merge-dialog-reason")).toHaveText(/draft/i);
-  await page.getByTestId("pr-merge-dialog-pick").click();
-  await expect(dialog).toHaveCount(0);
-  await expect(page.getByTestId("goto-pick")).toHaveText("Merge a pull request");
-  await expect(field(page)).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(palette(page)).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
   expect((await invocations()).filter((i) => i.name === "pr.merge")).toEqual([]);
 });
 
@@ -72,7 +67,6 @@ test("with #142 in front, its row first and the pick after it; Review Pull Reque
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("pr-review-dialog")).toBeVisible();
   await expect(page.getByTestId("pr-review-dialog-repo")).toContainText(`#${String(first?.split("#")[1])}`);
-  await expect(page.getByTestId("pr-review-dialog-pick")).toBeVisible();
 });
 
 test("with #142 in front, Comment on #142 first and the pick after it, whose Enter on a merged one opens the comment dialog", async ({ page }) => {
@@ -89,5 +83,4 @@ test("with #142 in front, Comment on #142 first and the pick after it, whose Ent
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("pr-comment-dialog-repo")).toContainText("#138");
   await expect(page.getByTestId("pr-comment-dialog-input")).toBeFocused();
-  await expect(page.getByTestId("pr-comment-dialog-pick")).toBeVisible();
 });
