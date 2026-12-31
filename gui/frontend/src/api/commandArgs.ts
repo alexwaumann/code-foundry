@@ -37,6 +37,7 @@ export interface CommandArgNames {
   "daemon.start": never;
   "daemon.stop": "asked-unsaved" | "reason";
   "dialog.answered": "answer" | "dialog" | "value" | "window";
+  "dialog.show": "buttons" | "text" | "title";
   "dictation.allow": never;
   "dictation.hold-key": "paused" | "phase";
   "dictation.learn": "corrections";

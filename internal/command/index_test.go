@@ -32,8 +32,9 @@ import (
 //     woken with the answer, so it has no use for the list (request.list).
 //   - Only Ember and the user may use Ember’s private memory, request and review commands. Ember learns
 //     them from its own rules.
+//   - A plugin's question (dialog.show): a thread asks the user in its conversation.
 var noIndex = []string{
-	"composer.open",
+	"composer.open", "dialog.show",
 	"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
 	"ember.memory.add", "ember.memory.edit", "ember.memory.list", "ember.memory.remove", "ember.recall",
 	"ember.request.add", "ember.request.get", "ember.request.link", "ember.request.list", "ember.request.messages",

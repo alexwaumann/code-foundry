@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -131,6 +132,10 @@ type ArgSpec struct {
 	// Internal: the arg is the app's own part, such as what its composer adds or what a
 	// question carries back (internal.go). Public, the zero value, is everybody's.
 	Internal Internal
+	// Shape is an Object arg's type as a page gives it, declared in pluginsdk/pageapi, such as
+	// []pageapi.DialogButton: the command gets the JSON of what the page gave. Without one, a
+	// page does not give the arg (cmd/pageactiongen).
+	Shape reflect.Type
 }
 
 // FileInput is how a FileOrStdin arg's description says it reads a file or stdin; every

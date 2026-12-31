@@ -640,6 +640,8 @@ func differ(flag flagged, arg member) string {
 	switch {
 	// A command that acts on each of several (thread.archive) takes the one that a page names.
 	case flag.ids && flag.kind == list && arg.kind == text:
+	// A list of objects is one JSON flag (command.ArgSpec.Shape): dialog.show's --buttons.
+	case flag.kind == other && arg.objects:
 	case flag.kind != arg.kind:
 		return "is a " + string(flag.kind) + ", and the page operation's a " + string(arg.kind)
 	case flag.kind == oneOf && !slices.Equal(sorted(flag.values), sorted(arg.values)):

@@ -54,6 +54,7 @@ import { MissedCloses } from "./missedCloses";
 import { SidebarOrders } from "./sidebarOrders";
 import { MockWindowDialogs, type SaveDialogAnswer } from "./windowDialogs";
 import { mayAsk, mayPick, openDialog, runFromDialog, type DialogAnswer } from "./appDialogs";
+import { MockQuestions } from "./questions";
 import { EventHub } from "./eventHub";
 import { EmitResult } from "./emit";
 import { contextWindow, MockSettings } from "./settings";
@@ -1554,6 +1555,8 @@ export class World {
   readonly saveDialogs = new MockWindowDialogs<SaveDialogAnswer>(this.clients);
   /** The app's dialogs of actions that a call with ask waits for, in the window in front (appDialogs.ts). */
   readonly appDialogs = new MockWindowDialogs<DialogAnswer>(this.clients);
+  /** The plugins' questions (dialog.show), one at a time in the window in front (questions.ts). */
+  readonly questions = new MockQuestions(this.clients);
   /** ThreadService.StageAttachment uploads, by returned path. */
   attachments = new Map<string, { name: string; mimeType: string; size: number; pages: number }>();
   /** The bytes of files staged as bytes, which ReadAttachment serves back (one staged by path reads as the scripted PNG). */

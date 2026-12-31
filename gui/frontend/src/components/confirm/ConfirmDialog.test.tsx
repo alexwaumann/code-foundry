@@ -16,11 +16,13 @@ vi.mock("@/api/command", async (orig) => ({
   confirmationOf: (err: unknown) => (err instanceof NeedsConfirm ? err.confirm : null),
 }));
 vi.mock("@/lib/notify", () => ({ notify: vi.fn(), notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
+const openExternal = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock("@/api/app", async (orig) => ({ ...(await orig<typeof import("@/api/app")>()), openExternal }));
 
 const { CONFIRM_ARM_MS } = await import("@/lib/useArmed");
 const { ConfirmDialog } = await import("./ConfirmDialog");
 const { runCommand, runCommandForResult } = await import("@/stores/commands");
-const { answerConfirm, requestChoice, requestConfirm, useConfirmStore } = await import("@/stores/confirm");
+const { answerConfirm, requestChoice, requestConfirm, requestQuestion, useConfirmStore } = await import("@/stores/confirm");
 
 const ctx = { activeTerminalId: "", activeThreadId: "", activeProjectId: "", activeWorktreePath: "", activeView: "settings", activeWorkspaceId: "" };
 const clear = new NeedsConfirm({ command: "memory.remove", title: "Memory: Forget All Preferences", message: "Forget all your preferences?", detail: "New threads start without them. This cannot be undone.", confirmLabel: "Forget all" });
@@ -384,5 +386,43 @@ describe("ConfirmDialog", () => {
     expect(confirmedFlags()).toEqual([false]);
     fireEvent.click(screen.getByTestId("confirm-cancel"));
     await expect(done).resolves.toBeNull();
+  });
+
+  // A plugin's question: Cancel, then its buttons left to right, the last the main one. Its text is
+  // Markdown that draws no image, and whose link opens in the browser only on a click.
+  it("a plugin's question has its buttons, and Markdown without images", async () => {
+    let answer!: Promise<string | null>;
+    act(() => {
+      answer = requestQuestion({
+        title: "Publish the notes?",
+        message: "See [the notes](https://example.com/notes).\n\n![tracker](https://example.com/t.png)",
+        markdown: true,
+        confirmLabel: "",
+        guarded: true,
+        buttons: [{ id: "discard", label: "Discard", destructive: true }, { id: "publish", label: "Publish" }],
+      });
+    });
+    render(<ConfirmDialog />);
+    const body = await screen.findByTestId("confirm-markdown");
+    await waitFor(() => {
+      expect(body.textContent).toContain("the notes");
+    });
+    expect(body.querySelector("img")).toBeNull();
+    expect(body.textContent).toContain("tracker");
+    expect(screen.queryByTestId("confirm-ok")).toBeNull();
+    const buttons = screen.getAllByTestId("confirm-button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["Discard", "Publish"]);
+    expect(screen.getByTestId("confirm-cancel")).toBeTruthy();
+    expect(openExternal).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("the notes"));
+    expect(openExternal).toHaveBeenCalledWith("https://example.com/notes");
+    // Guarded: neither the main nor the destructive button takes a press at first.
+    expect(buttons.map((b) => b.getAttribute("aria-disabled"))).toEqual(["true", "true"]);
+    const publish = screen.getByRole("button", { name: "Publish" });
+    await waitFor(() => {
+      expect(publish.getAttribute("aria-disabled")).not.toBe("true");
+    }, { timeout: CONFIRM_ARM_MS + 1000 });
+    fireEvent.click(publish);
+    await expect(answer).resolves.toBe("publish");
   });
 });

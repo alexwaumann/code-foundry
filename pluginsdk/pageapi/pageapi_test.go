@@ -105,6 +105,14 @@ func checkArg(f Field, top bool) error {
 		return checkEnum(t, f.Name)
 	case top && k == reflect.Slice && t.Elem().Kind() == reflect.String:
 		return checkEnum(t.Elem(), f.Name)
+	case top && k == reflect.Slice && t.Elem().Kind() == reflect.Struct && t.Elem().Name() != "":
+		// A list of objects, which a command takes as its JSON (dialog.show's buttons).
+		for _, member := range Fields(t.Elem()) {
+			if err := checkArg(member, false); err != nil {
+				return fmt.Errorf("%s: %w", f.Name, err)
+			}
+		}
+		return nil
 	case top && k == reflect.Struct && t.Name() != "":
 		for _, member := range Fields(t) {
 			if err := checkArg(member, false); err != nil {
@@ -113,7 +121,7 @@ func checkArg(f Field, top bool) error {
 		}
 		return nil
 	}
-	return fmt.Errorf("%s: an argument is a string, a whole number, a bool, a list of strings or an object of those, not a %s", f.Name, f.Type)
+	return fmt.Errorf("%s: an argument is a string, a whole number, a bool, a list of strings, an object of those or a list of such objects, not a %s", f.Name, f.Type)
 }
 
 func checkEnum(t reflect.Type, at string) error {

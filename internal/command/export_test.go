@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/request"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -86,3 +87,6 @@ func (r *Registry) WatchedAsking() []string {
 	slices.Sort(out)
 	return out
 }
+
+// SetQuestionsClock is the clock q reads, for the minute after a closed question (closedQuiet).
+func SetQuestionsClock(q *Questions, now func() time.Time) { q.now = now }

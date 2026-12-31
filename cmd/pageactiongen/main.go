@@ -326,8 +326,21 @@ func (g *gen) command(c command.Command) {
 		more = ", takes(" + goDuration(c.Page.Takes) + ")"
 		g.time = true
 	}
-	fmt.Fprintf(&g.vars, "\t// %s is %s.\n\t%s = %s[%s, %s](%q, AnyPage, changes(%s), %q%s)\n",
-		v, c.Name, v, kind, args, result, c.Name, strings.Join(changes, ", "), prose(c.Description)+forPages(c.Page), more)
+	switch {
+	case c.Page.WaitsForUser && (c.Page.Takes > 0 || c.Page.Navigation):
+		g.fail("%s: it waits for the user as long as they take, so it says no Takes, and a navigation does not wait", c.Name)
+	case c.Page.WaitsForUser:
+		more += ", waitsForUser"
+	}
+	needs := "AnyPage"
+	if c.Page.PluginsOnly {
+		needs = "OwnPlugin"
+		if c.Page.HTMLPages != "" || len(c.Page.HTMLOnly) > 0 {
+			g.fail("%s: an action for plugins alone has nothing that only an HTML page does", c.Name)
+		}
+	}
+	fmt.Fprintf(&g.vars, "\t// %s is %s.\n\t%s = %s[%s, %s](%q, %s, changes(%s), %q%s)\n",
+		v, c.Name, v, kind, args, result, c.Name, needs, strings.Join(changes, ", "), prose(c.Description)+forPages(c.Page), more)
 	fmt.Fprintf(&g.names, "\t%q: true,\n", c.Name)
 	var provider string
 	switch {
@@ -401,8 +414,10 @@ func (g *gen) field(c command.Command, v string, a command.ArgSpec) string {
 	typ := ""
 	switch {
 	case a.Type == command.Object:
-		g.fail("%s: --%s is an object, which a page action cannot pass on to the command yet", c.Name, a.Name)
-		return ""
+		typ = g.shape(c, a)
+		if typ == "" {
+			return ""
+		}
 	case a.Repeatable || a.IDList:
 		typ = "[]string"
 	case a.Type == command.Bool:
@@ -444,6 +459,20 @@ func (g *gen) field(c command.Command, v string, a command.ArgSpec) string {
 	}
 	tag += `" doc:` + strconv.Quote(doc)
 	return fmt.Sprintf("\t%s %s %s\n", pascal(a.Name), typ, rawOrQuoted(tag))
+}
+
+// shape is the Go type of an Object arg as a page gives it (command.ArgSpec.Shape): a type of
+// pluginsdk/pageapi, or a list of one.
+func (g *gen) shape(c command.Command, a command.ArgSpec) string {
+	t, list := a.Shape, ""
+	if t != nil && t.Kind() == reflect.Slice {
+		t, list = t.Elem(), "[]"
+	}
+	if t == nil || t.PkgPath() != reflect.TypeFor[pageapi.None]().PkgPath() || t.Name() == "" || t.Kind() != reflect.Struct {
+		g.fail("%s: --%s is an object: say its Shape, a struct of pluginsdk/pageapi or a list of one, so that a page can give it", c.Name, a.Name)
+		return ""
+	}
+	return list + t.Name()
 }
 
 // threadDoc is the doc of the thread an action acts on, as pageapi.OnThread's.

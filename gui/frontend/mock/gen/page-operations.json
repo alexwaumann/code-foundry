@@ -66,6 +66,9 @@
     "daemon.stop": {
       "result": "DaemonStopped"
     },
+    "dialog.show": {
+      "result": "DialogShowResult"
+    },
     "dictation.model.download": {
       "result": "DictationSummary"
     },
@@ -2148,6 +2151,20 @@
         {
           "name": "remote",
           "type": "boolean"
+        }
+      ]
+    },
+    "DialogShowResult": {
+      "fields": [
+        {
+          "name": "button",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "closed",
+          "type": "boolean",
+          "optional": true
         }
       ]
     },

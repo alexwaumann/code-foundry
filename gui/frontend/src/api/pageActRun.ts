@@ -2,6 +2,7 @@ import { actPage, answerPage, settledReply, type OpenedTab, type PageActView, ty
 import type { PageRefInit } from "./pageRef";
 import { declined, pageFailure } from "./pageFailure";
 import type { PageResult } from "@/pagelib/result";
+import { pageOperations } from "./pageOperations";
 
 /** A question that a page's act asks, for the window and never for the page. */
 export interface PageQuestion {
@@ -69,8 +70,9 @@ export async function runPageAct(page: PageRefInit, act: PageAct, lifetime: Abor
   const cancel = () => { controller.abort(); };
   lifetime.addEventListener("abort", cancel, { once: true });
   const settle = act.settle?.session;
-  // A call with ask or pick waits for the user in the app's dialog, however long they take.
-  const time = act.timeoutMs === undefined || act.ask || act.pick ? {} : { timeoutMs: act.timeoutMs };
+  // A call with ask or pick, or a question (dialog.show), waits for the user in the app's dialog, however long they take.
+  const waits = act.ask || act.pick || pageOperations.get(act.command)?.waitsForUser;
+  const time = act.timeoutMs === undefined || waits ? {} : { timeoutMs: act.timeoutMs };
   try {
     let first: PageActView;
     try {

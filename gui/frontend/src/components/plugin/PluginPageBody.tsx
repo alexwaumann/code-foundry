@@ -9,7 +9,7 @@ import { PageStreams } from "./pageStreams";
 import { maxWatches, PageWatches } from "./pageWatches";
 import { PagePrefetches } from "./pagePrefetches";
 import { PageFetches } from "./pageFetch";
-import { PageGesture } from "./pageGesture";
+import { PageGesture, questionAnswer } from "./pageGesture";
 import { RunWaits, RUN_WAIT_MS, runOf } from "./runWait";
 import { credentialArgs } from "./credentialArgs";
 import { notSelected, selectedFields } from "./selectedFields";
@@ -23,6 +23,7 @@ import { keyboardToOpened } from "@/shell/keyboardFollowsOpen";
 import { isPageCallNotRun, readPluginPage, requestPageBackend, type PluginPage } from "@/api/plugin";
 import type { SettledReply } from "@/api/pageAct";
 import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
+import { pageOperations } from "@/api/pageOperations";
 import { watchFrontendResources, type PageWatch } from "@/api/pageWatches";
 import { errorMessage } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/page/NativePage";
@@ -889,6 +890,10 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
           .then(async result => {
             if (call.navigates) preloadAnswered(command, result.ok);
             declined = !result.ok && result.code === "declined";
+            if (result.ok && pageOperations.get(command)?.waitsForUser) {
+              if (questionAnswer(result.data) === "declined") declined = true;
+              else acts?.agreed();
+            }
             // A view's editor hands the user's unsaved text in as the window's does: the window follows.
             if (result.ok && !readOnly && HOLDS_TEXT.has(command)) heldChanged();
             if (!readOnly && HOLDS_TEXT.has(command)) pageTextAnswered(tabId, command, given, result);

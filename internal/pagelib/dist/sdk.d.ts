@@ -2645,6 +2645,18 @@ declare module "@cf/view" {
       ];
       /** Stop the daemon and leave it off: no client starts it by itself, the app's window neither, until `code-foundry daemon start` or the window's Start. Threads keep their history; a turn or background work running is cut off. Changes no watch: the result does not wait. */
       "daemon.stop": [Record<string, never>, DaemonStopped | null];
+      /** Ask the user a question in the app's own dialog: a title, a text in Markdown, Cancel and the buttons given. The answer is the button that the user pressed, or closed when they closed the dialog. It waits for the user as long as they take: with no window open, for a window, and behind another dialog, until that one is closed. A plugin has one question open at a time; a call that ends takes its question back. Closed means no: a page asks again only after the user's next click in it, and a backend not within a minute unless the user runs one of its commands. For a plugin's backend and its own pages. A button grants nothing: an action run after it asks what it asks. A call waits for the user's answer as long as they take. Changes no watch: the result does not wait. */
+      "dialog.show": [
+          {
+              /** The question, one line of at most 80 characters */
+              title: string;
+              /** What it is about, in Markdown, at most 2000 characters: no images, and a link opens only on the user's click */
+              text?: string;
+              /** 1 to 3 buttons, left to right, the last the main one: [{"id":"save","label":"Save"}]; "destructive": true draws one in the error colour. Cancel, which closes the dialog, is the app's own */
+              buttons: DialogButton[];
+          },
+          DialogShowResult | null
+      ];
       /** Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes. The result waits for the page's watches of dictation.status. */
       "dictation.model.download": [Record<string, never>, DictationSummary | null];
       /** Delete the dictation model from this Mac, stopping dictation until it is downloaded again. While it downloads, stop the download instead, keeping what arrived so the next download resumes. The result waits for the page's watches of dictation.status. */
@@ -4700,6 +4712,28 @@ declare module "@cf/view" {
   export interface DaemonStopped {
       /** The threads the stop cut off. */
       threadsInterrupted: number;
+  }
+  /**
+   * DialogButton is one of a question's buttons, left to right as they are given: the last is the
+   * main one.
+   */
+  export interface DialogButton {
+      /** What the answer says when the user presses it: 1 to 64 letters, digits, dots, dashes or underscores, each id once. */
+      id: string;
+      /** What the button says: one line of at most 40 characters. */
+      label: string;
+      /** The button does what cannot be undone, and is drawn in the error colour. */
+      destructive?: boolean;
+  }
+  /**
+   * DialogShowResult is dialog.show's result: the button that the user pressed, or that they
+   * closed the question.
+   */
+  export interface DialogShowResult {
+      /** The id of the button that the user pressed. */
+      button?: string;
+      /** The user closed the question without pressing a button. */
+      closed?: boolean;
   }
   /** DictationSummary is dictation.status's result. */
   export interface DictationSummary {

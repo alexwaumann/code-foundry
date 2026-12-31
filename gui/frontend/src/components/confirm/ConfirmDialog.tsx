@@ -1,7 +1,9 @@
 import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useReadableScope } from "@/lib/dialogReadable";
 import { cn } from "@/lib/utils";
-import { answerAlternate, answerConfirm, textBlocks, useConfirmStore } from "@/stores/confirm";
+import { openExternal } from "@/api/app";
+import { MarkdownText } from "@/pagelib/MarkdownText";
+import { answerAlternate, answerButton, answerConfirm, textBlocks, useConfirmStore } from "@/stores/confirm";
 
 type Pending = NonNullable<ReturnType<typeof useConfirmStore.getState>["pending"]>;
 
@@ -14,7 +16,17 @@ function ConfirmBody({ pending }: { pending: Pending | null }) {
       <DialogHeader>
         <DialogTitle className="break-words">{pending?.title}</DialogTitle>
       </DialogHeader>
-      {pending?.message && (
+      {pending?.message && pending.markdown && (
+        <DialogBody>
+          <DialogDescription asChild>
+            {/* No images, no HTML, and a link opens in the browser only on a click. */}
+            <div className="cf-markdown max-h-96 overflow-y-auto break-words" data-testid="confirm-markdown">
+              <MarkdownText text={pending.message} onLink={(url) => void openExternal(url)} />
+            </div>
+          </DialogDescription>
+        </DialogBody>
+      )}
+      {pending?.message && !pending.markdown && (
         <DialogBody>
           <DialogDescription asChild>
             <div className="grid max-h-96 gap-3 overflow-y-auto break-words">
@@ -54,17 +66,32 @@ function ConfirmBody({ pending }: { pending: Pending | null }) {
         >
           {pending?.cancelLabel ?? "Cancel"}
         </DialogButton>
-        <DialogButton
-          main
-          // A three-way question's main button is the answer that keeps (Save); its alternate destroys.
-          destructive={destroys && !pending?.alternateLabel}
-          onClick={() => {
-            answerConfirm(true);
-          }}
-          data-testid="confirm-ok"
-        >
-          {pending?.confirmLabel ?? "Confirm"}
-        </DialogButton>
+        {pending?.buttons?.map((b, i, all) => (
+          <DialogButton
+            key={b.id}
+            main={i === all.length - 1}
+            destructive={b.destructive === true}
+            onClick={() => {
+              answerButton(b.id);
+            }}
+            data-testid="confirm-button"
+          >
+            {b.label}
+          </DialogButton>
+        ))}
+        {!pending?.buttons && (
+          <DialogButton
+            main
+            // A three-way question's main button is the answer that keeps (Save); its alternate destroys.
+            destructive={destroys && !pending?.alternateLabel}
+            onClick={() => {
+              answerConfirm(true);
+            }}
+            data-testid="confirm-ok"
+          >
+            {pending?.confirmLabel ?? "Confirm"}
+          </DialogButton>
+        )}
       </DialogButtons>
     </>
   );
@@ -79,6 +106,8 @@ function ConfirmBody({ pending }: { pending: Pending | null }) {
  * No button has the keyboard: ⌘Enter or a click answers, Escape cancels. A guarded request (stores/confirm.ts)
  * takes no answer for a moment (DialogContent `guarded`), and where the theme would make it unreadable
  * it is drawn in the default theme (useReadableScope). Who asked is not named: the title says what is acted on.
+ * A plugin's question (requestQuestion) has its own buttons after Cancel, the last the main one, and
+ * a text in Markdown.
  */
 export function ConfirmDialog() {
   const pending = useConfirmStore((s) => s.pending);

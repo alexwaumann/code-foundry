@@ -63,6 +63,14 @@ res, err := h.Invoke(ctx, pluginsdk.InvokeParams{
   logs each question it skipped with the plugin's name.
 - Other failures keep their code: -32004 not found, -32602 invalid args, -32002 not
   available here. `pluginsdk.ErrorCode(err)` reads it.
+- `dialog.show` asks the user a question of the plugin's own in the app's dialog:
+  `` Args: map[string]string{"title": "Publish v2.1?", "text": "Markdown", "buttons": `[{"id":"publish","label":"Publish"}]`} ``
+  (one to three; the app adds Cancel, and the last is the main one). `res.JSON` is `{"button":"publish"}`, or
+  `{"closed":true}` when the user closed it. It waits as long as the user takes, for a window too, so give it a
+  context you cancel when the answer no longer matters: that takes the question back, as stopping the plugin
+  does. One question at a time: a second call fails while the first is open. Closed means no: do not ask again. A
+  question within a minute of a close fails (-32002), unless the user has run one of your commands since. A button
+  grants nothing: what you run after it asks what it asks.
 
 Useful commands: `thread.send` (a message into a thread: `"Send failure to Claude"`; with a
 context thread and another `thread` it is that thread's message and needs `reply`:

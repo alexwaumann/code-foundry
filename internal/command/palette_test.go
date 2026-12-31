@@ -56,6 +56,8 @@ var noPalette = []string{
 	// The window's answers to the save dialog of file.write --save-as and the Add Project dialog
 	// of a page's project.add.
 	"file.picked", "dialog.answered",
+	// A plugin's question, which its backend or its page asks.
+	"dialog.show",
 	// The Show button in a File tab whose view may not read its file: of that tab alone.
 	"file.show",
 	// The reads that RegisterReads gives a command of their names, the window's own too.

@@ -91,11 +91,14 @@ const (
 	// page, and refuses a call that names another. A view of no file does not get it, and
 	// neither does a trusted HTML file, which has no tab of its own.
 	OwnFile Needs = "file"
+	// OwnPlugin is asked by a plugin's page for its plugin, as the plugin's backend asks it, such
+	// as a question to the user in the plugin's name. A trusted HTML file does not get it.
+	OwnPlugin Needs = "plugin"
 )
 
 // PluginPagesOnly reports that only a plugin's page may call the operation: one about its tab's
-// file. A trusted HTML file and a caller without a page do not get it.
-func (o Operation) PluginPagesOnly() bool { return o.Needs == OwnFile }
+// file, or one that its plugin asks. A trusted HTML file and a caller without a page do not get it.
+func (o Operation) PluginPagesOnly() bool { return o.Needs == OwnFile || o.Needs == OwnPlugin }
 
 // None is the arguments or the result of an operation that has none.
 type None struct{}
@@ -126,6 +129,8 @@ type Operation struct {
 	sent int
 	// takes is Takes.
 	takes time.Duration
+	// waits is WaitsForUser.
+	waits bool
 }
 
 // Changes are the watchable reads whose values an action or a navigation can change, by name.
@@ -326,6 +331,13 @@ const UserWait = 10 * time.Minute
 // CallTime. Past it the call ends, and what the action started either stopped and was undone, or
 // goes on to its end and says so (Running). Outside the promise: only the app uses it.
 func (o Operation) Takes() time.Duration { return o.takes }
+
+// WaitsForUser: the call waits for the user's answer, as long as they take, and has no time of
+// its own (Takes): a question in the app's own dialog. Outside the promise: only the app uses it.
+func (o Operation) WaitsForUser() bool { return o.waits }
+
+// waitsForUser says that an action waits for the user (WaitsForUser).
+func waitsForUser(op *Operation) { op.waits = true }
 
 // takes says how long an action takes (Takes).
 func takes(d time.Duration) func(*Operation) {

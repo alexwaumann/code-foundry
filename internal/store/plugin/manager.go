@@ -185,6 +185,10 @@ type Options struct {
 	// reload or an update. The daemon puts the views chosen for the plugin back on the built-in
 	// (settings.Store.ForgetPluginViews) and returns their titles, which the plugin's log names.
 	TurnedOff func(ctx context.Context, name string) ([]string, error)
+	// UserRan, when set, is called as the user runs one of plugin name's commands (from the
+	// window, its keys or a CLI): its backend may ask a question again at once
+	// (command.Questions.UserRan).
+	UserRan func(name string)
 }
 
 func (o *Options) defaults() {

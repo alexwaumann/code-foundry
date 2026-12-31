@@ -4279,6 +4279,7 @@
     "composer.open": "composer.open is not a resource: it does something and returns no data",
     "composer.stage": "composer.stage is not a resource: it does something and returns no data",
     "daemon.stop": "daemon.stop is not a resource: it does something and returns no data",
+    "dialog.show": "dialog.show is not a resource: it does something and returns no data",
     "dictation.model.download": "dictation.model.download is not a resource: it does something and returns no data",
     "dictation.model.remove": "dictation.model.remove is not a resource: it does something and returns no data",
     "dictation.vocabulary.add": "dictation.vocabulary.add is not a resource: it does something and returns no data",

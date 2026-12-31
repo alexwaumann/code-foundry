@@ -242,7 +242,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	}
 	in, pg, a, uctx, spec := g.in, g.page, g.actor, g.uctx, g.op
 	var cancel context.CancelFunc
-	if req.Ask || req.Pick {
+	if req.Ask || req.Pick || spec.WaitsForUser() {
 		ctx, cancel = context.WithCancel(ctx)
 	} else {
 		ctx, cancel = context.WithTimeout(ctx, m.callLimit(spec))

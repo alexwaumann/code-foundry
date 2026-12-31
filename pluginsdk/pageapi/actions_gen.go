@@ -28,6 +28,8 @@ var (
 	ArtifactAttach = action[ArtifactAttachArgs, *ArtifactAttached]("artifact.attach", AnyPage, changes("artifact.list", "thread.read"), "Add a card for a page, a document or images to the thread, and link it.")
 	// DaemonStop is daemon.stop.
 	DaemonStop = action[DaemonStopArgs, *DaemonStopped]("daemon.stop", AnyPage, changes(), "Stop the daemon and leave it off: no client starts it by itself, the app's window neither, until `code-foundry daemon start` or the window's Start. Threads keep their history; a turn or background work running is cut off.")
+	// DialogShow is dialog.show.
+	DialogShow = action[DialogShowArgs, *DialogShowResult]("dialog.show", OwnPlugin, changes(), "Ask the user a question in the app's own dialog: a title, a text in Markdown, Cancel and the buttons given. The answer is the button that the user pressed, or closed when they closed the dialog. It waits for the user as long as they take: with no window open, for a window, and behind another dialog, until that one is closed. A plugin has one question open at a time; a call that ends takes its question back. Closed means no: a page asks again only after the user's next click in it, and a backend not within a minute unless the user runs one of its commands. For a plugin's backend and its own pages. A button grants nothing: an action run after it asks what it asks.", waitsForUser)
 	// DictationModelDownload is dictation.model.download.
 	DictationModelDownload = action[DictationModelDownloadArgs, *DictationSummary]("dictation.model.download", AnyPage, changes("dictation.status"), "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes.")
 	// DictationModelRemove is dictation.model.remove.
@@ -319,6 +321,13 @@ type ArtifactAttachArgs struct {
 
 // DaemonStopArgs are the arguments of daemon.stop.
 type DaemonStopArgs struct {
+}
+
+// DialogShowArgs are the arguments of dialog.show.
+type DialogShowArgs struct {
+	Title   string         `json:"title" doc:"The question, one line of at most 80 characters"`
+	Text    string         `json:"text,omitempty" doc:"What it is about, in Markdown, at most 2000 characters: no images, and a link opens only on the user's click"`
+	Buttons []DialogButton `json:"buttons" doc:"1 to 3 buttons, left to right, the last the main one: [{\"id\":\"save\",\"label\":\"Save\"}]; \"destructive\": true draws one in the error colour. Cancel, which closes the dialog, is the app's own"`
 }
 
 // DictationModelDownloadArgs are the arguments of dictation.model.download.

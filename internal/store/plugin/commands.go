@@ -150,6 +150,9 @@ func (m *Manager) runCommand(ctx context.Context, name string, spec pluginsdk.Co
 	if conn == nil {
 		return command.Result{}, command.Failed(pluginDown(why))
 	}
+	if uctx.FromUser() && m.opts.UserRan != nil {
+		m.opts.UserRan(name)
+	}
 	raw, err := m.prArgs(spec.Args, uctx, rawArgs(spec.Args, a))
 	if err != nil {
 		return command.Result{}, err

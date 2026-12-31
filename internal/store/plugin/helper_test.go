@@ -96,7 +96,19 @@ func okPlugin() pluginsdk.Plugin {
 				return res.CommandResult, err
 			},
 			"archive": invoke("thread.archive", nil),
-			"manage":  invoke("plugin.enable", map[string]string{"name": "x"}),
+			// A question, whose refusal says the page's code too (its data).
+			"ask": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+				res, err := h.Invoke(ctx, pluginsdk.InvokeParams{Command: "dialog.show", Args: map[string]string{"title": "Publish the notes?", "buttons": `[{"id":"publish","label":"Publish"}]`}, Context: req.Context})
+				var perr *pluginsdk.Error
+				if errors.As(err, &perr) {
+					return msg(fmt.Sprintf("code %d %s: %v", perr.Code, perr.Data, err))
+				}
+				if err != nil {
+					return msg(err.Error())
+				}
+				return res.CommandResult, nil
+			},
+			"manage": invoke("plugin.enable", map[string]string{"name": "x"}),
 			"yes": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 				args := map[string]string{}
 				if req.Arg("force") != "" {

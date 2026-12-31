@@ -2,8 +2,10 @@
  * Confirmation prompts for destructive commands. The daemon refuses such a command with
  * a ConfirmationRequired detail; runCommand asks here and re-invokes with confirmed set.
  * One prompt at a time: a second request while one is open cancels the first. A guarded
- * request (one the user did not make: a page's) never does: it waits its turn, behind this
- * dialog and the app's own dialogs (registerOwnDialog).
+ * request (one the user did not make: a page's, a plugin's question) never does: it waits its
+ * turn, behind this dialog and the app's own dialogs (registerOwnDialog). The user's own request
+ * cancels a page's, which the page then hears as a no; a plugin's question waits again, first in
+ * line, since it is never dropped for another dialog.
  */
 import { create } from "zustand";
 import type { ConfirmTone } from "@/api/command";
@@ -47,6 +49,20 @@ export interface ConfirmRequest {
    * time the dialog's content changes (DialogContent `guarded`).
    */
   guarded?: boolean;
+  /**
+   * A plugin's question (dialog.show, requestQuestion): its buttons after Cancel, left to right, the
+   * last the main one, in place of the confirm button. The answer is the id of the one pressed.
+   */
+  buttons?: readonly QuestionButton[];
+  /** The message is Markdown, drawn without images, whose links open only on a click. */
+  markdown?: boolean;
+}
+
+/** A button of a plugin's question (pageapi.DialogButton). */
+export interface QuestionButton {
+  id: string;
+  label: string;
+  destructive?: boolean;
 }
 
 /** Asks for a confirmation and resolves the user's yes or no: the generic dialog, a page's question, a second stage. */
@@ -104,7 +120,7 @@ export function secondStagePresenter(command: string): ConfirmPresenter | undefi
 }
 
 interface ConfirmState {
-  pending: (ConfirmRequest & { resolve: (yes: boolean) => void; alternate?: () => void; seq?: number; asked?: ConfirmRequest }) | null;
+  pending: (ConfirmRequest & { resolve: (yes: boolean) => void; alternate?: () => void; press?: (id: string) => void; seq?: number; asked?: ConfirmRequest }) | null;
 }
 
 export const useConfirmStore = create<ConfirmState>()(() => ({ pending: null }));
@@ -112,31 +128,45 @@ export const useConfirmStore = create<ConfirmState>()(() => ({ pending: null }))
 /** Each opened prompt's number: the dialog starts over on a new one. */
 let seq = 0;
 /** Guarded requests waiting their turn, oldest first. */
-const waiting: { req: ConfirmRequest; resolve: (yes: boolean) => void }[] = [];
+const waiting: { req: ConfirmRequest; resolve: (yes: boolean) => void; press?: (id: string) => void }[] = [];
 /** The app's dialogs that are not this one, each answering whether it is open. */
 const ownDialogs = new Set<() => boolean>();
+/** The dialogs that only a plugin's question waits behind: a plugin's own (pageDialogs.ts), whose actions' questions come over it. */
+const questionsWaitFor = new Set<() => boolean>();
 
-/** Opens the oldest guarded request, if nothing else is open. */
+/** Opens the oldest guarded request that may open, if nothing else is open: a plugin's question waits behind a plugin's dialog too. */
 function showWaiting(): void {
   if (useConfirmStore.getState().pending !== null || [...ownDialogs].some((open) => open())) return;
-  const next = waiting.shift();
-  if (next) useConfirmStore.setState({ pending: { ...next.req, resolve: next.resolve, seq: ++seq, asked: next.req } });
+  const held = [...questionsWaitFor].some((open) => open());
+  const i = waiting.findIndex((w) => !(held && w.press));
+  const next = i < 0 ? undefined : waiting.splice(i, 1)[0];
+  if (next) useConfirmStore.setState({ pending: { ...next.req, resolve: next.resolve, ...(next.press && { press: next.press }), seq: ++seq, asked: next.req } });
 }
 
 useConfirmStore.subscribe(showWaiting);
 
 /**
  * A dialog of the app's own that asks in its own store (Remove Worktree, Cleanup Worktrees,
- * plugin consent): a guarded request waits for it too. Returns the unregister function.
+ * plugin consent): a guarded request waits for it too. `questionsOnly`: only a plugin's question
+ * waits for it, a plugin's own dialog, which the questions of its actions come over. Returns the
+ * unregister function.
  */
-export function registerOwnDialog<S>(store: { getState: () => S; subscribe: (fn: () => void) => () => void }, open: (s: S) => boolean): () => void {
+export function registerOwnDialog<S>(store: { getState: () => S; subscribe: (fn: () => void) => () => void }, open: (s: S) => boolean, opts: { questionsOnly?: boolean } = {}): () => void {
   const isOpen = () => open(store.getState());
-  ownDialogs.add(isOpen);
+  const set = opts.questionsOnly ? questionsWaitFor : ownDialogs;
+  set.add(isOpen);
   const stop = store.subscribe(showWaiting);
   return () => {
     stop();
-    ownDialogs.delete(isOpen);
+    set.delete(isOpen);
   };
+}
+
+/** Makes room for the user's own request: the open one is cancelled, or waits again if it is a plugin's question. */
+function makeRoom(): void {
+  const p = useConfirmStore.getState().pending;
+  if (p?.asked && p.press) waiting.unshift({ req: p.asked, resolve: p.resolve, press: p.press });
+  else p?.resolve(false);
 }
 
 /** Opens the confirm dialog; resolves true on confirm, false on cancel or dismissal. */
@@ -147,10 +177,29 @@ export function requestConfirm(req: ConfirmRequest): Promise<boolean> {
       showWaiting();
     });
   }
-  useConfirmStore.getState().pending?.resolve(false);
+  makeRoom();
   return new Promise((resolve) => {
     useConfirmStore.setState({ pending: { ...req, resolve, seq: ++seq } });
   });
+}
+
+/**
+ * Asks a plugin's question (dialog.show), which waits its turn as any guarded request does: resolves
+ * the id of the button the user pressed, or null when they closed it or it was taken back (withdrawConfirm).
+ */
+export function requestQuestion(req: ConfirmRequest & { buttons: readonly QuestionButton[]; guarded: true }): Promise<string | null> {
+  return new Promise((resolve) => {
+    waiting.push({ req, resolve: () => { resolve(null); }, press: resolve });
+    showWaiting();
+  });
+}
+
+/** Answers the open question with the button `id`. */
+export function answerButton(id: string): void {
+  const p = useConfirmStore.getState().pending;
+  if (!p?.press) return;
+  useConfirmStore.setState({ pending: null });
+  p.press(id);
 }
 
 /** Takes back a guarded request, open or waiting, as a no; anything else's dialog stays. */
@@ -173,7 +222,7 @@ export type ConfirmChoice = "confirm" | "alternate" | "cancel";
 
 /** Opens the confirm dialog with `alternateLabel`'s third button. */
 export function requestChoice(req: ConfirmRequest & { alternateLabel: string }): Promise<ConfirmChoice> {
-  useConfirmStore.getState().pending?.resolve(false);
+  makeRoom();
   return new Promise((resolve) => {
     useConfirmStore.setState({
       pending: {

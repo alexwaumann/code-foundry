@@ -50,6 +50,7 @@ var takes = map[string]struct {
 	"app.update":  {3 * 2 * 30 * time.Second, "a check of GitHub's releases, and up to two more before the download starts; the download goes on after the call"},
 	"app.restart": {time.Minute, "a download installed; the app restarts after the call"},
 	"daemon.stop": {0, "the daemon stops after the call"},
+	"dialog.show": {0, "the user's answer, which has no time of its own (WaitsForUser)"},
 
 	// A plugin stops in DefaultShutdownTimeout and DefaultKillGrace, starts in DefaultInitTimeout,
 	// and a dev plugin's build is given DefaultDevBuildTimeout.

@@ -340,14 +340,33 @@ whole; in a browser in the page itself, over its pane, with the rest dimmed. It 
 button, and the keyboard's way in and back; no asker is named. The plugin has everything inside, the width (448, 560 or its
 own) and height (left out, it follows the content, and never passes the window's), and may refuse a close while there is unsaved
 text. Only a plugin's page on screen in the front window opens one, never one behind a tab or kept in the cache, and never over
-one of the app's own dialogs: the call is refused, not kept for later. One of the app's questions always lies over it, and it takes
-no input meanwhile; what was typed in it, and where, is there again after. A trusted HTML page may get the same, through a call.
+one of the app's own dialogs: the call is refused, not kept for later. One of the app's questions about an action always lies over it (a plugin's own question, `dialog.show`, waits until it
+is closed), and it takes no input meanwhile; what was typed in it, and where, is there again after. A trusted HTML page may get the same, through a call.
 
-**A question** has a title, a Markdown text and any number of buttons, each with an id, a label and one of the app's looks. The answer
-is the button's id, or nothing if the user closed it. It has no fields: a form is a dialog of the plugin's own. The plugin's code goes
-on from the answer, and passes `yes` with its call when the question was the confirmation. A backend may ask at once. With no
-window open, the question appears when one opens. It goes through the daemon, a plugin can take it back, and it goes when
-the plugin stops.
+**A question, `dialog.show` (built).** A title of one line, a text in Markdown, and one to three buttons, each with an id, a
+label and `destructive` where it does what cannot be undone. The app adds Cancel, and the last button is the main one: a row has
+no room for more, and a choice among more is a pick. The answer is the id of the button that the user pressed, or `closed` when
+they closed it, which is no error. It has no fields: a form is a dialog of the plugin's own. The text draws no image and no HTML,
+and a link in it opens in the browser only on a click. A title, text or label with a character that the user would not see is
+refused, as any caller's text is. It is drawn as the app's confirmation is: no asker is named, and its main and destructive
+buttons take no press in the first moment. A plugin's backend asks it, and its own pages; a thread asks in its conversation, and
+an HTML page does not get it. A button grants nothing: what the plugin does after it asks what it asks, as any call does. When
+the question was the confirmation, the plugin passes `yes` with its call, which answers only the ordinary "are you sure".
+
+The questions wait for the user as long as they take. The daemon keeps them in one line (`internal/command/dialog_show.go`) and
+hands the window in front one at a time, the oldest first, the next once that one is answered, taken back or its window gone.
+With no window open a question waits for one. It never comes over a dialog that is up, a plugin's or the app's, and waits until that is
+closed; one the user opens over it sends it back to wait, first in line. When its window goes it is first in line again, for
+the next window. A plugin has one question open at a time: a second is `too-many`. A call that ends takes its question back,
+and so does the plugin that stops or the page that asked going; the app says so ("Release Notes stopped, so its question
+closed.") only when the user had it on screen. Closing a question means no: a page asks again only after the user's next click in
+it, and a backend's next question within a minute is `unavailable`, unless the user runs one of the plugin's commands first, so
+that a plugin that asks after every answer leaves the user the time to turn it off.
+
+**A pick, `picker.show` (to build after the question).** A title, and items, each with an icon, a name, muted text, a group,
+and greyed with the reason where it cannot be picked now. The answer is the item picked, or nothing when the user closed it. A
+pick answers a click, so it has none of a question's waiting: with no window open, or the palette open already, the call is
+refused.
 
 **What every dialog does (settled).**
 
@@ -476,7 +495,7 @@ Each gap is closed before the view that needs it, or its rules are copied into e
 | A thread's request to edit a file | Closed: the daemon tells the thread that it was saved | The daemon does | the file view |
 | Projects, worktrees and Git from a plugin's view | Closed: a view calls every public action by its public name, follows a fetch, pull or push in `worktree.list` and the window in `layout.get`, and moves the user only after a click in it. What its backend may not do it may not either: it installs, turns on or off, updates, restarts and removes no plugin, and types nothing into a shell ([PLUGIN-ACTIONS.md](PLUGIN-ACTIONS.md#what-asks-first)). `plugin.act` and `plugin.new` are for an author at the command line | Every public action is | the projects view |
 | Pointing at something | Closed: `composer.stage` takes quotes with their file and lines, and files, for any thread, which the daemon holds until a window shows it | Quotes with their file and lines, and images, for any thread | 1.0.0 |
-| A plugin's question to the user | Needs a window, may be asked twice, and the plugin never hears the answer | `dialog.show`: one question, one answer | 1.0.0 |
+| A plugin's question to the user | Closed: `dialog.show` asks one question and gives the plugin its answer, also when no window is open yet; the questions wait in one line, and none is asked twice | `dialog.show`: one question, one answer | 1.0.0 |
 | A thread's way out of its sandbox | `terminal.new --run`, or `action.add` and then `action.run`, runs any command, and `--yes` answers the question | The user says yes, in the app or in their own terminal | 1.0.0, or sooner |
 | Which threads need the user | Closed: `thread.list` says what each one needs the user for (`needs`, and `needsAnswer` for an ask), and `ember.task.list` of each worker and its team; the sidebar, the space tabs, the Dock badge, Ember's slot and board and the CLI read it | `thread.list` says it, and the badge, the bell and `thread.next` use it | 1.0.0 |
 | Online or not | Closed: `app.status` says it. While the Mac is offline GitHub's polling, the projects' fetches, the update check and the registries wait, with no error, and go on at once when it is back. What the user asks for is always tried | `app.status` says it. What needs the network pauses, and goes on by itself. What the user asks for is always tried | 1.0.0 |

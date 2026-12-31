@@ -28,6 +28,7 @@ import { folderInfo, HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
 import { answerIn, byUser, callerUnnamed, confirmDigest } from "../invoke";
 import { pageResource } from "../pageResources";
+import { dialogShow } from "../questions";
 import { prefetchForTab } from "./data";
 import { prefetchForPage } from "../pageInvoke";
 import { pageOperations } from "../../src/api/pageOperations";
@@ -374,6 +375,7 @@ export const commands: AreaCommands = (world) => {
     return out(msg, { plugin: await pluginOf(p.name ?? ""), changed: true, warnings: [], removedThreadIds: res.removedThreadIds ?? [] });
   };
   const entries: CommandEntry[] = [
+    dialogShow(world),
     verb("plugin.list", {
       run: async (ctx, a) => {
         const name = (a.plugin ?? "").trim();
