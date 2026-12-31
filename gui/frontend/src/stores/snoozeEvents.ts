@@ -64,6 +64,11 @@ export function openSnoozeEventPicker(threadId: string, inView = true): void {
   });
 }
 
+/** Whether More events is open, for its own handlers: it is still drawn while it fades out. */
+export function snoozeEventPickerOpen(): boolean {
+  return useSnoozeEventPickerStore.getState().open;
+}
+
 export function closeSnoozeEventPicker(): void {
   useSnoozeEventPickerStore.setState({ open: false });
 }

@@ -11,6 +11,20 @@ import { useViewsStore } from "@/stores/views";
 import { SnoozePresetItems } from "./SnoozeMenu";
 import { SnoozeEventPicker } from "./SnoozeEventPicker";
 
+// More events lists its rows on the palette's virtualized list: jsdom lays nothing out, so every row is drawn.
+vi.mock("@tanstack/react-virtual", () => ({
+  useVirtualizer: (o: { count: number; estimateSize: (i: number) => number; getItemKey: (i: number) => string | number }) => {
+    const items: { index: number; key: string | number; start: number; size: number; end: number }[] = [];
+    let at = 0;
+    for (let i = 0; i < o.count; i++) {
+      const size = o.estimateSize(i);
+      items.push({ index: i, key: o.getItemKey(i), start: at, size, end: at + size });
+      at += size;
+    }
+    return { getVirtualItems: () => items, getTotalSize: () => at, measure: () => undefined, scrollToIndex: () => undefined, scrollToOffset: () => undefined };
+  },
+}));
+
 const runs: { name: string; args: Record<string, string>; thread: string }[] = [];
 let events = "{}";
 vi.mock("@/stores/commands", async (orig) => ({
@@ -157,6 +171,8 @@ describe("Until event", () => {
 });
 
 describe("More events", () => {
+  const keys = () => screen.getAllByTestId("goto-row").map((r) => r.dataset.key);
+
   it("lists every event; typing filters; Enter snoozes until the one under the cursor", async () => {
     setEvents({
       pullRequests: [pr(812, "Fix login", ["checks-done", "merged", "comment"]), pr(790, "Docs", ["merged"])],
@@ -165,19 +181,36 @@ describe("More events", () => {
     useSnoozeEventPickerStore.setState({ open: true, threadId: "s-1", inView: true, seq: 1 });
     render(<SnoozeEventPicker />);
     await waitFor(() => {
-      expect(screen.getAllByTestId("snooze-event-row")).toHaveLength(5);
+      expect(screen.getAllByTestId("goto-row")).toHaveLength(5);
     });
-    const filter = screen.getByTestId("snooze-event-filter");
+    const filter = screen.getByTestId("goto-input");
     fireEvent.change(filter, { target: { value: "812 merged" } });
     await waitFor(() => {
-      expect(screen.getAllByTestId("snooze-event-row").map((r) => r.dataset.event)).toEqual(["pr:acme/web#812:merged"]);
+      expect(keys()).toEqual(["pr:acme/web#812:merged"]);
     });
     fireEvent.change(filter, { target: { value: "deploy" } });
     await waitFor(() => {
-      expect(screen.getAllByTestId("snooze-event-row").map((r) => r.dataset.event)).toEqual(["plugin:doc-preview/deploy"]);
+      expect(keys()).toEqual(["plugin:doc-preview/deploy"]);
     });
     fireEvent.keyDown(filter, { key: "Enter" });
     expect(runs.at(-1)).toEqual({ name: "thread.snooze", args: { plugin: "doc-preview/deploy" }, thread: "s-1" });
     expect(useSnoozeEventPickerStore.getState().open).toBe(false);
+  });
+
+  it("says the thread's name under its title, no keys as text, and Cancel snoozes nothing", async () => {
+    setEvents({ pullRequests: [pr(812, "Fix login", ["merged"])], plugins: [] });
+    useSnoozeEventPickerStore.setState({ open: true, threadId: "s-1", inView: true, seq: 1 });
+    render(<SnoozeEventPicker />);
+    const dialog = await screen.findByTestId("snooze-event-dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Snooze until");
+    expect(screen.getByTestId("snooze-event-thread").textContent).toBe("Fix login");
+    expect(screen.queryByTestId("goto-hints")).toBeNull();
+    await waitFor(() => {
+      expect(keys()).toEqual(["pr:acme/web#812:merged"]);
+    });
+    const before = runs.length;
+    fireEvent.click(screen.getByTestId("snooze-event-cancel"));
+    expect(useSnoozeEventPickerStore.getState().open).toBe(false);
+    expect(runs.slice(before).filter((r) => r.name === "thread.snooze")).toEqual([]);
   });
 });
