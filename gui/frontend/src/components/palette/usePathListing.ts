@@ -51,7 +51,7 @@ export function usePathListing(query: string, enabled: boolean): PathListingStat
 
 /**
  * Folder completion for a path typed into a cmdk input: the palette's `path` prompts and
- * the Add Project dialog's Local folder tab share it. The caller owns the input value
+ * the Add Project dialog's On this Mac tab share it. The caller owns the input value
  * and renders <PathSuggestions> (pathCompletion.tsx) inside its cmdk list (rootRef is the cmdk root).
  *
  * Keys (handleKey, from the cmdk root's onKeyDown): Tab descends into the highlighted

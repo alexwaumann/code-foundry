@@ -240,22 +240,23 @@ describe("the workspace page's header", () => {
 
   it("Remove workspace asks first with the daemon's words; the workspace goes by its name", async () => {
     const { shop, mono } = twoWorkspaces();
-    confirmFirst("workspace.remove", "Remove workspace mono? Its root folder /Users/dev/mono and everything in it stay.");
+    confirmFirst("workspace.remove", ["Remove the workspace “mono”?", "Its root folder ~/dev/mono stays with everything in it. The projects stay."]);
     const r = renderPage(mono);
     await settle();
     await pick(openDropdown(screen.getByTestId("workspace-page-more"), "workspace-page-more-menu"), "workspace-menu-remove");
     const dialog = await screen.findByTestId("confirm-dialog");
-    expect(dialog.textContent).toContain("Remove workspace mono? Its root folder /Users/dev/mono and everything in it stay");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Remove the workspace “mono”?");
+    expect(dialog.textContent).toContain("Its root folder ~/dev/mono stays with everything in it. The projects stay.");
     fireEvent.keyDown(dialog, { key: "Escape" });
     await settle();
     expect(body(mono)).toBeTruthy();
     r.unmount();
 
-    confirmFirst("workspace.remove", "Remove workspace shop? Its instructions and skills are deleted too.");
+    confirmFirst("workspace.remove", ["Remove the workspace “shop”?", "Its instructions and skills are deleted. This cannot be undone. The projects stay."]);
     renderPage(shop);
     await settle();
     await pick(openDropdown(screen.getByTestId("workspace-page-more"), "workspace-page-more-menu"), "workspace-menu-remove");
-    expect((await screen.findByTestId("confirm-dialog")).textContent).toContain("Remove workspace shop? Its instructions and skills are deleted too.");
+    expect((await screen.findByTestId("confirm-dialog")).textContent).toContain("Its instructions and skills are deleted. This cannot be undone.");
     fireEvent.click(screen.getByTestId("confirm-ok"));
     await settle();
     const removed = invocationsOf("workspace.remove");

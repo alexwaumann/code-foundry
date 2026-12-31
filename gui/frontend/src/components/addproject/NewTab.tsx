@@ -1,36 +1,34 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { CloudUpload, FolderPlus, Loader2 } from "lucide-react";
 import { errorMessage } from "@/api/stream";
 import { PublishPicker } from "@/components/publish/PublishPicker";
 import { usePublishOwners, type PublishChoice } from "@/components/publish/usePublishOwners";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DialogBody, DialogButton, DialogButtons, DialogNotice } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { tildify } from "@/lib/path";
 import { projectNameError, projectsDirFrom, type PublishOwnerView } from "@/lib/publish";
-import { askedWork, finishNewProject, setNewProjectStep, useAddProjectStore } from "@/stores/addProject";
+import { askedWork, closeAddProject, finishNewProject, setNewProjectStep, useAddProjectStore } from "@/stores/addProject";
 import { createProject, publishProject } from "@/stores/publish";
 import { useSettingsStore } from "@/stores/settings";
 
 /**
- * New: a name (checked as it is typed, with the folder it becomes), an optional Publish
- * to GitHub step (owner and visibility), and Create. Create runs project.new, then
- * project.publish when asked. A refused publish keeps the project (it exists
- * locally) and the picker, with gh's error under it, so another owner or visibility can
- * be tried, or the project kept local.
+ * New: a name (checked as it is typed, with the folder it becomes), Publish to GitHub with its
+ * owner and who can see it, and Create. Create runs project.new, then project.publish when asked.
+ * A refused publish keeps the project (it exists on this Mac) and goes to the dialog's next step,
+ * which tries again, keeps it, or deletes its folder.
  */
 export function NewTab({ active }: { active: boolean }) {
   const [name, setName] = useState("");
   const [touched, setTouched] = useState(false);
   const [publish, setPublish] = useState(false);
+  const nameId = useId();
   const publishId = useId();
   const [choice, setChoice] = useState<PublishChoice>({ owner: "", visibility: null });
   const seq = useAddProjectStore((s) => s.seq);
   const created = useAddProjectStore((s) => s.created);
   const busy = useAddProjectStore((s) => s.busy);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [publishError, setPublishError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const projectsDir = useSettingsStore((s) => projectsDirFrom(s.snapshot?.path));
   const owners = usePublishOwners(
@@ -80,60 +78,43 @@ export function NewTab({ active }: { active: boolean }) {
       return;
     }
     setNewProjectStep(seq, { busy: "publish" });
-    setPublishError(null);
     try {
       await publishProject({ projectId: project.id, owner: choice.owner, name: project.name, visibility: choice.visibility });
       finishNewProject(seq, project, `Published to ${choice.owner}/${project.name}.`);
     } catch (err) {
-      setPublishError(errorMessage(err));
-      setNewProjectStep(seq, { busy: null });
+      setNewProjectStep(seq, { busy: null, refused: { error: errorMessage(err), owner: choice.owner, visibility: choice.visibility, name: project.name } });
       askedWork(false);
     }
   };
 
-  const nameMessage = createError ?? (touched || name !== "" ? nameError : null);
-  const label = busy === "create" ? "Creating…" : busy === "publish" ? "Publishing…" : created ? (publish ? "Publish" : "Done") : publish ? "Create and publish" : "Create project";
-  // Done (a created project kept as it is) has no icon; the others say what they do.
-  const icon = busy ? <Loader2 className="animate-spin" aria-hidden /> : created && !publish ? null : publish ? <CloudUpload aria-hidden /> : <FolderPlus aria-hidden />;
+  const notice = createError ?? (touched || name !== "" ? nameError : null);
+  const label = busy === "create" ? "Creating…" : busy === "publish" ? "Publishing…" : publish ? "Create and publish" : "Create project";
   return (
-    <form
-      className="flex flex-col gap-3"
-      data-testid="add-project-new"
-      data-created={created?.id ?? ""}
-      onSubmit={(e) => {
-        e.preventDefault();
-        void submit();
-      }}
-    >
-      <p className="text-caption">An empty project with git initialized (an empty first commit on the default branch).</p>
-      <div className="flex flex-col gap-1.5">
-        <Input
-          ref={inputRef}
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            setCreateError(null);
-          }}
-          disabled={created !== null || busy !== null}
-          placeholder="Project name"
-          aria-label="Project name"
-          aria-invalid={nameMessage ? true : undefined}
-          spellCheck={false}
-          autoComplete="off"
-          className="font-mono placeholder:font-sans"
-          data-testid="add-project-new-name"
-        />
-        <span className="truncate text-caption">
-          {created ? <span className="text-cf-success-text" data-testid="add-project-new-created">Created locally</span> : "Creates"}{" "}
-          <span className="font-mono text-cf-text" data-testid="add-project-new-dest">{created?.path ? tildify(created.path) : destination}</span>
-        </span>
-        {nameMessage && (
-          <span className="text-caption whitespace-pre-wrap text-cf-error-text" role="alert" data-testid="add-project-new-error">
-            {nameMessage}
+    <div data-testid="add-project-new" data-created={created?.id ?? ""}>
+      <DialogBody className="mt-0">
+        <div className="grid gap-1.5">
+          <Label htmlFor={nameId} className="text-label">
+            Name
+          </Label>
+          <Input
+            id={nameId}
+            ref={inputRef}
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setCreateError(null);
+            }}
+            disabled={busy !== null}
+            aria-invalid={notice ? true : undefined}
+            spellCheck={false}
+            autoComplete="off"
+            className="font-mono"
+            data-testid="add-project-new-name"
+          />
+          <span className="truncate text-caption">
+            Creates <span data-testid="add-project-new-dest">{destination}</span>
           </span>
-        )}
-      </div>
-      <div className="flex flex-col gap-2 rounded-md border px-3 py-2.5">
+        </div>
         <div className="flex w-fit items-center gap-2">
           <Checkbox
             id={publishId}
@@ -141,37 +122,28 @@ export function NewTab({ active }: { active: boolean }) {
             disabled={busy !== null}
             onCheckedChange={(checked) => {
               setPublish(checked === true);
-              setPublishError(null);
             }}
             data-testid="add-project-new-publish"
           />
-          <Label htmlFor={publishId} className="font-normal">
-            <CloudUpload className="size-4 text-cf-text-muted" aria-hidden />
+          <Label htmlFor={publishId} className="text-body font-normal">
             Publish to GitHub
           </Label>
         </div>
-        {publish && <PublishPicker owners={owners} value={choice} onChange={setChoice} disabled={busy !== null} error={publishError} />}
-      </div>
-      <div className="flex items-center justify-end gap-2">
-        {created && publish && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={busy !== null}
-            onClick={() => {
-              finishNewProject(seq, created);
-            }}
-            data-testid="add-project-keep-local"
-          >
-            Keep local
-          </Button>
-        )}
-        <Button type="submit" size="sm" disabled={busy !== null || (!created && name === "") || !canPublish} data-testid="add-project-create">
-          {icon}
+        {publish && <PublishPicker owners={owners} value={choice} onChange={setChoice} disabled={busy !== null} />}
+      </DialogBody>
+      {notice && (
+        <DialogNotice tone="error" className="whitespace-pre-wrap" data-testid="add-project-new-error">
+          {notice}
+        </DialogNotice>
+      )}
+      <DialogButtons>
+        <DialogButton disabled={busy !== null} onClick={closeAddProject} data-testid="add-project-new-cancel">
+          Cancel
+        </DialogButton>
+        <DialogButton main disabled={busy !== null || name === "" || !canPublish} onClick={() => void submit()} data-testid="add-project-create">
           {label}
-        </Button>
-      </div>
-    </form>
+        </DialogButton>
+      </DialogButtons>
+    </div>
   );
 }

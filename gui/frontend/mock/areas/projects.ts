@@ -14,6 +14,7 @@ import { verb, type CommandEntry } from "../command";
 import { createProject, deleteProject, publishProject } from "../create";
 import { CommandError } from "../errors";
 import { HOME } from "../filesystem";
+import { tildePath } from "../requests";
 import type { InvokeOut } from "../gitops";
 import { appDialog, dialogAnswered } from "../appDialogs";
 import { addProjectDialog } from "./projectAddDialog";
@@ -447,8 +448,10 @@ function projectCommands(world: World): CommandEntry[] {
     }),
     verb("project.remove", {
       when: hasProject,
-      confirm: (_ctx, a) =>
-        `Remove project ${name(a.project ?? "")} from Code Foundry? Its actions, display name, include patterns and workspace memberships are deleted, and adding it again does not bring them back. On disk, only clean worktrees Code Foundry made that no thread uses are deleted (branches stay). Its threads lose their worktree.`,
+      confirm: (_ctx, a) => [
+        `Remove “${name(a.project ?? "")}” from Code Foundry?`,
+        "Its actions and settings are deleted. Adding it again does not bring them back. The folder stays where it is. Threads in it lose their worktree.",
+      ],
       run: (_ctx, a) => {
         unregister(world, a.project ?? "");
         return `removed project ${a.project ?? ""}`;
@@ -600,7 +603,10 @@ function projectCommands(world: World): CommandEntry[] {
     verb("project.delete", {
       when: (ctx) => hasProject(ctx) && deletablePath(ctxProject(ctx)?.path ?? ""),
       whyUnavailable: (ctx) => (hasProject(ctx) && !deletablePath(ctxProject(ctx)?.path ?? "") ? "project is not in the projects directory; use Remove Project" : ""),
-      confirm: (_ctx, a) => `Delete project ${name(a.project ?? "")} and its folder? The folder goes to the Trash with everything in it. GitHub is not touched.`,
+      confirm: (_ctx, a) => {
+        const path = world.projects.get(a.project ?? "")?.path ?? "";
+        return [`Delete “${name(a.project ?? "")}” and its folder?`, `${path ? tildePath(path) : "Its folder"} goes to the Trash with everything in it. GitHub is not touched.`];
+      },
       run: (_ctx, a) => {
         const id = a.project ?? "";
         const named = name(id);

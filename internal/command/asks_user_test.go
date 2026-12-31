@@ -101,7 +101,7 @@ func TestWhoAsksForTheUser(t *testing.T) {
 			switch ce := asked(err); {
 			case ce != nil:
 				got = "question"
-				if ce.Title != "Remove Project" || !strings.HasPrefix(ce.Message, "Remove project r1 from Code Foundry?") || ce.Label != "Remove" {
+				if ce.Title != "Remove Project" || ce.Message != "Remove “r1” from Code Foundry?" || ce.Label != "Remove project" {
 					t.Errorf("asked %+v, want the user's own question", ce)
 				}
 			case connect.CodeOf(err) == connect.CodePermissionDenied:
@@ -131,7 +131,7 @@ func TestWhatIsAskedForTheUser(t *testing.T) {
 		call          map[string]string
 	}{
 		{"removing a project", "project.remove", map[string]string{"project": "r1"},
-			"Remove project r1 from Code Foundry?", "Its threads lose their worktree.", "Remove", map[string]string{"project": "r1"}},
+			"Remove “r1” from Code Foundry?", "Threads in it lose their worktree.", "Remove project", map[string]string{"project": "r1"}},
 		{"removing the user's thread", "thread.remove", map[string]string{"thread": "s-user"},
 			"Remove s-user?", "Its conversation and terminals are deleted", "Remove thread", map[string]string{"thread": "s-user"}},
 		{"removing threads of which one is not its own", "thread.remove", map[string]string{"thread": "s-worker,s-user"},

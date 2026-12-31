@@ -267,11 +267,12 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 			Args: []ArgSpec{
 				{Name: "workspace", Type: String, Required: true, Positional: true, Description: "Workspace id or name"},
 			},
-			Confirm:      "Remove workspace {workspace}? Its instructions and skills are deleted too (a workspace with a root keeps the root's).",
-			ConfirmLabel: "Remove",
+			Confirm:       "Remove the workspace “{workspace}”?",
+			ConfirmDetail: "Its instructions and skills are deleted, unless it has a root folder: that stays with everything in it. The projects stay.",
+			ConfirmLabel:  "Remove workspace",
 			// Says which: a synthetic workspace's files go, a rooted one's root stays.
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
-				return removeWorkspaceConfirm(ctx, b, a.String("workspace")), ""
+				return removeWorkspaceConfirm(ctx, b, a.String("workspace"))
 			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {

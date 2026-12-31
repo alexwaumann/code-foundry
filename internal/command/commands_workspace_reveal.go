@@ -33,18 +33,19 @@ func workspaceFolder(w *v1.Workspace) string {
 	return w.GetManagedDir()
 }
 
-// removeWorkspaceConfirm is workspace.remove's prompt for the workspace ref names: a
-// synthetic workspace's instructions and skills go with it, a rooted one's root stays.
-// "" (the static prompt) when the workspace cannot be read.
-func removeWorkspaceConfirm(ctx context.Context, b WorkspaceBackend, ref string) string {
+// removeWorkspaceConfirm is workspace.remove's question and the text under it for the workspace
+// ref names: a synthetic workspace's instructions and skills go with it, a rooted one's root
+// stays. "" (the static question) when the workspace cannot be read.
+func removeWorkspaceConfirm(ctx context.Context, b WorkspaceBackend, ref string) (question, detail string) {
 	w, err := findWorkspace(ctx, b, ref)
 	if err != nil {
-		return ""
+		return "", ""
 	}
+	question = "Remove the workspace “" + legible(w.GetName()) + "”?"
 	if r := w.GetRootPath(); r != "" {
-		return "Remove workspace " + w.GetName() + "? Its root folder " + r + " and everything in it stay; only the workspace and its links go."
+		return question, "Its root folder " + legible(tildePath(r)) + " stays with everything in it. The projects stay."
 	}
-	return "Remove workspace " + w.GetName() + "? Its instructions and skills are deleted too."
+	return question, "Its instructions and skills are deleted. This cannot be undone. The projects stay."
 }
 
 // removeProjectConfirm is workspace.edit --remove-project's prompt: the project (by its name) and

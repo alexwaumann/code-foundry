@@ -14,10 +14,10 @@ import (
 // skills, a rooted one's links only.
 func TestWorkspaceRemoveConfirm(t *testing.T) {
 	tests := []struct {
-		ref, want string
+		ref, question, detail string
 	}{
-		{ref: "shop", want: "Remove workspace shop? Its instructions and skills are deleted too."},
-		{ref: "mono", want: "Its root folder /Users/me/mono and everything in it stay"},
+		{ref: "shop", question: "Remove the workspace “shop”?", detail: "Its instructions and skills are deleted. This cannot be undone. The projects stay."},
+		{ref: "mono", question: "Remove the workspace “mono”?", detail: "Its root folder /Users/me/mono stays with everything in it. The projects stay."},
 	}
 	for _, tt := range tests {
 		t.Run(tt.ref, func(t *testing.T) {
@@ -34,8 +34,8 @@ func TestWorkspaceRemoveConfirm(t *testing.T) {
 			if !errors.As(err, &ce) {
 				t.Fatalf("err = %v, want a ConfirmError", err)
 			}
-			if !strings.Contains(ce.Message, tt.want) {
-				t.Fatalf("confirm %q, want %q", ce.Message, tt.want)
+			if ce.Message != tt.question || ce.Detail != tt.detail || ce.Label != "Remove workspace" {
+				t.Fatalf("asked %q / %q / %q, want %q / %q / Remove workspace", ce.Message, ce.Detail, ce.Label, tt.question, tt.detail)
 			}
 		})
 	}

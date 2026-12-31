@@ -21,7 +21,7 @@ Click **New thread** at the top of the sidebar and pick **Add a project…** at 
 bottom of the list, or click **Add project** on the Projects page (a pane's **+** ›
 **Projects**). Then choose:
 
-* **Local folder**: any folder in your home folder. A git repository works, and so
+* **On this Mac**: any folder in your home folder. A git repository works, and so
   does a plain folder.
 * **GitHub**: copy a repository you have access to onto this Mac.
 * **New**: start an empty project, and put it on GitHub if you like.

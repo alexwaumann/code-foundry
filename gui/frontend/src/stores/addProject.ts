@@ -1,11 +1,11 @@
 import { notify } from "@/lib/notify";
 import { create } from "zustand";
 import { inspectFolder, registerProject, type AddedProjectView, type FolderInfoView } from "@/api/addProject";
-import { errorMessage } from "@/api/stream";
 import { answerAsked, onAskedClose, type AskedDialog } from "./askedDialog";
 import { invokeConfirmed, refreshCommands } from "./commands";
-import { requestChoice, requestConfirm, registerOwnDialog } from "./confirm";
-import { deleteProject, type CreatedProject } from "./publish";
+import { registerOwnDialog } from "./confirm";
+import { deleteCreatedProject, type CreatedProject } from "./publish";
+import type { Visibility } from "@/lib/publish";
 import { useProjectsStore } from "./projects";
 import { showWorkspacePage } from "./projectsPage";
 import { showProjectOnProjectsPage } from "./projectsPage";
@@ -27,6 +27,13 @@ interface AddProjectState {
   /** What the New tab is doing; while it creates or publishes, the dialog cannot be closed. */
   busy: NewProjectBusy;
   /**
+   * The publish of `created` that GitHub refused: the dialog's step after the tabs, which tries
+   * again with another name, keeps the project, or deletes its folder. Null while the tabs show.
+   */
+  refused: RefusedPublish | null;
+  /** The folder of repositories that the On this Mac tab asks about: the dialog's step after the tabs. */
+  folderChoice: FolderChoiceAsk | null;
+  /**
    * The dialog was opened by project.add's intent (a page's click, a thread or the CLI): what it
    * adds is not shown on the Projects page, so the window stays where it is. Kept until the
    * next open.
@@ -39,10 +46,27 @@ interface AddProjectState {
 /** What the user added in the dialog, which a caller's project.add with ask waits for. */
 export type AddedInDialog = { project: string } | { workspace: string };
 
-/** The New tab's call in flight: project.new, project.publish, or none. */
-export type NewProjectBusy = "create" | "publish" | null;
+/** The New tab's call in flight: project.new, project.publish, project.delete, or none. */
+export type NewProjectBusy = "create" | "publish" | "delete" | null;
 
-export const useAddProjectStore = create<AddProjectState>()(() => ({ open: false, tab: "local", seq: 0, created: null, busy: null, stay: false, asked: null }));
+/** A refused publish: gh's words, and what was tried, which the step starts with. */
+export interface RefusedPublish {
+  error: string;
+  owner: string;
+  visibility: Visibility | null;
+  /** The name on GitHub that was tried. */
+  name: string;
+}
+
+/** A folder that is no git repository but holds some: the path as typed, and how many. */
+export interface FolderChoiceAsk {
+  typed: string;
+  repos: number;
+}
+
+const fresh = { created: null, busy: null, refused: null, folderChoice: null } as const;
+
+export const useAddProjectStore = create<AddProjectState>()(() => ({ open: false, tab: "local", seq: 0, ...fresh, stay: false, asked: null }));
 // A page's guarded question waits while it is open, as for the app's other dialogs.
 registerOwnDialog(useAddProjectStore, (s) => s.open);
 
@@ -55,14 +79,14 @@ export interface OpenAddProjectOptions {
 
 /**
  * Opens the Add Project dialog (project.add's presenter; project.new opens it on New), on
- * Local folder unless the caller says. Deferred, so that a
+ * On this Mac unless the caller says. Deferred, so that a
  * palette closing after its presenter ran does not take focus back from the dialog. A page that
  * waited for the dialog it replaces hears that nothing was added there.
  */
 export function openAddProject(tab: AddProjectTab = "local", { stay = false, asked }: OpenAddProjectOptions = {}): void {
   queueMicrotask(() => {
     answerAdded();
-    useAddProjectStore.setState((s) => ({ open: true, tab, seq: s.seq + 1, created: null, busy: null, stay, asked: asked ?? null }));
+    useAddProjectStore.setState((s) => ({ open: true, tab, seq: s.seq + 1, ...fresh, stay, asked: asked ?? null }));
     // A caller that goes closes the dialog, unless its work started (the daemon then does not ask).
     onAskedClose(asked ?? null, () => {
       const s = useAddProjectStore.getState();
@@ -72,51 +96,18 @@ export function openAddProject(tab: AddProjectTab = "local", { stay = false, ask
 }
 
 /**
- * Escape, the overlay and the close button all come here, even after switching tabs.
- * A failed publish leaves a real project on disk. Dismissal alone never removes it.
+ * Escape, the overlay and Cancel all come here, on every step. A project the New tab made (its
+ * publish refused) stays on this Mac, as Keep it on this Mac does: closing never deletes it, so
+ * nothing has to ask.
  */
 export function closeAddProject(): void {
   const s = useAddProjectStore.getState();
   if (!s.open || s.busy !== null) return;
-  if (s.created) void askAboutCreated(s.seq, s.created);
+  if (s.created) finishNewProject(s.seq, s.created);
   else finishAddProject();
 }
 
-function stillChoosing(seq: number, project: CreatedProject): boolean {
-  const s = useAddProjectStore.getState();
-  return s.open && s.seq === seq && s.created === project && !s.busy;
-}
-
-async function askAboutCreated(seq: number, project: CreatedProject): Promise<void> {
-  const keep = {
-    title: "Keep this project on your Mac?",
-    message: `You can publish “${project.name}” to GitHub later.`,
-    tone: "neutral",
-    confirmLabel: "Keep local",
-    cancelLabel: "Go back",
-  } as const;
-  // Never offer deletion if we cannot show the folder the daemon created.
-  if (!project.path) {
-    if (await requestConfirm(keep) && stillChoosing(seq, project)) finishNewProject(seq, project);
-    return;
-  }
-  const choice = await requestChoice({ ...keep, message: `${keep.message}\n\n${project.path}`, alternateLabel: "Delete folder…" });
-  if (!stillChoosing(seq, project) || choice === "cancel") return;
-  if (choice === "confirm") {
-    finishNewProject(seq, project);
-    return;
-  }
-  const confirmed = await requestConfirm({
-    title: "Delete this local folder?",
-    message: `The folder goes to the Trash with everything in it.\n\n${project.path}`,
-    confirmLabel: "Delete folder",
-  });
-  if (!confirmed || !stillChoosing(seq, project)) return;
-  finishAddProject();
-  await discardCreated(project);
-}
-
-/** The New tab and the dismissal choice keep the same project in the same way. */
+/** Keeps the project the New tab made: Create, a publish, Keep it on this Mac and closing all end here. */
 export function finishNewProject(seq: number, project: CreatedProject, description?: string): void {
   const s = useAddProjectStore.getState();
   if (!s.open || s.seq !== seq) return;
@@ -170,17 +161,25 @@ export function noticeAdded(n: { title: string; description?: string }): void {
  * (`seq`): an answer that arrives after the dialog was opened again changes nothing, as the
  * tab it belonged to is gone.
  */
-export function setNewProjectStep(seq: number, step: Partial<Pick<AddProjectState, "created" | "busy">>): void {
+export function setNewProjectStep(seq: number, step: Partial<Pick<AddProjectState, "created" | "busy" | "refused">>): void {
   if (useAddProjectStore.getState().seq === seq) useAddProjectStore.setState(step);
 }
 
-async function discardCreated(p: CreatedProject): Promise<void> {
+/**
+ * Delete folder, after a refused publish: at once, with no question, as the folder holds only what
+ * the dialog made. The daemon checks that (project.delete untouched) and refuses otherwise; the
+ * error is the step's to show, and the project stays.
+ */
+export async function deleteCreated(seq: number, project: CreatedProject): Promise<void> {
+  setNewProjectStep(seq, { busy: "delete" });
   try {
-    await deleteProject(p.id);
-    notify({ level: "info", title: `Deleted ${p.name}`, description: p.path });
-  } catch (err) {
-    notify({ level: "error", title: `Could not delete ${p.name}`, description: errorMessage(err) });
+    await deleteCreatedProject(project.id);
+  } finally {
+    setNewProjectStep(seq, { busy: null });
   }
+  const s = useAddProjectStore.getState();
+  if (s.open && s.seq === seq) finishAddProject();
+  notify({ level: "info", title: `Deleted ${project.name}`, description: "Its folder is in the Trash." });
 }
 
 export function setAddProjectTab(tab: AddProjectTab): void {
@@ -188,7 +187,7 @@ export function setAddProjectTab(tab: AddProjectTab): void {
 }
 
 /**
- * Adds a folder as a project (the Local folder tab, and an existing clone destination)
+ * Adds a folder as a project (the On this Mac tab, and an existing clone destination)
  * with project.add: resolves with the project's id and name. Errors reject with
  * the daemon's message; nothing is toasted (the dialog shows them in place). Commands
  * are refreshed afterwards so their When guards see the new project.
@@ -243,22 +242,9 @@ export async function addFolderAsWorkspace(path: string): Promise<AddedWorkspace
   }
 }
 
-/** A step inside a tab that Escape leaves before it closes the dialog (the Local folder tab's two choices). */
-let escapeBack: (() => void) | null = null;
-
-/** Registers the step's way back while it shows; returns the unregister. */
-export function onAddProjectEscape(back: () => void): () => void {
-  escapeBack = back;
-  return () => {
-    if (escapeBack === back) escapeBack = null;
-  };
-}
-
-/** The dialog's Escape: true when a step went back (the dialog stays open). */
-export function addProjectEscapeBack(): boolean {
-  if (!escapeBack) return false;
-  escapeBack();
-  return true;
+/** Asks how to add a folder of repositories (the step after the tabs), or goes back to the tabs (null). */
+export function setFolderChoice(ask: FolderChoiceAsk | null): void {
+  useAddProjectStore.setState({ folderChoice: ask });
 }
 
 /**

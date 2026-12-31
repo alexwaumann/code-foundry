@@ -32,11 +32,11 @@ export function tabCompletion(query: string, completion: string | null, highligh
   return null;
 }
 
-/** The prefix every Local folder path starts with: the input shows it permanently. */
+/** The prefix every On this Mac path starts with: the input shows it permanently. */
 export const HOME_PREFIX = "~/";
 
 /**
- * The full path for what was typed, pasted or picked into the Local folder input, whose
+ * The full path for what was typed, pasted or picked into the On this Mac input, whose
  * "~/" is fixed: "src/x" -> "~/src/x"; a pasted "~/src/x" or "~" is not doubled; an
  * absolute path under a macOS home becomes "~/..." (tildify); any other absolute path is
  * taken relative to home, since the input cannot name anything outside it.
@@ -51,7 +51,7 @@ export function homeRelative(input: string): string {
   return HOME_PREFIX + rest.replace(/^\/+/, "");
 }
 
-/** What the Local folder input shows for a full path: everything after "~/". */
+/** What the On this Mac input shows for a full path: everything after "~/". */
 export function homeDisplay(path: string): string {
   return path.startsWith(HOME_PREFIX) ? path.slice(HOME_PREFIX.length) : path === "~" ? "" : path;
 }

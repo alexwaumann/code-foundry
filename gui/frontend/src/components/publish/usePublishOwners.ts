@@ -8,6 +8,8 @@ export interface PublishChoice {
   owner: string;
   /** null until an owner is picked, or when no default applies (never Private). */
   visibility: Visibility | null;
+  /** The user picked the visibility: another owner keeps it where it allows it, rather than taking its own default. */
+  picked?: boolean;
 }
 
 export type OwnersState = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; owners: PublishOwnerView[] };

@@ -351,7 +351,7 @@ function EmptyIndex() {
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         <Button type="button" variant="outline" size="sm" data-testid="projects-empty-local" onClick={() => { addFrom("local"); }}>
           <FolderOpen />
-          Local folder…
+          On this Mac…
         </Button>
         <Button type="button" variant="outline" size="sm" data-testid="projects-empty-github" onClick={() => { addFrom("github"); }}>
           <GithubMark />

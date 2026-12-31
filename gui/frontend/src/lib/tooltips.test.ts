@@ -124,7 +124,7 @@ describe("shadcn primitives guard", () => {
   it("reads the sources outside components/ui", () => {
     expect(Object.keys(allSources).length).toBeGreaterThan(100);
     expect(Object.keys(allSources).some((f) => f.startsWith("/src/components/ui/"))).toBe(false);
-    expect(allSources["/src/components/publish/PublishPicker.tsx"]).toContain("@/components/ui/radio-group");
+    expect(allSources["/src/components/addproject/FolderChoice.tsx"]).toContain("@/components/ui/radio-group");
   });
 
   it("no direct radix-ui import outside components/ui: use the shadcn wrapper", () => {
