@@ -253,9 +253,9 @@ func (m *Manager) purgeSecretsAndData(ctx context.Context, name string) ([]strin
 	return purged, nil
 }
 
-// takeoverConsent is the line a consent text gains when enabling carries out a takeover.
+// takeoverConsent is what enabling also deletes when it carries out a takeover (Consent.Takeover).
 func takeoverConsent(name string, t *takeover) string {
-	s := fmt.Sprintf("\nIt replaces the plugin %s from %s: ", name, originWords(t.from))
+	s := fmt.Sprintf("It replaces the plugin %s from %s: ", name, originWords(t.from))
 	switch {
 	case len(t.what) > 0 && t.threads > 0:
 		return s + andList(t.what) + " will be deleted, and it removes " + command.ThreadsWords(t.threads) + "."

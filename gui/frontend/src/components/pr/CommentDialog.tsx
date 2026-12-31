@@ -1,5 +1,4 @@
 import { commentDialogState, reviewFacts } from "@/lib/pr/review";
-import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { closeCommentDialog, commentDraft, commentRunning, confirmComment, setCommentDraft, useCommentDialogStore, type CommentDialogOpen } from "@/stores/commentDialog";
 import { PrTextDialog } from "./PrTextDialog";
 import { useDialogPullRequest } from "./useDialogPullRequest";
@@ -13,11 +12,10 @@ import { useDialogPullRequest } from "./useDialogPullRequest";
 export function CommentDialogHost() {
   const open = useCommentDialogStore((s) => s.open);
   const shown = useCommentDialogStore((s) => s.shown);
-  const { remember, onCloseAutoFocus } = useKeyboardReturn();
-  return open && <OpenCommentDialog key={open.seq} open={open} shown={shown} remember={remember} onCloseAutoFocus={onCloseAutoFocus} />;
+  return open && <OpenCommentDialog key={open.seq} open={open} shown={shown} />;
 }
 
-function OpenCommentDialog({ open, shown, remember, onCloseAutoFocus }: { open: CommentDialogOpen; shown: boolean; remember: () => void; onCloseAutoFocus: (e: Event) => void }) {
+function OpenCommentDialog({ open, shown }: { open: CommentDialogOpen; shown: boolean }) {
   const { pr: prRef } = open;
   const { detail, loadError, retry } = useDialogPullRequest(prRef, shown);
   const { text } = useCommentDialogStore((s) => commentDraft(s, prRef));
@@ -31,8 +29,6 @@ function OpenCommentDialog({ open, shown, remember, onCloseAutoFocus }: { open: 
     <PrTextDialog
       open={open}
       shown={shown}
-      remember={remember}
-      onCloseAutoFocus={onCloseAutoFocus}
       testId="pr-comment-dialog"
       heading="Comment on pull request"
       prTitle={detail?.pullRequest.title ?? ""}

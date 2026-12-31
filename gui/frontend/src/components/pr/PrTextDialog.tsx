@@ -17,9 +17,6 @@ import { PrDialogHeading } from "./PrDialogHeading";
 export interface PrTextDialogProps {
   open: PrTextDialogOpen;
   shown: boolean;
-  /** useKeyboardReturn's, held by the host so that it outlives an opening. */
-  remember: () => void;
-  onCloseAutoFocus: (e: Event) => void;
   /** The dialog's test id, and the prefix of its parts' ("pr-review-dialog-input"). */
   testId: string;
   /** More of the dialog's data attributes ("data-verdict"). */
@@ -130,7 +127,6 @@ export function PrTextDialog(p: PrTextDialogProps) {
         data-testid={testId}
         {...p.data}
         onOpenAutoFocus={(e) => {
-          p.remember();
           // The box, as the frame would, with the cursor after a draft's text.
           e.preventDefault();
           const el = field.current;
@@ -138,7 +134,6 @@ export function PrTextDialog(p: PrTextDialogProps) {
           el.focus();
           el.setSelectionRange(el.value.length, el.value.length);
         }}
-        onCloseAutoFocus={p.onCloseAutoFocus}
         onEscapeKeyDown={(e) => {
           // Escape confirming an IME's text, or stopping dictation, is only that.
           if (e.isComposing || dictation.onEscape()) e.preventDefault();

@@ -117,3 +117,17 @@ it("takes a later stream's record when it is what an earlier view brought, after
   act(() => { takeViewShared(a, { state: "", shared: '{"wrap":true}', since: performance.now() }); });
   expect(result.current).toEqual({ wrap: true });
 });
+
+// Each page of the surface is told of a change of them: going on to another target, whose read
+// says what the window has, tells none of them anything.
+it("keeps the values as they are when a read or a view says the same", () => {
+  const values = renderHook(() => useSharedPreferences(a)).result;
+  act(() => { readingShared(a)('{"wrap":true}'); });
+  const first = values.current;
+  expect(first).toEqual({ wrap: true });
+  act(() => { readingShared(b)('{"wrap":true}'); });
+  act(() => { takeViewShared(b, { state: "", shared: '{"wrap":true}', since: performance.now() }); });
+  expect(values.current).toBe(first);
+  act(() => { readingShared(b)('{"wrap":false}'); });
+  expect(values.current).toEqual({ wrap: false });
+});

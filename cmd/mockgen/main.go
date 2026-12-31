@@ -394,7 +394,7 @@ func declared(reg *command.Registry, listed []command.Listed) (Declared, error) 
 		}
 		for name, set := range map[string]bool{
 			"when": c.When != nil, "whyUnavailable": c.WhyUnavailable != nil, "title": c.DynamicTitle != nil,
-			"confirm": c.DynamicConfirm != nil, "confirmLabel": c.DynamicConfirmLabel != nil, "confirmIf": c.ConfirmIf != nil,
+			"confirm": c.DynamicConfirm != nil, "consentParts": c.ConsentParts != nil, "confirmLabel": c.DynamicConfirmLabel != nil, "confirmIf": c.ConfirmIf != nil,
 			"confirmBind": c.ConfirmBind != nil, "callDetail": c.CallDetail != nil, "callersOwn": c.CallersOwn != nil,
 			"cardQuestion": c.CardQuestion != nil,
 		} {

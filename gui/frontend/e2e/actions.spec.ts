@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockPost, openApp, resetMock } from "./fixtures";
+import { mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures";
 
 // Actions: a Projects page checkout's Run action submenu (the thread header's Play menu is gone),
 // the thread info card's action row, the editor dialog, and a run's bottom-panel tab with its
@@ -38,4 +38,19 @@ test("a failed worktree-create run's output at a narrow window: where it ran kee
     const b = await out.getByRole("button", { name }).boundingBox();
     expect(b && b.x >= 0 && b.x + b.width <= 360, `${name} is in the window`).toBe(true);
   }
+});
+
+// A press on a toast's button leaves the keyboard where it was (components/ui/sonner.tsx): the card
+// took it, and sonner's hand-back to the prompt ran inside the dialog's own move and won.
+test("the failure toast's Open, pressed with the keyboard in the prompt, gives the dialog the keyboard", async ({ page }) => {
+  await openApp(page);
+  await row(page, "s:s-1").click();
+  const prompt = threadPrompt(page);
+  await prompt.click();
+  await expect(prompt).toBeFocused();
+  await mockPost("action/setup?thread=s-1&code=1");
+  const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Install deps exited with code 1." });
+  await toast.getByRole("button", { name: "Open" }).click();
+  const out = page.getByTestId("action-run-dialog");
+  await expect(out).toBeFocused();
 });

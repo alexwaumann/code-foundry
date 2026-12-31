@@ -12,11 +12,12 @@ import {
   DialogSubtitle,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Tip } from "@/components/ui/tooltip";
 import { useNow } from "@/lib/clock";
 import { refreshSkillMarketplaces, useSkillMarketplaceStore, useSkillRefreshing, useSkillRegistriesError } from "@/stores/skill";
 import { registryCounts } from "./model";
 
-/** One marketplace: its name and when it was read, then where it is and what it holds; a shallow clone, a failure and what the read skipped, in words. */
+/** One marketplace: its name and when it was read, then where it is and what it holds, apart; a shallow clone, a failure and what the read skipped, in words. */
 function RegistryRow({ name }: { name: string }) {
   const r = useSkillMarketplaceStore((s) => s.registries?.registries.find((x) => x.name === name));
   const now = useNow(60_000);
@@ -28,10 +29,14 @@ function RegistryRow({ name }: { name: string }) {
         <span className="min-w-0 truncate text-body-sm text-cf-text">{r.name}</span>
         <span className="ml-auto shrink-0 text-caption tabular-nums" data-testid="skill-registry-read">{readWords(r.readAtMs, now)}</span>
       </div>
-      <p className="truncate text-caption" data-testid="skill-registry-line">
-        {where ? `${where} · ` : ""}
-        {registryCounts(r)}
-      </p>
+      <div className="flex min-w-0 items-baseline gap-3 text-caption">
+        {where && (
+          <Tip label={where} whenTruncated>
+            <span className="min-w-0 truncate" data-testid="skill-registry-where">{where}</span>
+          </Tip>
+        )}
+        <span className="ml-auto shrink-0 tabular-nums" data-testid="skill-registry-counts">{registryCounts(r)}</span>
+      </div>
       {r.shallow && (
         <p className="text-caption" data-testid="skill-registry-shallow">
           A shallow clone: every skill shows the clone&apos;s last commit date until Claude Code fetches its history.

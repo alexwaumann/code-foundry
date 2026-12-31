@@ -159,7 +159,7 @@ export async function invokeConfirmed(
       const own = opts.ask || confirm.args ? undefined : confirmPresenter(name);
       const ask: OwnConfirmPresenter = opts.ask ?? own ?? (confirm.args ? secondStagePresenter(name) : undefined) ?? requestConfirm;
       const confirmLabel = confirmButtonLabel(title, confirm.confirmLabel);
-      const req = { ...confirmWords(title, confirm.message, confirm.detail), confirmLabel, command: name, args: callArgs, ...(caller ? { caller } : {}), ...(confirm.tone ? { tone: confirm.tone } : {}) };
+      const req = { ...confirmWords(title, confirm.message, confirm.detail), confirmLabel, command: name, args: callArgs, ...(caller ? { caller } : {}), ...(confirm.tone ? { tone: confirm.tone } : {}), ...(confirm.consent ? { consent: confirm.consent } : {}) };
       const yes = await ask(req);
       if (!yes) return confirm.declined ?? null;
       confirmed = true;

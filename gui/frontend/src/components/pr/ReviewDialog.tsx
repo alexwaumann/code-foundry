@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
 import { canSubmit, disabledVerdicts, initialVerdict, OWN_PULL_REQUEST_NOTE, reviewDialogState, reviewFacts, VERDICT_SPECS, VERDICTS, yourReview, type Verdict } from "@/lib/pr/review";
-import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { useViewerLogin } from "@/stores/gh";
 import { closeReviewDialog, confirmReview, reviewDraft, reviewRunning, setReviewDraft, useReviewDialogStore, type ReviewDialogOpen } from "@/stores/reviewDialog";
 import { PrTextDialog } from "./PrTextDialog";
@@ -18,11 +17,10 @@ import { useDialogPullRequest } from "./useDialogPullRequest";
 export function ReviewDialogHost() {
   const open = useReviewDialogStore((s) => s.open);
   const shown = useReviewDialogStore((s) => s.shown);
-  const { remember, onCloseAutoFocus } = useKeyboardReturn();
-  return open && <OpenReviewDialog key={open.seq} open={open} shown={shown} remember={remember} onCloseAutoFocus={onCloseAutoFocus} />;
+  return open && <OpenReviewDialog key={open.seq} open={open} shown={shown} />;
 }
 
-function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: ReviewDialogOpen; shown: boolean; remember: () => void; onCloseAutoFocus: (e: Event) => void }) {
+function OpenReviewDialog({ open, shown }: { open: ReviewDialogOpen; shown: boolean }) {
   const { pr: prRef } = open;
   const { detail, loadError, retry } = useDialogPullRequest(prRef, shown);
   const viewer = useViewerLogin();
@@ -55,8 +53,6 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
     <PrTextDialog
       open={open}
       shown={shown}
-      remember={remember}
-      onCloseAutoFocus={onCloseAutoFocus}
       testId="pr-review-dialog"
       data={{ "data-verdict": verdict }}
       heading="Review pull request"

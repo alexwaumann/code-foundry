@@ -86,6 +86,23 @@ export interface ConfirmationView {
   confirmLabel?: string;
   /** How the question looks: absent, a warning; "success", a step forward (a merge); "neutral", a change that loses nothing. */
   tone?: ConfirmTone;
+  /** A plugin's consent in parts, when they word the message: the consent dialog lays them out. */
+  consent?: PluginConsentView;
+}
+
+/** The question a plugin is added with, in parts (PluginConsent). */
+export interface PluginConsentView {
+  /** What the plugin's author calls it. */
+  name: string;
+  version: string;
+  /** Where its package comes from: "the registry https://…", "the folder ~/src/x"; "" when not known. */
+  source: string;
+  /** What it runs as the user; empty for a plugin with pages only. */
+  program: string[];
+  /** How many skills it teaches the user's agents. */
+  skills: number;
+  /** What enabling it also deletes when it takes the name of a plugin from another source, in the daemon's words; "" when nothing. */
+  takeover: string;
 }
 
 /** A confirmation's look (ConfirmationRequired.tone): "success" or "neutral"; anything else is the warning. */
@@ -224,6 +241,10 @@ export function confirmationOf(err: unknown): ConfirmationView | null {
   if (d.declined) view.declined = { message: d.declined.message, resultJson: d.declined.resultJson };
   if (d.confirmLabel) view.confirmLabel = d.confirmLabel;
   if (d.tone === "success" || d.tone === "neutral") view.tone = d.tone;
+  if (d.consent) {
+    const c = d.consent;
+    view.consent = { name: c.name, version: c.version, source: c.source, program: [...c.program], skills: c.skills, takeover: c.takeover };
+  }
   return view;
 }
 

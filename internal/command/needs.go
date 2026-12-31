@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 // needs is cmds, for a registry whose daemon may lack what they work with. Without a backend
@@ -34,6 +36,9 @@ func (c *Command) withoutState() {
 	}
 	if c.DynamicConfirmLabel != nil {
 		c.DynamicConfirmLabel = text
+	}
+	if c.ConsentParts != nil {
+		c.ConsentParts = func(context.Context, Context, Args, string) *v1.PluginConsent { return nil }
 	}
 	if c.ConfirmIf != nil {
 		c.ConfirmIf = func(context.Context, Context, Args) bool { return false }

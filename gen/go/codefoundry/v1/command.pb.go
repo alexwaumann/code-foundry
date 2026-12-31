@@ -1401,7 +1401,10 @@ type ConfirmationRequired struct {
 	// The text under the question: what it costs ("Its conversation and terminals are
 	// deleted. This cannot be undone."), "" for none. A blank line starts a paragraph, and
 	// lines that start with "- " are a list.
-	Detail        string `protobuf:"bytes,9,opt,name=detail,proto3" json:"detail,omitempty"`
+	Detail string `protobuf:"bytes,9,opt,name=detail,proto3" json:"detail,omitempty"`
+	// Set on a plugin's consent (plugin.enable, plugin.install of a folder that it runs) when
+	// these parts word message: the window lays them out. Unset, it shows message whole.
+	Consent       *PluginConsent `protobuf:"bytes,10,opt,name=consent,proto3" json:"consent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1499,6 +1502,107 @@ func (x *ConfirmationRequired) GetDetail() string {
 	return ""
 }
 
+func (x *ConfirmationRequired) GetConsent() *PluginConsent {
+	if x != nil {
+		return x.Consent
+	}
+	return nil
+}
+
+// PluginConsent is the question a plugin is added with, in parts. The consent text words
+// them, for the CLI and a thread's card, and a yes binds to those words.
+type PluginConsent struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What the plugin's author calls it (its display name, else its name), and its version.
+	Name    string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Version string `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	// Where its package comes from: "the registry https://…", "the folder ~/src/x". Empty
+	// when that is not known.
+	Source string `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
+	// What it runs as the user: its manifest's exec. Empty for a plugin with pages only,
+	// which runs no program of its own.
+	Program []string `protobuf:"bytes,4,rep,name=program,proto3" json:"program,omitempty"`
+	// How many skills it teaches the user's agents.
+	Skills int32 `protobuf:"varint,5,opt,name=skills,proto3" json:"skills,omitempty"`
+	// What enabling it also deletes, when it takes the name of a plugin from another source,
+	// in words. Empty when it takes none.
+	Takeover      string `protobuf:"bytes,6,opt,name=takeover,proto3" json:"takeover,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PluginConsent) Reset() {
+	*x = PluginConsent{}
+	mi := &file_codefoundry_v1_command_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PluginConsent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PluginConsent) ProtoMessage() {}
+
+func (x *PluginConsent) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_command_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PluginConsent.ProtoReflect.Descriptor instead.
+func (*PluginConsent) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *PluginConsent) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PluginConsent) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *PluginConsent) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *PluginConsent) GetProgram() []string {
+	if x != nil {
+		return x.Program
+	}
+	return nil
+}
+
+func (x *PluginConsent) GetSkills() int32 {
+	if x != nil {
+		return x.Skills
+	}
+	return 0
+}
+
+func (x *PluginConsent) GetTakeover() string {
+	if x != nil {
+		return x.Takeover
+	}
+	return ""
+}
+
 // CommandFailed is the error detail of an Invoke whose command could not do what it was
 // asked on its own terms, not because the caller got it wrong: a plugin's command
 // answered with an error, or its plugin is not running. The code still says what kind
@@ -1516,7 +1620,7 @@ type CommandFailed struct {
 
 func (x *CommandFailed) Reset() {
 	*x = CommandFailed{}
-	mi := &file_codefoundry_v1_command_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1528,7 +1632,7 @@ func (x *CommandFailed) String() string {
 func (*CommandFailed) ProtoMessage() {}
 
 func (x *CommandFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_command_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1541,7 +1645,7 @@ func (x *CommandFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandFailed.ProtoReflect.Descriptor instead.
 func (*CommandFailed) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{12}
+	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CommandFailed) GetCommand() string {
@@ -1688,7 +1792,7 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x05asked\x18\a \x01(\v2\x1c.codefoundry.v1.PageQuestionR\x05asked\x12\x1d\n" +
 	"\asettled\x18\b \x01(\x04H\x00R\asettled\x88\x01\x01B\n" +
 	"\n" +
-	"\b_settled\"\xee\x03\n" +
+	"\b_settled\"\xa7\x04\n" +
 	"\x14ConfirmationRequired\x12\x18\n" +
 	"\acommand\x18\x01 \x01(\tR\acommand\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x14\n" +
@@ -1698,13 +1802,22 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x04bind\x18\x06 \x03(\v2..codefoundry.v1.ConfirmationRequired.BindEntryR\x04bind\x12#\n" +
 	"\rconfirm_label\x18\a \x01(\tR\fconfirmLabel\x12\x12\n" +
 	"\x04tone\x18\b \x01(\tR\x04tone\x12\x16\n" +
-	"\x06detail\x18\t \x01(\tR\x06detail\x1a7\n" +
+	"\x06detail\x18\t \x01(\tR\x06detail\x127\n" +
+	"\aconsent\x18\n" +
+	" \x01(\v2\x1d.codefoundry.v1.PluginConsentR\aconsent\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a7\n" +
 	"\tBindEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"=\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa3\x01\n" +
+	"\rPluginConsent\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\x12\x16\n" +
+	"\x06source\x18\x03 \x01(\tR\x06source\x12\x18\n" +
+	"\aprogram\x18\x04 \x03(\tR\aprogram\x12\x16\n" +
+	"\x06skills\x18\x05 \x01(\x05R\x06skills\x12\x1a\n" +
+	"\btakeover\x18\x06 \x01(\tR\btakeover\"=\n" +
 	"\rCommandFailed\x12\x18\n" +
 	"\acommand\x18\x01 \x01(\tR\acommand\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code*l\n" +
@@ -1740,7 +1853,7 @@ func file_codefoundry_v1_command_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_command_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_codefoundry_v1_command_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_codefoundry_v1_command_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_codefoundry_v1_command_proto_goTypes = []any{
 	(CallOrigin)(0),               // 0: codefoundry.v1.CallOrigin
 	(ArgType)(0),                  // 1: codefoundry.v1.ArgType
@@ -1756,46 +1869,48 @@ var file_codefoundry_v1_command_proto_goTypes = []any{
 	(*WatchCommandResponse)(nil),  // 11: codefoundry.v1.WatchCommandResponse
 	(*InvokeCommandResponse)(nil), // 12: codefoundry.v1.InvokeCommandResponse
 	(*ConfirmationRequired)(nil),  // 13: codefoundry.v1.ConfirmationRequired
-	(*CommandFailed)(nil),         // 14: codefoundry.v1.CommandFailed
-	nil,                           // 15: codefoundry.v1.CommandRow.ArgsEntry
-	nil,                           // 16: codefoundry.v1.InvokeCommandRequest.ArgsEntry
-	nil,                           // 17: codefoundry.v1.WatchCommandRequest.ArgsEntry
-	nil,                           // 18: codefoundry.v1.ConfirmationRequired.ArgsEntry
-	nil,                           // 19: codefoundry.v1.ConfirmationRequired.BindEntry
-	(*PageRef)(nil),               // 20: codefoundry.v1.PageRef
-	(*StreamHeartbeat)(nil),       // 21: codefoundry.v1.StreamHeartbeat
-	(*PageQuestion)(nil),          // 22: codefoundry.v1.PageQuestion
+	(*PluginConsent)(nil),         // 14: codefoundry.v1.PluginConsent
+	(*CommandFailed)(nil),         // 15: codefoundry.v1.CommandFailed
+	nil,                           // 16: codefoundry.v1.CommandRow.ArgsEntry
+	nil,                           // 17: codefoundry.v1.InvokeCommandRequest.ArgsEntry
+	nil,                           // 18: codefoundry.v1.WatchCommandRequest.ArgsEntry
+	nil,                           // 19: codefoundry.v1.ConfirmationRequired.ArgsEntry
+	nil,                           // 20: codefoundry.v1.ConfirmationRequired.BindEntry
+	(*PageRef)(nil),               // 21: codefoundry.v1.PageRef
+	(*StreamHeartbeat)(nil),       // 22: codefoundry.v1.StreamHeartbeat
+	(*PageQuestion)(nil),          // 23: codefoundry.v1.PageQuestion
 }
 var file_codefoundry_v1_command_proto_depIdxs = []int32{
 	0,  // 0: codefoundry.v1.UiContext.origin:type_name -> codefoundry.v1.CallOrigin
 	1,  // 1: codefoundry.v1.ArgSpec.type:type_name -> codefoundry.v1.ArgType
-	15, // 2: codefoundry.v1.CommandRow.args:type_name -> codefoundry.v1.CommandRow.ArgsEntry
+	16, // 2: codefoundry.v1.CommandRow.args:type_name -> codefoundry.v1.CommandRow.ArgsEntry
 	3,  // 3: codefoundry.v1.Command.args:type_name -> codefoundry.v1.ArgSpec
 	4,  // 4: codefoundry.v1.Command.rows:type_name -> codefoundry.v1.CommandRow
 	2,  // 5: codefoundry.v1.ListCommandsRequest.context:type_name -> codefoundry.v1.UiContext
 	5,  // 6: codefoundry.v1.ListCommandsResponse.commands:type_name -> codefoundry.v1.Command
 	2,  // 7: codefoundry.v1.InvokeCommandRequest.context:type_name -> codefoundry.v1.UiContext
-	16, // 8: codefoundry.v1.InvokeCommandRequest.args:type_name -> codefoundry.v1.InvokeCommandRequest.ArgsEntry
-	20, // 9: codefoundry.v1.InvokeCommandRequest.page:type_name -> codefoundry.v1.PageRef
+	17, // 8: codefoundry.v1.InvokeCommandRequest.args:type_name -> codefoundry.v1.InvokeCommandRequest.ArgsEntry
+	21, // 9: codefoundry.v1.InvokeCommandRequest.page:type_name -> codefoundry.v1.PageRef
 	9,  // 10: codefoundry.v1.InvokeCommandRequest.answer:type_name -> codefoundry.v1.PageAnswer
 	2,  // 11: codefoundry.v1.WatchCommandRequest.context:type_name -> codefoundry.v1.UiContext
-	17, // 12: codefoundry.v1.WatchCommandRequest.args:type_name -> codefoundry.v1.WatchCommandRequest.ArgsEntry
-	21, // 13: codefoundry.v1.WatchCommandResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	22, // 14: codefoundry.v1.InvokeCommandResponse.asked:type_name -> codefoundry.v1.PageQuestion
-	18, // 15: codefoundry.v1.ConfirmationRequired.args:type_name -> codefoundry.v1.ConfirmationRequired.ArgsEntry
+	18, // 12: codefoundry.v1.WatchCommandRequest.args:type_name -> codefoundry.v1.WatchCommandRequest.ArgsEntry
+	22, // 13: codefoundry.v1.WatchCommandResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	23, // 14: codefoundry.v1.InvokeCommandResponse.asked:type_name -> codefoundry.v1.PageQuestion
+	19, // 15: codefoundry.v1.ConfirmationRequired.args:type_name -> codefoundry.v1.ConfirmationRequired.ArgsEntry
 	12, // 16: codefoundry.v1.ConfirmationRequired.declined:type_name -> codefoundry.v1.InvokeCommandResponse
-	19, // 17: codefoundry.v1.ConfirmationRequired.bind:type_name -> codefoundry.v1.ConfirmationRequired.BindEntry
-	6,  // 18: codefoundry.v1.CommandService.List:input_type -> codefoundry.v1.ListCommandsRequest
-	8,  // 19: codefoundry.v1.CommandService.Invoke:input_type -> codefoundry.v1.InvokeCommandRequest
-	10, // 20: codefoundry.v1.CommandService.Watch:input_type -> codefoundry.v1.WatchCommandRequest
-	7,  // 21: codefoundry.v1.CommandService.List:output_type -> codefoundry.v1.ListCommandsResponse
-	12, // 22: codefoundry.v1.CommandService.Invoke:output_type -> codefoundry.v1.InvokeCommandResponse
-	11, // 23: codefoundry.v1.CommandService.Watch:output_type -> codefoundry.v1.WatchCommandResponse
-	21, // [21:24] is the sub-list for method output_type
-	18, // [18:21] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	20, // 17: codefoundry.v1.ConfirmationRequired.bind:type_name -> codefoundry.v1.ConfirmationRequired.BindEntry
+	14, // 18: codefoundry.v1.ConfirmationRequired.consent:type_name -> codefoundry.v1.PluginConsent
+	6,  // 19: codefoundry.v1.CommandService.List:input_type -> codefoundry.v1.ListCommandsRequest
+	8,  // 20: codefoundry.v1.CommandService.Invoke:input_type -> codefoundry.v1.InvokeCommandRequest
+	10, // 21: codefoundry.v1.CommandService.Watch:input_type -> codefoundry.v1.WatchCommandRequest
+	7,  // 22: codefoundry.v1.CommandService.List:output_type -> codefoundry.v1.ListCommandsResponse
+	12, // 23: codefoundry.v1.CommandService.Invoke:output_type -> codefoundry.v1.InvokeCommandResponse
+	11, // 24: codefoundry.v1.CommandService.Watch:output_type -> codefoundry.v1.WatchCommandResponse
+	22, // [22:25] is the sub-list for method output_type
+	19, // [19:22] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_command_proto_init() }
@@ -1812,7 +1927,7 @@ func file_codefoundry_v1_command_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_command_proto_rawDesc), len(file_codefoundry_v1_command_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   18,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

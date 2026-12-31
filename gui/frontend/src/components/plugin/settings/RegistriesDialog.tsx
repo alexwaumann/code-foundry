@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
+import { readWords } from "@/components/settings/catalog/model";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,7 +20,7 @@ import { useNow } from "@/lib/clock";
 import { listSetting, settingList } from "@/lib/settingList";
 import { usePluginRegistryStore } from "@/stores/pluginRegistry";
 import { saveSettings, useSettingValue } from "@/stores/settings";
-import { REGISTRIES_SETTING, registryErrorWords, registryLine, registryUrl, shortSource } from "./registry";
+import { REGISTRIES_SETTING, registryCount, registryErrorWords, registryUrl, shortSource } from "./registry";
 
 /** One registry of the setting: its source, how it was last read, a failure in words, and its remove button. */
 function RegistryRow({ item, busy, onRemove }: { item: string; busy: boolean; onRemove: () => void }) {
@@ -30,8 +31,13 @@ function RegistryRow({ item, busy, onRemove }: { item: string; busy: boolean; on
   return (
     <li className="flex min-w-0 items-center gap-2 rounded-lg border border-cf-border py-2 pr-2 pl-3" data-testid="registry-status" data-error={r?.error ? "true" : undefined}>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-body-sm text-cf-text">{name}</p>
-        {r && <p className="text-caption">{registryLine(r, now)}</p>}
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="min-w-0 truncate text-body-sm text-cf-text" data-testid="registry-name">{name}</span>
+          {r && r.fetchedAtMs !== null && (
+            <span className="ml-auto shrink-0 text-caption tabular-nums" data-testid="registry-read">{readWords(r.fetchedAtMs, now)}</span>
+          )}
+        </div>
+        {r && <p className="text-caption" data-testid="registry-count">{registryCount(r)}</p>}
         {r?.error && (
           <p className="text-caption break-words text-cf-warning-text" role="alert">
             {registryErrorWords(r.error)}
@@ -134,12 +140,9 @@ export function RegistriesDialog({ onClose }: { onClose: () => void }) {
           </div>
         </DialogBody>
         {error && <DialogNotice tone="error" data-testid="registry-add-error">{error}</DialogNotice>}
-        <div className="mt-5 flex items-center gap-3">
-          <p className="text-caption">Saved as you change it</p>
-          <DialogButtons className="mt-0 ml-auto">
-            <DialogButton onClick={onClose} data-testid="plugin-registries-close">Close</DialogButton>
-          </DialogButtons>
-        </div>
+        <DialogButtons note="Saved as you change it">
+          <DialogButton onClick={onClose} data-testid="plugin-registries-close">Close</DialogButton>
+        </DialogButtons>
       </DialogContent>
     </Dialog>
   );

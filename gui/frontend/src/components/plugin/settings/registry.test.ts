@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyBrowse, entryAction, entryPill, progressWords, registryErrorWords, registryLine, shortSource, sizeWords } from "./registry";
+import { emptyBrowse, entryAction, entryPill, progressWords, registryErrorWords, registryCount, shortSource, sizeWords } from "./registry";
 
 describe("registry words", () => {
   it("says each install step", () => {
@@ -48,10 +48,9 @@ describe("registry words", () => {
     expect(shortSource("https://github.com/o/reg")).toBe("o/reg");
     expect(shortSource("http://127.0.0.1:8765/index.json")).toBe("127.0.0.1:8765/index.json");
     const r = { url: "u", fetchedAtMs: 0, cached: true, error: "", plugins: 1, issues: [] };
-    expect(registryLine(r, 5 * 60_000)).toBe("1 plugin · read 5m ago");
-    expect(registryLine({ ...r, fetchedAtMs: 0 }, 48 * 3_600_000)).toBe("1 plugin · read 2d ago");
-    expect(registryLine({ ...r, fetchedAtMs: 60_000 }, 0)).toBe("1 plugin · read just now");
-    expect(registryLine({ ...r, plugins: 0, fetchedAtMs: null }, 0)).toBe("0 plugins");
+    expect(registryCount(r)).toBe("1 plugin");
+    expect(registryCount({ ...r, plugins: 0 })).toBe("0 plugins");
+    expect(registryCount({ ...r, plugins: 7 })).toBe("7 plugins");
     expect(registryErrorWords("not found: no index.json in o/r (or no access with your gh login)")).toBe("Not found, or your gh login cannot read it.");
     expect(registryErrorWords("gh: executable not found on $PATH")).toContain("gh is not installed");
     expect(registryErrorWords("dial tcp: lookup x: no such host")).toBe("Could not reach it (offline?).");

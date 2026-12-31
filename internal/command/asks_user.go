@@ -30,6 +30,9 @@ func (c *Command) question(ctx context.Context, eff Context, args Args) *Confirm
 		}
 	}
 	ce := &ConfirmError{Command: c.Name, Title: c.titleFor(args), Message: msg, Detail: detail, Label: c.ConfirmLabel, Tone: c.ConfirmTone}
+	if c.ConsentParts != nil {
+		ce.Consent = c.ConsentParts(ctx, eff, args, msg)
+	}
 	if c.DynamicConfirmLabel != nil {
 		if l := c.DynamicConfirmLabel(ctx, eff, args); l != "" {
 			ce.Label = l

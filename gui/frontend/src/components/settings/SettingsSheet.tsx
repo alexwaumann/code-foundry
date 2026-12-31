@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ThemesPage } from "@/components/themes/ThemesPage";
-import { useUiStore } from "@/stores/ui";
 import { closeSettings, closeSheet, selectSheetOpen, themesEscape, useViewsStore } from "@/stores/views";
 import { SettingsPage } from "./SettingsPage";
 
@@ -79,9 +78,6 @@ export function SettingsSheet() {
         onInteractOutside={(e) => {
           // A toast's button (a theme card's Undo, "Show in Settings") is not the backdrop.
           if (e.target instanceof Element && e.target.closest("[data-sonner-toaster]")) e.preventDefault();
-        }}
-        onCloseAutoFocus={(e) => {
-          if (useUiStore.getState().selection.kind === "thread") e.preventDefault();
         }}
       >
         {body === "themes" ? <ThemesPage /> : <SettingsPage />}

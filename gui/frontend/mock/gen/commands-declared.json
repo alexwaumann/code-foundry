@@ -1457,7 +1457,8 @@
       "consent": true,
       "computed": [
         "confirm",
-        "confirmIf"
+        "confirmIf",
+        "consentParts"
       ],
       "args": {
         "consent-digest": {
@@ -1475,7 +1476,8 @@
       "consent": true,
       "computed": [
         "confirm",
-        "confirmIf"
+        "confirmIf",
+        "consentParts"
       ],
       "args": {
         "consent-digest": {

@@ -155,10 +155,10 @@ func (f *Plugin) Dev(_ context.Context, params command.DevPluginParams) (*comman
 	}
 	p := f.Plugins[i]
 	if params.DryRun {
-		return &command.DevPluginResult{Plugin: p, NeedsConsent: p.GetNeedsConsent(), ConsentText: p.GetConsentText()}, nil
+		return &command.DevPluginResult{Plugin: p, NeedsConsent: p.GetNeedsConsent(), ConsentText: p.GetConsentText(), Consent: p.GetConsent()}, nil
 	}
 	p, needs := f.enable(p, params.Consent)
-	return &command.DevPluginResult{Plugin: p, NeedsConsent: needs, ConsentText: p.GetConsentText()}, nil
+	return &command.DevPluginResult{Plugin: p, NeedsConsent: needs, ConsentText: p.GetConsentText(), Consent: p.GetConsent()}, nil
 }
 
 // ReloadPlugins is a call of Plugin.Reload.

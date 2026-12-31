@@ -130,7 +130,7 @@ func (h *Plugin) Dev(ctx context.Context, p command.DevPluginParams) (*command.D
 	}
 	return &command.DevPluginResult{
 		Plugin: pluginToProto(res.Plugin), NeedsConsent: res.NeedsConsent, ConsentText: res.Consent,
-		RemovedThreadIDs: res.RemovedThreads,
+		Consent: consentToProto(res.NeedsConsent, res.ConsentParts), RemovedThreadIDs: res.RemovedThreads,
 	}, nil
 }
 
@@ -237,6 +237,17 @@ func pluginsToProto(ps []plugin.Plugin) []*v1.Plugin {
 	return out
 }
 
+// consentToProto is the consent question in parts, nil when none is asked.
+func consentToProto(asks bool, c plugin.Consent) *v1.PluginConsent {
+	if !asks {
+		return nil
+	}
+	return &v1.PluginConsent{
+		Name: c.Name, Version: c.Version, Source: c.Source, Program: c.Program,
+		Skills: int32(c.Skills), Takeover: c.Takeover,
+	}
+}
+
 func pluginToProto(p plugin.Plugin) *v1.Plugin {
 	// A manifest that was made for another protocol, or refused for a typo, may have words this
 	// one has none for: what uses them is left out, and the rest, with the plugin's name, version
@@ -247,7 +258,7 @@ func pluginToProto(p plugin.Plugin) *v1.Plugin {
 		State: pluginStates[p.State], NeedsUpdate: updateNeeds[p.NeedsUpdate], Enabled: p.Enabled,
 		Dev: p.Dev, DevPath: p.DevPath, Dir: p.Dir, LastError: p.LastError, Issues: p.Issues,
 		ConsentedAt: timestamp(p.ConsentedAt), NeedsConsent: p.NeedsConsent, ConsentText: p.Consent,
-		Pid: int32(p.PID), StartedAt: timestamp(p.StartedAt),
+		Consent: consentToProto(p.NeedsConsent, p.ConsentParts), Pid: int32(p.PID), StartedAt: timestamp(p.StartedAt),
 		NextRestartAt: timestamp(p.NextRestartAt), Restarts: int32(p.Restarts), Protocol: int32(p.Protocol),
 		LogPath: p.LogPath, MinHostVersion: mf.MinHostVersion,
 		BackgroundTabs: p.BackgroundTabs(), BuiltIn: len(p.BuiltIn) > 0,

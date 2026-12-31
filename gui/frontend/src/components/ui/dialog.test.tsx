@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONFIRM_ARM_MS } from "@/lib/useArmed";
-import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogHeader, DialogNotice, DialogStep, DialogTitle } from "./dialog";
+import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogHeader, DialogNotice, DialogStep, DialogTitle, DialogTrigger } from "./dialog";
 import { RadioGroup, RadioGroupChoice } from "./radio-group";
 
 // jsdom runs no animations: with a name for the closed content's, Radix keeps it until it ends.
@@ -119,6 +119,25 @@ describe("the frame (DialogContent width)", () => {
     );
   }
 
+  it("a note is a muted line at the row's left, before its buttons", () => {
+    render(
+      <Dialog open>
+        <DialogContent width={448} aria-describedby={undefined}>
+          <DialogHeader><DialogTitle>Registries</DialogTitle></DialogHeader>
+          <DialogButtons note="Saved as you change it">
+            <DialogButton main>Close</DialogButton>
+          </DialogButtons>
+        </DialogContent>
+      </Dialog>,
+    );
+    const row = document.querySelector("[data-slot=dialog-buttons]");
+    const note = row?.firstElementChild;
+    expect(note?.getAttribute("data-slot")).toBe("dialog-buttons-note");
+    expect(note?.textContent).toBe("Saved as you change it");
+    expect(note?.className).toContain("text-cf-text-muted");
+    expect(note?.nextElementSibling?.textContent).toBe("Close");
+  });
+
   it("gives the keyboard to its first field when it opens, never a button", () => {
     render(<Form onMain={vi.fn()} />);
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Name" }));
@@ -212,6 +231,134 @@ describe("the frame (DialogContent width)", () => {
     expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
     rerender(<Dialog open><DialogContent width={560} closeButton aria-describedby={undefined}><DialogTitle>Picture</DialogTitle></DialogContent></Dialog>);
     expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+  });
+});
+
+describe("the keyboard when it closes", () => {
+  /** A dialog that a store opens, with no Dialog.Trigger; `own`: its own onCloseAutoFocus. */
+  function Stored({ open, name, children, own }: { open: boolean; name: string; children?: ReactNode; own?: (e: Event) => void }) {
+    return (
+      <Dialog open={open}>
+        <DialogContent width={448} data-testid={name} aria-describedby={undefined} onCloseAutoFocus={own}>
+          <DialogTitle>{name}</DialogTitle>
+          {children ?? <input aria-label={`${name} field`} />}
+        </DialogContent>
+      </Dialog>
+    );
+  }
+  /** Its exit animation ends, and the task after it, in which Radix hands the keyboard on. */
+  async function gone(name: string) {
+    act(() => { ended(screen.getByTestId(name)); });
+    await act(() => new Promise((done) => setTimeout(done, 0)));
+  }
+  const field = (name: string) => screen.getByLabelText(name);
+
+  it("goes back to what had it when the dialog opened, as soon as it starts to close", () => {
+    const view = (open: boolean) => <><textarea aria-label="prompt" /><Stored open={open} name="a" /></>;
+    const { rerender } = render(view(false));
+    field("prompt").focus();
+    rerender(view(true));
+    expect(document.activeElement).toBe(field("a field"));
+    rerender(view(false));
+    // While it fades out: keys typed now go to the prompt.
+    expect(screen.getByTestId("a").dataset.state).toBe("closed");
+    expect(document.activeElement).toBe(field("prompt"));
+  });
+
+  it("with a Dialog.Trigger, goes to the trigger, as Radix does", async () => {
+    render(
+      <>
+        <textarea aria-label="prompt" />
+        <Dialog>
+          <DialogTrigger>Open</DialogTrigger>
+          <DialogContent width={448} data-testid="t" aria-describedby={undefined}><DialogTitle>t</DialogTitle><input aria-label="t field" /></DialogContent>
+        </Dialog>
+      </>
+    );
+    field("prompt").focus();
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(document.activeElement).toBe(field("t field"));
+    fireEvent.keyDown(field("t field"), { key: "Escape" });
+    expect(document.activeElement).toBe(field("t field"));
+    await gone("t");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Open" }));
+  });
+
+  it("over another dialog, goes back into the one below", async () => {
+    const view = (b: boolean) => <><Stored open name="a" /><Stored open={b} name="b" /></>;
+    const { rerender } = render(view(false));
+    expect(document.activeElement).toBe(field("a field"));
+    rerender(view(true));
+    expect(document.activeElement).toBe(field("b field"));
+    rerender(view(false));
+    await gone("b");
+    expect(document.activeElement).toBe(field("a field"));
+  });
+
+  it("leaves it where something else took it meanwhile (what a command opened)", () => {
+    function Opened() {
+      const ref = useRef<HTMLInputElement>(null);
+      useEffect(() => { ref.current?.focus(); }, []);
+      return <input ref={ref} aria-label="opened" />;
+    }
+    const view = (open: boolean) => <><textarea aria-label="prompt" />{!open && <Opened />}<Stored open={open} name="a" /></>;
+    const { rerender } = render(view(false));
+    field("prompt").focus();
+    rerender(view(true));
+    rerender(view(false));
+    expect(document.activeElement).toBe(field("opened"));
+  });
+
+  it("opened from a menu's item, goes to the menu's trigger once the menu has gone", () => {
+    const view = (open: boolean, menu: boolean) => (
+      <>
+        <button type="button" id="menu-trigger">Thread</button>
+        {menu && <div role="menu" aria-labelledby="menu-trigger"><div role="menuitem" tabIndex={-1}>Pick a date and time</div></div>}
+        <Stored open={open} name="a" />
+      </>
+    );
+    const { rerender } = render(view(false, true));
+    screen.getByRole("menuitem").focus();
+    rerender(view(true, true));
+    rerender(view(true, false));
+    rerender(view(false, false));
+    expect(document.activeElement).toBe(document.getElementById("menu-trigger"));
+  });
+
+  it("opened from the palette's row, goes where the palette would have gone back to", async () => {
+    // The palette hands the keyboard back itself (its own onCloseAutoFocus); a pick closes it.
+    const palette = (e: Event) => { e.preventDefault(); };
+    const view = (p: boolean, b: boolean) => <><textarea aria-label="prompt" /><Stored open={p} name="p" own={palette} /><Stored open={b} name="b" /></>;
+    const { rerender } = render(view(false, false));
+    field("prompt").focus();
+    rerender(view(true, false));
+    expect(document.activeElement).toBe(field("p field"));
+    rerender(view(true, true));
+    rerender(view(false, true));
+    await gone("p");
+    rerender(view(false, false));
+    expect(document.activeElement).toBe(field("prompt"));
+  });
+
+  it("replaced by the next request's dialog (keyed), the next one goes back to what had it before the first", () => {
+    const view = (seq: number, open: boolean) => <><textarea aria-label="prompt" /><Stored key={seq} open={open} name={`r${String(seq)}`} /></>;
+    const { rerender } = render(view(1, false));
+    field("prompt").focus();
+    rerender(view(1, true));
+    rerender(view(2, true));
+    expect(document.activeElement).toBe(field("r2 field"));
+    rerender(view(2, false));
+    expect(document.activeElement).toBe(field("prompt"));
+  });
+
+  it("one with its own onCloseAutoFocus that keeps the keyboard decides", async () => {
+    const view = (open: boolean) => <><textarea aria-label="prompt" /><Stored open={open} name="a" own={(e) => { e.preventDefault(); }} /></>;
+    const { rerender } = render(view(false));
+    field("prompt").focus();
+    rerender(view(true));
+    rerender(view(false));
+    await gone("a");
+    expect(document.activeElement).toBe(document.body);
   });
 });
 

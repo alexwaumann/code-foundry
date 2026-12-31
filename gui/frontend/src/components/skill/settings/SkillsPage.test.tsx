@@ -593,7 +593,9 @@ describe("the page menu", () => {
     fireEvent.click(await screen.findByTestId("skill-registries-open"));
     const dialog = await screen.findByTestId("skill-registries");
     expect(within(dialog).getByRole("heading").textContent).toBe("Skill marketplaces");
-    expect(within(dialog).getByTestId("skill-registry-line").textContent).toContain("3 plugins, 1,237 skills");
+    // Where it is and what it holds, apart, with no dot between them.
+    expect(within(dialog).getByTestId("skill-registry-counts").textContent).toBe("3 plugins, 1,237 skills");
+    expect(within(dialog).getByTestId("skill-registry").textContent).not.toContain("·");
     // The dialog itself has the keyboard, not a button; Refresh is the page menu's.
     expect(document.activeElement).toBe(dialog);
     fireEvent.click(within(dialog).getByRole("button", { name: "Refresh" }));

@@ -38,6 +38,8 @@ function open(): void {
 }
 
 const day = (iso: string) => document.querySelector<HTMLButtonElement>(`[data-day="${iso}"]`);
+/** The day and time it comes back: the note at the left of the buttons. */
+const summary = () => document.querySelector("[data-slot=dialog-buttons-note]")?.textContent;
 
 describe("SnoozeDialog", () => {
   it("asks until when, the thread's name under it; this month with tomorrow selected, today outlined, past days disabled, 9:00 AM", () => {
@@ -51,7 +53,7 @@ describe("SnoozeDialog", () => {
     expect(day("2026-10-13")?.disabled).toBe(true);
     expect(day("2026-09-27")?.disabled).toBe(true);
     expect(screen.getByTestId<HTMLInputElement>("snooze-time").value).toBe("09:00");
-    expect(screen.getByTestId("snooze-summary").textContent).toBe("Thu, Oct 15 at 9:00 AM");
+    expect(summary()).toBe("Thu, Oct 15 at 9:00 AM");
     expect(screen.getByTestId<HTMLButtonElement>("snooze-prev-month").disabled).toBe(true);
   });
 
@@ -59,7 +61,7 @@ describe("SnoozeDialog", () => {
     open();
     fireEvent.click(day("2026-10-16") as HTMLButtonElement);
     fireEvent.change(screen.getByTestId("snooze-time"), { target: { value: "14:30" } });
-    expect(screen.getByTestId("snooze-summary").textContent).toBe("Fri, Oct 16 at 2:30 PM");
+    expect(summary()).toBe("Fri, Oct 16 at 2:30 PM");
     fireEvent.click(screen.getByTestId("snooze-submit"));
     expect(snoozeThread).toHaveBeenCalledWith("s-1", new Date(2026, 9, 16, 14, 30).getTime());
     expect(useSnoozeDialogStore.getState().open).toBe(false);
@@ -71,7 +73,7 @@ describe("SnoozeDialog", () => {
     const submit = screen.getByTestId<HTMLButtonElement>("snooze-submit");
     expect(submit.disabled).toBe(true);
     expect(screen.getByTestId("snooze-past").textContent).toBe("That time has passed: pick a later one.");
-    expect(screen.getByTestId("snooze-summary").textContent).toBe("Wed, Oct 14 at 9:00 AM");
+    expect(summary()).toBe("Wed, Oct 14 at 9:00 AM");
     fireEvent.change(screen.getByTestId("snooze-time"), { target: { value: "17:00" } });
     expect(submit.disabled).toBe(false);
     expect(screen.queryByTestId("snooze-past")).toBeNull();
@@ -86,7 +88,7 @@ describe("SnoozeDialog", () => {
     expect(screen.getByTestId<HTMLButtonElement>("snooze-prev-month").disabled).toBe(false);
     fireEvent.click(day("2026-12-03") as HTMLButtonElement); // a trailing day of November's last week
     expect(screen.getByTestId("snooze-month").textContent).toBe("December 2026");
-    expect(screen.getByTestId("snooze-summary").textContent).toBe("Thu, Dec 3 at 9:00 AM");
+    expect(summary()).toBe("Thu, Dec 3 at 9:00 AM");
     fireEvent.click(screen.getByTestId("snooze-prev-month"));
     fireEvent.click(screen.getByTestId("snooze-prev-month"));
     expect(screen.getByTestId("snooze-month").textContent).toBe("October 2026");

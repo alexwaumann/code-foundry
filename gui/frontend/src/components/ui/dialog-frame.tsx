@@ -54,10 +54,12 @@ function DialogNotice({ tone = "warning", className, ...props }: React.Component
 }
 
 /**
- * The buttons' row, at the end: the main button at the right, the others to its left, and `start`, a
- * group at the left (Show diff, Open pull request, a step's way to delete). Only DialogButtons in it.
+ * The buttons' row, at the end: the main button at the right, the others to its left, and at the left
+ * `start`, a group of buttons (Show diff, Open pull request, a step's way to delete), or `note`, a
+ * muted line of text (when a snooze ends, "Saved as you change it"). Only DialogButtons in it, and
+ * text alone in the note (design/dialogs.test.ts).
  */
-function DialogButtons({ start, className, children, ...props }: React.ComponentProps<"div"> & { start?: React.ReactNode }) {
+function DialogButtons({ start, note, className, children, ...props }: React.ComponentProps<"div"> & { start?: React.ReactNode; note?: React.ReactNode }) {
   return (
     <div data-slot="dialog-buttons" className={cn("mt-5 flex items-center gap-2", className)} {...props}>
       {Boolean(start) && (
@@ -65,6 +67,12 @@ function DialogButtons({ start, className, children, ...props }: React.Component
         <div data-slot="dialog-buttons-start" className="-ml-3 mr-auto flex min-w-0 items-center gap-1">
           {start}
         </div>
+      )}
+      {Boolean(note) && (
+        // Its digits keep their width as it changes (a time picked in the snooze dialog).
+        <p data-slot="dialog-buttons-note" className="mr-auto min-w-0 truncate text-caption text-cf-text-muted tabular-nums">
+          {note}
+        </p>
       )}
       <div className="ml-auto flex shrink-0 items-center gap-2">{children}</div>
     </div>

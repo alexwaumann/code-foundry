@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -22,6 +23,7 @@ func pluginFixture(t *testing.T) (*command.Registry, *commandtest.Plugin) {
 	b := &commandtest.Plugin{Plugins: []*v1.Plugin{
 		{Name: "hello", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_DISABLED, NeedsConsent: true,
 			ConsentText: "Enable Hello 0.1.0? It comes from the folder /src/hello. It can read your files and runs programs as you (bin/hello).", DevPath: "/src/hello",
+			Consent:  helloConsent(),
 			Commands: []*v1.PluginCommand{{Name: "plugin.hello.greet", Title: "Greet"}},
 			Skills:   []*v1.PluginSkill{{Name: "hello", Description: "Greet.", Enabled: true}}},
 		{Name: "quiet", Version: "1.0.0", State: v1.PluginState_PLUGIN_STATE_DISABLED,
@@ -161,6 +163,41 @@ func TestPluginConsentBind(t *testing.T) {
 			reqs := b.Requests()
 			if !commandtest.Equal(reqs[len(reqs)-1], tc.want(d)) {
 				t.Errorf("request %v, want %v", reqs[len(reqs)-1], tc.want(d))
+			}
+		})
+	}
+}
+
+// helloConsent is the parts of pluginFixture's hello's consent text.
+func helloConsent() *v1.PluginConsent {
+	return &v1.PluginConsent{Name: "Hello", Version: "0.1.0", Source: "the folder /src/hello", Program: []string{"bin/hello"}}
+}
+
+// TestPluginConsentParts: the consent's confirmation carries its parts for the window when they
+// word the message asked, and none when they do not, so that the window shows the words whole.
+func TestPluginConsentParts(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cmd  string
+		args map[string]string
+		uctx command.Context
+		want *v1.PluginConsent
+	}{
+		{name: "enable", cmd: "plugin.enable", args: map[string]string{"plugin": "hello"}, want: helloConsent()},
+		{name: "install of a folder", cmd: "plugin.install", args: map[string]string{"ref": "/src/hello", "enable": "true"}, want: helloConsent()},
+		// Its message is the call as it will run, around the consent.
+		{name: "a caller that does not say who it is", cmd: "plugin.enable", args: map[string]string{"plugin": "hello"},
+			uctx: command.Context{Origin: command.OriginUnknown}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reg, _ := pluginFixture(t)
+			_, err := reg.Invoke(context.Background(), tc.uctx, tc.cmd, tc.args)
+			var ce *command.ConfirmError
+			if !errors.As(err, &ce) {
+				t.Fatalf("err = %v, want a confirmation", err)
+			}
+			if !proto.Equal(ce.Consent, tc.want) {
+				t.Errorf("consent = %v, want %v (message %q)", ce.Consent, tc.want, ce.Message)
 			}
 		})
 	}

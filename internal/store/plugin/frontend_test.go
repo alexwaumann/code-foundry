@@ -34,6 +34,9 @@ func TestFrontendLifecycle(t *testing.T) {
 	if err != nil || !res.NeedsConsent || !strings.Contains(res.Consent, "adds pages that can read your files") || strings.Contains(res.Consent, "runs programs") {
 		t.Fatalf("consent: %+v %v", res, err)
 	}
+	if res.ConsentParts.Program != nil || res.ConsentParts.Text() != res.Consent {
+		t.Fatalf("consent parts of pages only: %+v", res.ConsentParts)
+	}
 	if _, err := m.Enable(ctx, "demo", true); err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,6 @@ import { RequestPanel, type RequestFrame } from "@/components/thread/PendingProm
 import { useRequestSteps } from "@/components/thread/useRequestSteps";
 import { ThreadContext } from "@/components/thread/context";
 import { useThreadPlace } from "@/components/thread/useThreadPlace";
-import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { closeNeedsPopup, dismissNeedsPopup, goToNeedsThread, useNeedsStore } from "@/stores/needs";
 import { startThreadWatch, useThreadPending, useThreadStore, useThreadWatch } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
@@ -95,7 +94,6 @@ function useDialogPosition(root: HTMLDivElement | null, ready: boolean) {
 
 function PopupContent({ threadId }: { threadId: string }) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
-  const { remember, onCloseAutoFocus } = useKeyboardReturn();
   const leaving = useRef(false);
   // Wait for the daemon's pending list, including the final response in flight.
   // A failed send keeps this dialog and its draft on screen.
@@ -147,7 +145,6 @@ function PopupContent({ threadId }: { threadId: string }) {
       data-testid="needs-popup" data-loading={hasAsk && !ready || undefined} data-thread-id={threadId} data-request-id={current ?? undefined}
       onKeyDown={steps.onKeyDown}
       onOpenAutoFocus={(e) => {
-        remember();
         e.preventDefault();
         if (e.currentTarget instanceof HTMLElement && !e.currentTarget.contains(document.activeElement)) {
           e.currentTarget.focus({ preventScroll: true });
@@ -155,7 +152,6 @@ function PopupContent({ threadId }: { threadId: string }) {
       }}
       onCloseAutoFocus={(e) => {
         if (leaving.current) e.preventDefault();
-        else onCloseAutoFocus(e);
       }}
       onEscapeKeyDown={(e) => {
         if (e.target instanceof HTMLInputElement || root?.querySelector("[data-review]")) e.preventDefault();

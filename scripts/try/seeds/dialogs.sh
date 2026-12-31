@@ -2,9 +2,10 @@
 # to clean up and to remove; a workspace of both projects; a project of the app's own to publish
 # or delete; organizations to publish in, one that allows internal repositories; repositories to
 # clone; pull requests that are blocked, refused, behind or stacked; a thread with threads under
-# it, one in two projects, one without a project, one that failed, one that works on and one
-# that asks to run a command; a setup action that fails; plugins with a secret, a skill and an
-# update; a theme pair; a second space, memory, a saved page and a terminal that runs.
+# it, one in two projects, one without a project, one that failed, one that works on, one that
+# works for Ember (Reset Ember waits for it) and one that asks to run a command; a setup action
+# that fails; plugins with a secret, a skill and an update; a theme pair; a second space, memory,
+# a saved page and a terminal that runs.
 # needs: projects prs threads snoozed actions plugin ember
 # plugins: hello
 once() {
@@ -79,6 +80,10 @@ JSON
 	wait_status "$id" attention idle
 	claude_next bash
 	new_thread --project app --name "Count the lines" --prompt "Count the lines of the app" >/dev/null
+	# Ember's worker, which works on: Reset Ember says that Ember is still working until it stops.
+	claude_stall text-table
+	new_thread --project docs --created-by "$(thread_id Ember)" --name "Gather the release notes" \
+		--prompt "Gather the release notes" >/dev/null
 
 	# A setup action that fails: it runs when a thread starts in a new worktree of app.
 	cf action add "Install deps" --project app --icon configure --mode background --on-worktree-create \
@@ -111,9 +116,11 @@ start() {
 	if [ "$(cf terminal list --json | /usr/bin/jq '[.items[] | select(.busy)] | length')" = 0 ]; then
 		cf terminal new --cwd "$(sample_repo sample/app)" --run "tail -f README.md" --focus=false >/dev/null
 	fi
-	id=$(thread_id "Index the docs")
-	[ -z "$id" ] || [ "$(cf thread list "$id" --json | /usr/bin/jq -r '.items[0].status')" = busy ] ||
-		cf thread send --thread "$id" "Go on" >/dev/null
+	for n in "Index the docs" "Gather the release notes"; do
+		id=$(thread_id "$n")
+		[ -z "$id" ] || [ "$(cf thread list "$id" --json | /usr/bin/jq -r '.items[0].status')" = busy ] ||
+			cf thread send --thread "$id" "Go on" >/dev/null
+	done
 	id=$(thread_id "Count the lines")
 	if [ -n "$id" ] && [ "$(cf thread list "$id" --json | /usr/bin/jq -r '.items[0].needs // empty')" != permission ]; then
 		cf thread send --thread "$id" "Go on" >/dev/null

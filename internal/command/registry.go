@@ -295,6 +295,7 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 			if err := c.unnamedConfirm(ce, args); err != nil {
 				return Result{}, err
 			}
+			ce.Consent = nil // the parts no longer word the whole message
 		}
 		return Result{}, ce
 	}

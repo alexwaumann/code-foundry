@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/request"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -139,6 +140,17 @@ func pluginInstallCommand(r *Registry, b PluginRegistryBackend, dev PluginBacken
 				return "", ""
 			}
 			return res.ConsentText, ""
+		},
+		ConsentParts: func(ctx context.Context, _ Context, a Args, message string) *v1.PluginConsent {
+			if !runsFolder(a) || dev == nil {
+				return nil // a registry's plugin is asked in the generic dialog
+			}
+			p := devParams(a)
+			p.DryRun = true
+			if res, err := dev.Dev(ctx, p); err == nil && res.ConsentText == message {
+				return res.Consent
+			}
+			return nil
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			if err := installRefused(a); err != nil {
