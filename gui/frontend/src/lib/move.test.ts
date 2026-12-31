@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ThreadView } from "@/api/threads";
-import { canMove, moveArgs, moveLine, movingLabel, movingTo, type MoveTarget } from "./move";
+import { canMove, firstTarget, moveArgs, moveLine, moveTargetKey, movingLabel, movingTo, type MoveTarget } from "./move";
 
 const web: MoveTarget = { kind: "project", projectId: "web" };
 const platform: MoveTarget = { kind: "workspace", workspaceId: "w-1" };
@@ -66,5 +66,25 @@ describe("canMove", () => {
     ["unknown", undefined, false],
   ])("%s: %s", (_, thread, want) => {
     expect(canMove(thread, projects)).toBe(want);
+  });
+});
+
+describe("firstTarget", () => {
+  const ws = [{ id: "w-1", name: "platform" }];
+  const projects = [{ id: "web", name: "web" }, { id: "api", name: "api" }];
+  it.each([
+    ["no ask: the first project", "", ws, projects, { kind: "project", projectId: "web" }],
+    ["an ask's project, by part of its name", "AP", ws, projects, { kind: "project", projectId: "api" }],
+    ["an ask's workspace", "plat", ws, projects, { kind: "workspace", workspaceId: "w-1" }],
+    ["an ask that matches nothing: the first project", "zzz", ws, projects, { kind: "project", projectId: "web" }],
+    ["no project: the first workspace", "", ws, [], { kind: "workspace", workspaceId: "w-1" }],
+    ["nothing to move to", "", [], [], null],
+  ] as const)("%s", (_name, query, w, p, want) => {
+    expect(firstTarget(query, w, p)).toEqual(want);
+  });
+
+  it("moveTargetKey is the row's key", () => {
+    expect(moveTargetKey({ kind: "project", projectId: "web" })).toBe("web");
+    expect(moveTargetKey({ kind: "workspace", workspaceId: "w-1" })).toBe("ws:w-1");
   });
 });

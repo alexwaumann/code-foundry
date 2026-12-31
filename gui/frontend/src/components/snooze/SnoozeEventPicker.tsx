@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { GotoList, GotoRow } from "@/components/palette/GotoList";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogSubtitle, DialogTitle } from "@/components/ui/dialog";
 import { eventRowMatches, moreEventRows, type EventRow } from "@/lib/snoozeEvents";
 import { closeSnoozeEventPicker, snoozeEventPickerOpen, snoozeThreadUntilEvent, useSnoozeEventPickerStore, useSnoozeEvents } from "@/stores/snoozeEvents";
 import { useThreadsStore } from "@/stores/threads";
@@ -51,17 +50,21 @@ function EventList({ threadId, inView }: { threadId: string; inView: boolean }) 
       groupOf={groupOf}
       fit
       footer={
-        <div className="flex justify-end border-t px-3 py-2">
-          <Button variant="ghost" size="sm" onClick={closeSnoozeEventPicker} data-testid="snooze-event-cancel">
+        <DialogButtons className="mt-0 border-t px-5 py-3">
+          <DialogButton onClick={closeSnoozeEventPicker} data-testid="snooze-event-cancel">
             Cancel
-          </Button>
-        </div>
+          </DialogButton>
+        </DialogButtons>
       }
     />
   );
 }
 
-/** More events… from the Until event menu (stores/snoozeEvents.ts): a picker like ⌘K's, the thread's name under its title. */
+/**
+ * More events… from the Until event menu (stores/snoozeEvents.ts): a picker like ⌘K's in the dialog
+ * frame, the thread's name under its title. The field and the list run edge to edge, so the frame's
+ * padding is the header's and the footer's own.
+ */
 export function SnoozeEventPicker() {
   const open = useSnoozeEventPickerStore((s) => s.open);
   const threadId = useSnoozeEventPickerStore((s) => s.threadId);
@@ -75,13 +78,15 @@ export function SnoozeEventPicker() {
         if (!o) closeSnoozeEventPicker();
       }}
     >
-      <DialogContent className="max-w-[448px] overflow-hidden p-0" data-testid="snooze-event-dialog" data-thread={threadId}>
-        <div className="flex min-w-0 flex-col gap-1 border-b px-4 pt-4 pb-3">
+      <DialogContent width={448} className="overflow-hidden p-0" data-testid="snooze-event-dialog" data-thread={threadId}>
+        <DialogHeader className="min-w-0 border-b px-5 pt-5 pb-3">
           <DialogTitle>Snooze until</DialogTitle>
-          <DialogDescription className="truncate text-cf-text-muted" data-testid="snooze-event-thread">
-            {name || threadId}
-          </DialogDescription>
-        </div>
+          <DialogSubtitle>
+            <DialogDescription className="truncate" data-testid="snooze-event-thread">
+              {name || threadId}
+            </DialogDescription>
+          </DialogSubtitle>
+        </DialogHeader>
         {open && <EventList key={seq} threadId={threadId} inView={inView} />}
       </DialogContent>
     </Dialog>

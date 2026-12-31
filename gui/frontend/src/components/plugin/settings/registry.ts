@@ -90,3 +90,14 @@ export function emptyBrowse(b: { entries: readonly unknown[]; registries: readon
   if (!b || error || b.entries.length > 0) return null;
   return b.registries.length === 0 ? "no-registry" : "none-listed";
 }
+
+/**
+ * A plugins.registries item as the daemon keys its registry (registry.ParseLocation): the owner/repo
+ * shorthand is its GitHub URL, a repository's ".git" and any trailing slash go. What Browse reports
+ * a registry under, so that a row of the setting finds how it was read.
+ */
+export function registryUrl(item: string): string {
+  const s = item.trim();
+  const full = /^[\w.-]+\/[\w.-]+$/.test(s) ? `https://github.com/${s}` : s;
+  return full.replace(/\/+$/, "").replace(/^(https:\/\/(?:www\.)?github\.com\/[^/]+\/[^/]+?)\.git$/i, "$1");
+}

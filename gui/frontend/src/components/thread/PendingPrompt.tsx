@@ -38,6 +38,11 @@ interface PromptProps {
  * Not now and the step's own, the main one last and the only one filled. No keys as text: digits
  * and Enter work as before, but the card does not spell them out.
  */
+/** The main button's mark in the popup, where the dialog frame's ⌘Enter presses it (components/ui/dialog.tsx). */
+function mainOf(frame: RequestFrame | undefined): { "data-dialog-main"?: "" } {
+  return frame ? { "data-dialog-main": "" } : {};
+}
+
 function Acts({ frame, children }: { frame: RequestFrame | undefined; children: ReactNode }) {
   return (
     <div className="acts">
@@ -151,6 +156,8 @@ function PermissionPrompt({ r, respond, back, frame }: PromptProps) {
     } else setReviewing(true);
   };
   const onKeyDown = (e: KeyboardEvent) => {
+    // In the popup, a dialog: ⌘Enter presses the main button (the frame's keys), plain Enter nothing.
+    if (frame && e.key === "Enter") return;
     if (!takesKey(e)) return;
     const action = promptKey({ kind: "permission", sessionRule }, { key: e.key, plain: true });
     if (!action && !(panel === "session" && e.key === "Enter")) return;
@@ -186,13 +193,13 @@ function PermissionPrompt({ r, respond, back, frame }: PromptProps) {
             }} />
           <Acts frame={frame}>
             <button type="button" className="btn ghost" data-testid="thread-deny-back" onClick={cancel}>Back</button>
-            <button type="submit" className="btn primary" data-testid="thread-deny-submit">Send denial</button>
+            <button type="submit" className="btn primary" data-testid="thread-deny-submit" {...mainOf(frame)}>Send denial</button>
           </Acts>
         </form>
       ) : panel === "session" ? (
         <Acts frame={frame}>
           <button type="button" className="btn ghost" data-testid="thread-session-back" onClick={cancel}>Back</button>
-          <button type="button" className="btn primary" data-testid="thread-session-confirm" disabled={!sessionRule} onClick={() => { respond("allow-session"); }}>
+          <button type="button" className="btn primary" data-testid="thread-session-confirm" disabled={!sessionRule} {...mainOf(frame)} onClick={() => { respond("allow-session"); }}>
             {app ? "Allow in this thread" : "Apply and allow"}
           </button>
         </Acts>
@@ -208,7 +215,7 @@ function PermissionPrompt({ r, respond, back, frame }: PromptProps) {
               <span className="session-label"><span>Allow for </span>session…</span>
             </button>
           ))}
-          <button type="button" className={cn("btn", app?.danger ? "danger" : "primary")} data-testid="thread-permission-allow" onClick={() => { decide("allow"); }}>
+          <button type="button" className={cn("btn", app?.danger ? "danger" : "primary")} data-testid="thread-permission-allow" {...mainOf(frame)} onClick={() => { decide("allow"); }}>
             {app?.allowLabel || "Allow once"}
           </button>
         </Acts>
@@ -261,6 +268,7 @@ function QuestionPrompt({ r, respond, back, frame }: PromptProps) {
     else changePage(Math.max(0, questions.findIndex((x, i) => !answerOf(x, picks[i] ?? NO_PICK))));
   };
   const onKeyDown = (e: KeyboardEvent) => {
+    if (frame && e.key === "Enter") return;
     if (!takesKey(e)) return;
     const action = promptKey({ kind: "question", options: q?.options.length ?? 0 }, { key: e.key, plain: true });
     if (!action) return;
@@ -318,6 +326,8 @@ function QuestionPrompt({ r, respond, back, frame }: PromptProps) {
                   onKeyDown={(e) => {
                     if (e.nativeEvent.isComposing) return;
                     if (e.key === "Enter") {
+                      // In the popup the frame's keys take it: ⌘Enter sends, plain Enter does nothing.
+                      if (frame) return;
                       e.preventDefault();
                       if (!e.repeat) submit();
                     } else if (e.key === "Escape") {
@@ -341,7 +351,7 @@ function QuestionPrompt({ r, respond, back, frame }: PromptProps) {
         <button type="button" className="btn ghost" data-testid="thread-question-skip" onClick={() => { respond("deny"); }}>
           {questions.length > 1 ? `Skip all ${String(questions.length)}` : "Skip"}
         </button>
-        <button type="button" className="btn primary" data-testid="thread-question-next" disabled={!answered} onClick={submit}>
+        <button type="button" className="btn primary" data-testid="thread-question-next" disabled={!answered} {...mainOf(frame)} onClick={submit}>
           {last ? (questions.length === 1 ? "Send answer" : "Send answers") : "Next question"}
         </button>
       </Acts>

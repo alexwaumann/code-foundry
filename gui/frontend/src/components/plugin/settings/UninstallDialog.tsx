@@ -1,13 +1,19 @@
-import { useState } from "react";
-import { Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
+import { useId, useState } from "react";
+import {
+  Dialog,
+  DialogBody,
+  DialogButton,
+  DialogButtons,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogNotice,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
 import { uninstallPlugin } from "@/stores/pluginRegistry";
-import { usePlugin, usePluginsStore } from "@/stores/plugins";
+import { usePlugin } from "@/stores/plugins";
 import { useThreadsStore } from "@/stores/threads";
-import { pluginDataDirWords, pluginsDirWords } from "./dirs";
 
 /**
  * Asks before uninstalling a plugin, with the choice to delete what it keeps too (plugin
@@ -18,16 +24,14 @@ import { pluginDataDirWords, pluginsDirWords } from "./dirs";
 export function UninstallDialog({ name, onClose }: { name: string; onClose: () => void }) {
   const p = usePlugin(name);
   const [purge, setPurge] = useState(false);
+  const purgeId = useId();
   const displayName = p?.displayName ?? name;
-  const dir = usePluginsStore((s) => pluginsDirWords(s.dirs));
-  const dataDir = usePluginsStore((s) => pluginDataDirWords(s.dirs, name));
   const bundled = p?.install?.kind === "bundled";
-  const removal = bundled
-    ? "It will stay removed across app updates. You can restore it from Browse all."
+  const again = bundled
+    ? "It stays removed across app updates. You can restore it from Browse all."
     : p?.dev
-      ? `It stops and its link is removed from ${dir}. Your folder stays.`
-      : `It stops and its package is removed from ${dir}.`;
-  const its = dataDir ? `Its data (${dataDir}), secrets` : "Its data, secrets";
+      ? "Your folder stays: you can link it again later."
+      : "You can install it again later.";
   const threads = useThreadsStore((s) => ownedBy(s.owned, s.byId, name));
   return (
     <Dialog
@@ -36,37 +40,29 @@ export function UninstallDialog({ name, onClose }: { name: string; onClose: () =
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-md p-5" data-testid="uninstall-dialog">
-        <div className="flex gap-3">
-          <Trash2 className="mt-0.5 size-5 shrink-0 text-cf-text-muted" aria-hidden />
-          <div className="min-w-0 flex-1 space-y-3">
-            <DialogTitle>Uninstall {displayName}?</DialogTitle>
-            <DialogDescription className="break-words">
-              {removal}{" "}
-              {threads > 0 ? `It removes its ${threads === 1 ? "1 thread" : `${String(threads)} threads`}. ` : ""}
-              {purge || bundled ? "" : `${its} and the consent you gave stay for a reinstall.`}
-            </DialogDescription>
-            <Label className="items-start gap-2 text-body-sm font-normal">
-              <Checkbox
-                checked={purge}
-                onCheckedChange={(v) => {
-                  setPurge(v === true);
-                }}
-                className="mt-px"
-                data-testid="uninstall-purge"
-              />
-              <span>{bundled ? "Also delete its data, logs and permissions" : "Also delete its data, its secrets in the Keychain, its logs and the consent given"}</span>
-            </Label>
+      <DialogContent width={448} data-testid="uninstall-dialog">
+        <DialogHeader>
+          <DialogTitle className="break-words">Uninstall {displayName}?</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <DialogDescription>{again}</DialogDescription>
+          {/* The switch at the right, centred on its two lines. */}
+          <div className="flex items-center gap-4">
+            <label htmlFor={purgeId} className="min-w-0 flex-1">
+              <span className="block text-body-sm">Also delete its data</span>
+              <span className="block text-caption">
+                {bundled ? "Its data and logs." : "Its data, secrets and logs."} This cannot be undone.
+              </span>
+            </label>
+            <Switch id={purgeId} checked={purge} onCheckedChange={setPurge} data-testid="uninstall-purge" />
           </div>
-        </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={onClose} data-testid="uninstall-cancel">
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            autoFocus
+        </DialogBody>
+        {threads > 0 && <DialogNotice data-testid="uninstall-threads">It removes its {threads === 1 ? "1 thread" : `${String(threads)} threads`}.</DialogNotice>}
+        <DialogButtons>
+          <DialogButton onClick={onClose} data-testid="uninstall-cancel">Cancel</DialogButton>
+          <DialogButton
+            main
+            destructive
             onClick={() => {
               onClose();
               void uninstallPlugin(name, purge);
@@ -74,8 +70,8 @@ export function UninstallDialog({ name, onClose }: { name: string; onClose: () =
             data-testid="uninstall-confirm"
           >
             Uninstall
-          </Button>
-        </div>
+          </DialogButton>
+        </DialogButtons>
       </DialogContent>
     </Dialog>
   );

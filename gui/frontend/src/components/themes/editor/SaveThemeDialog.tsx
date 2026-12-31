@@ -1,9 +1,19 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogBody,
+  DialogButton,
+  DialogButtons,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogNotice,
+  DialogSubtitle,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useColorScheme, useThemeSlots } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { draftRefusal, fixSlotContrast, saveEdits, setSaveOpen, unpinSlot, useEditorAnalysis, useThemeEditorStore } from "@/stores/themeEditor";
@@ -22,7 +32,7 @@ export function SaveThemeDialog() {
 
 /**
  * Name (a rename keeps the id), where the theme is from, its problems with one-click
- * fixes (a failing pair's Fix, a stale pin's Re-derive), "Use as my … theme now", and
+ * fixes (a failing pair's Fix, a stale pin's Re-derive), "Use it as my … theme now", and
  * Save. Saving with contrast problems or stale pins is allowed; with what theme.save
  * would refuse (draftRefusal: a surface its scheme cannot carry, a name it does not take)
  * Save is held and says why.
@@ -66,17 +76,22 @@ function SaveBody() {
         if (!o) setSaveOpen(false);
       }}
     >
-      <DialogContent className="max-w-md p-5" data-testid="theme-save-dialog">
-        <DialogTitle className="text-title">Save {draft.name}</DialogTitle>
-        <form
-          className="mt-3 space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save();
-          }}
-        >
-          <div className="space-y-1">
-            <Label htmlFor="theme-save-name">Name</Label>
+      <DialogContent width={448} className="max-h-[80vh] overflow-y-auto" data-testid="theme-save-dialog">
+        <DialogHeader>
+          <DialogTitle>Save theme</DialogTitle>
+          <DialogSubtitle>
+            {from && (
+              <span>
+                Based on <span className="text-cf-text">{from}</span>
+              </span>
+            )}
+            <DialogDescription>{draft.scheme === "dark" ? "A dark theme" : "A light theme"}</DialogDescription>
+            {problems === 0 && <span data-testid="theme-save-clean">Every colour pair is readable</span>}
+          </DialogSubtitle>
+        </DialogHeader>
+        <DialogBody>
+          <div className="grid gap-1.5">
+            <label htmlFor="theme-save-name" className="text-label">Name</label>
             {/* No maxLength: a longer paste would be cut without a word; the count and the refusal say so instead. */}
             <Input
               id="theme-save-name"
@@ -88,23 +103,14 @@ function SaveBody() {
               data-testid="theme-save-name"
             />
             {(sameName || nameLength > 60) && (
-              <p className="flex gap-2 text-caption-sm" data-testid="theme-save-name-hint">
+              <p className="flex gap-2 text-caption" data-testid="theme-save-name-hint">
                 {sameName && <span>Another of your themes is called this.</span>}
                 {nameLength > 60 && <span className={cn("ml-auto", nameLength > 80 && "text-cf-error-text")}>{nameLength}/80</span>}
               </p>
             )}
           </div>
-          <DialogDescription className="text-caption">
-            {from ? `From ${from} · ` : ""}
-            {draft.scheme} · {analysis.pinned} {analysis.pinned === 1 ? "slot" : "slots"} pinned
-          </DialogDescription>
-          {problems > 0 ? (
+          {failing.length + stale.length > 0 && (
             <div className="space-y-1.5 rounded-lg border border-cf-divider p-2.5" data-testid="theme-save-problems">
-              {refusal && (
-                <p className="text-body-sm text-cf-error-text" role="alert" data-testid="theme-save-refusal">
-                  {refusal.kind === "file" ? `Cannot save: ${refusal.message}` : refusal.message}
-                </p>
-              )}
               <ul className="max-h-48 space-y-1 overflow-y-auto">
                 {failing.map(({ slot, worst }) => {
                   const fix = fixes.get(slot);
@@ -145,35 +151,37 @@ function SaveBody() {
               </ul>
               {!refusal && <p className="text-caption-sm">You can save anyway.</p>}
             </div>
-          ) : (
-            <p className="text-caption" data-testid="theme-save-clean">
-              Every contrast pair passes and no pin is stale.
-            </p>
           )}
           {isSlot ? (
             <p className="text-caption">It is your {draft.scheme} theme: the window repaints when it is saved.</p>
           ) : (
-            <Label className="flex items-center gap-2 text-body-sm font-normal">
+            <label className="flex items-center gap-2 text-body-sm">
               <Checkbox checked={apply} onCheckedChange={(v) => { setApply(v === true); }} data-testid="theme-save-apply" />
-              Use as my {draft.scheme} theme now
-            </Label>
+              Use it as my {draft.scheme} theme now
+            </label>
           )}
           {canPair && (
-            <Label className="flex items-center gap-2 text-body-sm font-normal">
+            // The checkbox centred on its two lines: they are one choice.
+            <label className="flex items-center gap-2">
               <Checkbox checked={pair} onCheckedChange={(v) => { setPair(v === true); }} data-testid="theme-save-pair" />
-              Also make a {other} pair
-              <span className="text-caption text-cf-text-muted">(a thread makes it)</span>
-            </Label>
+              <span className="min-w-0">
+                <span className="block text-body-sm">Also make a {other} one</span>
+                <span className="block text-caption">A thread makes it</span>
+              </span>
+            </label>
           )}
-          <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="ghost" size="sm" onClick={() => { setSaveOpen(false); }}>
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" disabled={saving || !name.trim() || refusal !== null} data-testid="theme-save-submit">
-              {apply && !isSlot ? "Save and apply" : "Save"}
-            </Button>
-          </div>
-        </form>
+        </DialogBody>
+        {refusal && (
+          <DialogNotice tone="error" data-testid="theme-save-refusal">
+            {refusal.kind === "file" ? `Cannot save: ${refusal.message}` : refusal.message}
+          </DialogNotice>
+        )}
+        <DialogButtons>
+          <DialogButton onClick={() => { setSaveOpen(false); }}>Cancel</DialogButton>
+          <DialogButton main onClick={save} disabled={saving || !name.trim() || refusal !== null} data-testid="theme-save-submit">
+            {apply && !isSlot ? "Save and use" : "Save"}
+          </DialogButton>
+        </DialogButtons>
       </DialogContent>
     </Dialog>
   );

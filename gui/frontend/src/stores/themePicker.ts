@@ -171,7 +171,7 @@ let customising = false;
 /**
  * Customise: copies the theme into the user's own (theme.open --copy: "<id>-copy", from the
  * original), whose ShowView opens the editor on the copy with it previewed (stores/views.ts
- * openThemeEditor). Applying it is Save's "Use as my … theme now", or the usual Apply once the
+ * openThemeEditor). Applying it is Save's "Use it as my … theme now", or the usual Apply once the
  * editor is closed.
  */
 export async function customiseTheme(id: string): Promise<string | null> {

@@ -8,6 +8,8 @@ vi.mock("@/stores/thread", async (orig) => ({
   startThreadWatch: () => () => undefined,
 }));
 vi.mock("@/components/thread/InlineThread", () => ({ InlineThread: () => <div data-testid="inline-thread" /> }));
+const respondThread = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
+vi.mock("@/stores/threadActions", async (orig) => ({ ...(await orig<typeof import("@/stores/threadActions")>()), respondThread }));
 
 const { NeedsPopup } = await import("./NeedsPopup");
 const { thread } = await import("@/test/projectsWorld");
@@ -55,6 +57,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  respondThread.mockClear();
 });
 
 describe("the Needs-you popup", () => {
@@ -94,6 +97,33 @@ describe("the Needs-you popup", () => {
     fireEvent.click(screen.getByTestId("needs-popup-not-now"));
     expect(useNeedsStore.getState().popup).toBeNull();
     expect(useThreadStore.getState().logs["s-1"]?.pending).toEqual([PENDING]);
+  });
+
+  it("as a dialog: ⌘Enter presses the main button, plain Enter nothing", () => {
+    render(<NeedsPopup />);
+    act(() => {
+      openNeedsPopup("s-1");
+    });
+    const card = screen.getByTestId("thread-permission");
+    fireEvent.keyDown(card, { key: "Enter" });
+    expect(respondThread).not.toHaveBeenCalled();
+    fireEvent.keyDown(card, { key: "Enter", metaKey: true });
+    expect(respondThread).toHaveBeenCalledWith("s-1", "req-1", "allow", undefined);
+  });
+
+  it("a question's own answer: Enter in its field sends nothing, ⌘Enter sends it", () => {
+    setRequests("s-1", [{ ...PENDING, question: true, summary: "Which branch?" }]);
+    render(<NeedsPopup />);
+    act(() => {
+      openNeedsPopup("s-1");
+    });
+    fireEvent.click(screen.getByTestId("thread-question-other"));
+    const field = screen.getByLabelText("Other answer");
+    fireEvent.change(field, { target: { value: "release/1.0" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(respondThread).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: "Enter", metaKey: true });
+    expect(respondThread).toHaveBeenCalledWith("s-1", "req-1", "allow", { answers: { "Which branch?": "release/1.0" } });
   });
 
   it("opens nothing for a thread the list does not have", () => {

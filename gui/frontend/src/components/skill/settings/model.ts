@@ -6,8 +6,8 @@
 import type { Tone } from "@/api/plugin";
 import type { InstalledSkillView, SkillEntryView, SkillKindView, SkillRegistryView, SkillTierView } from "@/api/skill";
 import type { OverflowItem } from "@/components/menus/OverflowMenu";
-import { countWords, flatIds, groupId, matchesWords, readHint, readWords } from "@/components/settings/catalog/model";
-import { RESTART_WARNING, type SkillAction, type SkillFailure } from "@/stores/skill";
+import { countWords, flatIds, groupId, matchesWords, readHint } from "@/components/settings/catalog/model";
+import type { SkillAction, SkillFailure } from "@/stores/skill";
 
 /** A pill: its words and tone (the plugin pills' table, components/plugin/tones.ts). */
 export interface SkillPill {
@@ -70,9 +70,9 @@ export function installedWords(e: Pick<SkillEntryView, "state">): string {
   return e.state === "disabled" ? "Installed, disabled" : "Installed";
 }
 
-/** A marketplace's line: "3 plugins · 39 skills · read 5m ago". */
-export function registryLine(r: Pick<SkillRegistryView, "plugins" | "skills" | "readAtMs">, now: number): string {
-  return [`${countWords(r.plugins)} ${r.plugins === 1 ? "plugin" : "plugins"}`, skillCount(r.skills), readWords(r.readAtMs, now)].join(" · ");
+/** What a marketplace holds: "3 plugins, 1,237 skills". */
+export function registryCounts(r: Pick<SkillRegistryView, "plugins" | "skills">): string {
+  return `${countWords(r.plugins)} ${r.plugins === 1 ? "plugin" : "plugins"}, ${skillCount(r.skills)}`;
 }
 
 /** The chips in a group: none or both on is "any" (""), one on is its value. */
@@ -89,12 +89,17 @@ export function toggleChip<T extends string>(on: readonly T[], value: T): T[] {
 export type ConfirmAction = Extract<SkillAction, "uninstall">;
 
 /** The confirm dialog's words for an action on a row. */
-export function confirmCopy(_action: ConfirmAction, r: Pick<InstalledSkillView, "kind" | "name" | "dir">): { title: string; body: string; label: string } {
-  return {
-    title: `Uninstall ${r.name}?`,
-    body: `${r.kind === "plugin" ? "Claude Code removes the plugin and its skills" : "Its directory is deleted"}; you can install it again from Browse all. ${RESTART_WARNING}`,
-    label: "Uninstall",
-  };
+export function confirmCopy(_action: ConfirmAction, r: Pick<InstalledSkillView, "kind" | "name" | "skills">): { title: string; body: string; label: string } {
+  return { title: `Uninstall ${r.name}?`, body: `${uninstallGoes(r)} You can install it again later.`, label: "Uninstall" };
+}
+
+/** What goes with an uninstall, and how long a running thread keeps it. */
+function uninstallGoes(r: Pick<InstalledSkillView, "kind" | "skills">): string {
+  if (r.kind !== "plugin") return "Its folder is deleted. Threads that are running keep it until they restart.";
+  const n = r.skills.length;
+  if (n === 0) return "Threads that are running keep it until they restart.";
+  if (n === 1) return "Its skill goes with it. Threads that are running keep it until they restart.";
+  return `Its ${String(n)} skills go with it. Threads that are running keep them until they restart.`;
 }
 
 // ---------------------------------------------------------------------------------------

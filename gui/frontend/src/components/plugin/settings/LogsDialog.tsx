@@ -1,11 +1,21 @@
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
 import { pluginLogs, type PluginLogLineView } from "@/api/plugin";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogBody,
+  DialogButton,
+  DialogButtons,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogNotice,
+  DialogSubtitle,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { errorMessage } from "@/api/stream";
 import { cn } from "@/lib/utils";
-import { tildify } from "@/lib/path";
+import { splitPathTail, tildify } from "@/lib/path";
+import { openInEditor } from "@/components/viewer/fileActions";
 
 function clock(ms: number | null): string {
   if (ms === null) return "";
@@ -13,9 +23,14 @@ function clock(ms: number | null): string {
   return d.toTimeString().slice(0, 8);
 }
 
+/** A line's level when it is one to notice (a warning, an error), else nothing: most lines need no word before them. */
+function levelWord(l: PluginLogLineView): string {
+  return l.level === "error" || l.level === "warning" ? l.level : "";
+}
+
 /**
  * The tail of a plugin's log (stderr, its log lines and the daemon's own lines about it),
- * re-read 2 s after each read while open. The file's path is under it.
+ * re-read 2 s after each read while open. The file's path is under the title.
  */
 export function LogsDialog({ plugin, displayName, onClose }: { plugin: string; displayName: string; onClose: () => void }) {
   const [lines, setLines] = useState<PluginLogLineView[]>([]);
@@ -45,6 +60,10 @@ export function LogsDialog({ plugin, displayName, onClose }: { plugin: string; d
       clearTimeout(t);
     };
   }, [plugin]);
+  // In the user's editor: a File tab does not show what is in the app's own folder, where the log is.
+  const openFile = () => {
+    openInEditor({ project: "", dir: splitPathTail(path).head || "/", file: path });
+  };
   return (
     <Dialog
       open
@@ -52,36 +71,29 @@ export function LogsDialog({ plugin, displayName, onClose }: { plugin: string; d
         if (!open) onClose();
       }}
     >
-      <DialogContent
-        className="flex max-h-[80vh] max-w-3xl flex-col gap-3 p-5"
-        data-testid="plugin-logs"
-        onOpenAutoFocus={(e) => {
-          // The × is its only control: the dialog itself takes focus on open, not the ×.
-          if (!(e.currentTarget instanceof HTMLElement)) return;
-          e.preventDefault();
-          e.currentTarget.focus();
-        }}
-      >
-        <div className="space-y-0.5 pr-8">
-          <DialogTitle>{displayName} log</DialogTitle>
-          <DialogDescription className="font-mono text-caption-sm break-all">{path ? tildify(path) : "…"}</DialogDescription>
-        </div>
-        {error && <p className="text-caption-sm text-cf-error-text">{error}</p>}
-        <div className="min-h-40 flex-1 overflow-auto rounded-md border border-cf-border bg-cf-surface-sunken/40 px-2 py-1.5 font-mono text-caption-sm select-text" data-testid="plugin-logs-lines">
-          {lines.length === 0 && !error && <p className="text-cf-text-muted">Nothing logged yet.</p>}
-          {lines.map((l) => (
-            <div key={l.seq} className={cn("flex gap-2 whitespace-pre-wrap", l.level === "error" ? "text-cf-error-text" : l.level === "warning" ? "text-cf-warning-text" : "text-cf-text")}>
-              <span className="shrink-0 text-cf-text-muted tabular-nums">{clock(l.timeMs)}</span>
-              <span className="w-16 shrink-0 text-cf-text-muted">{l.source === "log" ? `log ${l.level}` : l.source}</span>
-              <span className="min-w-0 break-words">{l.text}</span>
-            </div>
-          ))}
-        </div>
-        <DialogClose asChild>
-          <Button type="button" variant="ghost" size="icon-sm" className="absolute top-2.5 right-2.5" aria-label="Close" data-testid="plugin-logs-close">
-            <X aria-hidden />
-          </Button>
-        </DialogClose>
+      <DialogContent width={560} className="flex max-h-[80vh] flex-col" data-testid="plugin-logs">
+        <DialogHeader>
+          <DialogTitle className="break-words">Log of {displayName}</DialogTitle>
+          <DialogSubtitle>
+            <DialogDescription className="font-mono break-all">{path ? tildify(path) : "…"}</DialogDescription>
+          </DialogSubtitle>
+        </DialogHeader>
+        <DialogBody className="min-h-0 flex-1">
+          <div className="h-full min-h-40 overflow-auto rounded-md border border-cf-border bg-cf-surface-sunken/40 px-3 py-2 font-mono text-caption select-text" data-testid="plugin-logs-lines">
+            {lines.length === 0 && !error && <p className="text-cf-text-muted">Nothing logged yet.</p>}
+            {lines.map((l) => (
+              <div key={l.seq} className="flex gap-3 whitespace-pre-wrap text-cf-text">
+                <span className="shrink-0 text-cf-text-muted tabular-nums">{clock(l.timeMs)}</span>
+                {levelWord(l) && <span className={cn("shrink-0", l.level === "error" ? "text-cf-error-text" : "text-cf-warning-text")}>{levelWord(l)}</span>}
+                <span className="min-w-0 break-words">{l.text}</span>
+              </div>
+            ))}
+          </div>
+        </DialogBody>
+        {error && <DialogNotice tone="error">{error}</DialogNotice>}
+        <DialogButtons start={path && <DialogButton onClick={openFile} data-testid="plugin-logs-open">Open the file</DialogButton>}>
+          <DialogButton onClick={onClose} data-testid="plugin-logs-close">Close</DialogButton>
+        </DialogButtons>
       </DialogContent>
     </Dialog>
   );

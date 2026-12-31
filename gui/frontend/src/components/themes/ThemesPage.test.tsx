@@ -576,11 +576,16 @@ describe("the editor", () => {
     expect(focused()).toMatch(/^editor-slot-sidebar-row/);
   });
 
-  it("the save modal's Also make a light pair asks the model for the pair after saving", async () => {
+  it("the save modal's Also make a light one asks the model for the pair after saving", async () => {
     await editOceanDusk();
     fireEvent.click(screen.getByTestId("themes-save"));
     const dialog = await screen.findByTestId("theme-save-dialog");
-    expect(dialog.textContent).toContain("Also make a light pair");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Save theme");
+    // Its words and the line under them are one label: a click on the line ticks it too.
+    fireEvent.click(within(dialog).getByText("A thread makes it"));
+    expect(within(dialog).getByTestId("theme-save-pair").getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(dialog).getByTestId("theme-save-pair"));
+    expect(within(dialog).getByTestId("theme-save-pair").getAttribute("aria-checked")).toBe("false");
     fireEvent.click(within(dialog).getByTestId("theme-save-pair"));
     fireEvent.click(within(dialog).getByTestId("theme-save-submit"));
     await waitFor(() => {

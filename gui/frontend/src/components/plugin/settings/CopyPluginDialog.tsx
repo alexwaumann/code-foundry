@@ -1,12 +1,23 @@
 import { useState } from "react";
-import { FolderOpen, Loader2 } from "lucide-react";
+import { FolderOpen } from "lucide-react";
 import { pickDirectory } from "@/api/app";
 import { errorMessage } from "@/api/stream";
 import { useHosted } from "@/components/compose/useHostFiles";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogBody,
+  DialogButton,
+  DialogButtons,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogNotice,
+  DialogSubtitle,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Tip } from "@/components/ui/tooltip";
 import { copyBundledPlugin } from "@/stores/pluginRegistry";
 import { usePlugin } from "@/stores/plugins";
 
@@ -61,23 +72,20 @@ export function CopyPluginDialog({ name, onClose, onCreated }: { name: string; o
         if (!open && !saving) onClose();
       }}
     >
-      <DialogContent className="max-h-[80vh] max-w-md overflow-y-auto p-5" data-testid="plugin-copy-dialog">
-        <DialogTitle>Create editable copy</DialogTitle>
-        <DialogDescription className="mt-1.5 break-words">
-          Customize {plugin?.displayName ?? name} in your own folder. App updates leave your edits alone. The copy starts disabled with its own permissions and data.
-        </DialogDescription>
-        <form
-          className="mt-4 space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void createCopy();
-          }}
-        >
-          <div className="space-y-1.5">
-            <Label htmlFor="plugin-copy-id">Plugin ID</Label>
+      <DialogContent width={448} className="max-h-[80vh] overflow-y-auto" data-testid="plugin-copy-dialog">
+        <DialogHeader>
+          <DialogTitle>Make an editable copy</DialogTitle>
+          <DialogSubtitle>
+            <span className="text-cf-text">{plugin?.displayName ?? name}</span>
+            <DialogDescription>App updates leave the copy alone.</DialogDescription>
+          </DialogSubtitle>
+        </DialogHeader>
+        <DialogBody>
+          <div className="grid gap-1.5">
+            <label htmlFor="plugin-copy-id" className="text-label">Name</label>
             <Input
               id="plugin-copy-id"
-              autoFocus
+              className="font-mono"
               autoCapitalize="none"
               spellCheck={false}
               maxLength={64}
@@ -90,16 +98,16 @@ export function CopyPluginDialog({ name, onClose, onCreated }: { name: string; o
                 setError("");
               }}
             />
-            <p id="plugin-id-hint" className="text-caption-sm text-cf-text-muted">
-              {taken ? "This ID is already in use. Choose another." : "Start with a letter. Use lowercase letters, digits and single hyphens."}
+            <p id="plugin-id-hint" className={taken ? "text-caption text-cf-error-text" : "text-caption"}>
+              {taken ? "A plugin has this name: pick another." : "Lower-case letters, digits and hyphens"}
             </p>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="plugin-copy-parent">Parent folder</Label>
-            <div className="flex gap-2">
+          <div className="grid gap-1.5">
+            <label htmlFor="plugin-copy-parent" className="text-label">Folder</label>
+            <div className="relative">
               <Input
                 id="plugin-copy-parent"
-                className="min-w-0 flex-1"
+                className={host ? "pr-9 font-mono" : "font-mono"}
                 autoCapitalize="none"
                 spellCheck={false}
                 value={parent}
@@ -112,24 +120,35 @@ export function CopyPluginDialog({ name, onClose, onCreated }: { name: string; o
                 }}
               />
               {host && (
-                <Button variant="outline" size="sm" type="button" disabled={saving} onClick={() => void chooseParent()}>
-                  <FolderOpen aria-hidden /> Choose…
-                </Button>
+                <Tip label="Choose a folder">
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="absolute top-1/2 right-1.5 -translate-y-1/2 text-cf-text-muted"
+                    aria-label="Choose a folder"
+                    disabled={saving}
+                    onClick={() => void chooseParent()}
+                    data-testid="plugin-copy-choose"
+                  >
+                    <FolderOpen aria-hidden />
+                  </Button>
+                </Tip>
               )}
             </div>
-            <p id="plugin-copy-path" className="text-caption-sm break-all text-cf-text-muted">
-              {validParent && validId ? `Creates ${parent.replace(/\/+$/, "")}/code-foundry-plugin-${id}` : "Choose an existing folder inside your home directory."}
+            <p id="plugin-copy-path" className="text-caption [overflow-wrap:anywhere]">
+              {validParent && validId
+                ? `The copy goes in ${parent.replace(/\/+$/, "")}/code-foundry-plugin-${id} and starts turned off.`
+                : "Pick a folder in your home folder."}
             </p>
           </div>
-          {error && <p role="alert" className="text-caption break-words text-cf-error-text">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <Button type="button" size="sm" variant="ghost" onClick={onClose} disabled={saving}>Cancel</Button>
-            <Button type="submit" size="sm" disabled={!canCreate} data-testid="plugin-copy-create">
-              {saving && <Loader2 className="animate-spin" aria-hidden />}
-              {saving ? "Creating…" : "Create copy"}
-            </Button>
-          </div>
-        </form>
+        </DialogBody>
+        {error && <DialogNotice tone="error">{error}</DialogNotice>}
+        <DialogButtons>
+          <DialogButton onClick={onClose} disabled={saving}>Cancel</DialogButton>
+          <DialogButton main disabled={!canCreate} onClick={() => void createCopy()} data-testid="plugin-copy-create">
+            {saving ? "Making copy…" : "Make copy"}
+          </DialogButton>
+        </DialogButtons>
       </DialogContent>
     </Dialog>
   );

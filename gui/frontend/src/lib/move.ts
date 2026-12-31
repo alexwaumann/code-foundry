@@ -95,3 +95,27 @@ export function movingTo(pending: Pick<ThreadMoveView, "projectId" | "workspaceI
 export function movingLabel(name: string): string {
   return `Moving to ${name}…`;
 }
+
+/** The key of a target's row in the move dialog's list: a project's id, or "ws:" and a workspace's. */
+export function moveTargetKey(t: MoveTarget): string {
+  return t.kind === "project" ? t.projectId : `ws:${t.workspaceId}`;
+}
+
+/**
+ * The row the move dialog opens with the check on, so that it opens whole: the first in the list's
+ * order whose name holds what a caller's ask gave (the filter starts with it), else the first
+ * project, else the first workspace. Null with neither.
+ */
+export function firstTarget(query: string, workspaces: readonly { id: string; name: string }[], projects: readonly { id: string; name: string }[]): MoveTarget | null {
+  const q = query.trim().toLowerCase();
+  const ws = (id: string): MoveTarget => ({ kind: "workspace", workspaceId: id });
+  const project = (id: string): MoveTarget => ({ kind: "project", projectId: id });
+  if (q) {
+    const w = workspaces.find((r) => r.name.toLowerCase().includes(q));
+    if (w) return ws(w.id);
+    const p = projects.find((r) => r.name.toLowerCase().includes(q));
+    if (p) return project(p.id);
+  }
+  if (projects[0]) return project(projects[0].id);
+  return workspaces[0] ? ws(workspaces[0].id) : null;
+}

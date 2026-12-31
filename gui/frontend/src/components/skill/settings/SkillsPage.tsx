@@ -265,7 +265,7 @@ export function SkillsPage({ page, section }: { schema: SettingsSchemaView; page
   const menu: OverflowItem[] = [
     { label: "Refresh marketplaces", hint: refreshing ? "Refreshing…" : readLine, disabled: refreshing, onSelect: () => void refreshSkillMarketplaces(), testId: "skill-refresh" },
     {
-      label: "Registries",
+      label: "Marketplaces",
       hint: registriesLine,
       onSelect: () => {
         setRegistriesOpen(true);
@@ -283,7 +283,7 @@ export function SkillsPage({ page, section }: { schema: SettingsSchemaView; page
       }}
       data-testid="skill-registries-link"
     >
-      see Registries
+      see Marketplaces
     </button>
   );
 

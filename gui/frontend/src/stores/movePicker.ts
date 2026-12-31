@@ -1,6 +1,6 @@
 /**
- * The move picker (components/thread/MovePicker.tsx): a popover under a No project
- * thread's header crumb that moves the thread into a project or a workspace. This store
+ * The move picker (components/thread/MovePicker.tsx): a dialog from a No project thread's
+ * header crumb that moves the thread into a project or a workspace. This store
  * says which thread's picker is open and which moves this window has sent and not heard
  * back from; Move invokes thread.move. The palette reaches it through thread.move
  * (keys/bindings.ts), a call of thread.move with ask through ShowView "thread.move"
@@ -29,7 +29,7 @@ interface MovePickerState {
   sending: Readonly<Record<string, string>>;
   /** The filter a picker starts with: the project a call of thread.move with ask gave. */
   query: string;
-  /** The caller's ask that waits for the move picked for askedThread, in the popover or Run In (runIn). */
+  /** The caller's ask that waits for the move picked for askedThread, in the dialog or Run In (runIn). */
   asked: AskedDialog | null;
   askedThread: string;
   runIn: boolean;
@@ -70,7 +70,7 @@ export function reopenAfterRefusal(threadId: string, asked: AskedDialog): void {
   if (!openThreadPicker(threadId, { asked })) couldNotShow(asked, "the move was refused, and the picker could not open again: " + whyNoThreadPicker(threadId));
 }
 
-/** Whether a picker for a thread is open: the popover, or the palette's Run In page. */
+/** Whether a picker for a thread is open: the dialog, or the palette's Run In page. */
 export function threadPickerOpen(): boolean {
   const ui = useUiStore.getState();
   return useMovePickerStore.getState().open !== null || (ui.palette.open && ui.palette.page === "runin");
@@ -135,7 +135,7 @@ export function canMoveThread(threadId: string): boolean {
  * Opens the picker under the thread's crumb, selecting the thread first when the window
  * shows something else (its prompt does not take the keyboard: the picker's filter
  * does). Deferred two frames so a menu or the palette that asked finishes closing and
- * handing focus back before the popover takes it (a focus landing outside would close it).
+ * handing focus back before the dialog takes it (a focus landing outside would close it).
  * False when the thread cannot move (canMove), so a command falls back to its default.
  */
 export function openMovePicker(threadId: string, ask: MoveAsk = {}): boolean {
@@ -179,7 +179,7 @@ export function openThreadPicker(threadId: string, ask: MoveAsk = {}): boolean {
 
 /**
  * Asks the thread's prompt for the keyboard (ui promptFocusSeq, as focusPromptAfterMenu
- * does) when the window shows the thread. The crumb's trigger and its popover unmount
+ * does) when the window shows the thread. The crumb's trigger and its dialog unmount
  * together while the thread moves, so Radix has nowhere to hand focus back.
  */
 export function focusMovedThreadPrompt(threadId: string): void {
@@ -245,7 +245,7 @@ export async function moveThread(threadId: string, args: Record<string, string>,
     return res !== null;
   } finally {
     // An opening asked for meanwhile (openMovePicker from a menu or the CLI) does not pop
-    // the popover open by itself once the crumb is a trigger again.
+    // the dialog open by itself once the crumb is a trigger again.
     useMovePickerStore.setState((s) => {
       const { [threadId]: _done, ...rest } = s.sending;
       return { sending: rest, open: s.open === threadId ? null : s.open };

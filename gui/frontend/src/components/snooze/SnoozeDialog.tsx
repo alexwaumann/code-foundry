@@ -2,16 +2,25 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogNotice, DialogSubtitle, DialogTitle } from "@/components/ui/dialog";
 import { useNow } from "@/lib/clock";
-import { addDays, compareDays, dayOf, formatDay, monthGrid, monthTitle, parseTimeValue, sameDay, shiftMonth, SNOOZE_HOUR, wallTime, type Day } from "@/lib/snooze";
+import { addDays, compareDays, dayOf, formatClock, formatDay, monthGrid, monthTitle, parseTimeValue, sameDay, shiftMonth, SNOOZE_HOUR, wallTime, type Day } from "@/lib/snooze";
 import { cn } from "@/lib/utils";
-import { saveThreadForLater, snoozeThread } from "@/stores/threadActions";
-import { saveThreadsForLater, snoozeThreads } from "@/stores/bulkThreadActions";
+import { snoozeThread } from "@/stores/threadActions";
+import { snoozeThreads } from "@/stores/bulkThreadActions";
 import { useThreadsStore } from "@/stores/threads";
 import { closeSnoozeDialog, snoozeForAsk, useSnoozeDialogStore } from "@/stores/snoozeDialog";
 
-const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] as const;
+/** A week's columns, Sunday first: the letter shown, and the day's name for a screen reader. */
+const WEEKDAYS = [
+  ["S", "Sunday"],
+  ["M", "Monday"],
+  ["T", "Tuesday"],
+  ["W", "Wednesday"],
+  ["T", "Thursday"],
+  ["F", "Friday"],
+  ["S", "Saturday"],
+] as const;
 const DEFAULT_TIME = `${String(SNOOZE_HOUR).padStart(2, "0")}:00`;
 
 /** The time input's value (HH:MM) of an instant, on the wall clock. */
@@ -67,9 +76,9 @@ function Calendar({ now, selected, onSelect }: { now: number; selected: Day; onS
         </span>
       </div>
       <div className="grid grid-cols-7 gap-0.5 text-center" role="grid" aria-label={monthTitle(view.year, view.month)}>
-        {WEEKDAYS.map((w) => (
-          <span key={w} className="py-1 text-caption-sm" role="columnheader">
-            {w}
+        {WEEKDAYS.map(([letter, name]) => (
+          <span key={name} className="py-1 text-caption-sm" role="columnheader" aria-label={name}>
+            {letter}
           </span>
         ))}
         {monthGrid(view.year, view.month)
@@ -90,7 +99,7 @@ function Calendar({ now, selected, onSelect }: { now: number; selected: Day; onS
                 data-day={`${String(d.year)}-${String(d.month + 1).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`}
                 data-today={isToday || undefined}
                 className={cn(
-                  "h-7 rounded-md border border-transparent text-body-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-cf-focus/50 disabled:pointer-events-none disabled:opacity-35",
+                  "h-8 rounded-md border border-transparent text-body-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-cf-focus/50 disabled:pointer-events-none disabled:opacity-35",
                   isSelected ? "bg-cf-accent font-medium text-cf-accent-foreground" : "hover:bg-cf-control-hover",
                   isToday && !isSelected && "border-cf-border",
                   outside && !isSelected && "text-cf-text-muted",
@@ -110,14 +119,13 @@ function Calendar({ now, selected, onSelect }: { now: number; selected: Day; onS
 }
 
 /**
- * The dialog's body for one thread: the calendar (tomorrow selected), a time (9:00 AM),
- * the chosen day spelled out, Save for later (how the palette reaches it; a thread already
- * saved says so instead), Cancel and Snooze. Snooze is disabled while the chosen time
- * is not in the future; it invokes thread.snooze with the absolute time (never a
- * confirmation).
+ * The dialog's body: the calendar (tomorrow selected), a time (9:00 AM), and beside the buttons the
+ * day and time it comes back. Snooze is off while that time is not in the future (a line in the error
+ * colour says why); it invokes thread.snooze with the absolute time (never a confirmation). Save for
+ * later is not here: it is its own entry in the Snooze menus.
  *
- * With `ids` (several threads from the sidebar's selection) each is snoozed or saved by one
- * thread.snooze given all of them; Save for later is left out once one of them is saved already.
+ * With `ids` (several threads from the sidebar's selection) they are snoozed by one thread.snooze
+ * given all of them.
  */
 function SnoozeBody({ threadId, ids }: { threadId: string; ids: readonly string[] }) {
   const now = useNow(30_000);
@@ -127,8 +135,6 @@ function SnoozeBody({ threadId, ids }: { threadId: string; ids: readonly string[
   const [day, setDay] = useState<Day>(() => (given === null ? addDays(dayOf(Date.now()), 1) : dayOf(given)));
   const [time, setTime] = useState(() => (given === null ? DEFAULT_TIME : clockOf(given)));
   const many = ids.length > 1;
-  // A thread snoozed until an event has savedAtMs too, but is not saved for later.
-  const saved = useThreadsStore((s) => (many ? ids : [threadId]).some((id) => (s.byId[id]?.savedAtMs ?? null) !== null && !s.byId[id]?.snoozeEvent));
   const parsed = parseTimeValue(time);
   const untilMs = parsed ? wallTime(day, parsed.hour, parsed.minute) : null;
   const ready = untilMs !== null && untilMs > now;
@@ -143,66 +149,43 @@ function SnoozeBody({ threadId, ids }: { threadId: string; ids: readonly string[
     void (many ? snoozeThreads(ids, untilMs) : snoozeThread(threadId, untilMs));
   };
   return (
-    <form
-      className="mt-3 flex flex-col gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
-      <Calendar now={now} selected={day} onSelect={setDay} />
-      <div className="flex items-center gap-3">
-        <div className="relative flex min-w-0 flex-1 items-center">
-          <Clock className="pointer-events-none absolute left-2.5 size-3.5 text-cf-text-muted" aria-hidden />
-          <Input
-            type="time"
-            value={time}
-            onChange={(e) => {
-              setTime(e.target.value);
-            }}
-            aria-label="Time"
-            className="pl-8 tabular-nums"
-            data-testid="snooze-time"
-          />
-        </div>
-        <span className={cn("shrink-0 text-caption tabular-nums", untilMs !== null && !ready ? "text-cf-error-text" : "text-cf-text-muted")} data-testid="snooze-summary">
-          {untilMs !== null && !ready ? "In the past" : formatDay(day, now)}
-        </span>
-      </div>
-      <div className="flex items-center gap-2">
-        {saved && many ? (
-          <span className="mr-auto" />
-        ) : saved ? (
-          <span className="mr-auto text-caption text-cf-text-muted" data-testid="snooze-dialog-saved">
-            Saved for later
+    <>
+      <DialogBody>
+        <Calendar now={now} selected={day} onSelect={setDay} />
+        <label className="flex flex-col gap-1.5">
+          <span className="text-label">Time</span>
+          <span className="relative flex items-center">
+            <Clock className="pointer-events-none absolute left-2.5 size-3.5 text-cf-text-muted" aria-hidden />
+            <Input
+              type="time"
+              value={time}
+              onChange={(e) => {
+                setTime(e.target.value);
+              }}
+              className="pl-8 tabular-nums"
+              data-testid="snooze-time"
+            />
           </span>
-        ) : (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="mr-auto"
-            data-testid="snooze-dialog-save"
-            onClick={() => {
-              if (asked) {
-                void snoozeForAsk({ save: "true" });
-                return;
-              }
-              closeSnoozeDialog();
-              void (many ? saveThreadsForLater(ids) : saveThreadForLater(threadId));
-            }}
-          >
-            Save for later
-          </Button>
-        )}
-        <Button type="button" size="sm" variant="ghost" onClick={closeSnoozeDialog}>
-          Cancel
-        </Button>
-        <Button type="submit" size="sm" disabled={!ready} data-testid="snooze-submit">
-          Snooze
-        </Button>
+        </label>
+      </DialogBody>
+      {untilMs !== null && !ready && (
+        <DialogNotice tone="error" data-testid="snooze-past">
+          That time has passed: pick a later one.
+        </DialogNotice>
+      )}
+      {/* The day and time it comes back, at the start of the buttons' row; the row itself holds buttons alone. */}
+      <div className="mt-5 flex items-center gap-3">
+        <span className="min-w-0 truncate text-caption tabular-nums" data-testid="snooze-summary">
+          {untilMs === null ? formatDay(day, now) : `${formatDay(day, now)} at ${formatClock(untilMs)}`}
+        </span>
+        <DialogButtons className="mt-0 ml-auto shrink-0">
+          <DialogButton onClick={closeSnoozeDialog}>Cancel</DialogButton>
+          <DialogButton main disabled={!ready} onClick={submit} data-testid="snooze-submit">
+            Snooze
+          </DialogButton>
+        </DialogButtons>
       </div>
-    </form>
+    </>
   );
 }
 
@@ -220,9 +203,16 @@ export function SnoozeDialog() {
         if (!o) closeSnoozeDialog();
       }}
     >
-      <DialogContent className="max-w-[300px] p-4" data-testid="snooze-dialog" data-thread={threadId}>
-        <DialogTitle className="truncate">{ids.length > 1 ? `Snooze ${String(ids.length)} threads` : `Snooze “${name || threadId}”`}</DialogTitle>
-        <DialogDescription className="sr-only">Pick the day and time the {ids.length > 1 ? "threads come" : "thread comes"} back to the list.</DialogDescription>
+      <DialogContent width={448} data-testid="snooze-dialog" data-thread={threadId}>
+        <DialogHeader>
+          <DialogTitle>Snooze until</DialogTitle>
+          <DialogSubtitle>
+            <span className="truncate" data-testid="snooze-dialog-thread">
+              {ids.length > 1 ? `${String(ids.length)} threads` : name || threadId}
+            </span>
+          </DialogSubtitle>
+          <DialogDescription className="sr-only">Pick the day and time the {ids.length > 1 ? "threads come" : "thread comes"} back to the list.</DialogDescription>
+        </DialogHeader>
         {open && <SnoozeBody key={seq} threadId={threadId} ids={ids} />}
       </DialogContent>
     </Dialog>

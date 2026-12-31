@@ -24,20 +24,18 @@ test.beforeEach(async () => {
 
 // The toast, Open selecting the thread, the dialog's heading, meta, output and Run in terminal, a
 // passing setup staying quiet and the failure toast's ×: src/components/actions/ActionRunDialog.test.tsx.
-test("a failed worktree-create run's output at a narrow window: the meta on one line, the path giving way in the middle", async ({ page }) => {
+test("a failed worktree-create run's output at a narrow window: where it ran keeps to one line, the buttons stay in the window", async ({ page }) => {
   await openApp(page);
   await mockPost("action/setup?thread=s-1&code=1");
   const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Install deps exited with code 1." });
   await toast.getByRole("button", { name: "Open" }).click();
   const out = page.getByTestId("action-run-dialog");
   await expect(out.getByTestId("action-run-output")).not.toBeEmpty();
-  // Narrow: the status stays on one line and the path gives way in the middle, keeping its
-  // last folder (the worktree's branch folder) whole.
   await page.setViewportSize({ width: 360, height: 800 });
-  const meta = out.getByTestId("action-run-meta");
-  await expect.poll(async () => (await meta.boundingBox())?.height ?? 0).toBeLessThan(24);
-  const tail = out.getByTestId("action-run-path").locator("span").last();
-  await expect(tail).toHaveText("code-foundry");
-  expect(await tail.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  expect(await out.getByTestId("action-run-path").locator("span").first().evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  const place = out.getByTestId("action-run-place");
+  await expect.poll(async () => (await place.boundingBox())?.height ?? 0).toBeLessThan(24);
+  for (const name of ["Close", "Run in terminal"]) {
+    const b = await out.getByRole("button", { name }).boundingBox();
+    expect(b && b.x >= 0 && b.x + b.width <= 360, `${name} is in the window`).toBe(true);
+  }
 });

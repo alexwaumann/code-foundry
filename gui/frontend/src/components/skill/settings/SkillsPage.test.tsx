@@ -331,10 +331,10 @@ describe("a row's menu", () => {
     fireEvent.click(await screen.findByTestId("skill-menu-uninstall"));
     const dialog = await screen.findByTestId("skill-confirm");
     expect(dialog.dataset.action).toBe("uninstall");
-    expect(dialog.textContent).toContain(RESTART);
-    expect(within(dialog).getByTestId("skill-confirm-ok").getAttribute("data-variant")).toBe("destructive");
-    // It can be installed again: Uninstall has focus.
-    expect(document.activeElement).toBe(within(dialog).getByTestId("skill-confirm-ok"));
+    expect(dialog.textContent).toContain("Threads that are running keep it until they restart. You can install it again later.");
+    expect(within(dialog).getByTestId("skill-confirm-ok").hasAttribute("data-destructive")).toBe(true);
+    // No button has the keyboard when it opens.
+    expect(document.activeElement?.tagName).not.toBe("BUTTON");
     fireEvent.click(within(dialog).getByTestId("skill-confirm-ok"));
     await act(async () => {
       await Promise.resolve();
@@ -562,7 +562,7 @@ describe("Browse all", () => {
     expect(countOf("market")).toBe("1");
   });
 
-  it("an empty marketplace points at Registries", async () => {
+  it("an empty marketplace points at Marketplaces", async () => {
     seed({ search: { entries: [], total: 0, next: null }, registries: { registries: [], error: "", expectedMarketplace: "ai-marketplace" } });
     show();
     browse();
@@ -587,14 +587,19 @@ describe("the page menu", () => {
     expect((await screen.findByTestId("skill-refresh")).getAttribute("data-disabled")).not.toBeNull();
   });
 
-  it("Registries opens the marketplaces in a dialog", async () => {
+  it("Marketplaces opens them in a dialog", async () => {
     show();
     openMenu(screen.getByTestId("skill-menu"));
     fireEvent.click(await screen.findByTestId("skill-registries-open"));
     const dialog = await screen.findByTestId("skill-registries");
-    expect(within(dialog).getByTestId("skill-registry-line").textContent).toContain("3 plugins · 1,237 skills");
-    // The dialog itself has focus, not the ×; the × closes it.
+    expect(within(dialog).getByRole("heading").textContent).toBe("Skill marketplaces");
+    expect(within(dialog).getByTestId("skill-registry-line").textContent).toContain("3 plugins, 1,237 skills");
+    // The dialog itself has the keyboard, not a button; Refresh is the page menu's.
     expect(document.activeElement).toBe(dialog);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Refresh" }));
+    await vi.waitFor(() => {
+      expect(m.refresh).toHaveBeenCalled();
+    });
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     await waitFor(() => {
       expect(screen.queryByTestId("skill-registries")).toBeNull();
