@@ -18,6 +18,7 @@ Run in the background (it stays up until stopped):
 ```bash
 make drive               # mock daemon: scripted data, no real state (the default)
 make drive DAEMON=dev    # real `daemon --dev` on a scratch home under /tmp (or DRIVE_HOME=/tmp/x)
+make drive TRY=<name>    # a try build's own daemon and seeded data (skill try-build), stopped after
 ```
 
 It prints the URL and writes `gui/frontend/.playwright/drive.env` (`DRIVE_URL`,

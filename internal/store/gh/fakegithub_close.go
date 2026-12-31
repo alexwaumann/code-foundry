@@ -8,7 +8,7 @@ type fakeClose struct {
 	denied bool           // the viewer may neither close nor reopen
 	at     map[string]any // by PR id: closedAt, as the last of the two answered it
 	// gone are the branches deleted ("slug\x00branch"), and keepsBase the refusals of another
-	// base by PR id (fakegithub_stacked_test.go).
+	// base by PR id (fakegithub_stacked.go).
 	gone      map[string]bool
 	keepsBase map[string]string
 }
@@ -33,7 +33,7 @@ func (g *fakeGitHub) closeSettings(p *PullRequest, repo map[string]any) {
 
 // closeOp answers ClosePullRequest and ReopenPullRequest like GitHub: refusals are parts
 // next to a null payload. The calls and the refusal every one gets are fakeState's
-// (fakegithub_draft_test.go). Called with g.mu held.
+// (fakegithub_draft.go). Called with g.mu held.
 func (g *fakeGitHub) closeOp(op string, vars map[string]any, data map[string]any, errs *[]map[string]any) {
 	delete(data, "rateLimit") // the mutations do not select it
 	field := map[string]string{"ClosePullRequest": "closePullRequest", "ReopenPullRequest": "reopenPullRequest"}[op]

@@ -27,13 +27,13 @@ type fakeDetail struct {
 	named bool
 	// checkStatus is the status of the one check run (checkNodes), IN_PROGRESS when "".
 	checkStatus string
-	// merge is the merge button's state (fakegithub_merge_test.go).
+	// merge is the merge button's state (fakegithub_merge.go).
 	merge fakeMerge
-	// state is the draft and auto-merge state (fakegithub_draft_test.go).
+	// state is the draft and auto-merge state (fakegithub_draft.go).
 	state fakeState
-	// bodies is what description reads and writes did (fakegithub_checkbox_test.go).
+	// bodies is what description reads and writes did (fakegithub_checkbox.go).
 	bodies fakeBody
-	// close is who may close and reopen (fakegithub_close_test.go).
+	// close is who may close and reopen (fakegithub_close.go).
 	close fakeClose
 }
 

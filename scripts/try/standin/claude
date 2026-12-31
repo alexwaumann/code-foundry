@@ -1,0 +1,21 @@
+#!/bin/bash
+# A try build's claude (scripts/try): cmd/fakeclaude plays a capture, so that a try spends no
+# tokens. A thread's Claude plays what claude_next (lib.sh) left for the next thread, else a
+# reply to each message; claude -p (a thread's name, Ember) answers one line.
+t=$(cd "$(dirname "$0")/.." && pwd -P)
+c="$t/claude"
+case "$*" in
+*stream-json*)
+	f="$c/threads/${CODE_FOUNDRY_THREAD:-other}.jsonl"
+	if [ ! -e "$f" ]; then
+		mkdir -p "$c/threads"
+		# A resumed thread plays its own capture again: taken once, kept by thread.
+		mv "$c/next.jsonl" "$f" 2>/dev/null || cp "$c/replies.jsonl" "$f"
+	fi
+	CF_FAKE_CLAUDE="$f" CF_FAKE_CLAUDE_MCP="$c/captures/mcp.jsonl" exec "$t/app/fakeclaude" "$@"
+	;;
+"plugin marketplace list --json" | "plugin list --json") echo "[]" ;;
+"plugin "*) ;;
+--version) echo "2.1.296 (Claude Code)" ;;
+*) echo "Sample answer" ;;
+esac

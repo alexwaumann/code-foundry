@@ -1,0 +1,9 @@
+#!/bin/bash
+# git's helper for a remote whose remote.<name>.vcs is standin (scripts/try/lib.sh sample_repo):
+# github.com/OWNER/NAME is the bare repository .try/remotes/OWNER/NAME.git, so that a fetch or a
+# push in a try stays in its folder.
+t=$(cd "$(dirname "$0")/.." && pwd -P)
+path=${2#https://github.com/}
+path="$t/remotes/${path%.git}.git"
+# remote-ext splits its command at spaces; "% " is a space in a word.
+exec git remote-ext "$1" "git %s ${path// /% }"
