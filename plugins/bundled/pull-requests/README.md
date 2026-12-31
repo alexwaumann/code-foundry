@@ -53,10 +53,12 @@ GitHub's requirements pass, as the pull request allows by then. The tab follows 
 Under **⋯**, choose a thread action. Ask a question, get an explanation,
 fix findings, or link the pull request to a thread open in this space: **Link to thread**
 lists them, "Linked" beside those linked already. The palette's **Link #142 to a
-Thread** lists every thread instead. The status rows can
-also offer an agent task for a specific issue or a read-only review.
-Code Foundry collects questions and destinations and checks the request
-when you confirm.
+Thread** lists every thread instead. Explain and Fix findings start a thread
+at once; Ask takes your question in the app's dialog. The status rows offer
+an agent task for a specific issue or a read-only review: the button hands
+it over at once, and the arrow beside it picks another thread. A toast says
+where the task went, with Open. For a repository that is not a project yet,
+Add Project opens first, and the task goes on once you have added it.
 
 **Diff** opens the changes in the app's diff tab. Select a review location
 to open its file there, with its line marked unless the thread is outdated.

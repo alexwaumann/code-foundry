@@ -5,6 +5,8 @@ import { useViewsStore } from "./views";
 const theme = vi.hoisted(() => ({ edit: vi.fn<(id: string) => Promise<boolean>>(), undo: vi.fn<(target: string) => void>() }));
 vi.mock("./themeCards", () => ({ undoFromLink: theme.undo }));
 vi.mock("./themePicker", async (orig) => ({ ...(await orig<typeof import("./themePicker")>()), editTheme: theme.edit }));
+const open = vi.hoisted(() => vi.fn<(id: string) => void>());
+vi.mock("./openThread", () => ({ openThread: open }));
 
 describe("notifyLinkAction", () => {
   beforeEach(() => {
@@ -28,6 +30,13 @@ describe("notifyLinkAction", () => {
     expect(theme.undo).toHaveBeenCalledWith("dark:ocean-dusk:catppuccin-mocha");
     // The old link kind is gone.
     expect(notifyLinkAction("theme-set:dark:nord")).toBeNull();
+  });
+
+  it("thread:<id> opens the thread as the user's click does", () => {
+    const act = notifyLinkAction("thread:s-0123456789ab");
+    expect(open).not.toHaveBeenCalled();
+    act?.();
+    expect(open).toHaveBeenCalledWith("s-0123456789ab");
   });
 });
 

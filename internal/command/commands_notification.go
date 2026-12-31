@@ -128,13 +128,18 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 				{Name: "body", Type: String, Description: fmt.Sprintf("More detail, at most %d characters", notification.MaxBody)},
 				{Name: "level", Type: Enum, Enum: notificationLevelNames, Default: string(notification.LevelInfo), Description: "How serious it is (success: a toast's alone)"},
 				{Name: "key", Type: String, Description: "Identifies it: post the key again to update it, notification withdraw to take it back"},
-				{Name: "thread", Type: String, ID: ThreadID, Description: "The thread it asks the user to look at" + IDHelp},
+				{Name: "thread", Type: String, ID: ThreadID, Description: "The thread it asks the user to look at; on a toast, the thread its Open button opens, on the user's click" + IDHelp},
 				{Name: "time-sensitive", Type: Bool, Description: "Sort it first and count it in the Dock badge"},
 				{Name: "show-at", Type: String, Description: "Keep it out of the bell until then: " + SnoozeUntilHelp},
 				{Name: "toast", Type: Bool, Description: "Only show it for a moment in the app's windows, and not in the bell"},
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if a.Bool("toast") {
+					if id := a.String("thread"); id != "" {
+						if err := r.known(ctx, ThreadID, id); err != nil {
+							return Result{}, err
+						}
+					}
 					return postToast(d.Emitter, a)
 				}
 				if a.String("level") == levelSuccess {
@@ -396,19 +401,23 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 }
 
 // postToast is notification.post --toast: the notification is shown in the app's windows for a
-// moment, and nowhere kept.
+// moment, and nowhere kept. A thread (one the daemon knows) gives it an Open button that opens
+// the thread on the user's click: the label is the window's own, so that a page's words cannot
+// dress the button up as something else.
 func postToast(e Emitter, a Args) (Result, error) {
-	for _, arg := range []string{"key", "thread", "time-sensitive", "show-at"} {
+	for _, arg := range []string{"key", "time-sensitive", "show-at"} {
 		if a.Has(arg) {
-			return Result{}, InvalidArg(arg, "a toast is only shown: give it no key, thread, time-sensitive or show-at")
+			return Result{}, InvalidArg(arg, "a toast is only shown: give it no key, time-sensitive or show-at")
 		}
 	}
 	if e == nil {
 		return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon shows no toasts"))
 	}
-	res := EmitTo(e, &v1.UiIntent{Intent: &v1.UiIntent_Notify_{Notify: &v1.UiIntent_Notify{
-		Level: toastLevels[a.String("level")], Title: a.String("title"), Body: a.String("body"),
-	}}})
+	n := &v1.UiIntent_Notify{Level: toastLevels[a.String("level")], Title: a.String("title"), Body: a.String("body")}
+	if id := a.String("thread"); id != "" {
+		n.Link = "thread:" + id
+	}
+	res := EmitTo(e, &v1.UiIntent{Intent: &v1.UiIntent_Notify_{Notify: n}})
 	return Result{Message: res.Message(), JSON: pageapi.NotificationPosted{Windows: &res.Windows}}, nil
 }
 

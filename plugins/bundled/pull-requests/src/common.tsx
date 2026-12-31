@@ -36,10 +36,11 @@ export async function copied(text: string): Promise<PageResult<null>> {
 
 /**
  * A toast, as the app's own pages give one (notification.post with toast): for a moment, at the
- * app's own time, and in every window of the app, as the app's commands say what they did.
+ * app's own time, and in every window of the app, as the app's commands say what they did. A
+ * thread gives it the app's Open button, which opens that thread on the user's click.
  */
-export function toast(title: string, level: "success" | "error" = "success"): void {
-  if (title) void view.invoke("notification.post", { title, level, toast: true });
+export function toast(title: string, level: "success" | "error" | "info" = "success", more: { body?: string; thread?: string } = {}): void {
+  if (title) void view.invoke("notification.post", { title, level, toast: true, ...(more.body && { body: more.body }), ...(more.thread && { thread: more.thread }) });
 }
 
 /**

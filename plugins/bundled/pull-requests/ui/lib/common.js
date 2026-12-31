@@ -32,11 +32,12 @@ export async function copied(text) {
 }
 /**
  * A toast, as the app's own pages give one (notification.post with toast): for a moment, at the
- * app's own time, and in every window of the app, as the app's commands say what they did.
+ * app's own time, and in every window of the app, as the app's commands say what they did. A
+ * thread gives it the app's Open button, which opens that thread on the user's click.
  */
-export function toast(title, level = "success") {
+export function toast(title, level = "success", more = {}) {
     if (title)
-        void view.invoke("notification.post", { title, level, toast: true });
+        void view.invoke("notification.post", { title, level, toast: true, ...(more.body && { body: more.body }), ...(more.thread && { thread: more.thread }) });
 }
 /**
  * The page's actions, one at a time (`busy` is the one running): what one did, or why it could

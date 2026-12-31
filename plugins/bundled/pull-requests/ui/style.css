@@ -190,7 +190,12 @@ select { max-width: 38%; text-overflow: ellipsis }
 .requirement > svg { margin-top: 1px; width: 14px; height: 14px }
 .condition { flex: 1 1 100px; overflow-wrap: anywhere; min-width: 0 }
 .condition p { margin-top: 2px }
-.requirement > .control { align-self: center }
+.requirement > .control, .requirement > .split { align-self: center }
+/* A task's button with the menu of where else it can go: one control, a line between the two. */
+.split { display: inline-flex; flex: none }
+.split > .control:first-child { border-start-end-radius: 0; border-end-end-radius: 0 }
+.split > .control:last-child { border-start-start-radius: 0; border-end-start-radius: 0; margin-inline-start: -1px; padding-inline: 5px }
+.split > .control:last-child svg { width: 14px; height: 14px }
 .check-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end }
 .check-actions [aria-expanded=true] svg { transform: rotate(180deg) }
 .check { flex-wrap: nowrap; margin-top: 6px; gap: 8px }

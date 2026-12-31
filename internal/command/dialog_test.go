@@ -152,6 +152,14 @@ func TestAskAnswersWithWhatTheUserDid(t *testing.T) {
 					t.Fatalf("res = %#v, err = %v, want the project", res.JSON, err)
 				}
 			}},
+		// The clone is the user's click on the GitHub tab, which shows the repository looked up.
+		{name: "a repository cloned", cmd: "project.add", args: map[string]string{"repo": "o/r"},
+			do: func(env dialogEnv, _ string, p map[string]string) { _ = env.answer(p, "done", "project:r7") },
+			want: func(t *testing.T, res command.Result, err error) {
+				if got, ok := res.JSON.(pageapi.ProjectAdded); err != nil || !ok || got.ID != "r7" {
+					t.Fatalf("res = %#v, err = %v, want the project", res.JSON, err)
+				}
+			}},
 		{name: "a workspace added", cmd: "project.add",
 			do: func(env dialogEnv, _ string, p map[string]string) {
 				_ = env.answer(p, "done", "workspace:w-000000000001")
@@ -213,8 +221,11 @@ func TestAskAnswersWithWhatTheUserDid(t *testing.T) {
 						t.Errorf("ShowView = %v, want %s filled in", shown, k)
 					}
 				}
-				if tt.cmd == "project.add" && tt.args["from"] == "github" && shown.params["tab"] != "github" {
+				if tt.cmd == "project.add" && (tt.args["from"] == "github" || tt.args["repo"] != "") && shown.params["tab"] != "github" {
 					t.Errorf("ShowView = %v, want the github tab", shown)
+				}
+				if tt.cmd == "project.add" && shown.params["repo"] != tt.args["repo"] {
+					t.Errorf("ShowView = %v, want the repository %q filled in", shown, tt.args["repo"])
 				}
 			})
 		}
@@ -570,7 +581,9 @@ func TestAskRefusesWhatTheDialogDoesNotAsk(t *testing.T) {
 		{"workspace.new", map[string]string{"name": "shop", "root": "/Users/me/shop"}},
 		{"workspace.new", map[string]string{"name": "shop", "primary": "web"}},
 		{"project.add", map[string]string{"path": "/Users/me/web"}},
-		{"project.add", map[string]string{"repo": "o/r"}},
+		// The GitHub tab shows a repository; the Local folder tab has no field for one.
+		{"project.add", map[string]string{"repo": "o/r", "from": "folder"}},
+		{"project.add", map[string]string{"repo": "git@github.com:o/r.git"}},
 	} {
 		if _, err := env.reg.Invoke(t.Context(), pageClick, tt.cmd, tt.args, command.Ask()); !errors.Is(err, command.ErrInvalidArgs) {
 			t.Errorf("%s %v: err = %v, want it refused", tt.cmd, tt.args, err)

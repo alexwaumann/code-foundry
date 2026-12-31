@@ -19,6 +19,26 @@ export function taskButton(kind, work) {
     }
     return taskLabels[kind] + (work.fix.goes.threadId ? " in this thread" : " in new thread");
 }
+const taskTitles = {
+    checks: "Fix the checks of", changes: "Address the changes requested on", conversations: "Address the conversations on",
+    conflicts: "Resolve the conflicts of", behind: "Update", review: "Review", explain: "Explain", findings: "Fix the findings on",
+};
+/** What a task does, as the toast that says where it went names it: "Fix the checks of #145". */
+export function taskTitle(kind, number) {
+    return taskTitles[kind] + " #" + number;
+}
+/** Where a task goes as pr.get's work says it, and the other places it can go; none for a kind that starts a thread of its own. */
+export function routeOf(kind, work) {
+    return kind === "review" ? work.review : kind === "explain" || kind === "findings" ? undefined : work.fix;
+}
+/** A place in a task button's menu: "In a new thread", "In this thread", "In “Fix resize race”", "Open “Fix resize race”". */
+export function placeLabel(place, name) {
+    if (!place.threadId)
+        return "In a new thread";
+    if (place.opens)
+        return "Open “" + name(place.threadId) + "”";
+    return place.asks ? "In this thread" : "In “" + name(place.threadId) + "”";
+}
 const order = Object.keys(methods);
 export function allowedMethods(allowed) {
     // Older cached details have an empty list. The daemon and GitHub

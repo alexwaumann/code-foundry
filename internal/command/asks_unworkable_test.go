@@ -78,6 +78,8 @@ func TestAskThatCannotBeWorkedOutRefuses(t *testing.T) {
 		{"plugin.install", map[string]string{"ref": "/Users/x/mine", "enable": "true"}},
 		{"plugin.update", nil},
 		{"plugin.update", map[string]string{"plugin": "notes", "fresh": "true"}},
+		{"pr.task", map[string]string{"repo": "o/r", "number": "1", "kind": "explain"}},
+		{"pr.task", map[string]string{"repo": "o/r", "number": "1", "kind": "checks"}},
 		{"settings.reset", map[string]string{"key": "gitops.editor_command"}},
 		{"settings.set", map[string]string{"key": "gitops.editor_command", "value": "zed --wait"}},
 		{"skill.enable", map[string]string{"skill": "sheet"}},
@@ -120,7 +122,13 @@ func TestAskThatCannotBeWorkedOutRefuses(t *testing.T) {
 			for k, v := range c.args {
 				args[k] = v
 			}
-			_, err := reg.Invoke(t.Context(), byThread("s-1"), c.command, args)
+			by := byThread("s-1")
+			// pr.task asks a page of the thread, just after a click in it, and not its agent.
+			if c.command == "pr.task" {
+				by = command.Context{ActiveThreadID: "s-1", CallerThreadID: "s-1", Origin: command.OriginPage, AfterClick: true}
+				delete(args, "reason") // not a page's argument
+			}
+			_, err := reg.Invoke(t.Context(), by, c.command, args)
 			a := queue.take()
 			switch {
 			case ran:

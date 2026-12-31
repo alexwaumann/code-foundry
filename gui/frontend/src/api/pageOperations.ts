@@ -1066,6 +1066,8 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       repo: { type: "string", required: true },
       number: { type: "number", required: true },
       kind: { type: "string", required: true, values: ["ask", "explain", "review", "findings", "checks", "changes", "conversations", "conflicts", "behind"] },
+      thread: { type: "string", required: false },
+      new: { type: "boolean", required: false },
     },
     argsLimit: 8192,
     changes: ["mcp.list", "pr.get", "thread.list", "thread.read"],

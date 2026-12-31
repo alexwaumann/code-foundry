@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDownUp, ChevronDown, Eye, FileDiff, GitCommitHorizontal, History, RefreshCw, SearchX, TriangleAlert } from "@cf/icons";
 import { Markdown, parsePullRequestUrl, PluginsMenu, useDraft, useResource, useView, view } from "@cf/view";
 import { Changes, copied, Empty, useActions, useClock } from "./common.js";
-import { useDetail, useRow } from "./data.js";
+import { useDetail, useRow, useWork } from "./data.js";
+import { handOver } from "./handOver.js";
 import { missingText, seedDetail } from "./detail.js";
 import { attachment } from "./images.js";
 import { Discussion } from "./discussion.js";
@@ -48,7 +49,7 @@ function Description({ detail, prTarget, actions, allowWrites, manage, links, no
                                     setChecked(previous);
                             } : undefined }) }) : _jsx("p", { className: "muted", children: "No description provided." })), !missing && _jsx(Discussion, { detail: detail, now: now, links: links })] })] });
 }
-/** The kinds of pr.task that start a thread of their own; the app asks for ask's question. */
+/** The kinds of pr.task that start a thread of their own: at once, but ask, whose question the app's dialog asks. */
 const threadActions = [["ask", "Ask a question"], ["explain", "Explain this PR"], ["findings", "Fix findings"]];
 export function Review({ prTarget, hosted }) {
     const { detail: d, error, code, loading, missing } = useDetail(prTarget);
@@ -57,6 +58,7 @@ export function Review({ prTarget, hosted }) {
     const viewer = useResource("pr.list", snapshot?.reads.includes("pr.list") ? { relation: "authored" } : null, { select: ["authenticated", "error", "account.login"] });
     const login = viewer.data?.authenticated && !viewer.error && !viewer.data.error ? viewer.data.account?.login ?? "" : "";
     const available = snapshot?.commands.includes("pr.task") ? threadActions : [];
+    const work = useWork(prTarget);
     const [tab, setTab] = useDraft("tab", "overview");
     // A tab of an older version may have kept "files": the changes are the app's diff tab now.
     const section = tab === "activity" ? "activity" : "overview";
@@ -149,7 +151,8 @@ export function Review({ prTarget, hosted }) {
     const fetched = age(d?.fetchedAt, now);
     const hint = refreshing ? "Refreshing…" : (fetched ? "Updated " + fetched + (fetched === "now" ? "" : " ago") : "Not fetched yet") +
         (stale ? " · last fetch failed" : "");
-    const menu = (secondary, close) => _jsxs(_Fragment, { children: [!!available.length && _jsx(Label, { children: "Start a thread" }), available.map(([kind, label]) => _jsx(Item, { disabled: !!busy || (kind === "findings" && !fresh), onSelect: () => void actions.runAsked(kind, () => view.invoke("pr.task", { ...prTarget, kind }, { ask: true })), children: _jsx(Content, { title: label }) }, kind)), !!available.length && _jsx(Separator, {}), _jsx(Label, { children: "This pull request" }), !hosted && _jsx(Item, { disabled: !!busy, onSelect: () => void run("show", () => view.invoke("pr.open", prTarget)), children: _jsx(Content, { title: "Open in app" }) }), granted.comment && _jsx(Item, { disabled: !!busy || !writable, onSelect: commentOn, children: _jsx(Content, { title: "Comment" }) }), secondary, snapshot?.commands.includes("thread.pr.link") && snapshot.reads.includes("layout.get") && snapshot.reads.includes("thread.list") &&
+    const menu = (secondary, close) => _jsxs(_Fragment, { children: [!!available.length && _jsx(Label, { children: "Start a thread" }), available.map(([kind, label]) => _jsx(Item, { disabled: !!busy || (kind === "findings" && !fresh), onSelect: () => kind === "ask" ? void actions.runAsked(kind, () => view.invoke("pr.task", { ...prTarget, kind }, { ask: true })) :
+                    handOver(prTarget, actions, kind, work), children: _jsx(Content, { title: label }) }, kind)), !!available.length && _jsx(Separator, {}), _jsx(Label, { children: "This pull request" }), !hosted && _jsx(Item, { disabled: !!busy, onSelect: () => void run("show", () => view.invoke("pr.open", prTarget)), children: _jsx(Content, { title: "Open in app" }) }), granted.comment && _jsx(Item, { disabled: !!busy || !writable, onSelect: commentOn, children: _jsx(Content, { title: "Comment" }) }), secondary, snapshot?.commands.includes("thread.pr.link") && snapshot.reads.includes("layout.get") && snapshot.reads.includes("thread.list") &&
                 _jsx(LinkToThread, { target: prTarget, onLinked: close, onFailed: actions.fail }), _jsx(PluginsMenu, { target: prTarget, disabled: !!busy, onRun: (go, c) => void run(c.name, go, message => { if (message)
                     actions.note(message); }), children: _jsx(Content, { title: "Plugins" }) }), _jsx(Separator, {}), _jsx(Item, { disabled: !!busy, onSelect: links.github, children: _jsx(Content, { title: "Open on GitHub" }) }), _jsx(Item, { "aria-keyshortcuts": "Meta+Shift+C", disabled: !!busy, onSelect: copy, children: _jsx(Content, { title: "Copy link", children: _jsx(DropdownMenuShortcut, { children: "\u21E7\u2318C" }) }) }), pr?.head.branch &&
                 _jsx(Item, { disabled: !!busy, onSelect: () => void run("branch", () => copied(pr.head.branch), "Branch copied"), children: _jsx(Content, { title: "Copy branch name" }) }), _jsx(Item, { disabled: !!busy || refreshing, onSelect: (e) => { e.preventDefault(); refresh(); }, children: _jsx(Content, { title: "Refresh", busy: refreshing, hint: hint }) })] });

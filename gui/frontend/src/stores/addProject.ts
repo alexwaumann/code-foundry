@@ -41,6 +41,8 @@ interface AddProjectState {
   stay: boolean;
   /** The daemon's dialog that a caller's project.add with ask waits for, answered once (answerAdded). */
   asked: AskedDialog | null;
+  /** The repository that project.add with ask gave: the GitHub tab opens on it, looked up. */
+  repo: string | null;
 }
 
 /** What the user added in the dialog, which a caller's project.add with ask waits for. */
@@ -66,7 +68,7 @@ export interface FolderChoiceAsk {
 
 const fresh = { created: null, busy: null, refused: null, folderChoice: null } as const;
 
-export const useAddProjectStore = create<AddProjectState>()(() => ({ open: false, tab: "local", seq: 0, ...fresh, stay: false, asked: null }));
+export const useAddProjectStore = create<AddProjectState>()(() => ({ open: false, tab: "local", seq: 0, ...fresh, stay: false, asked: null, repo: null }));
 // A page's guarded question waits while it is open, as for the app's other dialogs.
 registerOwnDialog(useAddProjectStore, (s) => s.open);
 
@@ -75,6 +77,8 @@ export interface OpenAddProjectOptions {
   stay?: boolean;
   /** A caller's project.add with ask waits for what the user adds (AddProjectState.asked). */
   asked?: AskedDialog;
+  /** The repository the GitHub tab opens on (AddProjectState.repo). */
+  repo?: string;
 }
 
 /**
@@ -83,10 +87,10 @@ export interface OpenAddProjectOptions {
  * palette closing after its presenter ran does not take focus back from the dialog. A page that
  * waited for the dialog it replaces hears that nothing was added there.
  */
-export function openAddProject(tab: AddProjectTab = "local", { stay = false, asked }: OpenAddProjectOptions = {}): void {
+export function openAddProject(tab: AddProjectTab = "local", { stay = false, asked, repo }: OpenAddProjectOptions = {}): void {
   queueMicrotask(() => {
     answerAdded();
-    useAddProjectStore.setState((s) => ({ open: true, tab, seq: s.seq + 1, ...fresh, stay, asked: asked ?? null }));
+    useAddProjectStore.setState((s) => ({ open: true, tab, seq: s.seq + 1, ...fresh, stay, asked: asked ?? null, repo: repo ?? null }));
     // A caller that goes closes the dialog, unless its work started (the daemon then does not ask).
     onAskedClose(asked ?? null, () => {
       const s = useAddProjectStore.getState();

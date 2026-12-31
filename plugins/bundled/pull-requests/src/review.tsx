@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDownUp, ChevronDown, Eye, FileDiff, GitCommitHorizontal, History, RefreshCw, SearchX, TriangleAlert } from "@cf/icons";
 import { Markdown, parsePullRequestUrl, PluginsMenu, useDraft, useResource, useView, view, type PullRequestTarget } from "@cf/view";
 import { Changes, copied, Empty, useActions, useClock } from "./common.js";
-import { useDetail, useRow } from "./data.js";
+import { useDetail, useRow, useWork } from "./data.js";
+import { handOver } from "./handOver.js";
 import { missingText, seedDetail, type Missing } from "./detail.js";
 import { attachment } from "./images.js";
 import { Discussion, type Links } from "./discussion.js";
@@ -65,7 +66,7 @@ function Description({ detail, prTarget, actions, allowWrites, manage, links, no
   </div>;
 }
 
-/** The kinds of pr.task that start a thread of their own; the app asks for ask's question. */
+/** The kinds of pr.task that start a thread of their own: at once, but ask, whose question the app's dialog asks. */
 const threadActions = [["ask", "Ask a question"], ["explain", "Explain this PR"], ["findings", "Fix findings"]] as const;
 
 export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; hosted: boolean }) {
@@ -75,6 +76,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const viewer = useResource("pr.list", snapshot?.reads.includes("pr.list") ? { relation: "authored" } : null, { select: ["authenticated", "error", "account.login"] });
   const login = viewer.data?.authenticated && !viewer.error && !viewer.data.error ? viewer.data.account?.login ?? "" : "";
   const available = snapshot?.commands.includes("pr.task") ? threadActions : [];
+  const work = useWork(prTarget);
   const [tab, setTab] = useDraft<"overview" | "activity">("tab", "overview");
   // A tab of an older version may have kept "files": the changes are the app's diff tab now.
   const section = tab === "activity" ? "activity" : "overview";
@@ -164,7 +166,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const menu = (secondary: ReactNode, close: () => void) => <>
     {!!available.length && <Label>Start a thread</Label>}
     {available.map(([kind, label]) => <Item key={kind} disabled={!!busy || (kind === "findings" && !fresh)}
-      onSelect={() => void actions.runAsked(kind, () => view.invoke("pr.task", { ...prTarget, kind }, { ask: true }))}>
+      onSelect={() => kind === "ask" ? void actions.runAsked(kind, () => view.invoke("pr.task", { ...prTarget, kind }, { ask: true })) :
+        handOver(prTarget, actions, kind, work)}>
       <Content title={label} />
     </Item>)}
     {!!available.length && <Separator />}

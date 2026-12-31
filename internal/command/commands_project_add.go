@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -76,16 +78,18 @@ func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc,
 				"With a folder it adds it; with --repo it clones a github.com repository with `gh repo clone` into " +
 				"~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With --ask it " +
 				"opens the Add Project dialog in the app, on the tab that --from names, waits until the user adds something " +
-				"there, and answers with what was added. A clone that the user starts there may outlast the call: the call " +
+				"there, and answers with what was added; with --repo too, the GitHub tab shows that repository, and the " +
+				"clone waits for the user's click there. A clone that the user starts there may outlast the call: the call " +
 				"then ends as running, the dialog goes on, and project.list shows the project once it is added.",
 			Dialog: &AppDialog{
 				View: ViewProjectAdd, Name: "the Add Project dialog", Shows: "project.list", Threads: true,
 				Params: func(_ context.Context, _ Context, a Args) (map[string]string, error) {
-					// The dialog asks for the folder or the repository: a call that has one needs no ask.
-					for _, name := range []string{"path", "repo"} {
-						if a.Given(name) {
-							return nil, InvalidArg(name, "a call with %s adds it without the Add Project dialog: leave out ask", name)
-						}
+					// The dialog asks for the folder: a call that has one needs no ask.
+					if a.Given("path") {
+						return nil, InvalidArg("path", "a call with path adds it without the Add Project dialog: leave out ask")
+					}
+					if a.Given("repo") {
+						return repoParams(a)
 					}
 					if tab := AddProjectTabs[a.String("from")]; tab != "" {
 						return map[string]string{"tab": tab}, nil
@@ -98,7 +102,7 @@ func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc,
 			Args: []ArgSpec{
 				{Name: "path", Type: Path, Positional: true,
 					Description: "Project folder to add without the dialog (a git repository or any folder under home)"},
-				{Name: "repo", Type: String, Description: "A repository to clone and add: owner/repo or https://github.com/owner/repo"},
+				{Name: "repo", Type: String, Description: "A repository to clone and add: owner/repo or https://github.com/owner/repo; with ask, the one the dialog's GitHub tab shows"},
 				{Name: "from", Type: Enum, Enum: []string{"folder", "github", "new"},
 					Description: "With ask: the Add Project dialog's tab to open on, a folder on this Mac, a repository on GitHub, or a new project"},
 			},
@@ -129,6 +133,20 @@ func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc,
 			},
 		},
 	)
+}
+
+// repoParams opens the dialog's GitHub tab on the repository that a call with ask gave, looked
+// up: the clone is still the user's click there, so that a page, which clones nothing (pr.task),
+// can hand the user the repository it needs.
+func repoParams(a Args) (map[string]string, error) {
+	if from := a.String("from"); from != "" && from != "github" {
+		return nil, InvalidArg("from", "a repository is shown on the GitHub tab: leave out from, or pass github")
+	}
+	repo := a.String("repo")
+	if _, _, err := gh.ParseRepoRef(repo); err != nil {
+		return nil, InvalidArg("repo", "%s", strings.TrimPrefix(err.Error(), gh.ErrInvalidArgument.Error()+": "))
+	}
+	return map[string]string{"tab": AddProjectTabs["github"], "repo": repo}, nil
 }
 
 // addedResult is project.add's answer for a project added from a folder or a repository.

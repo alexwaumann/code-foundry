@@ -13,6 +13,7 @@ var answersForUser = []string{
 	"ember.followup.answer", // approves or rejects a proposal
 	"page.trust",            // lets a page use the app
 	"pr.review",             // approves a pull request in the user's name
+	"pr.task",               // hands a thread a task in the user's name
 	"request.answer",        // allows or denies a request
 	"thread.edit",           // --permission: what the thread may do without asking
 	"thread.message.resend", // says again what the user said

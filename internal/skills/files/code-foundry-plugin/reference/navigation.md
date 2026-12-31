@@ -232,31 +232,35 @@ which fails for a private repository.
 ### Pull request threads
 
 Offer these actions on any page with a PR target, including a standalone
-view. A click opens the app's dialog for them, where the user picks the thread; for a link
-it is the palette's Go to Thread as a pick, every thread there, the space on screen's first:
+view. A click hands the task over at once; only "ask" opens the app's dialog, for the
+question. A link is the palette's Go to Thread as a pick, every thread there, the space on
+screen's first:
 
 ```js
 ask.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "ask" }, { ask: true })
-explain.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "explain" }, { ask: true })
-fix.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "findings" }, { ask: true })
+explain.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "explain" })
+fix.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "findings" })
 link.onclick = () => cfView.invoke("thread.pr.link", pr, { ask: true })
-review.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "review" }, { ask: true })
+review.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "review" })
 ```
 
 "ask", "explain" and "findings" start a thread of their own. Offer the others only for a
 matching issue on an open PR: "checks", "changes" (requested changes), "conversations",
-"conflicts", "behind" or "review" (a read-only review). Code Foundry checks availability,
-asks the user for the destination and shows what the agent will do.
-The user writes questions directly in the dialog. Pass no question,
-model or prompt, and no thread to `pr.task`: from a page it always takes `ask`. The call
-waits for the user and answers with the task's result, or `declined` when they close the
-dialog. Respect a declined action and never retry it automatically. `timeout` means the
-dialog is still the user's, and `running` that the work they started there goes on: say
-nothing of either, as the page's watches show what comes of it.
+"conflicts", "behind" or "review" (a read-only review). Without `thread` or `new` the task
+goes where `pr.get`'s `work` says; name a place from `work.fix.places` or
+`work.review.places` with `thread` (its whole id) or `new: true` for a menu beside the
+button. A place that `opens` was handed this head to review already: open it with
+`thread.open` rather than send it the task. Pass no question, model, worktree or prompt:
+how a thread runs is the user's. Only the call that the user's click starts runs.
 
-The app checks the page again at the user's answer. When its trust, document or thread has
-changed by then, or the page has gone, nothing runs and the call is `unavailable`. A dialog
-with a question in it stays, so that the user keeps what they typed.
+The thread that starts is not focused: say where the task went, with a toast that names
+the thread (`notification.post` with `toast: true` and `thread`), whose Open the user
+can click. A page clones nothing: when `work.clones` names a repository and the task
+needs a checkout (all but "review"), open `project.add` with `{ repo, from: "github" }`
+and `{ ask: true }` on the same click (the Add Project dialog shows that repository, and the
+user clones it there), and hand the task over once it answers; `running`
+means the clone goes on in the dialog. Respect a declined action and never retry it
+automatically.
 
 A link gives a thread no work, so the user may also pick its thread in the page, such as
 from a menu of the threads open in the space (`layout.get`, then `thread.list` with their

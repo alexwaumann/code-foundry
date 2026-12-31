@@ -1,7 +1,9 @@
-import type { Check, MergeMethod, PRTaskKind, Work } from "@cf/view";
+import type { Check, MergeMethod, PRTaskKind, Work, WorkPlace } from "@cf/view";
 
 /** The kinds of pr.task that a requirement hands to a thread: not those that start one of their own. */
-type RowTask = Exclude<PRTaskKind, "ask" | "explain" | "findings">;
+export type RowTask = Exclude<PRTaskKind, "ask" | "explain" | "findings">;
+/** The kinds of pr.task that a click hands over at once: all but ask, whose question the app's dialog asks. */
+export type ClickTask = Exclude<PRTaskKind, "ask">;
 import type { Detail } from "./data.js";
 import { reviewAccess } from "./feedback.js";
 import type { Tone } from "./model.js";
@@ -28,6 +30,24 @@ export function taskButton(kind: RowTask, work: Work): string {
     return goes.opens ? "Open thread" : goes.threadId ? "Re-review in same thread" : "Review in new thread";
   }
   return taskLabels[kind] + (work.fix.goes.threadId ? " in this thread" : " in new thread");
+}
+const taskTitles: Record<ClickTask, string> = {
+  checks: "Fix the checks of", changes: "Address the changes requested on", conversations: "Address the conversations on",
+  conflicts: "Resolve the conflicts of", behind: "Update", review: "Review", explain: "Explain", findings: "Fix the findings on",
+};
+/** What a task does, as the toast that says where it went names it: "Fix the checks of #145". */
+export function taskTitle(kind: ClickTask, number: number): string {
+  return taskTitles[kind] + " #" + number;
+}
+/** Where a task goes as pr.get's work says it, and the other places it can go; none for a kind that starts a thread of its own. */
+export function routeOf(kind: ClickTask, work: Work) {
+  return kind === "review" ? work.review : kind === "explain" || kind === "findings" ? undefined : work.fix;
+}
+/** A place in a task button's menu: "In a new thread", "In this thread", "In “Fix resize race”", "Open “Fix resize race”". */
+export function placeLabel(place: WorkPlace, name: (id: string) => string): string {
+  if (!place.threadId) return "In a new thread";
+  if (place.opens) return "Open “" + name(place.threadId) + "”";
+  return place.asks ? "In this thread" : "In “" + name(place.threadId) + "”";
 }
 export interface Requirement { requested?: boolean; check?: "rollup" | "approval"; link?: string; task?: RowTask; text: string; detail?: string; tone: Tone }
 export interface Readiness {

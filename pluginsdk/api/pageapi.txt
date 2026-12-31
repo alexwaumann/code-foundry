@@ -1745,8 +1745,10 @@ PRReviewersArgs embeds PullRequestTarget
 PRReviewersArgs.Query string `json:"query,omitempty"`
 type PRTaskArgs struct
 PRTaskArgs.Kind PRTaskKind `json:"kind"`
+PRTaskArgs.New *bool `json:"new,omitempty"`
 PRTaskArgs.Number int `json:"number"`
 PRTaskArgs.Repo string `json:"repo"`
+PRTaskArgs.Thread string `json:"thread,omitempty"`
 type PRTaskKind string
 PRTaskKind has "ask"
 PRTaskKind has "explain"

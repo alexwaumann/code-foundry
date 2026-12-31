@@ -240,12 +240,13 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       // pr.goto: the palette's Go to Pull Request page, whatever the window shows.
       return presentGotoPullRequest();
     case "project.add": {
-      // project.add with ask: the Add Project dialog on the tab asked for, which leaves the
-      // window where it is once the project is added. A caller that waits names the one window
-      // that shows it (stores/askedDialog).
+      // project.add with ask: the Add Project dialog on the tab asked for (with a repository, the
+      // GitHub tab on it), which leaves the window where it is once the project is added. A
+      // caller that waits names the one window that shows it (stores/askedDialog).
       const tab: AddProjectTab = params?.tab === "github" || params?.tab === "new" ? params.tab : "local";
+      const repo = tab === "github" ? params?.repo : undefined;
       openAsked(params, () => useAddProjectStore.getState().open, (asked) => {
-        openAddProject(tab, { stay: true, ...(asked && { asked }) });
+        openAddProject(tab, { stay: true, ...(asked && { asked }), ...(repo && { repo }) });
         return null;
       });
       return true;

@@ -1343,7 +1343,7 @@ export class World {
     githubCards: (opts) => {
       this.githubCards(opts);
     },
-    toast: (level, title, body) => this.emitTo({ intent: { case: "notify", value: { level: TOAST_LEVELS[level] ?? UiIntent_Notify_Level.INFO, title, body } } }).windows,
+    toast: (level, title, body, link) => this.emitTo({ intent: { case: "notify", value: { level: TOAST_LEVELS[level] ?? UiIntent_Notify_Level.INFO, title, body, link } } }).windows,
     onScreen: (id) => {
       // As the daemon's command.ThreadOnScreen.
       const st = this.layout.state();

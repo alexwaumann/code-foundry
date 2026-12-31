@@ -3,11 +3,16 @@
  * registry, not a switch: a new kind is one entry. A link this window does not know gets no
  * button.
  */
+import { openThread } from "./openThread";
 import { undoFromLink } from "./themeCards";
 import { editTheme } from "./themePicker";
 import { openSettingsPage, useViewsStore } from "./views";
 
 const kinds: Readonly<Record<string, (target: string) => void>> = {
+  // "thread:<id>": that thread (a toast about a thread a page started or handed a task).
+  thread: (id) => {
+    openThread(id);
+  },
   // "settings:memory": that Settings page.
   settings: (page) => {
     openSettingsPage(page);

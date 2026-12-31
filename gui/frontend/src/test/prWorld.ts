@@ -29,7 +29,6 @@ import type {
 } from "@/api/gh";
 import { mergeabilityOf, mergeRefusalOf } from "../../mock/prMergeability";
 import { needsOf, statusOf, type NeedFacts } from "../../mock/prNeeds";
-import { routeOf } from "../../mock/prWork";
 import { setTaskLine, taskMessage } from "../../mock/taskBody";
 import { daemon, needsConfirm, type Invocation } from "./daemonFakes";
 
@@ -492,10 +491,6 @@ class PrWorld {
   readonly reads = { dashboard: 0, dashboardWatch: [] as boolean[], detail: new Map<string, number>() };
   /** Commands whose next run fails (the mock's POST /__mock/gh/pr-fail?command=…). */
   readonly failNext = new Set<string>();
-  /** Threads pr.task --thread finds removed (the daemon's removedWaitResult: exit 1, no thread id, nothing sent). */
-  readonly removedThreads = new Set<string>();
-  /** pr.task --thread's forward (the daemon's PullRequestOwner): the thread a task sent to the key goes to instead, with viaThreadId. */
-  readonly forwards = new Map<string, string>();
   private readonly holds = new Map<string, Promise<void>>();
   private readonly memos = new Map<string, ConnectError | true>();
   private readonly reverts = new Map<string, number>();
@@ -746,38 +741,12 @@ class PrWorld {
       this.details.set(key(slug, n), { ...d, comments: [...d.comments, added], fetchedAtMs: now });
       return { message: `Commented on #${String(n)}`, resultJson: "" };
     });
-    // pr.task: ask, explain and findings start a thread of their own (stores/prThreads.ts); the
-    // other kinds go into --thread, a new thread with --new, else where pr.get's work says for
-    // the thread that asks (src/test/prWorkFake.ts, the mock's rule), a review of this head being
-    // sent nowhere (opened).
+    // pr.task: the window runs ask alone (stores/prThreads.ts), which starts a thread of its own.
     h.set("pr.task", async (inv) => {
-      const [slug, n] = this.target(inv);
-      const kind = inv.args.kind ?? "";
+      const [, n] = this.target(inv);
       await this.gate("pr.task");
-      if (kind === "ask" || kind === "explain" || kind === "findings") {
-        if (this.failNext.delete("pr.task")) {
-          throw kind === "findings"
-            ? new ConnectError(`#${String(n)} comes from a fork and no worktree of ${slug} has its head checked out: check it out (for example \`gh pr checkout ${String(n)}\` in a worktree) and pass --worktree`, Code.FailedPrecondition)
-            : new ConnectError(`read #${String(n)}: github graphql: 502 Bad Gateway`, Code.Unavailable);
-        }
-        const id = `s-new-${String(this.nextThread++)}`;
-        return { message: `Started thread ${id} for PR #${String(n)}`, resultJson: JSON.stringify({ threadId: id, sent: false }) };
-      }
-      if (this.failNext.delete("pr.task")) throw this.refuse(`#${String(n)} comes from a fork and no worktree of ${slug} has its head checked out: check it out and pass --worktree`);
-      let to = inv.args.thread ?? "";
-      if (!to && inv.args.new !== "true") {
-        // Imported here: the fake reads the stores, which this module's importers mock.
-        const { workNow } = await import("./prWorkFake");
-        const goes = routeOf(workNow({ slug, number: n }, inv.context.activeThreadId), kind === "review").goes;
-        if (goes.opens && goes.threadId) {
-          return { message: `Already reviewed at this head in ${goes.threadId}: nothing was sent`, resultJson: JSON.stringify({ threadId: goes.threadId, sent: false, opened: true }) };
-        }
-        to = goes.threadId ?? "";
-      }
-      if (this.removedThreads.has(to)) return { message: `thread ${to} was removed at 2026-11-03 10:00\ncost: $0.42`, resultJson: "" };
-      const owner = this.forwards.get(to);
-      if (owner) return { message: `Sent to ${owner} for ${to} (#7); wait with: code-foundry thread wait ${owner} --after 7`, resultJson: JSON.stringify({ threadId: owner, viaThreadId: to, sent: true, ordinal: 7 }) };
-      if (to) return { message: `Sent to ${to} (#7); wait with: code-foundry thread wait ${to} --after 7`, resultJson: JSON.stringify({ threadId: to, sent: true, ordinal: 7 }) };
+      if (inv.args.kind !== "ask") throw new ConnectError(`the window runs pr.task's ask alone, not ${inv.args.kind ?? ""}`, Code.InvalidArgument);
+      if (this.failNext.delete("pr.task")) throw new ConnectError(`read #${String(n)}: github graphql: 502 Bad Gateway`, Code.Unavailable);
       const id = `s-new-${String(this.nextThread++)}`;
       return { message: `Started thread ${id} for PR #${String(n)}`, resultJson: JSON.stringify({ threadId: id, sent: false }) };
     });

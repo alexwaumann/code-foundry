@@ -5616,7 +5616,7 @@
         {
           "name": "thread",
           "type": "string",
-          "description": "The thread it asks the user to look at (or a unique suffix of 4+ characters)",
+          "description": "The thread it asks the user to look at; on a toast, the thread its Open button opens, on the user's click (or a unique suffix of 4+ characters)",
           "values": []
         },
         {
@@ -8690,8 +8690,9 @@
       "title": "Hand Pull Request Task to Thread",
       "kind": "action",
       "category": "Pull Request",
+      "asks": true,
       "dialog": true,
-      "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened).",
+      "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened). A page's call clones nothing: a review starts with no project then, and a task that pushes is refused until the repository is a project.",
       "args": [
         {
           "name": "repo",
@@ -8738,15 +8739,13 @@
           "name": "thread",
           "type": "string",
           "description": "Send the task into this thread (as thread.send: mid-turn while it works); not for ask, explain and findings. When its link to the pull request came from a thread it created, the task goes to that thread instead, and this one gets a note and one wake when that thread settles (or a unique suffix of 4+ characters)",
-          "values": [],
-          "commandLine": true
+          "values": []
         },
         {
           "name": "new",
           "type": "bool",
           "description": "Start a thread for it, wherever it would go otherwise; worktree, model, effort, focus and clone do too. Without thread or new it goes where pr.get's work says: into the thread that asks when that links the pull request (never an agent's own), to the review thread for a review, else to a new thread",
-          "values": [],
-          "commandLine": true
+          "values": []
         },
         {
           "name": "worktree",
@@ -8792,6 +8791,13 @@
           "description": "Clone the repository when no project is a clone of it (default); false, for review only: start the thread with no project then",
           "values": [],
           "commandLine": true
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes",
+          "values": [],
+          "commandLine": true
         }
       ],
       "result": [
@@ -8815,7 +8821,7 @@
       "kind": "action",
       "category": "Project",
       "dialog": true,
-      "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with --repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/\u003cowner\u003e/\u003crepo\u003e and adds it (refused when that folder exists). With --ask it opens the Add Project dialog in the app, on the tab that --from names, waits until the user adds something there, and answers with what was added. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added.",
+      "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with --repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/\u003cowner\u003e/\u003crepo\u003e and adds it (refused when that folder exists). With --ask it opens the Add Project dialog in the app, on the tab that --from names, waits until the user adds something there, and answers with what was added; with --repo too, the GitHub tab shows that repository, and the clone waits for the user's click there. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added.",
       "args": [
         {
           "name": "path",
@@ -8827,7 +8833,7 @@
         {
           "name": "repo",
           "type": "string",
-          "description": "A repository to clone and add: owner/repo or https://github.com/owner/repo",
+          "description": "A repository to clone and add: owner/repo or https://github.com/owner/repo; with ask, the one the dialog's GitHub tab shows",
           "values": []
         },
         {

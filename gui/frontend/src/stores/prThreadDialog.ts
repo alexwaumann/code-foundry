@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { registerOwnDialog } from "./confirm";
 import type { UiContextView } from "@/api/command";
-import type { TaskKind } from "@/lib/pr/readiness";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { answerAsked, onAskedClose, type AskedDialog } from "./askedDialog";
 import { getUiContext } from "./context";
@@ -9,18 +8,20 @@ import { pullRequestKey } from "./gh";
 
 /**
  * The dialog that asks which thread a pull request is for (components/plugin/ThreadDialog.tsx):
- * pr.task's, which asks where a task goes or, for ask, the question. (thread.pr.link with ask is
- * the palette's thread pick, stores/prLink.ts.) A call with ask opens it (stores/views.ts), mostly a page's of the pull request: the
+ * pr.task's for ask, which asks for the question. pr.task's other kinds have no dialog: a page's
+ * click hands them over at once. (thread.pr.link with ask is the palette's thread pick,
+ * stores/prLink.ts.) A call with ask opens it (stores/views.ts), mostly a page's of the pull request: the
  * daemon checks that page again at the user's answer, and closes the dialog when it goes
  * (internal/command/dialog.go, Guarded). The question that the user typed for ask outlives the
  * dialog, as the review and comment dialogs keep their drafts (stores/prTextDialog.ts): closed
  * unsent, however it closed, the next open for that pull request has it; only a thread started
  * with it clears it, and only while it is still what was sent.
  */
-export type PrThreadIntent = { caller: string; pr: PrRef } & (
-  | { operation: "ask" | "explain" | "fix" }
-  | { operation: "task"; kind: TaskKind }
-);
+export interface PrThreadIntent {
+  caller: string;
+  pr: PrRef;
+  operation: "ask";
+}
 
 interface PrThreadDialogState {
   intent: PrThreadIntent | null;
@@ -46,20 +47,13 @@ export interface AskedRun {
   onError?: (message: string) => void;
 }
 
-const taskKinds: readonly string[] = ["review", "checks", "changes", "conversations", "conflicts", "behind"] satisfies TaskKind[];
-/** pr.task's kinds that start a thread of their own, and the dialog that asks for each. */
-const ownThread: Readonly<Record<string, "ask" | "explain" | "fix">> = { ask: "ask", explain: "explain", findings: "fix" };
-
-/** What a ShowView of pr.task asks, null for params that name no pull request or kind. */
+/** What a ShowView of pr.task asks, null for params that name no pull request, or a kind but ask. */
 export function prThreadIntent(params: Readonly<Record<string, string>> | undefined): PrThreadIntent | null {
   const number = Number(params?.number ?? "");
   const slug = params?.repo ?? "";
   if (!slug || !Number.isSafeInteger(number) || number <= 0) return null;
   const pr = { slug, number }, caller = params?.caller ?? "";
-  const kind = params?.kind ?? "";
-  if (taskKinds.includes(kind)) return { pr, caller, operation: "task", kind: kind as TaskKind };
-  const own = ownThread[kind];
-  return own ? { pr, caller, operation: own } : null;
+  return params?.kind === "ask" ? { pr, caller, operation: "ask" } : null;
 }
 
 /** Opens the dialog for intent, for the caller's thread. An ask it was open for is answered: the user opened it for another. */

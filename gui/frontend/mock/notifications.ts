@@ -245,7 +245,7 @@ export class MockNotifications {
       /** Whether a thread's own tab is open in the space the window shows (a post about it skips it); false when unknown. */
       onScreen?: (threadId: string) => boolean;
       /** notification.post --toast: shows it in the app's windows for a moment; the windows that did. */
-      toast?: (level: string, title: string, body: string) => number;
+      toast?: (level: string, title: string, body: string, link: string) => number;
       /** The plugin-health control's shortcut: sets a plugin's state, whose card the plugin store posts. */
       pluginState?: (name: string, state: string, reason: string) => void;
       /** The github control: turns the dashboard into one whose rules post the four cards (World.githubCardsFixture). */
@@ -716,10 +716,12 @@ export class MockNotifications {
           record("notification.post", a);
           if (a.toast === "true") {
             // postToast: only shown, nowhere kept.
-            for (const arg of ["key", "thread", "time-sensitive", "show-at"]) {
-              if (a[arg] !== undefined) throw new CommandError("invalid", `argument "${arg}": a toast is only shown: give it no key, thread, time-sensitive or show-at`);
+            for (const arg of ["key", "time-sensitive", "show-at"]) {
+              if (a[arg] !== undefined) throw new CommandError("invalid", `argument "${arg}": a toast is only shown: give it no key, time-sensitive or show-at`);
             }
-            const windows = this.deps.toast?.(a.level ?? "info", a.title ?? "", a.body ?? "") ?? 0;
+            // A thread gives the toast an Open button; one the daemon does not know is not found.
+            if (a.thread && !this.deps.hasThread(a.thread)) throw new CommandError("notfound", `not found: no thread ${a.thread}`);
+            const windows = this.deps.toast?.(a.level ?? "info", a.title ?? "", a.body ?? "", a.thread ? `thread:${a.thread}` : "") ?? 0;
             return out(windows === 0 ? NO_WINDOW_MESSAGE : `windows=${String(windows)}`, { windows });
           }
           if (a.level === "success") throw new CommandError("invalid", `argument "level": success is for a toast (--toast); the bell takes info, warning or error`);

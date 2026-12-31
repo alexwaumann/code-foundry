@@ -44,7 +44,7 @@ func newFixture(t *testing.T) fixture {
 		Emitter:  f.emit,
 		Terminal: f.term,
 		Project:  f.project,
-		Thread:   &commandtest.Thread{},
+		Thread:   &commandtest.Thread{Others: []*v1.Thread{{Id: "s-0123456789ab"}}},
 		// "plain" (at /plain) is a project without git.
 		NotGit: func(c command.Context) bool { return c.ActiveProjectID == "plain" || c.ActiveWorktreePath == "/plain" },
 	})
@@ -155,6 +155,10 @@ func TestBuiltinCommands(t *testing.T) {
 		{name: "notification.post --toast default level", cmd: "notification.post", args: map[string]string{"title": "hi", "toast": "true"}, wantMsg: "windows=2",
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_Notify_{Notify: &v1.UiIntent_Notify{
 				Level: v1.UiIntent_Notify_LEVEL_INFO, Title: "hi"}}}},
+		{name: "notification.post --toast opens a thread", cmd: "notification.post", args: map[string]string{"title": "Started", "thread": "s-0123456789ab", "toast": "true"}, wantMsg: "windows=2",
+			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_Notify_{Notify: &v1.UiIntent_Notify{
+				Level: v1.UiIntent_Notify_LEVEL_INFO, Title: "Started", Link: "thread:s-0123456789ab"}}}},
+		{name: "notification.post --toast unknown thread", cmd: "notification.post", args: map[string]string{"title": "Started", "thread": "s-ffffffffffff", "toast": "true"}, wantCode: connect.CodeNotFound},
 		{name: "notification.post --toast missing title", cmd: "notification.post", args: map[string]string{"toast": "true"}, wantErr: command.ErrInvalidArgs},
 		{name: "palette.open", cmd: "palette.open", ctx: command.Context{Window: true, ActiveView: "thread"}, args: map[string]string{"query": "term"}, wantMsg: "windows=2",
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_OpenPalette_{OpenPalette: &v1.UiIntent_OpenPalette{Query: "term"}}}},

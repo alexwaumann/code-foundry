@@ -171,7 +171,7 @@ export interface CommandArgNames {
   "pr.review": "body" | "dialog" | "head" | "number" | "repo" | "verdict" | "window";
   "pr.review.pick": never;
   "pr.reviewers": "number" | "query" | "repo" | "select" | "watch";
-  "pr.task": "clone" | "dialog" | "effort" | "focus" | "kind" | "model" | "new" | "number" | "repo" | "text" | "thread" | "window" | "worktree";
+  "pr.task": "clone" | "dialog" | "effort" | "focus" | "kind" | "model" | "new" | "number" | "reason" | "repo" | "text" | "thread" | "window" | "worktree";
   "project.add": "from" | "path" | "repo";
   "project.delete": "project" | "reason" | "untouched";
   "project.edit": "include-ignored" | "project";
