@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockPost, openApp, resetMock, row } from "./fixtures";
+import { invoked, mockPost, openApp, resetMock, row } from "./fixtures";
 
 // Snoozed threads in the GUI. The default world has two snoozed threads: s-8 ("Refactor
 // the gh poller", a finished turn, wakes in 2.5 h) and s-9 ("Bump wails to v3.1", wakes in
@@ -50,6 +50,31 @@ test("Snoozed section: stacked between Working and Archived; quiet rows at the l
 
 // Pick a date and time: the dialog for the row's thread and the local time it sends, unit-tested in
 // src/components/snooze/SnoozeDialog.test.tsx and src/components/thread/ThreadMenuItems.test.tsx.
+
+// The menu hands the keyboard back to its trigger a moment after its item opened the dialog. WebKit
+// sends no focusin when the dialog's time field takes the keyboard, so Radix's trap did not know the
+// keyboard was inside and left it on the trigger, behind the dialog (lib/dialogFrame.ts).
+test("Pick a date and time from the pill's snooze menu: the dialog keeps the keyboard once the menu has gone, and ⌘Enter snoozes", async ({ page }) => {
+  await openApp(page);
+  await page.getByTestId("snoozed-header").click();
+  await row(page, "s:s-9").click();
+  // Marks the menu's hand-back to its trigger: the keyboard leaving for it.
+  await page.evaluate(() => {
+    document.addEventListener("focusout", (e) => {
+      if (e.relatedTarget instanceof Element && e.relatedTarget.closest('[data-testid="pill-snooze"]')) document.body.dataset.handedBack = "";
+    }, true);
+  });
+  await page.getByTestId("pill-snooze").click();
+  await page.getByRole("menuitem", { name: "Pick a date and time" }).click();
+  const time = page.getByTestId("snooze-dialog").getByTestId("snooze-time");
+  await expect(page.locator("body")).toHaveAttribute("data-handed-back");
+  await expect(time).toBeFocused();
+  await page.keyboard.press("Meta+Enter");
+  await expect(page.getByTestId("snooze-dialog")).toBeHidden();
+  const call = await invoked("thread.snooze");
+  expect(call.context?.activeThreadId).toBe("s-9");
+  expect(call.args.at).toMatch(/^\d{4}-\d\d-\d\dT/);
+});
 
 // A wake: back on top of the main list, Woke in amber, snooze ended (src/components/sidebar/Sidebar.test.tsx,
 // src/components/sidebar/shell/ShellSidebarList.test.tsx), counted in the title (src/stores/threads.test.ts),

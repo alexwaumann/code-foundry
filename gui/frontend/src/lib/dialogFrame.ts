@@ -37,7 +37,19 @@ const FIELD =
 /** Focuses the first field in `root` that shows, otherwise the dialog itself: never a button. */
 export function focusFirstField(root: HTMLElement): void {
   const field = [...root.querySelectorAll<HTMLElement>(FIELD)].find((el) => !el.closest("[inert]") && !(el as HTMLInputElement).disabled)
-  ;(field ?? root.closest<HTMLElement>("[data-slot=dialog-content]") ?? root).focus({ preventScroll: true })
+  const target = field ?? root.closest<HTMLElement>("[data-slot=dialog-content]") ?? root
+  const seen = { focusin: false }
+  const mark = () => {
+    seen.focusin = true
+  }
+  document.addEventListener("focusin", mark, true)
+  target.focus({ preventScroll: true })
+  document.removeEventListener("focusin", mark, true)
+  // WebKit sends no focusin when a date or time input takes the keyboard (the snooze dialog's
+  // time). Radix's trap learns from focusin where the keyboard is in the dialog, and without it
+  // leaves the keyboard outside when something there takes it: a menu that closes as its item
+  // opens the dialog hands the keyboard back to its trigger a moment later.
+  if (!seen.focusin && document.activeElement === target) target.dispatchEvent(new FocusEvent("focusin", { bubbles: true }))
 }
 
 /** The frame's keys (DialogContent `width`): ⌘Enter presses the main button that shows, plain Enter nothing. */
