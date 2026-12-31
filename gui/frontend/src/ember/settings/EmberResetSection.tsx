@@ -1,143 +1,110 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
-import { ArrowRight, Brain, CalendarClock, Layers, LoaderCircle, MessagesSquare, Trash2, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { LoaderCircle, TriangleAlert } from "lucide-react";
 import { resetEmber, reviewEmberReset, type EmberResetResult, type EmberResetReview } from "@/ember/api/emberReset";
 import type { SettingSectionView } from "@/api/settings";
 import { errorMessage } from "@/api/stream";
 import { Flame } from "@/ember/components/Flame";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog, DialogBody, DialogButton, DialogButtons, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogNotice, DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { notify } from "@/lib/notify";
 import { openEmber, openEmberBoard } from "@/ember/stores/emberPanel";
 import { openThread } from "@/stores/openThread";
 import { closeSettings, useViewsStore } from "@/stores/views";
 
 type ResetState =
-  | { step: "loading" }
   | { step: "confirm" | "blocked"; review: EmberResetReview }
   | { step: "resetting"; enabled: boolean }
-  | { step: "complete"; result: EmberResetResult }
   | { step: "error"; title: string; message: string };
 
 const phrase = "RESET";
 
-function Header({ heading, icon, children, complete = false }: { heading: string; icon?: ReactNode; children: ReactNode; complete?: boolean }) {
-  return (
-    <div className="flex items-start gap-3">
-      {icon ?? (
-        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg border border-cf-error/20 bg-cf-error-surface text-cf-error-text">
-          <TriangleAlert aria-hidden className="size-5" />
-        </span>
-      )}
-      <div className="min-w-0 flex-1 space-y-1">
-        <DialogTitle>{heading}</DialogTitle>
-        <DialogDescription className="wrap-anywhere text-cf-text-secondary">{children}</DialogDescription>
-      </div>
-      {!complete && (
-        <DialogClose asChild>
-          <Button type="button" variant="ghost" size="icon-xs" className="-mt-0.5 -mr-1 text-cf-text-muted" aria-label="Close confirmation">
-            <X aria-hidden className="size-4" />
-          </Button>
-        </DialogClose>
-      )}
-    </div>
-  );
-}
+/** A row of what a reset deletes: its name, its count at the right, and a line under it. */
+interface Row { label: string; count: number; detail?: string }
 
-function Actions({ children, done = false }: { children?: ReactNode; done?: boolean }) {
-  return (
-    <DialogFooter className="shrink-0 flex-wrap border-t border-cf-border px-4 py-3 sm:px-5">
-      <DialogClose asChild>
-        <Button type="button" variant="outline" size="sm" data-testid={done ? "ember-reset-done" : undefined} autoFocus={done && !children}>
-          {done ? "Done" : "Cancel"}
-        </Button>
-      </DialogClose>
-      {children}
-    </DialogFooter>
-  );
+/**
+ * What a reset deletes, by the review's counts: a row for each kind there is, none for a zero. The
+ * chat's row says that no copy is kept, also of the chats that earlier versions kept at a reset.
+ */
+function inventory(review: EmberResetReview): Row[] {
+  const { messages, earlierChats } = review;
+  const earlier = `${String(earlierChats)} ${earlierChats === 1 ? "chat" : "chats"} that earlier resets kept`;
+  const rows: Row[] = [
+    { label: "Memories", count: review.memories },
+    { label: "Requests", count: review.requests },
+    { label: "Tasks", count: review.tasks },
+    { label: "Follow-ups", count: review.followUps },
+    { label: "Open questions", count: review.questions },
+    { label: "Proposals", count: review.proposals },
+    { label: "Timers", count: review.timers },
+    messages > 0
+      ? { label: "Messages in your chat", count: messages, detail: earlierChats > 0 ? `And ${earlier}. No copy is kept.` : "No copy is kept." }
+      : { label: "Chats kept by earlier resets", count: earlierChats, detail: "No copy is kept." },
+  ];
+  return rows.filter((row) => row.count > 0);
 }
-
-function count(n: number, one: string, many = one + "s") {
-  return <><span className="font-semibold text-cf-error-text tabular-nums">{n}</span> {n === 1 ? one : many}</>;
-}
-
-function InventoryRow({ icon: Icon, heading, children }: { icon: LucideIcon; heading: ReactNode; children: ReactNode }) {
-  return (
-    <li className="flex items-center gap-3 px-3 py-2.5">
-      <Icon aria-hidden className="size-4 shrink-0 text-cf-text-muted" />
-      <div>
-        <p className="text-body-sm font-medium">{heading}</p>
-        <p className="mt-0.5 text-caption-sm">{children}</p>
-      </div>
-    </li>
-  );
-}
-
-const body = "min-h-0 overflow-y-auto overscroll-contain px-4 pt-5 pb-4 sm:px-5";
 
 function Confirmation({ review, onReset }: { review: EmberResetReview; onReset: (confirmation: string) => void }) {
   const [typed, setTyped] = useState("");
   const id = useId();
-  const inventory = useId();
+  const list = useId();
   const preserved = useId();
+  const rows = inventory(review);
   return (
     <>
-      <div className={body}>
-        <Header heading="Reset Ember?">This permanently clears Ember’s private data and your chat with it.</Header>
-        <ul id={inventory} className="my-4 divide-y divide-cf-border rounded-lg border border-cf-border">
-          <InventoryRow icon={Brain} heading={<>{count(review.memories, "memory", "memories")} and learned preferences</>}>
-            Including corrections, summaries and recent context
-          </InventoryRow>
-          <InventoryRow icon={Layers} heading={<>{count(review.requests, "request")} and {count(review.tasks, "task")}</>}>
-            Including work history, saved reviews, feedback and drafts
-          </InventoryRow>
-          <InventoryRow icon={CalendarClock} heading={<>{count(review.followUps, "scheduled follow-up")} and {count(review.questions, "open question")}</>}>
-            Cancels all follow-ups, {count(review.proposals, "proposal")} and {count(review.timers, "timer")}.
-          </InventoryRow>
-          {(review.messages > 0 || review.earlierChats > 0) && (
-            <InventoryRow icon={MessagesSquare} heading={review.messages > 0
-              ? <>{count(review.messages, "message")} in your chat with Ember</>
-              : <>{count(review.earlierChats, "earlier chat")} with Ember</>}>
-              {review.messages > 0 && review.earlierChats > 0
-                ? <>And {count(review.earlierChats, "earlier chat")} that previous resets kept. No copy is kept.</>
-                : review.messages > 0 ? "No copy is kept." : "Kept by previous resets."}
-            </InventoryRow>
-          )}
-        </ul>
-        <div id={preserved} className="space-y-1.5 text-body-sm text-cf-text-secondary">
-          <p>Your other threads, files, shared memory, settings and custom persona stay unchanged.{!review.enabled && " Ember will stay off."}</p>
+      <DialogHeader>
+        <DialogTitle>Reset Ember?</DialogTitle>
+      </DialogHeader>
+      <DialogBody>
+        <DialogDescription>Ember forgets everything. This cannot be undone{rows.length > 0 ? ":" : "."}</DialogDescription>
+        {rows.length > 0 && (
+          <ul id={list} className="divide-y divide-cf-border rounded-lg border border-cf-border">
+            {rows.map(({ label, count, detail }) => (
+              <li key={label} className="px-3 py-2">
+                <div className="flex items-center gap-2.5">
+                  {label}
+                  <span className="ml-auto text-cf-text-muted tabular-nums">{count}</span>
+                </div>
+                {detail && <p className="text-caption">{detail}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p id={preserved} className="text-caption">
+          Threads and files are not touched.{!review.enabled && " Ember stays off."}
+        </p>
+        <div className="grid gap-1.5">
+          <label htmlFor={id} className="font-medium">Type {phrase} to confirm</label>
+          <Input
+            id={id}
+            aria-describedby={rows.length > 0 ? `${list} ${preserved}` : preserved}
+            data-testid="ember-reset-phrase"
+            className="font-mono"
+            autoComplete="off"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            value={typed}
+            onChange={(event) => { setTyped(event.target.value); }}
+          />
         </div>
-        <label htmlFor={id} className="mt-4 block text-body-sm">
-          Type <code className="rounded-sm border border-cf-border-strong bg-cf-surface-sunken px-1 py-px text-code font-semibold">{phrase}</code> to confirm.{" "}
-          <strong className="font-semibold">This can’t be undone.</strong>
-        </label>
-        <Input
-          id={id}
-          aria-describedby={`${inventory} ${preserved}`}
-          data-testid="ember-reset-phrase"
-          className="mt-2 h-9 bg-cf-surface font-mono tracking-wide placeholder:font-sans placeholder:tracking-normal"
-          autoFocus
-          autoComplete="off"
-          autoCapitalize="characters"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder="Type RESET here"
-          value={typed}
-          onChange={(event) => { setTyped(event.target.value); }}
-        />
-      </div>
-      <Actions>
-        <Button
-          type="button"
-          size="sm"
-          variant="destructive"
-          className="font-semibold disabled:bg-cf-error-surface! disabled:text-cf-error-text! disabled:opacity-70 dark:bg-cf-error dark:text-cf-error-foreground"
+      </DialogBody>
+      <DialogButtons>
+        <DialogClose asChild>
+          <DialogButton>Cancel</DialogButton>
+        </DialogClose>
+        <DialogButton
+          main
+          destructive
           data-testid="ember-reset-confirm"
           disabled={typed !== phrase}
           onClick={() => { if (typed === phrase) onReset(typed); }}
         >
-          <Trash2 aria-hidden className="size-3.5" /> Reset Ember
-        </Button>
-      </Actions>
+          Reset Ember
+        </DialogButton>
+      </DialogButtons>
     </>
   );
 }
@@ -150,46 +117,54 @@ function Blocked({ review }: { review: EmberResetReview }) {
   const target = single && first && worker(first.threadId) ? first.threadId : "";
   return (
     <>
-      <div className={body}>
-        <Header heading="Ember is still working" icon={<Flame state="working" size="setting" />}>
-          {blockers.some((item) => item.threadId)
-            ? `Finish or stop ${single ? "this task" : "these tasks"} before resetting Ember.`
-            : "Wait for this work to finish before resetting Ember."}
-        </Header>
-        <ul className="my-4 divide-y divide-cf-warning/20 rounded-lg border border-cf-warning/30 bg-linear-to-r from-cf-warning-surface to-transparent">
-          {blockers.map((item, i) => (
-            <li key={i} className="flex items-center gap-3 px-3 py-2.5">
-              <LoaderCircle aria-hidden className="size-4 shrink-0 text-cf-warning-text motion-safe:animate-spin" />
-              <div className="min-w-0 flex-1 wrap-anywhere">
-                <p className="text-body-sm font-medium">{item.title}</p>
-                <p className="mt-0.5 text-caption-sm">{item.detail}</p>
-              </div>
-              {!single && worker(item.threadId) && (
-                <DialogClose asChild>
-                  <Button type="button" variant="outline" size="xs" aria-label={`View task ${item.title}`}
-                    onClick={() => { closeSettings(); openThread(item.threadId); }}>
-                    View task <ArrowRight aria-hidden />
-                  </Button>
-                </DialogClose>
-              )}
-            </li>
-          ))}
-        </ul>
-        <p className="text-body-sm text-cf-text-secondary">Nothing has been deleted. Reset won’t stop your workers or run automatically when work finishes.</p>
+      {/* Its own look, kept as the user likes it: the working mascot beside the title, the spinning rows. */}
+      <div className="flex items-start gap-3">
+        <Flame state="working" size="setting" />
+        <div className="min-w-0 flex-1 space-y-1">
+          <DialogTitle>Ember is still working</DialogTitle>
+          <DialogDescription className="wrap-anywhere text-cf-text-secondary">
+            {blockers.some((item) => item.threadId)
+              ? `Finish or stop ${single ? "this task" : "these tasks"} before resetting Ember.`
+              : "Wait for this work to finish before resetting Ember."}
+          </DialogDescription>
+        </div>
       </div>
-      <Actions>
+      <ul className="my-4 divide-y divide-cf-warning/20 rounded-lg border border-cf-warning/30 bg-linear-to-r from-cf-warning-surface to-transparent">
+        {blockers.map((item, i) => (
+          <li key={i} className="flex items-center gap-3 px-3 py-2.5">
+            <LoaderCircle aria-hidden className="size-4 shrink-0 text-cf-warning-text motion-safe:animate-spin" />
+            <div className="min-w-0 flex-1 wrap-anywhere">
+              <p className="text-body-sm font-medium">{item.title}</p>
+              <p className="mt-0.5 text-caption-sm">{item.detail}</p>
+            </div>
+            {!single && worker(item.threadId) && (
+              <DialogClose asChild>
+                <Button type="button" variant="outline" size="xs" aria-label={`View task ${item.title}`}
+                  onClick={() => { closeSettings(); openThread(item.threadId); }}>
+                  View task
+                </Button>
+              </DialogClose>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="text-body-sm text-cf-text-secondary">Nothing has been deleted. Reset won’t stop your workers or run automatically when work finishes.</p>
+      <DialogButtons>
+        <DialogClose asChild>
+          <DialogButton>Cancel</DialogButton>
+        </DialogClose>
         {(target || (enabled && threadId)) && (
           <DialogClose asChild>
-            <Button type="button" size="sm" data-testid="ember-reset-view-task" autoFocus onClick={() => {
+            <DialogButton main data-testid="ember-reset-view-task" onClick={() => {
               closeSettings();
               if (target) openThread(target);
               else { openEmber(threadId); openEmberBoard(); }
             }}>
-              {target ? "View task" : "View board"} <ArrowRight aria-hidden className="size-3.5" />
-            </Button>
+              {target ? "View task" : "View board"}
+            </DialogButton>
           </DialogClose>
         )}
-      </Actions>
+      </DialogButtons>
     </>
   );
 }
@@ -203,7 +178,7 @@ function Resetting({ animate }: { animate: boolean }) {
     return () => { clearTimeout(timer); };
   }, [animate]);
   return (
-    <div className="px-5 py-8 text-center" role="status">
+    <div className="py-3 text-center" role="status">
       <Flame state="idle" size="setting" asleep={asleep} className="mb-3" />
       <DialogTitle>Resetting Ember…</DialogTitle>
       <DialogDescription className="mt-1">Clearing private data and canceling follow-ups.</DialogDescription>
@@ -211,43 +186,45 @@ function Resetting({ animate }: { animate: boolean }) {
   );
 }
 
-function Complete({ result }: { result: EmberResetResult }) {
-  const { enabled, threadId } = result;
-  return (
-    <>
-      <div className={body} role="status">
-        <Header heading="Ember has been reset" complete
-          icon={<Flame state="idle" size="setting" asleep={!enabled} peek={enabled} />}>
-          {enabled ? "Ember will start fresh." : "Ember is still off. It will start fresh when you turn it on."}{" "}
-          No follow-ups are scheduled.
-        </Header>
-      </div>
-      <Actions done>
-        {enabled && threadId && (
-          <DialogClose asChild>
-            <Button type="button" size="sm" autoFocus data-testid="ember-reset-open" onClick={() => { closeSettings(); openEmber(threadId); }}>
-              Open Ember <ArrowRight aria-hidden className="size-3.5" />
-            </Button>
-          </DialogClose>
-        )}
-      </Actions>
-    </>
-  );
+/** Done is a message, not another dialog: the question closes and Settings stays where it was. */
+function announce({ enabled, threadId }: EmberResetResult) {
+  notify({
+    level: "success",
+    title: "Ember has been reset",
+    description: enabled ? undefined : "It stays off until you turn it on.",
+    action: enabled && threadId ? { label: "Open Ember", onClick: () => { closeSettings(); openEmber(threadId); } } : undefined,
+  });
 }
 
 export function EmberResetSection({ section }: { section: SettingSectionView }) {
   const [state, setState] = useState<ResetState | null>(null);
+  /** The review being read. The dialog opens on its answer, whole; a closed dialog drops it. */
+  const reading = useRef<object | null>(null);
+  const [busy, setBusy] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   async function reviewReset() {
-    // Cancel and reopen can race an earlier review. Only the current request can show its snapshot.
-    const request = { step: "loading" } as const;
-    setState(request);
+    if (reading.current) return;
+    const request = {};
+    reading.current = request;
+    setBusy(true);
+    let next: ResetState;
     try {
       const review = await reviewEmberReset();
-      setState((current) => current === request ? { step: review.blockers.length ? "blocked" : "confirm", review } : current);
+      next = { step: review.blockers.length ? "blocked" : "confirm", review };
     } catch (err) {
-      setState((current) => current === request ? { step: "error", title: "Couldn’t review reset", message: errorMessage(err) } : current);
+      next = { step: "error", title: "Couldn’t review reset", message: errorMessage(err) };
     }
+    if (reading.current !== request) return;
+    reading.current = null;
+    setBusy(false);
+    setState(next);
+  }
+
+  function close() {
+    reading.current = null;
+    setBusy(false);
+    setState(null);
   }
 
   async function reset(review: EmberResetReview, confirmation: string) {
@@ -258,7 +235,8 @@ export function EmberResetSection({ section }: { section: SettingSectionView }) 
         resetEmber(review, confirmation),
         review.enabled ? new Promise<void>((resolve) => setTimeout(resolve, 1080)) : undefined,
       ]);
-      setState({ step: "complete", result });
+      setState(null);
+      announce(result);
     } catch (err) {
       setState({ step: "error", title: "Couldn’t reset Ember", message: errorMessage(err) });
     }
@@ -274,50 +252,48 @@ export function EmberResetSection({ section }: { section: SettingSectionView }) 
           <p className="text-body-sm text-cf-text-secondary">{section.description}</p>
           <p className="mt-1.5 text-caption-sm">Your threads and files stay. This can’t be undone.</p>
         </div>
+        {/* Not disabled while it reads: it keeps the keyboard, and the question gives it back. */}
+        <Button ref={trigger} type="button" variant="outline" size="sm" data-testid="ember-reset-review" aria-disabled={busy || undefined}
+          onClick={() => { void reviewReset(); }}
+          className="border-cf-error/45 bg-cf-surface-overlay text-cf-error-text hover:border-cf-error hover:bg-cf-error-surface hover:text-cf-error-text dark:border-cf-error/45 dark:bg-cf-surface-overlay dark:hover:bg-cf-error-surface">
+          Review reset…
+        </Button>
         <Dialog open={state !== null} onOpenChange={(open) => {
-          if (open) void reviewReset();
-          else if (state?.step !== "resetting") setState(null);
+          if (!open && state?.step !== "resetting") close();
         }}>
-          <DialogTrigger asChild>
-            <Button type="button" variant="outline" size="sm" data-testid="ember-reset-review"
-              className="border-cf-error/45 bg-cf-surface-overlay text-cf-error-text hover:border-cf-error hover:bg-cf-error-surface hover:text-cf-error-text dark:border-cf-error/45 dark:bg-cf-surface-overlay dark:hover:bg-cf-error-surface">
-              Review reset…
-            </Button>
-          </DialogTrigger>
           {state && (
             <DialogContent
-              className="top-1/2 flex max-h-[calc(100dvh-2rem)] w-[456px] -translate-y-1/2 flex-col overflow-hidden border-cf-border-strong motion-reduce:animate-none!"
+              width={448}
+              className="max-h-[calc(86vh-1rem)] overflow-y-auto motion-reduce:animate-none!"
               overlayClassName="motion-reduce:animate-none!"
               data-testid="ember-reset-dialog"
               data-step={state.step}
               onCloseAutoFocus={(event) => {
-                // A task or the fresh chat takes focus when leaving Settings.
-                if (!useViewsStore.getState().settingsOpen) event.preventDefault();
+                // Back to Review reset…, which WebKit does not focus on a click; a task or the fresh chat
+                // takes focus when leaving Settings.
+                event.preventDefault();
+                if (useViewsStore.getState().settingsOpen) trigger.current?.focus({ preventScroll: true });
               }}
             >
-              {state.step === "loading" && (
-                <>
-                  <div className={body} role="status">
-                    <DialogTitle>Reviewing reset…</DialogTitle>
-                    <DialogDescription className="mt-1">Checking Ember’s private data and active work.</DialogDescription>
-                  </div>
-                  <Actions />
-                </>
-              )}
               {state.step === "blocked" && <Blocked review={state.review} />}
               {state.step === "confirm" && <Confirmation review={state.review} onReset={(typed) => { void reset(state.review, typed); }} />}
               {state.step === "resetting" && <Resetting animate={state.enabled} />}
-              {state.step === "complete" && <Complete result={state.result} />}
               {state.step === "error" && (
                 <>
-                  <div className={body} role="alert">
-                    <Header heading={state.title}>{state.message}</Header>
-                  </div>
-                  <Actions>
-                    <Button type="button" size="sm" autoFocus data-testid="ember-reset-retry" onClick={() => { void reviewReset(); }}>
+                  <DialogHeader>
+                    <DialogTitle>{state.title}</DialogTitle>
+                  </DialogHeader>
+                  <DialogDescription asChild>
+                    <DialogNotice tone="error" className="wrap-anywhere">{state.message}</DialogNotice>
+                  </DialogDescription>
+                  <DialogButtons>
+                    <DialogClose asChild>
+                      <DialogButton>Cancel</DialogButton>
+                    </DialogClose>
+                    <DialogButton main data-testid="ember-reset-retry" aria-disabled={busy || undefined} onClick={() => { void reviewReset(); }}>
                       Review again
-                    </Button>
-                  </Actions>
+                    </DialogButton>
+                  </DialogButtons>
                 </>
               )}
             </DialogContent>
