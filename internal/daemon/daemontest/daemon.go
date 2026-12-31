@@ -42,6 +42,17 @@ type Daemon struct {
 	reads api.DataSource
 }
 
+// trash is the daemon's Trash, a folder beside the user's home ("Trash"): a test does not
+// put anything in the Trash of whoever runs it.
+func (d *Daemon) trash(path string) (string, error) {
+	bin := filepath.Join(d.Root, "Trash")
+	if err := os.MkdirAll(bin, 0o700); err != nil {
+		return "", err
+	}
+	went := filepath.Join(bin, filepath.Base(path))
+	return went, os.Rename(path, went)
+}
+
 // Start runs a daemon until the test ends. github answers for GitHub, nil if nobody is logged in.
 func Start(t *testing.T, github func(*gh.Options)) *Daemon {
 	t.Helper()
@@ -101,7 +112,7 @@ func Start(t *testing.T, github func(*gh.Options)) *Daemon {
 	reads := make(chan api.DataSource, 1)
 	go func() {
 		done <- daemon.Run(ctx, daemon.Options{Paths: d.Paths, Version: version.Info{Version: "test"}, GitHub: github,
-			Reads: func(r api.DataSource) { reads <- r }})
+			Reads: func(r api.DataSource) { reads <- r }, Trash: d.trash})
 	}()
 	t.Cleanup(func() {
 		stop()

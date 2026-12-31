@@ -98,6 +98,7 @@ var cgoPackages = map[string]string{
 	"internal/store/project":          "FSEvents, through fsevents, in the stream's goroutine",
 	"internal/store/terminal":         "libghostty-vt, in the terminal's actor",
 	"internal/tcc":                    "which process macOS's privacy checks hold responsible, a call without state",
+	"internal/trash":                  "NSFileManager's move to the Trash, a call without state on the shared manager, which Apple makes safe from any thread",
 }
 
 // cgoLibraries are the modules that are thin bindings to C, so to import one is to call C. One

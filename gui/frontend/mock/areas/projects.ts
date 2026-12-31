@@ -539,11 +539,12 @@ function projectCommands(world: World): CommandEntry[] {
     verb("project.delete", {
       when: (ctx) => hasProject(ctx) && deletablePath(ctxProject(ctx)?.path ?? ""),
       whyUnavailable: (ctx) => (hasProject(ctx) && !deletablePath(ctxProject(ctx)?.path ?? "") ? "project is not in the projects directory; use Remove Project" : ""),
-      confirm: (_ctx, a) => `Delete project ${name(a.project ?? "")} and its folder on disk? This cannot be undone.`,
+      confirm: (_ctx, a) => `Delete project ${name(a.project ?? "")} and its folder? The folder goes to the Trash with everything in it. GitHub is not touched.`,
       run: (_ctx, a) => {
         const id = a.project ?? "";
+        const named = name(id);
         deleteProject(world, id, (path) => nestedIn(world, id, path));
-        return `deleted ${id}`;
+        return `deleted ${named}: its folder is in the Trash`;
       },
     }),
     verb("project.rename", {

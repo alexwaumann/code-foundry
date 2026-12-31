@@ -140,7 +140,7 @@ export async function publishProject(req: PublishRequest): Promise<string> {
 }
 
 /**
- * project.delete for a project the New tab created: unregisters it and removes its folder.
+ * project.delete for a project the New tab created: unregisters it and moves its folder to the Trash.
  * Only after the user confirms deletion of the displayed folder.
  */
 export async function deleteProject(projectId: string): Promise<void> {

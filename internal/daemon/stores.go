@@ -198,7 +198,7 @@ type stores struct {
 // whether an open thread view counts as seen (thread.Options.Attended). Agent search's
 // runs get the endpoint and a scoped token of caps instead (internal/capability).
 func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *childproc.Ledger, endpoint string, caps *capability.Registry,
-	pres *presence.Tracker, github func(*gh.Options)) (_ *stores, err error) {
+	pres *presence.Tracker, github func(*gh.Options), trash func(string) (string, error)) (_ *stores, err error) {
 	s := &stores{bus: bus.New(), repos: repolock.New()}
 	defer func() {
 		if err != nil {
@@ -298,7 +298,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 		return nil, err
 	}
 	if s.newProjects, err = newproject.New(newproject.Options{
-		Root: p.Projects(), AllowedRoot: s.home, Projects: s.project, Gh: ghBin, Repos: s.repos, Log: log.With("store", "project"),
+		Root: p.Projects(), AllowedRoot: s.home, Projects: s.project, Gh: ghBin, Repos: s.repos, Trash: trash, Log: log.With("store", "project"),
 	}); err != nil {
 		return nil, err
 	}

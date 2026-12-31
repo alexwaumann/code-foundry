@@ -3208,7 +3208,7 @@ declare module "@cf/view" {
           },
           ProjectAdded | null
       ];
-      /** Stop tracking a project made by New Project and delete its folder in ~/.code-foundry/projects. Only projects there can be deleted; a repository on GitHub is not touched. The result waits for the page's watches of pr.get, project.list, worktree.list. */
+      /** Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. Only projects there can be deleted. Where the Trash refuses the folder (its volume has none), nothing is deleted. Its worktrees stay where they are, and a repository on GitHub is not touched. The result waits for the page's watches of pr.get, project.list, worktree.list. */
       "project.delete": [
           {
               /** Project id, name, or a path inside it */
