@@ -129,7 +129,10 @@ function removeWorktree(world: World, o: { projectId: string; path: string; dele
 }
 
 /** Project.DeleteBranch: the store's, with what becomes of the open pull requests based on origin's branch. */
-function deleteBranch(world: World, o: { projectId: string; branch: string; force: boolean; remote: boolean }): { localDeleted: boolean; remoteDeleted: boolean; movedPullRequests: number[]; movedTo: string; closedPullRequests: number[] } {
+function deleteBranch(
+  world: World,
+  o: { projectId: string; branch: string; force: boolean; remote: boolean },
+): { localDeleted: boolean; remoteDeleted: boolean; movedPullRequests: number[]; movedTo: string; closedPullRequests: number[]; localCommit: string; remoteCommit: string } {
   const project = projectOf(world, o.projectId);
   requireGit(project);
   const b = o.branch;
@@ -156,7 +159,40 @@ function deleteBranch(world: World, o: { projectId: string; branch: string; forc
   if (remote) for (const w of project.worktrees) if (w.status.upstream === `origin/${b}`) world.setCheckoutStatus(w.path, () => ({ ahead: 0, behind: 0 }));
   if (!local && !remote) throw new CommandError("notfound", `not found: no branch ${b} in ${project.name} ${o.remote ? "locally or on origin" : "locally"}`);
   const based = remote && project.githubSlug ? world.gh.prDetails.branchDeleted(project.githubSlug, b, project.defaultBranch, o.force) : [];
-  return { localDeleted: local, remoteDeleted: remote, ...(o.force ? { movedPullRequests: [], movedTo: "", closedPullRequests: based } : { movedPullRequests: based, movedTo: based.length > 0 ? project.defaultBranch : "", closedPullRequests: [] }) };
+  // The commits it was at, for git.branch.restore.
+  const tips = { localCommit: local ? tipOf(b) : "", remoteCommit: remote ? tipOf(b) : "" };
+  return {
+    localDeleted: local,
+    remoteDeleted: remote,
+    ...tips,
+    ...(o.force ? { movedPullRequests: [], movedTo: "", closedPullRequests: based } : { movedPullRequests: based, movedTo: based.length > 0 ? project.defaultBranch : "", closedPullRequests: [] }),
+  };
+}
+
+/** The commit a branch of the mock is at: made up, the same for a name (the mock keeps no commits). */
+function tipOf(branch: string): string {
+  let h = 0;
+  for (const c of branch) h = (h * 31 + (c.codePointAt(0) ?? 0)) >>> 0;
+  return h.toString(16).padStart(8, "0").repeat(5);
+}
+
+/** Store.RestoreBranch: the branch made again where a commit is given, unless one of that name is there again. */
+function restoreBranch(world: World, o: { projectId: string; branch: string; commit: string; originCommit: string }): { local: boolean; remote: boolean } {
+  const project = projectOf(world, o.projectId);
+  requireGit(project);
+  const b = o.branch;
+  if (b === "" || b.startsWith("-") || !validBranchName(b)) throw new CommandError("invalid", `invalid argument: invalid branch name "${b}"`);
+  if (o.commit && (project.branches?.includes(b) || project.worktrees.some((w) => w.branch === b && !w.detached))) {
+    throw new CommandError("unavailable", `failed precondition: ${b} exists again here; nothing changed`);
+  }
+  if (o.originCommit) {
+    if (!project.remotes.includes("origin")) throw new CommandError("unavailable", `failed precondition: could not read origin's branches; nothing changed`);
+    if (world.listRefs(project.id).refs.includes(`origin/${b}`)) throw new CommandError("unavailable", `failed precondition: ${b} exists again on origin; nothing changed`);
+    project.goneRemote = (project.goneRemote ?? []).filter((r) => r !== `origin/${b}`);
+  }
+  if (o.commit) project.branches = [...(project.branches ?? []), b];
+  world.checkoutReads.publish("");
+  return { local: o.commit !== "", remote: o.originCommit !== "" };
 }
 
 /** Store.Refresh: one project (unknown: NotFound) or all; each git project's main worktree published with a fresh refreshed_at. */
@@ -504,7 +540,27 @@ function projectCommands(world: World): CommandEntry[] {
         const numbers = (ns: number[]) => ns.map((n) => `#${String(n)}`).join(", ");
         if (res.movedPullRequests.length > 0) message += `; moved ${numbers(res.movedPullRequests)} to ${res.movedTo}`;
         if (res.closedPullRequests.length > 0) message += `; GitHub closes ${numbers(res.closedPullRequests)}, based on it`;
-        return Promise.resolve({ message, resultJson: JSON.stringify({ branch, local: res.localDeleted, remote: res.remoteDeleted }) });
+        if (res.localCommit || res.remoteCommit) {
+          const back = `git.branch.restore ${branch} --project ${a.project ?? ""}${res.localCommit ? ` --commit ${res.localCommit}` : ""}${res.remoteCommit ? ` --origin-commit ${res.remoteCommit}` : ""}`;
+          message += `; ${back} makes it again`;
+        }
+        return Promise.resolve({
+          message,
+          resultJson: JSON.stringify({ branch, local: res.localDeleted, remote: res.remoteDeleted, ...(res.localCommit && { commit: res.localCommit }), ...(res.remoteCommit && { originCommit: res.remoteCommit }) }),
+        });
+      },
+    }),
+    verb("git.branch.restore", {
+      when: git,
+      whyUnavailable: (ctx) => whyNotGit(world, ctx),
+      run: (_ctx, a) => {
+        const branch = a.branch ?? "";
+        const commit = a.commit ?? "";
+        const originCommit = a["origin-commit"] ?? "";
+        if (!commit && !originCommit) throw new CommandError("invalid", "invalid argument: commit: give commit, origin-commit or both: the commits git.branch.delete's result names");
+        const res = restoreBranch(world, { projectId: a.project ?? "", branch, commit, originCommit });
+        const where = [...(res.local ? [`here at ${commit}`] : []), ...(res.remote ? [`on origin at ${originCommit}`] : [])];
+        return Promise.resolve({ message: `made branch ${branch} again ${where.join(" and ")}`, resultJson: JSON.stringify({ branch, local: res.local, remote: res.remote }) });
       },
     }),
     verb("git.init", {

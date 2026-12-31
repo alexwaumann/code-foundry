@@ -63,13 +63,14 @@ import { resolveSet, toggled, WORKSPACE_PRIMARY, type ResolvedSet, type SetDefau
 import { NO_PROJECT } from "@/lib/threadRow";
 import { sentComposerText } from "@/lib/userMessage";
 import { draftThreadId } from "@/lib/threadDraft";
-import { citationIds, prepareCitations, projectPrompt, removeReferences, removeProjectTags, projectTagCount, stagedPdfPages, tagsByProject } from "@/lib/prompt";
+import { citationIds, prepareCitations, projectPrompt, referenceCount, removeReferences, removeProjectTags, projectTagCount, stagedPdfPages, tagsByProject } from "@/lib/prompt";
 import type { Citation } from "@/lib/citation";
 import { notify } from "@/lib/notify";
 import { runLayoutCommand } from "@/shell/commands";
 import { readAttachmentFile } from "./attachments";
 import { invokeConfirmed, refreshCommands } from "./commands";
-import { requestConfirm, type ConfirmRequest } from "./confirm";
+import { requestConfirm } from "./confirm";
+import { showUndoToast } from "./undoToast";
 import { getUiContext } from "./context";
 import { useHealthStore } from "./health";
 import { useLayoutStore } from "./layout";
@@ -282,36 +283,68 @@ export function draftSet(target: ComposeTarget, d: Pick<Draft, "projects" | "wor
   });
 }
 
-/** The question before a change that removes tags of `gone` projects from the text, or null when it removes none. */
-function goneTagsConfirm(text: string, gone: readonly string[], title: string, confirmLabel: string): ConfirmRequest | null {
+/** "Took out 2 mentions of ghostty-playground": what a change that takes the tags of `gone` projects out of the text says; null when it takes none. */
+function takenOutTitle(text: string, gone: readonly string[]): string | null {
   const n = gone.reduce((sum, id) => sum + projectTagCount(text, id), 0);
   if (n === 0) return null;
   const projects = useProjectsStore.getState().byId;
   const names = gone.filter((id) => projectTagCount(text, id) > 0).map((id) => projects[id]?.name ?? id);
-  return { title, message: `${String(n)} ${n === 1 ? "reference" : "references"} to ${listNames(names)} in your text will be removed.`, confirmLabel, centered: true };
+  return `Took out ${n === 1 ? "a mention" : `${String(n)} mentions`} of ${listNames(names)}`;
+}
+
+/** Whether a draft still is as a change left it, in what the user edits: its text, its set and its attachments. */
+function sameEdit(a: Draft, b: Draft): boolean {
+  return (
+    a.phase === "idle" &&
+    a.text === b.text &&
+    a.projects === b.projects &&
+    a.workspace === b.workspace &&
+    a.base === b.base &&
+    a.primary === b.primary &&
+    a.attachments.length === b.attachments.length &&
+    a.attachments.every((x, i) => x.id === b.attachments[i]?.id)
+  );
+}
+
+/**
+ * A change that took text out of the draft at `key` (tags, an attachment's chips) says so, with
+ * Undo, which cmd+z runs while it shows (stores/undoToast.ts): it asks nothing first, since the
+ * way back is right there. The toast goes as soon as the draft is edited otherwise or sent: an
+ * Undo then would take that back too.
+ */
+function sayTakenOut(key: string, title: string, undo: () => void): void {
+  const left = getDraft(key);
+  let unsubscribe: () => void = () => undefined;
+  const withdraw = showUndoToast({
+    level: "success",
+    title,
+    undo: () => {
+      unsubscribe();
+      undo();
+    },
+    onClose: () => {
+      unsubscribe();
+    },
+  });
+  unsubscribe = useComposeStore.subscribe((s) => {
+    const d = s.drafts[key];
+    if (d && sameEdit(d, left)) return;
+    unsubscribe();
+    withdraw();
+  });
 }
 
 /**
  * Writes a new set into the draft: the picked projects (and the workspace, when given),
- * with the tags of the projects that leave removed from the text (after a confirm when
- * there are any). The base resets when the projects change. Resolves false when the user
- * cancelled or the draft is busy.
+ * with the tags of the projects that leave taken out of the text, which a toast with Undo
+ * says. The base resets when the projects change. False when the draft is busy.
  */
-async function writeSet(
-  target: ComposeTarget,
-  picked: readonly string[],
-  workspace: string | undefined,
-  title: string,
-  confirmLabel: string,
-): Promise<boolean> {
+function writeSet(target: ComposeTarget, picked: readonly string[], workspace: string | undefined): boolean {
   const key = draftKey(target);
-  const before = getDraft(key);
-  if (before.phase !== "idle") return false;
-  const was = draftSet(target, before);
-  const gone = was.picked.filter((id) => !picked.includes(id));
-  const ask = goneTagsConfirm(before.text, gone, title, confirmLabel);
-  if (ask && !(await requestConfirm(ask))) return false;
   const d = getDraft(key);
+  if (d.phase !== "idle") return false;
+  const was = draftSet(target, d);
+  const gone = was.picked.filter((id) => !picked.includes(id));
   let text = d.text;
   for (const id of gone) text = removeProjectTags(text, id);
   const patch: Partial<Draft> = { projects: picked, text, error: null, ...(workspace === undefined ? {} : { workspace }) };
@@ -321,12 +354,18 @@ async function writeSet(
   // A pick that left the set (or a workspace folder without its workspace) goes back to the default.
   if (d.primary !== null && d.primary !== next.primary) patch.primary = null;
   updateDraft(key, patch);
+  const title = takenOutTitle(d.text, gone);
+  if (title) {
+    sayTakenOut(key, title, () => {
+      updateDraft(key, { text: d.text, projects: d.projects, workspace: d.workspace, base: d.base, primary: d.primary, error: null });
+    });
+  }
   return true;
 }
 
 /**
- * Adds a project to the draft's set, or removes it (its skill and file tags go too, after
- * a confirm when the text has any). The last project of a workspace's set takes the
+ * Adds a project to the draft's set, or removes it (its skill and file tags go too, and a
+ * toast with Undo says so). The last project of a workspace's set takes the
  * workspace reference with it, and the last project of a plain set leaves it empty: the
  * draft has no set then (the composer's empty state, nothing to send) until a project or
  * a workspace is picked, so an empty project list is never sent with a workspace (the
@@ -338,8 +377,7 @@ export async function toggleDraftProject(target: ComposeTarget, projectId: strin
   if (target.kind === "like") return false;
   const set = draftSet(target, getDraft(draftKey(target)));
   const last = set.picked.includes(projectId) && set.picked.length === 1;
-  const name = useProjectsStore.getState().byId[projectId]?.name ?? projectId;
-  return writeSet(target, toggled(set.picked, projectId), last ? "" : undefined, `Remove ${name} from the thread?`, "Remove");
+  return writeSet(target, toggled(set.picked, projectId), last ? "" : undefined);
 }
 
 /**
@@ -351,14 +389,13 @@ export async function setDraftProject(target: ComposeTarget, projectId: string):
   if (target.kind === "home") return switchDraftTarget(target, { kind: "project", projectId });
   if (target.kind === "like") return false;
   if (!(projectId in useProjectsStore.getState().byId)) return false;
-  const name = useProjectsStore.getState().byId[projectId]?.name ?? projectId;
-  return writeSet(target, [projectId], "", `Switch to ${name}?`, "Switch");
+  return writeSet(target, [projectId], "");
 }
 
 /** Empties the draft's set (the chip row's Clear): the composer's empty state until a project or a workspace is picked. */
-export async function clearDraftSet(target: ComposeTarget): Promise<boolean> {
-  if (target.kind === "home" || target.kind === "like") return false;
-  return writeSet(target, [], "", "Clear the projects?", "Clear");
+export function clearDraftSet(target: ComposeTarget): Promise<boolean> {
+  if (target.kind === "home" || target.kind === "like") return Promise.resolve(false);
+  return Promise.resolve(writeSet(target, [], ""));
 }
 
 /** A draft whose set was emptied (every project of its workspace taken out): nothing to send until a project is picked. */
@@ -378,7 +415,7 @@ export async function pickDraftWorkspace(target: ComposeTarget, workspaceId: str
   if (!ws) return false;
   const known = useProjectsStore.getState().byId;
   const members = ws.members.map((m) => m.projectId).filter((id) => id in known);
-  return writeSet(target, members, workspaceId, `Switch to ${ws.name}?`, "Switch");
+  return writeSet(target, members, workspaceId);
 }
 
 /**
@@ -386,20 +423,13 @@ export async function pickDraftWorkspace(target: ComposeTarget, workspaceId: str
  * members it brought; projects added on top of it stay. With none, the composer's empty
  * state.
  */
-export async function removeDraftWorkspace(target: ComposeTarget): Promise<boolean> {
-  if (target.kind === "home" || target.kind === "like") return false;
+export function removeDraftWorkspace(target: ComposeTarget): Promise<boolean> {
+  if (target.kind === "home" || target.kind === "like") return Promise.resolve(false);
   const set = draftSet(target, getDraft(draftKey(target)));
-  if (!set.workspaceId) return false;
+  if (!set.workspaceId) return Promise.resolve(false);
   const ws = useWorkspacesStore.getState().byId[set.workspaceId];
   const members = new Set(ws?.members.map((m) => m.projectId) ?? []);
-  const name = ws?.name ?? set.workspaceId;
-  return writeSet(
-    target,
-    set.picked.filter((id) => !members.has(id)),
-    "",
-    `Remove ${name} from the thread?`,
-    "Remove",
-  );
+  return Promise.resolve(writeSet(target, set.picked.filter((id) => !members.has(id)), ""));
 }
 
 export function isDraftEmpty(d: Pick<Draft, "text" | "attachments">): boolean {
@@ -863,6 +893,26 @@ export function removeAttachment(key: string, id: string): void {
   updateDraft(key, { attachments: d.attachments.filter((a) => a !== gone), text: removeReferences(d.text, id), notice: null });
 }
 
+/**
+ * The × on an attachment's tile: it goes at once with every chip of it in the text. When it had
+ * chips, a toast says so, with Undo, which puts the attachment and the text back.
+ */
+export function takeOutAttachment(key: string, id: string): void {
+  const d = getDraft(key);
+  const at = d.attachments.findIndex((a) => a.id === id);
+  const gone = d.attachments[at];
+  if (!gone) return;
+  const n = referenceCount(d.text, id);
+  removeAttachment(key, id);
+  if (n === 0) return;
+  sayTakenOut(key, `Took out ${gone.name} and ${n === 1 ? "its mention" : `its ${String(n)} mentions`}`, () => {
+    const now = getDraft(key);
+    // Its object URL was revoked as it went: a new one for the same bytes (none until they are read back after a restart).
+    const back = { ...gone, url: gone.file ? URL.createObjectURL(gone.file) : null };
+    updateDraft(key, { attachments: [...now.attachments.slice(0, at), back, ...now.attachments.slice(at)], text: d.text, notice: null });
+  });
+}
+
 /** Opens the preview of a draft's attachment; does nothing when the attachment is gone. */
 export function openPreview(key: string, id: string, returnFocus: HTMLElement | null): boolean {
   if (!getDraft(key).attachments.some((a) => a.id === id)) return false;
@@ -1137,9 +1187,9 @@ export function targetName(t: ComposeTarget): string {
  * options; where it runs resets to the new target's (lib/compose movedDraft). The old key
  * is deleted without revoking the attachments' object URLs: they moved with it.
  *
- * Tags of projects the new target does not have leave the text; when there are any, a
- * confirm comes first ("Switch to <name>?"). A non-empty draft already at the new target
- * is replaced only after a confirm. On either cancel nothing changes. An empty draft moves
+ * Tags of projects the new target does not have leave the text, and a toast with Undo says
+ * so: Undo moves the draft back as it was. A non-empty draft already at the new target is
+ * replaced only after a confirm; on its cancel nothing changes. An empty draft moves
  * nothing: the new target's own draft is shown as it is. Resolves false when nothing
  * happened (same target, busy, cancelled).
  */
@@ -1149,14 +1199,9 @@ export async function switchDraftTarget(from: ComposeTarget, to: ComposeTarget):
   if (fromKey === toKey || getDraft(fromKey).phase !== "idle") return false;
   const waiting = useComposeStore.getState().drafts[toKey];
   const members = targetDefaults(to).projects;
-  if (isDraftEmpty(getDraft(fromKey))) {
-    if (waiting && !isDraftEmpty(waiting)) {
-      selectTarget(to);
-      return true;
-    }
-  } else {
-    const drop = droppedTagsConfirm(getDraft(fromKey).text, movedDraft(getDraft(fromKey), members).text, to);
-    if (drop && !(await requestConfirm(drop))) return false;
+  if (isDraftEmpty(getDraft(fromKey)) && waiting && !isDraftEmpty(waiting)) {
+    selectTarget(to);
+    return true;
   }
   if (!isDraftEmpty(getDraft(fromKey)) && waiting && !isDraftEmpty(waiting)) {
     const yes = await requestConfirm({
@@ -1177,38 +1222,69 @@ export async function switchDraftTarget(from: ComposeTarget, to: ComposeTarget):
     return { drafts: { ...drafts, [toKey]: moved }, preview: null };
   });
   selectTarget(to);
+  const title = droppedTitle(cur.text, moved.text);
+  if (title) {
+    sayTakenOut(toKey, title, () => {
+      // Back where it was, unless a draft was started there since.
+      if (!isDraftEmpty(getDraft(fromKey))) return;
+      useComposeStore.setState((s) => {
+        const { [toKey]: back, ...drafts } = s.drafts;
+        // Its attachments as they are now: staged since, they keep their daemon paths.
+        return { drafts: { ...drafts, [fromKey]: { ...cur, attachments: back?.attachments ?? cur.attachments } } };
+      });
+      selectTarget(from);
+    });
+  }
   return true;
 }
 
 /**
  * The window shell's compose tab moved to another target (its heading's picker): the same draft,
- * its text rewritten for the new target's projects (after the same confirm as switchDraftTarget
- * when tags of projects that leave would go), and the tab's params written: the sidebar's draft
- * row, a reload and the send all read them. An empty compose tab (no draft yet) only takes the
- * new params. Not select(): that would open or focus the space's empty composer instead. False
- * when nothing changed (the same target, a send on its way, cancelled, refused).
+ * its text rewritten for the new target's projects (with the same toast and Undo as
+ * switchDraftTarget when tags of projects that leave go), and the tab's params written: the
+ * sidebar's draft row, a reload and the send all read them. An empty compose tab (no draft yet)
+ * only takes the new params. Not select(): that would open or focus the space's empty composer
+ * instead. False when nothing changed (the same target, a send on its way, refused).
  */
 export async function retargetComposeTab(tabId: string, from: ComposeTarget, to: ComposeTarget): Promise<boolean> {
   const { draft, ...was } = from;
   const key = draftKey(from);
   if (draftKey(was) === draftKey(to) || to.kind === "like" || getDraft(key).phase !== "idle") return false;
   const members = targetDefaults(to).projects;
-  if (draft) {
-    const drop = droppedTagsConfirm(getDraft(key).text, movedDraft(getDraft(key), members).text, to);
-    if (drop && !(await requestConfirm(drop))) return false;
-    const cur = getDraft(key);
-    if (cur.phase !== "idle") return false;
-    useComposeStore.setState((s) => ({ drafts: { ...s.drafts, [key]: movedDraft(cur, members) } }));
-  }
-  const params: Record<string, string> = to.kind === "project" ? { project: to.projectId } : to.kind === "workspace" ? { workspace: to.workspaceId } : {};
+  const cur = getDraft(key);
+  const moved = draft ? movedDraft(cur, members) : null;
+  if (moved) useComposeStore.setState((s) => ({ drafts: { ...s.drafts, [key]: moved } }));
   try {
     // The daemon keeps the tab's draft param, and the draft's list entry takes the new params.
-    await applyLayoutOp({ op: "set_tab_params", tab: tabId, params });
+    await applyLayoutOp({ op: "set_tab_params", tab: tabId, params: composeTabParams(to) });
   } catch (err) {
     notify({ level: "error", title: "Could not move the draft", description: errorMessage(err) });
     return false;
   }
+  const title = moved && droppedTitle(cur.text, moved.text);
+  if (title) {
+    sayTakenOut(key, title, () => {
+      useComposeStore.setState((s) => ({ drafts: { ...s.drafts, [key]: { ...cur, attachments: s.drafts[key]?.attachments ?? cur.attachments } } }));
+      applyLayoutOp({ op: "set_tab_params", tab: tabId, params: composeTabParams(was) }).catch((err: unknown) => {
+        notify({ level: "error", title: "Could not move the draft back", description: errorMessage(err) });
+      });
+    });
+  }
   return true;
+}
+
+/** A compose tab's params for a target (stores/selectionBridge.ts composeSelectionOf reads them). */
+function composeTabParams(t: ComposeTarget): Record<string, string> {
+  switch (t.kind) {
+    case "project":
+      return { project: t.projectId };
+    case "workspace":
+      return { workspace: t.workspaceId };
+    case "like":
+      return { like: t.threadId };
+    case "home":
+      return {};
+  }
 }
 
 /** "a", "a and b", "a, b and c". */
@@ -1216,22 +1292,10 @@ function listNames(names: readonly string[]): string {
   return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
 }
 
-/**
- * The question to ask when moving the draft drops tags (skills, files of projects that
- * leave it), or null when it drops none.
- */
-function droppedTagsConfirm(before: string, after: string, to: ComposeTarget): ConfirmRequest | null {
+/** What moving the draft says when its text lost the tags of projects that leave it; null when it lost none. */
+function droppedTitle(before: string, after: string): string | null {
   const kept = tagsByProject(after);
-  const gone = tagsByProject(before).filter((id) => !kept.includes(id));
-  if (gone.length === 0) return null;
-  const n = gone.reduce((sum, id) => sum + projectTagCount(before, id), 0);
-  const projects = useProjectsStore.getState().byId;
-  return {
-    title: `Switch to ${targetName(to)}?`,
-    message: `${String(n)} ${n === 1 ? "reference" : "references"} to ${listNames(gone.map((id) => projects[id]?.name ?? id))} in your text will be removed.`,
-    confirmLabel: "Switch",
-    centered: true,
-  };
+  return takenOutTitle(before, tagsByProject(before).filter((id) => !kept.includes(id)));
 }
 
 /** Shows a target's composer and focuses its prompt (no worktree side effect, unlike composeIn's path). */

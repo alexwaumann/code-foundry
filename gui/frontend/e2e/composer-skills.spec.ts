@@ -233,9 +233,8 @@ test("a second project: skills grouped by project", async ({ page }) => {
   await tags(page).nth(0).hover();
   await expect(page.getByTestId("prompt-tag-tooltip")).toContainText("Project skill · sketches");
 
-  // Removing the project after a confirm strips its tag from the real editor: composer-switch.spec.ts and
-  // composer-files.spec.ts; the confirm's wording, Cancel, and no confirm without references: unit-tested in
-  // src/components/compose/ComposerSets.test.tsx.
+  // Removing the project strips its tag from the real editor: composer-switch.spec.ts and
+  // composer-files.spec.ts; the toast's words and its Undo: unit-tested in src/stores/compose.test.ts.
 });
 
 async function holdSkills(ms: number): Promise<void> {

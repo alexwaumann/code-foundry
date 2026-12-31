@@ -693,6 +693,20 @@ export class MockSkills {
     return found[0] as Inst;
   }
 
+  /** skillUninstallConfirm: the question and the text under it, in the Skills page's Uninstall dialog's words. */
+  private uninstallQuestion(ref: string, kind: string): [string, string] {
+    const [name = "", registry = ""] = ref.split("@");
+    const i = [...this.installed.values()].find((x) => x.name === name && (!kind || x.kind === kind) && (!registry || x.registry === registry));
+    const keeps = "Threads that are running keep it until they restart.";
+    const n = i?.kind === "plugin" ? (this.entries.find((x) => x.kind === "plugin" && x.name === i.name)?.skills.length ?? 0) : 0;
+    const goes = !i ? keeps
+      : i.kind !== "plugin" ? `Its folder is deleted. ${keeps}`
+      : n === 0 ? keeps
+      : n === 1 ? `Its skill goes with it. ${keeps}`
+      : `Its ${String(n)} skills go with it. Threads that are running keep them until they restart.`;
+    return [`Uninstall ${name}?`, `${goes} You can install it again later.`];
+  }
+
   /** Store.Setup: a skill Code Foundry recorded with a setup script (a local one has no record, so none). */
   private setupPlan(name: string): { i: Inst; script: string } {
     const i = this.inst(name, "skill");
@@ -881,6 +895,7 @@ export class MockSkills {
         },
       }),
       verb("skill.uninstall", {
+        confirm: (_c, a) => this.uninstallQuestion(a.skill ?? "", a.kind ?? ""),
         run: async (_c, a) => {
           this.record("skill.uninstall", a, ["skill", "kind"]);
           const i = this.inst(a.skill ?? "", a.kind ?? "");

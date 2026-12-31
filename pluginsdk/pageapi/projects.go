@@ -70,9 +70,18 @@ func (RepoVisibility) Values() []string { return []string{"public", "internal", 
 
 // DeletedBranch is what git.branch.delete deleted.
 type DeletedBranch struct {
+	Branch       string `json:"branch"`
+	Local        bool   `json:"local" doc:"The branch was here, and is deleted."`
+	Remote       bool   `json:"remote" doc:"With remote: origin had it, and it is deleted there."`
+	Commit       string `json:"commit,omitempty" doc:"The commit the branch was at here, which git.branch.restore makes it again at."`
+	OriginCommit string `json:"originCommit,omitempty" doc:"The commit origin's branch was at, which git.branch.restore makes it again at there. Left out when force went on without reading it."`
+}
+
+// RestoredBranch is where git.branch.restore made a deleted branch again.
+type RestoredBranch struct {
 	Branch string `json:"branch"`
-	Local  bool   `json:"local" doc:"The branch was here, and is deleted."`
-	Remote bool   `json:"remote" doc:"With remote: origin had it, and it is deleted there."`
+	Local  bool   `json:"local" doc:"The branch is here again."`
+	Remote bool   `json:"remote" doc:"The branch is on origin again."`
 }
 
 // CleanedWorktrees are the checkouts that worktree.cleanup removed.

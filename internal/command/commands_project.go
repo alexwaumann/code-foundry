@@ -66,6 +66,20 @@ type DeleteBranchResult struct {
 	MovedPullRequests  []int32
 	MovedTo            string
 	ClosedPullRequests []int32
+	// The commits the branch was at where it went, at which git.branch.restore makes it again:
+	// origin's is "" only when force went on without reading it.
+	LocalCommit, RemoteCommit string
+}
+
+// RestoreBranchParams is what Project.RestoreBranch takes: the branch, and the commits to make it
+// again at here and on origin ("" leaves that side alone).
+type RestoreBranchParams struct {
+	ProjectID, Branch, Commit, OriginCommit string
+}
+
+// RestoreBranchResult is where Project.RestoreBranch made the branch again.
+type RestoreBranchResult struct {
+	Local, Remote bool
 }
 
 // RemoveWorktreeParams is what Project.RemoveWorktree takes.
@@ -91,6 +105,11 @@ type ProjectBackend interface {
 	CreateWorktree(context.Context, CreateWorktreeParams) (*v1.Worktree, error)
 	RemoveWorktree(context.Context, RemoveWorktreeParams) error
 	DeleteBranch(context.Context, DeleteBranchParams) (*DeleteBranchResult, error)
+	// RestoreBranch makes a deleted branch again (git.branch.restore).
+	RestoreBranch(context.Context, RestoreBranchParams) (*RestoreBranchResult, error)
+	// LostCommits counts the commits that deleting a branch would lose, from what is here
+	// (git.branch.delete's question).
+	LostCommits(ctx context.Context, projectID, branch string, remote bool) (int, error)
 	CleanupWorktrees(context.Context, *connect.Request[v1.CleanupWorktreesRequest]) (*connect.Response[v1.CleanupWorktreesResponse], error)
 	List(context.Context) ([]*v1.Project, error)
 	InitGit(ctx context.Context, id string) (*v1.Project, error)
@@ -326,6 +345,7 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 		},
 		gitInitCommand(r, b, projectArg, notGit),
 		branchDeleteCommand(r, b, notGit),
+		branchRestoreCommand(b, notGit),
 		renameCommand(r, b, projectArg),
 		editCommand(r, b, projectArg),
 		worktreeDetailCommand(b, projectArg),

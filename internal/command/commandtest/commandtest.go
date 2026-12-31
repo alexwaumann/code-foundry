@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"sync"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -180,6 +181,14 @@ type Project struct {
 	OnRemoveWorktree func(command.RemoveWorktreeParams) error
 	// DeletedBranch, when set, is DeleteBranch's answer.
 	DeletedBranch *command.DeleteBranchResult
+	// RestoreErr, when set, is RestoreBranch's error.
+	RestoreErr error
+	// Lost is LostCommits' answer for a branch; LostErr its error (also for one not in Lost,
+	// which without it is 0).
+	Lost    map[string]int
+	LostErr error
+	// LostWait makes LostCommits take that long, or until its context ends.
+	LostWait time.Duration
 }
 
 var _ command.ProjectBackend = (*Project)(nil)
@@ -258,6 +267,31 @@ func (f *Project) DeleteBranch(_ context.Context, p command.DeleteBranchParams) 
 		return f.DeletedBranch, nil
 	}
 	return &command.DeleteBranchResult{LocalDeleted: true, RemoteDeleted: p.Remote}, nil
+}
+
+// RestoreBranch records the request and answers that the branch came back where a commit was
+// given, or RestoreErr.
+func (f *Project) RestoreBranch(_ context.Context, p command.RestoreBranchParams) (*command.RestoreBranchResult, error) {
+	f.record(p)
+	if err := cmp.Or(f.Err, f.RestoreErr); err != nil {
+		return nil, err
+	}
+	return &command.RestoreBranchResult{Local: p.Commit != "", Remote: p.OriginCommit != ""}, nil
+}
+
+// LostCommits answers what Lost has for the branch, after LostWait.
+func (f *Project) LostCommits(ctx context.Context, _, branch string, _ bool) (int, error) {
+	if f.LostWait > 0 {
+		select {
+		case <-time.After(f.LostWait):
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		}
+	}
+	if f.LostErr != nil {
+		return 0, f.LostErr
+	}
+	return f.Lost[branch], nil
 }
 
 // CleanupWorktrees records the request and answers with OnCleanup.

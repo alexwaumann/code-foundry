@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { registerOwnDialog } from "./confirm";
 import { answerAsked, onAskedClose, type AskedDialog } from "./askedDialog";
 import { useLayoutStore } from "./layout";
+import { spaceByRef } from "./unheldGuards";
 
 interface RemoveSpaceDialogState {
   /** The space asked about; "" when the dialog is closed. */
@@ -44,6 +45,20 @@ export function openRemoveSpaceDialog(spaceId: string, { asked = null, ...given 
     });
   });
   return true;
+}
+
+/**
+ * Remove Space from the palette or a key: the dialog that its tab's menu opens, on the space the call
+ * names (an id, a unique id suffix or its name; default: the current one), so that the user is asked
+ * one way wherever they start. False for the last space or one the window does not have: the daemon
+ * then refuses as it does.
+ */
+export function presentRemoveSpace(args: Readonly<Record<string, string>> = {}): boolean {
+  const layout = useLayoutStore.getState();
+  if (layout.spaceOrder.length < 2) return false;
+  const spaceId = args.space ? spaceByRef(args.space, layout) : layout.currentSpaceId;
+  const to = args.to ? spaceByRef(args.to, layout) : "";
+  return spaceId !== "" && openRemoveSpaceDialog(spaceId, { ...(to && { to }), ...(args.archive === "true" && { archive: true }) });
 }
 
 /** Closes the dialog: Cancel, Escape or a click outside, which a caller's ask hears as declined. */

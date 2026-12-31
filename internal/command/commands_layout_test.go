@@ -414,7 +414,7 @@ func TestLayoutSpaces(t *testing.T) {
 	f.must(t, fromCLI, "thread.space.move", map[string]string{"thread": "s-bbbb00000002", "space": "Two"})
 	_, err := f.run(t, fromCLI, "space.remove", map[string]string{"space": "Two", "to": "Main"})
 	var ce *command.ConfirmError
-	if !errors.As(err, &ce) || ce.Message != `Remove space "Two"? Its tab closes, and its thread moves to "Main".` {
+	if !errors.As(err, &ce) || ce.Text() != "Remove the space “Two”?\nIts tab closes, and its thread moves to “Main”." {
 		t.Fatalf("space.remove asks: %v", err)
 	}
 	f.must(t, fromCLI, "space.remove", map[string]string{"space": "Two", "to": "Main"}, command.Confirmed(true))
@@ -444,7 +444,7 @@ func TestLayoutSpaces(t *testing.T) {
 }
 
 // A removal Run would refuse is refused at once, unconfirmed, with Run's own error: the last
-// space never asks "Remove space (none)?" (from the palette, a chord or the CLI alike). One
+// space never asks "Remove the space (none)?" (from the palette, a chord or the CLI alike). One
 // that can run, with tabs or threads, still asks.
 func TestSpaceRemoveRefusesBeforeAsking(t *testing.T) {
 	lastOnly := func() *core.State {
@@ -475,7 +475,7 @@ func TestSpaceRemoveRefusesBeforeAsking(t *testing.T) {
 		}},
 		{"a space with tabs still asks", seeded, map[string]string{"space": "Two"}, func(t *testing.T, err error) {
 			var ce *command.ConfirmError
-			if !errors.As(err, &ce) || ce.Message != `Remove space "Two"? Its tab closes.` {
+			if !errors.As(err, &ce) || ce.Text() != "Remove the space “Two”?\nIts tab closes." {
 				t.Errorf("want the question, got %v", err)
 			}
 		}},

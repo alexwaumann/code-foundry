@@ -206,7 +206,8 @@ on its GitHub tab with that repository looked up, for a page that needs it as a 
 | --- | --- | --- | --- |
 | `git.branch.list` ᴿ | **project**, query, branch, *list* | The branches, local and remote. With `branch`, whether that one is there. | `git.refs` |
 | `git.log` ᴿ | **worktree**, base, head, commit, *list* | Commits. With `commit`, that one with its whole message. | `git.commit` |
-| `git.branch.delete` | **branch**, project, force, remote | Delete a branch that was left without a worktree. | `project.branch.delete` |
+| `git.branch.delete` | **branch**, project, force, remote | Delete a branch that was left without a worktree. It answers with the commits it was at. | `project.branch.delete` |
+| `git.branch.restore` | **branch**, project, commit, origin-commit | Make a deleted branch again at the commits the delete gave, unless it is there again. |  |
 | `git.init` | project | Make a folder a Git repository, with a first empty commit. | `project.git.init` |
 | `git.fetch` | project or worktree | Fetch from the remote, and read the status again. A project is fetched in its main checkout, and only read again if it has no remote. | `project.refresh` |
 | `git.pull` | worktree, rebase | Pull the upstream branch, fast-forward only unless --rebase. |  |

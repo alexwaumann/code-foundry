@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceView } from "@/api/workspace";
 import { Toaster } from "@/components/ui/sonner";
 import { composeIn as storeComposeIn, composeLike, getDraft, updateDraft } from "@/stores/compose";
-import { answerConfirm, useConfirmStore } from "@/stores/confirm";
+import { useConfirmStore } from "@/stores/confirm";
+import { runUndo } from "@/stores/undoToast";
 import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
 import { useWorkspacesStore } from "@/stores/workspaces";
@@ -363,7 +364,7 @@ describe("the heading's set picker (composer-switch.spec.ts)", () => {
     expect(screen.getByTestId("composer-without-project")).not.toBeNull();
   });
 
-  it("taking a project out asks first when the text has its tags; Cancel keeps both, Confirm drops its tags only", async () => {
+  it("taking a project out drops its tags only, at once, and Undo puts the project and the tags back", async () => {
     render(<SelectedComposer />);
     await settle();
     await toggleProject("sketches");
@@ -373,28 +374,18 @@ describe("the heading's set picker (composer-switch.spec.ts)", () => {
     type("repo-cf", `${CFT} ${SKT} ${USER} `);
 
     fireEvent.click(screen.getByRole("button", { name: "Remove code-foundry" }));
-    await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).not.toBeNull();
-    });
-    expect(useConfirmStore.getState().pending).toMatchObject({ title: "Remove code-foundry from the thread?", message: "1 reference to code-foundry in your text will be removed." });
+    await settle();
+    expect(useConfirmStore.getState().pending).toBeNull();
+    expect(place()).toBe("sketches");
+    // sketches stays, so its tag stays; the user's skill always does.
+    expect(promptValue()).toBe(`${SKT} ${USER}`);
+
     act(() => {
-      answerConfirm(false);
+      runUndo();
     });
     await settle();
     expect(promptValue()).toBe(`${CFT} ${SKT} ${USER} `);
     expect(chips()).toHaveLength(2);
-
-    fireEvent.click(screen.getByRole("button", { name: "Remove code-foundry" }));
-    await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).not.toBeNull();
-    });
-    act(() => {
-      answerConfirm(true);
-    });
-    await settle();
-    expect(place()).toBe("sketches");
-    // sketches stays, so its tag stays; the user's skill always does.
-    expect(promptValue()).toBe(`${SKT} ${USER}`);
   });
 
   it("without references, taking a project out asks nothing (composer-skills.spec.ts)", async () => {

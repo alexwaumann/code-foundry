@@ -79,7 +79,7 @@ import {
   type ManifestSurface,
 } from "./pluginManifests";
 import { backendOf, HELLO_TERMINAL, HELLO_THREAD, SurfaceInstance, type PageHost, type SurfaceUpdateInit } from "./plugins";
-import { threadsWords, type InstallInit, type SurfaceInit, type UpdateInit } from "./pluginFormat";
+import { threadsWords, type InstallInit, type SurfaceInit, type UninstallFacts, type UpdateInit } from "./pluginFormat";
 import { describeWake, HelloTicker, resolveWake, type WakePlugin } from "./pluginWakes";
 import type { MockNotificationAction } from "./notifications";
 import { navigated } from "./navigated";
@@ -1812,6 +1812,12 @@ export class MockPlugins {
       }
     }
     return offers;
+  }
+
+  /** What plugin.uninstall's question says of a plugin (plugin.list's displayName, dev, install kind); null for none. */
+  uninstallFacts(name: string): UninstallFacts | null {
+    const p = this.plugins.get(name);
+    return p ? { displayName: p.manifest.displayName ?? "", dev: p.dev, bundled: p.install?.kind === "bundled" } : null;
   }
 
   /** How many threads a plugin has, archived ones too (plugin.uninstall's confirm). */

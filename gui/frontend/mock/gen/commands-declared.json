@@ -1012,6 +1012,22 @@
         }
       }
     },
+    "git.branch.restore": {
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "branch": {
+          "required": true
+        },
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
     "git.fetch": {
       "computed": [
         "when",
@@ -1574,7 +1590,7 @@
       }
     },
     "plugin.uninstall": {
-      "confirm": "Uninstall plugin {plugin}?",
+      "confirm": "Uninstall {plugin}?",
       "confirmLabel": "Uninstall",
       "speaksForUser": true,
       "computed": [
@@ -2231,8 +2247,12 @@
       }
     },
     "skill.uninstall": {
-      "confirm": "Uninstall {skill}? Threads that are running keep it until they restart. New threads pick this up at once.",
+      "confirm": "Uninstall {skill}?",
+      "confirmDetail": "Threads that are running keep it until they restart. You can install it again later.",
       "confirmLabel": "Uninstall",
+      "computed": [
+        "confirm"
+      ],
       "args": {
         "skill": {
           "required": true
@@ -2268,8 +2288,8 @@
     },
     "space.new": {},
     "space.remove": {
-      "confirm": "Remove space {space}?",
-      "confirmLabel": "Remove",
+      "confirm": "Remove the space {space}?",
+      "confirmLabel": "Remove space",
       "computed": [
         "confirm",
         "confirmIf"

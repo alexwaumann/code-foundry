@@ -589,7 +589,9 @@ DefaultBranchStatus.Failing []Check `json:"failing"`
 DefaultBranchStatus.FetchedAt time.Time `json:"fetchedAt,omitzero"`
 type DeletedBranch struct
 DeletedBranch.Branch string `json:"branch"`
+DeletedBranch.Commit string `json:"commit,omitempty"`
 DeletedBranch.Local bool `json:"local"`
+DeletedBranch.OriginCommit string `json:"originCommit,omitempty"`
 DeletedBranch.Remote bool `json:"remote"`
 type DialogButton struct
 DialogButton.Destructive bool `json:"destructive,omitempty"`
@@ -1202,6 +1204,11 @@ GitBranchListArgs.Branch string `json:"branch,omitempty"`
 GitBranchListArgs.Limit int `json:"limit,omitempty"`
 GitBranchListArgs.Project string `json:"project"`
 GitBranchListArgs.Query string `json:"query,omitempty"`
+type GitBranchRestoreArgs struct
+GitBranchRestoreArgs.Branch string `json:"branch"`
+GitBranchRestoreArgs.Commit string `json:"commit,omitempty"`
+GitBranchRestoreArgs.OriginCommit string `json:"originCommit,omitempty"`
+GitBranchRestoreArgs.Project string `json:"project"`
 type GitFetchArgs struct
 GitFetchArgs.Project string `json:"project,omitempty"`
 GitFetchArgs.Worktree string `json:"worktree,omitempty"`
@@ -2540,6 +2547,10 @@ type ResolvedSource struct
 ResolvedSource.Commit string `json:"commit,omitempty"`
 ResolvedSource.Kind DiffSourceKind `json:"kind"`
 ResolvedSource.Ref string `json:"ref,omitempty"`
+type RestoredBranch struct
+RestoredBranch.Branch string `json:"branch"`
+RestoredBranch.Local bool `json:"local"`
+RestoredBranch.Remote bool `json:"remote"`
 type RevertOutcome struct
 RevertOutcome.Number int32 `json:"number" min:"1"`
 type Review struct
@@ -4266,6 +4277,7 @@ var FileViewable = read[FileViewableArgs, ViewableFiles]("file.viewable", AnyPag
 var FileWrite = carryingAction[FileWriteArgs, *FileWritten]("file.write", AnyPage)
 var GitBranchDelete = action[GitBranchDeleteArgs, *DeletedBranch]("git.branch.delete", AnyPage)
 var GitBranchList = watch[GitBranchListArgs, ProjectRefs]("git.branch.list", AnyPage)
+var GitBranchRestore = action[GitBranchRestoreArgs, *RestoredBranch]("git.branch.restore", AnyPage)
 var GitFetch = action[GitFetchArgs, *GitOp]("git.fetch", AnyPage)
 var GitInit = action[GitInitArgs, *ProjectSummary]("git.init", AnyPage)
 var GitLog = readFixed[GitLogArgs, GitHistory]("git.log", AnyPage)

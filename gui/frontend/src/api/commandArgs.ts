@@ -100,6 +100,7 @@ export interface CommandArgNames {
   "file.write": "base" | "contents" | "create" | "etag" | "path" | "save-as" | "saved" | "tell" | "text";
   "git.branch.delete": "branch" | "force" | "project" | "remote";
   "git.branch.list": "after" | "branch" | "limit" | "project" | "query" | "select" | "watch";
+  "git.branch.restore": "branch" | "commit" | "origin-commit" | "project";
   "git.fetch": "project" | "worktree";
   "git.init": "project";
   "git.log": "after" | "base" | "commit" | "head" | "limit" | "project" | "select" | "worktree";

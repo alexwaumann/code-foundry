@@ -294,24 +294,24 @@ test("image chips: inserted at the caret, one unit for arrows and Backspace, × 
   await page.keyboard.press("Meta+z");
   await expect(prompt(page)).toHaveAttribute("data-value", `Compare ${chip} with the header`);
 
-  // × on a referenced thumbnail asks first (centered); Cancel keeps both.
-  const dialog = page.getByTestId("confirm-dialog");
+  // × on a referenced thumbnail takes it out with every reference at once, and the toast says
+  // so; cmd+z from the prompt puts both back (stores/undoToast.ts), before the prompt's own undo.
+  const toast = page.getByText("Took out image.png and its mention", { exact: true });
   await page.getByRole("button", { name: "Remove image.png" }).click();
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("heading")).toHaveText("Remove image.png from the message?");
-  await expect(dialog).toContainText("It is referenced in your text; removing it also removes every reference.");
-  await expect(dialog.getByTestId("confirm-ok")).toHaveText("Remove");
-  const box = await dialog.boundingBox();
-  const vp = page.viewportSize();
-  expect(Math.abs((box?.y ?? 0) + (box?.height ?? 0) / 2 - (vp?.height ?? 0) / 2)).toBeLessThan(2);
-  await dialog.getByTestId("confirm-cancel").click();
-  await expect(dialog).toHaveCount(0);
+  await expect(toast).toBeVisible();
+  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
+  await expect(thumbs).toHaveCount(0);
+  await expect(chips).toHaveCount(0);
+  await expect(prompt(page)).toHaveAttribute("data-value", "Compare with the header");
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Meta+z");
+  await expect(toast).toHaveCount(0);
   await expect(thumbs).toHaveCount(1);
   await expect(chips).toHaveCount(1);
+  await expect(prompt(page)).toHaveAttribute("data-value", `Compare ${chip} with the header`);
 
-  // Confirm removes the image and every reference to it.
+  // Again, and this time it stays out.
   await page.getByRole("button", { name: "Remove image.png" }).click();
-  await dialog.getByTestId("confirm-ok").click();
   await expect(thumbs).toHaveCount(0);
   await expect(chips).toHaveCount(0);
   await expect(prompt(page)).toHaveAttribute("data-value", "Compare with the header");

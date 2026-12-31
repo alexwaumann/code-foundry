@@ -57,6 +57,7 @@ func (h *Project) DeleteBranch(ctx context.Context, p command.DeleteBranchParams
 		return nil, projectError(err)
 	}
 	out.LocalDeleted, out.RemoteDeleted = res.Local, res.Remote
+	out.LocalCommit, out.RemoteCommit = res.LocalTip, res.RemoteTip
 	for _, n := range moved {
 		out.MovedPullRequests, out.MovedTo = append(out.MovedPullRequests, int32(n)), into
 	}
@@ -66,6 +67,27 @@ func (h *Project) DeleteBranch(ctx context.Context, p command.DeleteBranchParams
 		}
 	}
 	return out, nil
+}
+
+// RestoreBranch makes a deleted branch again at the commits DeleteBranch gave
+// (git.branch.restore). The pull requests that DeleteBranch moved to the default branch stay
+// there.
+func (h *Project) RestoreBranch(ctx context.Context, p command.RestoreBranchParams) (*command.RestoreBranchResult, error) {
+	res, err := h.changes.RestoreBranch(ctx, project.RestoreBranchOptions{ProjectID: p.ProjectID, Branch: p.Branch, Commit: p.Commit, OriginCommit: p.OriginCommit})
+	if err != nil {
+		return nil, projectError(err)
+	}
+	return &command.RestoreBranchResult{Local: res.Local, Remote: res.Remote}, nil
+}
+
+// LostCommits counts the commits that deleting a branch would lose (git.branch.delete's
+// question).
+func (h *Project) LostCommits(ctx context.Context, projectID, branch string, remote bool) (int, error) {
+	n, err := h.git.LostCommits(ctx, projectID, branch, remote)
+	if err != nil {
+		return 0, projectError(err)
+	}
+	return n, nil
 }
 
 // stackedTimeout bounds how long a forced delete waits to be told which pull requests it closes.

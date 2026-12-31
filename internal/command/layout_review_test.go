@@ -200,7 +200,7 @@ func TestSpaceRemoveArchivesTheSidebarsThreads(t *testing.T) {
 	}
 	_, err := f.run(t, fromCLI, "space.remove", map[string]string{"space": "Main", "archive": "true"})
 	var ce *command.ConfirmError
-	if !errors.As(err, &ce) || !strings.Contains(ce.Message, "its 2 threads are archived") {
+	if !errors.As(err, &ce) || !strings.Contains(ce.Detail, "its 2 threads are archived") {
 		t.Fatalf("question: %v", err)
 	}
 	f.must(t, fromCLI, "space.remove", map[string]string{"space": "Main", "archive": "true"}, command.Confirmed(true))

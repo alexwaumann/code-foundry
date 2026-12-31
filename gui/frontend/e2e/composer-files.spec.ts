@@ -149,7 +149,7 @@ test("Escape leaves the text; no matches says so; a click inserts a directory; T
 // The card's arrows (wrapping, no new search: the query is unchanged) and the cached answer for a query asked again:
 // unit-tested in src/components/compose/useCompletion.test.tsx and src/stores/files.test.ts.
 
-test("a second project: files grouped by project, the primary first; tooltips name the project; removing the project removes its file tag after a confirm", async ({ page }) => {
+test("a second project: files grouped by project, the primary first; tooltips name the project; removing the project removes its file tag", async ({ page }) => {
   await setFiles("repo-cf", ["internal/api/thread.go", "README.md"]);
   await setFiles("repo-sk", ["internal/api/thread.go", "sketch.md"]);
   await openApp(page);
@@ -183,14 +183,18 @@ test("a second project: files grouped by project, the primary first; tooltips na
   await page.mouse.move(0, 0);
 
   // The primary's group first: unit-tested in src/lib/completion.test.ts (fileItems).
-  // The confirm's wording and Cancel: unit-tested in src/components/compose/ComposerSets.test.tsx. Confirm removes the
-  // project and its file tag from the real editor.
+  // Removing the project takes its file tag out of the real editor at once (the toast and its Undo:
+  // src/stores/compose.test.ts).
   await page.getByRole("button", { name: "Remove sketches" }).click();
-  await page.getByTestId("confirm-dialog").getByTestId("confirm-ok").click();
   await expect(page.getByTestId("composer-member")).toHaveCount(0);
   await expect(tags(page)).toHaveText(["thread.go"]);
   await expect(value(page)).toHaveAttribute("data-value", `and ${THREAD_GO}`);
-  // One project again: no prefix.
+  // One project again: no prefix. The prompt moves up under the pointer as the chip row goes, and
+  // down again as code-foundry's collision banner comes (a running thread edits it on main): the
+  // pointer leaves first, and the hover goes where the tag is then.
+  await page.mouse.move(0, 0);
+  await expect(page.getByTestId("composer-collision")).toBeVisible();
+  await expect(tip(page)).toHaveCount(0);
   await tags(page).nth(0).hover();
   await expect(tip(page)).toHaveText("internal/api/thread.go");
 });

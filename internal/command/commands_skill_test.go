@@ -110,7 +110,7 @@ func TestSkillCommands(t *testing.T) {
 		{name: "update one", cmd: "skill.update", args: map[string]string{"skill": "pr-review"}, wantMsg: "skill pr-review 20260305 is up to date"},
 		{name: "update every", cmd: "skill.update", wantMsg: "every plugin and skill is up to date"},
 		{name: "uninstall asks", cmd: "skill.uninstall", args: map[string]string{"skill": "pr-review"}, wantErr: command.ErrNeedsConfirmation,
-			wantMsg: "Uninstall pr-review? Threads that are running keep it until they restart."},
+			wantMsg: "Uninstall pr-review?\nIts folder is deleted. Threads that are running keep it until they restart. You can install it again later."},
 		{name: "uninstall", cmd: "skill.uninstall", args: map[string]string{"skill": "pr-review"}, yes: true, wantMsg: "uninstalled skill pr-review"},
 		{name: "uninstall a plugin", cmd: "skill.uninstall", args: map[string]string{"skill": "enterprise-data@ai-marketplace"}, yes: true,
 			wantMsg: "uninstalled plugin enterprise-data@ai-marketplace"},

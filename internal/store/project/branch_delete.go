@@ -43,9 +43,13 @@ type OriginBranch struct {
 	Into string
 }
 
-// DeleteBranchResult says what DeleteBranch deleted.
+// DeleteBranchResult says what DeleteBranch deleted, and the commits it was at, at which
+// RestoreBranch makes it again.
 type DeleteBranchResult struct {
 	Local, Remote bool
+	// LocalTip is the commit the local branch was at, when it went. RemoteTip is origin's, when
+	// it went there: "" only when Force went on without reading origin's tip.
+	LocalTip, RemoteTip string
 }
 
 // DeleteBranch implements GitChanges. The default branch is refused, and so (by git) is a
@@ -66,11 +70,8 @@ func (g *Git) DeleteBranch(ctx context.Context, o DeleteBranchOptions) (DeleteBr
 	if err := requireFolder(m); err != nil {
 		return res, err
 	}
-	if o.Branch == "" || strings.HasPrefix(o.Branch, "-") {
-		return res, fmt.Errorf("%w: invalid branch name %q", ErrInvalidArgument, o.Branch)
-	}
-	if _, err := g.runner.Run(ctx, m.Path, "check-ref-format", "--branch", o.Branch); err != nil {
-		return res, fmt.Errorf("%w: invalid branch name %q", ErrInvalidArgument, o.Branch)
+	if err := g.checkBranchName(ctx, m, o.Branch); err != nil {
+		return res, err
 	}
 	if o.Branch == m.DefaultBranch {
 		return res, fmt.Errorf("%w: %s is the default branch of %s", ErrInvalidArgument, o.Branch, m.Name)
@@ -96,19 +97,19 @@ func (g *Git) DeleteBranch(ctx context.Context, o DeleteBranchOptions) (DeleteBr
 			return res, fmt.Errorf("%w: %s has no origin remote", ErrFailedPrecondition, m.Name)
 		}
 		slug = ParseGitHubSlug(string(trimNL(url)))
-		if !o.Force {
-			// Origin's copy may hold commits the remote-tracking ref has not seen:
-			// read its tip now. A failed fetch keeps the ref we have; the push is
-			// leased on it, so a copy that moved since is not deleted.
-			err := g.fetchRemoteBranch(ctx, m, "origin", o.Branch)
-			var ge *GitError
-			if err != nil && errors.As(err, &ge) && strings.Contains(ge.Stderr, "couldn't find remote ref") {
-				g.forgetRemoteRef(ctx, m, o.Branch)
-			}
-			remoteTip = g.revParse(ctx, m.Path, "refs/remotes/origin/"+o.Branch)
-			if err != nil && remoteTip == "" && (ge == nil || !strings.Contains(ge.Stderr, "couldn't find remote ref")) {
-				return res, fmt.Errorf("%w: could not read origin's %s (--force deletes it unchecked): %w", ErrFailedPrecondition, o.Branch, err)
-			}
+		// Origin's copy may hold commits the remote-tracking ref has not seen: read its tip
+		// now, also with Force, since the result keeps it for git.branch.restore. A failed
+		// fetch keeps the ref we have; the push is leased on it, so a copy that moved since is
+		// not deleted.
+		err = g.fetchRemoteBranch(ctx, m, "origin", o.Branch)
+		var ge *GitError
+		gone := err != nil && errors.As(err, &ge) && strings.Contains(ge.Stderr, "couldn't find remote ref")
+		if gone {
+			g.forgetRemoteRef(ctx, m, o.Branch)
+		}
+		remoteTip = g.revParse(ctx, m.Path, "refs/remotes/origin/"+o.Branch)
+		if err != nil && !gone && remoteTip == "" && !o.Force {
+			return res, fmt.Errorf("%w: could not read origin's %s (--force deletes it unchecked): %w", ErrFailedPrecondition, o.Branch, err)
 		}
 	}
 	if !o.Force {
@@ -160,22 +161,24 @@ func (g *Git) deleteBranch(ctx context.Context, m *projectMeta, o DeleteBranchOp
 		if err := g.deleteBranchRef(ctx, m, o.Branch); err != nil {
 			return res, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
 		}
-		res.Local = true
-		g.log.Info("branch deleted", "project", m.ID, "branch", o.Branch, "force", o.Force)
+		res.Local, res.LocalTip = true, localTip
+		g.log.Info("branch deleted", "project", m.ID, "branch", o.Branch, "force", o.Force, "tip", localTip)
 	}
 	if onOrigin {
 		pctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 		defer cancel()
+		// Unleased only when Force went on without reading origin's tip: then the result
+		// has no tip of origin's to restore.
 		args := []string{"push", "origin", "--delete", o.Branch}
-		if !o.Force {
+		if remoteTip != "" {
 			args = []string{"push", "--force-with-lease=refs/heads/" + o.Branch + ":" + remoteTip, "origin", "--delete", o.Branch}
 		}
 		_, err := g.runner.Run(pctx, m.Path, args...)
 		var ge *GitError
 		switch {
 		case err == nil:
-			res.Remote = true
-			g.log.Info("branch deleted on origin", "project", m.ID, "branch", o.Branch)
+			res.Remote, res.RemoteTip = true, remoteTip
+			g.log.Info("branch deleted on origin", "project", m.ID, "branch", o.Branch, "tip", remoteTip)
 		case errors.As(err, &ge) && strings.Contains(ge.Stderr, "remote ref does not exist"):
 		case errors.As(err, &ge) && strings.Contains(ge.Stderr, "stale info"):
 			return res, fmt.Errorf("%w: origin's %s moved while it was checked; nothing deleted there", ErrFailedPrecondition, o.Branch)
@@ -191,6 +194,17 @@ func (g *Git) deleteBranch(ctx context.Context, m *projectMeta, o DeleteBranchOp
 		return res, fmt.Errorf("%w: no branch %s in %s %s", ErrNotFound, o.Branch, m.Name, where)
 	}
 	return res, nil
+}
+
+// checkBranchName refuses what cannot be a branch's name, and an option for one.
+func (g *Git) checkBranchName(ctx context.Context, m *projectMeta, branch string) error {
+	if branch == "" || strings.HasPrefix(branch, "-") {
+		return fmt.Errorf("%w: invalid branch name %q", ErrInvalidArgument, branch)
+	}
+	if _, err := g.runner.Run(ctx, m.Path, "check-ref-format", "--branch", branch); err != nil {
+		return fmt.Errorf("%w: invalid branch name %q", ErrInvalidArgument, branch)
+	}
+	return nil
 }
 
 // revParse is ref's commit, or "" when there is none.

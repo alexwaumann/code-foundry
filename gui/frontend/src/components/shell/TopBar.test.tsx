@@ -25,6 +25,7 @@ const { tooltipText } = await import("@/test/tooltip");
 const { RemoveSpaceDialog } = await import("./RemoveSpaceDialog");
 const { removeSpaceSummary } = await import("@/shell/spaces");
 const { openRemoveSpaceDialog } = await import("@/stores/removeSpaceDialog");
+const { presentCommand } = await import("@/keys/bindings");
 const { resetLayout } = await import("@/stores/layout");
 const { useCommandsStore } = await import("@/stores/commands");
 const { useThreadsStore } = await import("@/stores/threads");
@@ -456,6 +457,28 @@ describe("the remove space dialog", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await settle();
     expect(runs).toEqual([{ name: "dialog.answered", args: { dialog: "d2", window: "w1", answer: "declined" } }]);
+  });
+
+  // Remove Space from the palette or a key (keys/bindings presentCommand): the dialog the tab's menu opens.
+  it("opens from the palette or a key on the space the call names, else on the current one", async () => {
+    render(<RemoveSpaceDialog />);
+    act(() => {
+      expect(presentCommand("space.remove", { space: "release 0.22", to: "Reviews" })).toBe(true);
+    });
+    const dialog = await screen.findByTestId("remove-space-dialog");
+    expect(dialog.dataset.spaceId).toBe("sp-b");
+    expect(within(dialog).getByTestId("remove-space-target").textContent).toBe("Reviews");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await settle();
+    act(() => {
+      expect(presentCommand("space.remove")).toBe(true);
+    });
+    await vi.waitFor(() => {
+      expect(screen.getByTestId("remove-space-dialog").dataset.spaceId).toBe("sp-a");
+    });
+    // A space the window does not have: the daemon refuses it as ever.
+    expect(presentCommand("space.remove", { space: "nowhere" })).toBe(false);
+    expect(runs).toEqual([]);
   });
 
   it("⌘Enter removes it; plain Enter does not", async () => {

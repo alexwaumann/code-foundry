@@ -10,7 +10,8 @@ import (
 
 // DeleteBranch implements project.GitChanges: it records the call and deletes nothing (the
 // fake keeps no branches). The default branch and a branch a worktree has checked out
-// are refused like the real store; otherwise it answers Local, and Remote when asked.
+// are refused like the real store; otherwise it answers Local, and Remote when asked, with
+// FakeTip for the commits.
 //
 // For a project on GitHub, o.BeforeOrigin is called as the real store does, and its error is
 // the answer.
@@ -43,5 +44,54 @@ func (f *Fake) DeleteBranch(ctx context.Context, o project.DeleteBranchOptions) 
 			return project.DeleteBranchResult{}, err
 		}
 	}
-	return project.DeleteBranchResult{Local: true, Remote: o.Remote}, nil
+	res := project.DeleteBranchResult{Local: true, LocalTip: FakeTip(o.Branch), Remote: o.Remote}
+	if o.Remote && !o.Force {
+		res.RemoteTip = FakeTip(o.Branch)
+	}
+	return res, nil
+}
+
+// FakeTip is the commit DeleteBranch says the branch was at: a made-up one, the same for a name.
+func FakeTip(branch string) string {
+	return fmt.Sprintf("%040x", len(branch))
+}
+
+// RestoreBranch implements project.GitChanges: it records the call and answers where the branch
+// was made again. A branch a worktree has checked out is refused, as the real store refuses one
+// that is there.
+func (f *Fake) RestoreBranch(_ context.Context, o project.RestoreBranchOptions) (project.RestoreBranchResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Calls = append(f.Calls, fmt.Sprintf("RestoreBranch %s %s commit=%s origin=%s", o.ProjectID, o.Branch, o.Commit, o.OriginCommit))
+	if f.Err != nil {
+		return project.RestoreBranchResult{}, f.Err
+	}
+	r, ok := f.projects[o.ProjectID]
+	if !ok {
+		return project.RestoreBranchResult{}, fmt.Errorf("%w: no project %q", project.ErrNotFound, o.ProjectID)
+	}
+	if err := notGit(r); err != nil {
+		return project.RestoreBranchResult{}, err
+	}
+	if o.Commit == "" && o.OriginCommit == "" {
+		return project.RestoreBranchResult{}, fmt.Errorf("%w: give the commit to make %s again at", project.ErrInvalidArgument, o.Branch)
+	}
+	if slices.ContainsFunc(r.Worktrees, func(w project.Worktree) bool { return w.Branch == o.Branch }) {
+		return project.RestoreBranchResult{}, fmt.Errorf("%w: %s exists again here; nothing changed", project.ErrFailedPrecondition, o.Branch)
+	}
+	return project.RestoreBranchResult{Local: o.Commit != "", Remote: o.OriginCommit != ""}, nil
+}
+
+// LostCommits implements project.GitReader: what Lost has for the branch.
+func (f *Fake) LostCommits(_ context.Context, projectID, branch string, _ bool) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.projects[projectID]; !ok {
+		return 0, fmt.Errorf("%w: no project %q", project.ErrNotFound, projectID)
+	}
+	n, ok := f.Lost[branch]
+	if !ok {
+		return 0, fmt.Errorf("%w: no branch %s", project.ErrNotFound, branch)
+	}
+	return n, nil
 }

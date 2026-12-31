@@ -292,12 +292,27 @@ export function threadsWords(n: number): string {
   return n === 1 ? "its 1 thread" : `its ${String(n)} threads`;
 }
 
-/** uninstallConfirm. */
-export function uninstallConfirm(name: string, purge: boolean, n: number): string {
-  if (purge && n > 0) return `Uninstall plugin ${name}? It removes ${threadsWords(n)} and deletes its data, its secrets in the Keychain, its logs and the consent given.`;
-  if (purge) return `Uninstall plugin ${name} and delete its data, its secrets in the Keychain, its logs and the consent given?`;
-  if (n > 0) return `Uninstall plugin ${name}? It removes ${threadsWords(n)}; its data, secrets and consent stay (--purge deletes them).`;
-  return `Uninstall plugin ${name}? Its data, secrets and consent stay (--purge deletes them).`;
+/** What uninstallConfirm reads of an installed plugin. */
+export interface UninstallFacts {
+  displayName: string;
+  dev: boolean;
+  bundled: boolean;
+}
+
+/** uninstallConfirm: the question and the text under it, in the Plugins page's Uninstall dialog's words. */
+export function uninstallConfirm(p: UninstallFacts | null, name: string, purge: boolean, n: number): [string, string] {
+  let again = "You can install it again later.";
+  let kept = "Its data, secrets and logs";
+  if (p?.bundled) {
+    again = "It stays removed across app updates. You can restore it from Browse all.";
+    kept = "Its data and logs";
+  } else if (p?.dev) {
+    again = "Your folder stays: you can link it again later.";
+  }
+  let detail = again;
+  if (purge) detail += ` ${kept} are deleted too, which cannot be undone.`;
+  if (n > 0) detail += ` It removes ${threadsWords(n)}.`;
+  return [`Uninstall ${p?.displayName || name}?`, detail];
 }
 
 /** installedMessage. */

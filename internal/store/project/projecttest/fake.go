@@ -57,6 +57,8 @@ type Fake struct {
 	NotGit bool
 	// Folders answers Inspect for these paths (cleaned); others are read from disk.
 	Folders map[string]project.Folder
+	// Lost is what LostCommits answers for a branch; one not in it is ErrNotFound.
+	Lost map[string]int
 	// Err, when set, is returned by every mutating method.
 	Err error
 	// Calls records method calls, e.g. "Register /x", "Refresh r1".

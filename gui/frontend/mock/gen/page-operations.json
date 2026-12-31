@@ -180,6 +180,9 @@
     "git.branch.list": {
       "result": "ProjectRefs"
     },
+    "git.branch.restore": {
+      "result": "RestoredBranch"
+    },
     "git.fetch": {
       "result": "GitOp"
     },
@@ -2151,6 +2154,16 @@
         {
           "name": "remote",
           "type": "boolean"
+        },
+        {
+          "name": "commit",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "originCommit",
+          "type": "string",
+          "optional": true
         }
       ]
     },
@@ -7631,6 +7644,22 @@
           "name": "commit",
           "type": "string",
           "optional": true
+        }
+      ]
+    },
+    "RestoredBranch": {
+      "fields": [
+        {
+          "name": "branch",
+          "type": "string"
+        },
+        {
+          "name": "local",
+          "type": "boolean"
+        },
+        {
+          "name": "remote",
+          "type": "boolean"
         }
       ]
     },

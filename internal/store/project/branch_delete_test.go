@@ -84,6 +84,11 @@ func TestDeleteBranch(t *testing.T) {
 	for _, s := range steps {
 		s.o.ProjectID = r.ID
 		got, err := h.store.DeleteBranch(ctx, s.o)
+		// Each tip that went is given, for RestoreBranch (TestRestoreBranch).
+		if (got.LocalTip != "") != got.Local || (got.RemoteTip != "") != got.Remote {
+			t.Errorf("%s: tips %+v", s.name, got)
+		}
+		got.LocalTip, got.RemoteTip = "", ""
 		if !errors.Is(err, s.wantErr) || got != s.want || (s.msg != "" && !strings.Contains(err.Error(), s.msg)) {
 			t.Fatalf("%s: DeleteBranch = %+v, %v; want %+v, %v (%q)", s.name, got, err, s.want, s.wantErr, s.msg)
 		}
@@ -101,9 +106,9 @@ func TestDeleteBranch(t *testing.T) {
 		!slices.Contains(heads, "refs/heads/pushed-unmerged") || !slices.Contains(heads, "refs/heads/colleague") {
 		t.Errorf("origin heads = %q", heads)
 	}
-	// Force deletes unmerged work on both sides.
+	// Force deletes unmerged work on both sides, and keeps both tips for git.branch.restore.
 	got, err := h.store.DeleteBranch(ctx, DeleteBranchOptions{ProjectID: r.ID, Branch: "pushed-unmerged", Remote: true, Force: true})
-	if err != nil || got != (DeleteBranchResult{Local: true, Remote: true}) {
+	if err != nil || !got.Local || !got.Remote || got.LocalTip == "" || got.RemoteTip == "" {
 		t.Errorf("forced delete = %+v, %v", got, err)
 	}
 	if _, err := h.store.DeleteBranch(ctx, DeleteBranchOptions{ProjectID: "nope", Branch: "x"}); !errors.Is(err, ErrNotFound) {

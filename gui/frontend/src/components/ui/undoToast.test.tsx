@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Toaster } from "./sonner";
 import { dismissNotice, notify } from "@/lib/notify";
-import { dismissUndo, showUndo } from "@/stores/putAwayUndo";
+import { showUndo } from "@/stores/putAwayUndo";
+import { dismissUndo } from "@/stores/undoToast";
 
 // The put-away Undo toast on the app's real card: the logic is stores/putAwayUndo.test.ts's;
 // here what sonner draws of it.
