@@ -1,28 +1,19 @@
 /**
  * "Save as workspace": a thread whose set has two or more projects and matches no saved
- * workspace can save the set as one. The dialog
- * (components/thread/SaveWorkspaceDialog.tsx) asks for a name; saving invokes
- * workspace.new with the thread's projects and its primary as the default primary, then
- * thread.edit --workspace to make the new workspace the thread's reference. Two registry
- * commands; the dialog adds no user action of its own.
+ * workspace can save the set as one. It is the New workspace dialog
+ * (components/workspaces/NewWorkspaceDialog.tsx), with the thread's projects picked and the
+ * name left to the user; saving invokes workspace.new with the thread's projects and its
+ * primary as the default primary, then thread.edit --workspace to make the new workspace the
+ * thread's reference. Two registry commands; the dialog adds no user action of its own.
  */
-import { create } from "zustand";
 import { notify } from "@/lib/notify";
 import { canSaveAsWorkspace, matchingWorkspace, WORKSPACE_PRIMARY } from "@/lib/projectSet";
 import { setupUnfinished } from "@/lib/threadSetup";
 import { runCommand, runCommandForResult } from "./commands";
 import { THREAD_COMMANDS, threadContext } from "./threadActions";
 import { useThreadsStore } from "./threads";
+import { openNewWorkspaceDialog } from "./workspaceActions";
 import { useWorkspacesStore } from "./workspaces";
-
-interface SaveWorkspaceState {
-  open: boolean;
-  threadId: string;
-  /** Incremented on every open, so the dialog's body starts fresh. */
-  seq: number;
-}
-
-export const useSaveWorkspaceStore = create<SaveWorkspaceState>()(() => ({ open: false, threadId: "", seq: 0 }));
 
 /** Whether "Save as workspace" applies to the thread (lib/projectSet canSaveAsWorkspace), as a narrow selector. */
 export function useCanSaveAsWorkspace(threadId: string): boolean {
@@ -71,15 +62,10 @@ export function followWorkspace(threadId: string, workspaceId: string): Promise<
   return runCommand(THREAD_COMMANDS.edit, { workspace: workspaceId }, threadContext(threadId));
 }
 
-/** Opens the dialog for a thread. Deferred, so the menu that picked it finishes closing first. */
+/** Opens the New workspace dialog on the thread's projects (deferred there, so the menu that picked it finishes closing first). */
 export function openSaveWorkspace(threadId: string): void {
-  queueMicrotask(() => {
-    useSaveWorkspaceStore.setState((s) => ({ open: true, threadId, seq: s.seq + 1 }));
-  });
-}
-
-export function closeSaveWorkspace(): void {
-  useSaveWorkspaceStore.setState({ open: false });
+  const ids = useThreadsStore.getState().byId[threadId]?.projectIds ?? [];
+  openNewWorkspaceDialog({ projects: ids.join(",") }, null, threadId);
 }
 
 /** The workspace id in workspace.new's result JSON (the created Workspace), or "". */

@@ -196,9 +196,11 @@ interface NewWorkspaceDialogState {
   projectIds: readonly string[];
   /** The caller's ask that waits for the dialog (stores/askedDialog). */
   asked: AskedDialog | null;
+  /** The thread whose projects it saves (Save as workspace), "" for a new one. */
+  threadId: string;
 }
 
-export const useNewWorkspaceDialogStore = create<NewWorkspaceDialogState>()(() => ({ open: false, seq: 0, name: "", projectIds: [], asked: null }));
+export const useNewWorkspaceDialogStore = create<NewWorkspaceDialogState>()(() => ({ open: false, seq: 0, name: "", projectIds: [], asked: null, threadId: "" }));
 // A page's guarded question waits while it is open, as for the app's other dialogs.
 registerOwnDialog(useNewWorkspaceDialogStore, (s) => s.open);
 
@@ -211,9 +213,10 @@ export interface GivenWorkspace {
 
 /**
  * workspace.new's presenter (the page's New workspace button, the palette, a caller's ask): the
- * dialog. Deferred like openPublishDialog.
+ * dialog. Deferred like openPublishDialog. With a thread, it saves that thread's projects (Save as
+ * workspace): see components/workspaces/NewWorkspaceDialog.
  */
-export function openNewWorkspaceDialog(given: GivenWorkspace = {}, asked: AskedDialog | null = null): boolean {
+export function openNewWorkspaceDialog(given: GivenWorkspace = {}, asked: AskedDialog | null = null, threadId = ""): boolean {
   queueMicrotask(() => {
     declineWorkspaceAsk();
     const projects = useProjectsStore.getState();
@@ -222,7 +225,7 @@ export function openNewWorkspaceDialog(given: GivenWorkspace = {}, asked: AskedD
       .map((r) => r.trim().toLowerCase())
       .filter(Boolean)
       .flatMap((r) => projects.order.filter((id) => id.toLowerCase() === r || projects.byId[id]?.name.toLowerCase() === r || projects.byId[id]?.path.toLowerCase() === r));
-    useNewWorkspaceDialogStore.setState((s) => ({ open: true, seq: s.seq + 1, name: given.name ?? "", projectIds, asked }));
+    useNewWorkspaceDialogStore.setState((s) => ({ open: true, seq: s.seq + 1, name: given.name ?? "", projectIds, asked, threadId }));
     onAskedClose(asked, () => {
       if (useNewWorkspaceDialogStore.getState().asked === asked) useNewWorkspaceDialogStore.setState({ open: false, asked: null });
     });

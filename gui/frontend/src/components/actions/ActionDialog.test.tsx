@@ -49,14 +49,31 @@ describe("ActionDialog", () => {
     expect(useActionDialogStore.getState().editor).toBeNull();
   });
 
-  it("the inline confirm keeps the keyboard: Delete moves it to Keep, Keep back to Delete", () => {
+  it("Delete… asks in a step of the same dialog; Back and Escape go back to the form as it was", () => {
     render(<ActionDialog />);
-    const del = screen.getByTestId("action-delete");
-    del.focus();
-    fireEvent.click(del);
-    expect(document.activeElement).toBe(screen.getByTestId("action-delete-keep"));
-    fireEvent.click(screen.getByTestId("action-delete-keep"));
-    expect(document.activeElement).toBe(screen.getByTestId("action-delete"));
+    const form = screen.getByTestId("action-form");
+    const step = screen.getByTestId("action-delete-confirm");
+    fireEvent.change(screen.getByTestId("action-name"), { target: { value: "Test all" } });
+    fireEvent.click(screen.getByTestId("action-delete"));
+    expect(step.dataset.shown).toBe("true");
+    expect(form.dataset.shown).toBe("false");
+    // The action as it is saved, not the draft.
+    expect(step.textContent).toContain("Delete “Test”?");
+    expect(step.textContent).toContain("It is gone for every thread in web.");
+    fireEvent.click(screen.getByTestId("action-delete-back"));
+    expect(form.dataset.shown).toBe("true");
+    expect(screen.getByTestId<HTMLInputElement>("action-name").value).toBe("Test all");
+    fireEvent.click(screen.getByTestId("action-delete"));
+    fireEvent.keyDown(screen.getByTestId("action-dialog"), { key: "Escape" });
+    expect(form.dataset.shown).toBe("true");
+    expect(useActionDialogStore.getState().editor).not.toBeNull();
+  });
+
+  it("the delete step says that an action run on a new worktree no longer runs", () => {
+    useActionsStore.setState({ byId: { "a-1": { ...testAction, onWorktreeCreate: true } }, byProject: { web: ["a-1"] }, runs: {} });
+    render(<ActionDialog />);
+    fireEvent.click(screen.getByTestId("action-delete"));
+    expect(screen.getByTestId("action-delete-confirm").textContent).toContain("It is gone for every thread in web, and no longer runs when a worktree is created.");
   });
 
   // WebKit does not focus a button on click: after clicking an icon tile or the switch, the
@@ -138,11 +155,16 @@ describe("ActionDialog", () => {
     expect(checked()).toBe("build");
   });
 
-  it("Cmd+Enter does not save while the delete confirm is open", () => {
+  it("Cmd+Enter on the delete step presses its Delete, not Save", async () => {
+    deleteAction.mockResolvedValue(null);
     render(<ActionDialog />);
     fireEvent.click(screen.getByTestId("action-delete"));
-    fireEvent.keyDown(screen.getByTestId("action-dialog"), { key: "Enter", metaKey: true });
+    await act(async () => {
+      fireEvent.keyDown(screen.getByTestId("action-dialog"), { key: "Enter", metaKey: true });
+      await Promise.resolve();
+    });
     expect(saveAction).not.toHaveBeenCalled();
+    expect(deleteAction).toHaveBeenCalledWith("a-1", "web");
   });
 
   it("a refusal goes, with the Name field's red state, once the user edits the name", async () => {
