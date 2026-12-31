@@ -26,7 +26,7 @@ beforeEach(() => {
       platform: "",
       entries: [],
       registries: [
-        registry({ url: "https://github.com/acme/plugins", plugins: 7 }),
+        registry({ url: "https://github.com/acme/plugins", plugins: 7, fetchedAtMs: Date.now() - 12 * 60_000 }),
         registry({ url: "https://plugins.example.com/index.json", error: "HTTP 404", cached: true }),
       ],
     },
@@ -39,8 +39,14 @@ describe("RegistriesDialog", () => {
   it("lists the setting in its order, each as last read, a failure in words, and the add field has the keyboard", () => {
     render(<RegistriesDialog onClose={() => undefined} />);
     const rows = screen.getAllByTestId("registry-status");
-    expect(rows.map((r) => r.querySelector("p")?.textContent)).toEqual(["acme/plugins", "plugins.example.com/index.json"]);
-    expect(rows[0]?.textContent).toContain("7 plugins");
+    expect(rows.map((r) => within(r).getByTestId("registry-name").textContent)).toEqual(["acme/plugins", "plugins.example.com/index.json"]);
+    // When it was read at the right of its name, what it lists on a line of its own: no dot between them.
+    const first = within(rows[0] as HTMLElement);
+    expect(first.getByTestId("registry-read").textContent).toBe("read 12m ago");
+    expect(first.getByTestId("registry-count").textContent).toBe("7 plugins");
+    expect(rows.some((r) => r.textContent.includes("·"))).toBe(false);
+    // One never read says no time.
+    expect(within(rows[1] as HTMLElement).queryByTestId("registry-read")).toBeNull();
     expect(within(rows[1] as HTMLElement).getByRole("alert").textContent).toBe("Not found, or your gh login cannot read it. Showing what it listed last time.");
     expect(document.activeElement).toBe(screen.getByTestId("registry-add"));
     expect(screen.getByText("Saved as you change it")).toBeTruthy();

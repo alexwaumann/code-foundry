@@ -1,5 +1,4 @@
 import type { IndexEntryView, InstallProgressView, RegistryView, Tone } from "@/api/plugin";
-import { readWords } from "@/components/settings/catalog/model";
 
 /** An install step in words: "Downloading… 1.2 MB", "Checking the SHA-256…", or the failure. */
 export function progressWords(p: InstallProgressView): string {
@@ -66,10 +65,9 @@ export function entryAction(e: Pick<IndexEntryView, "relation" | "needsUpdate">)
   return e.relation === "not-installed" ? "install" : "update";
 }
 
-/** "3 plugins · read 5m ago" ("3 plugins" before a first read); a failure shows on its own. */
-export function registryLine(r: Pick<RegistryView, "plugins" | "fetchedAtMs">, now: number): string {
-  const count = `${String(r.plugins)} ${r.plugins === 1 ? "plugin" : "plugins"}`;
-  return [count, ...(r.fetchedAtMs !== null ? [readWords(r.fetchedAtMs, now)] : [])].join(" · ");
+/** How many plugins a registry lists: "3 plugins". */
+export function registryCount(r: Pick<RegistryView, "plugins">): string {
+  return `${String(r.plugins)} ${r.plugins === 1 ? "plugin" : "plugins"}`;
 }
 
 /** A registry error in words a user can act on (gh's 404 and auth failures, being offline). */
