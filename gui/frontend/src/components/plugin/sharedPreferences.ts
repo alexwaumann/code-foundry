@@ -67,8 +67,16 @@ export function readingShared(instance: string): (json: string) => void {
   const count = before?.count ?? 0;
   return (json) => {
     if (stale || (writes.get(surface)?.count ?? 0) !== count) return;
-    useSharedStore.setState({ [surface]: json ? (JSON.parse(json) as SharedValues) : NONE });
+    take(surface, json);
   };
+}
+
+/** The daemon's record of a surface's values, unless the window has them already: every page of the
+ * surface is told of a change, and an answer that says the same is none. */
+function take(surface: string, json: string): void {
+  const values = json ? (JSON.parse(json) as SharedValues) : NONE;
+  if (JSON.stringify(values) === JSON.stringify(useSharedStore.getState()[surface] ?? NONE)) return;
+  useSharedStore.setState({ [surface]: values });
 }
 
 /**
@@ -81,7 +89,7 @@ export function takeViewShared(instance: string, view: PagePreferencesView): voi
   const surface = surfaceOf(instance);
   const w = writes.get(surface);
   if (w && (w.busy || w.changedAt >= view.since || w.savedAt >= view.since)) return;
-  useSharedStore.setState({ [surface]: view.shared ? (JSON.parse(view.shared) as SharedValues) : NONE });
+  take(surface, view.shared);
 }
 
 /** Changes the values that patch names (null removes one) in every open page, and saves them when

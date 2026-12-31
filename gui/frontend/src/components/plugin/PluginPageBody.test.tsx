@@ -926,9 +926,11 @@ it("prefetches for the target in view, and ends that with it", async () => {
   ask(A, 2);
   tab.rerender(view(B));
   ask(A, 3);
-  await vi.advanceTimersByTimeAsync(1000);
+  // Within act, so that B's read and the snapshot it lets go out are done by the end, every time.
+  await act(() => vi.advanceTimersByTimeAsync(1000));
   expect(readPluginPage).toHaveBeenCalledOnce();
-  expect(posts().slice(sent).filter((m) => m.type !== "cf:view:snapshot" && m.type !== "cf:view:enter")).toEqual([]);
+  // B's snapshot, and nothing for A; the values that the surface's pages share, the page has already.
+  expect(posts().slice(sent).map((m) => m.type)).toEqual(["cf:view:snapshot"]);
 });
 
 it("prefetches at once what a pointer press asked for, and after the dwell what a key press did", async () => {

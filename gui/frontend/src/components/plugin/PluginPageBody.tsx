@@ -113,6 +113,9 @@ interface DocumentMemory {
   targets: Map<string, { tabId: string; identity: string; id: string | undefined; setLocation?: LocationWrite | undefined; writes: number }>;
   /** Its last write to the shared values. It skips what it hears before its own. */
   sharedSeq: number;
+  /** The shared values it was told last, and with which of its writes: they are the surface's, so
+   * a target of the same surface that it goes on to has them already. */
+  sharedTold?: { values: SharedValues; seq: number } | undefined;
   /** Files it asked for that are not in its package. */
   missing: string[];
   /** It was given a read back that met a hidden page, and asks nothing until it hears that it is in view. */
@@ -467,7 +470,11 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
 
   // Before the snapshot, which must not reach a page without them.
   useEffect(() => {
-    if (loaded && ready && ready === handle.current) ready.post({ type: "cf:view:shared", values: shared, seq: sharedSeq }, "*");
+    if (!loaded || !ready || ready !== handle.current) return;
+    const memory = memoryOf(ready.document);
+    if (memory.sharedTold?.values === shared && memory.sharedTold.seq === sharedSeq) return;
+    memory.sharedTold = { values: shared, seq: sharedSeq };
+    ready.post({ type: "cf:view:shared", values: shared, seq: sharedSeq }, "*");
   }, [ready, loaded, shared, sharedSeq]);
 
   /**
@@ -609,6 +616,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       return;
     }
     if (msg.type === "cf:view:ready") {
+      memory.sharedTold = undefined; // a page that loaded has none of them
       setReady(port);
       port.document.fit ??= true;
       return;
