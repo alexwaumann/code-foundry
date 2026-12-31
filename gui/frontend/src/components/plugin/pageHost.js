@@ -2,9 +2,16 @@
 // The DOM is shared. Only this world can reach the native relay.
 (() => {
   "use strict";
+  // A page's dialog is the window that the page opened (pagelib/dialog.tsx): it shares the page's
+  // configuration, and so this script, but has no host of its own.
+  if (window.opener) return;
   // Capture the host's one-use document URL before author code. Neither a
   // queued response nor a late event may cross a WKWebView navigation.
   const documentURL = location.href;
+  // The document's own origin: opaque ("null") for an artifact, cf-document://<its id> for a
+  // plugin's page, whose sandbox gives it one so that it can reach its dialogs' windows
+  // (pageview_darwin.m). Only a message of the page's own window at this origin connects.
+  const own = window.origin;
   /** @typedef {{ type: "theme", scheme: string } | { type: "focus", backwards: boolean } | { type: "post", data: unknown } | { type: "left" }} Delivery */
   /** @typedef {{ type: string }} RequestEnvelope */
   const world = /** @type {{ webkit: { messageHandlers: { pagePort: { postMessage: (data: object) => void } } }, deliver: (packet: Delivery, url: string) => void, leave: () => Promise<void> }} */ (/** @type {unknown} */ (window));
@@ -76,7 +83,7 @@
     if (!event.isTrusted || event.source !== window || event.data !== "cf:view:connect" || event.ports.length !== 1) return;
     event.stopImmediatePropagation();
     removeEventListener("message", connect, true);
-    if (event.origin !== "null" || location.protocol !== "cf-document:") {
+    if (event.origin !== own || location.protocol !== "cf-document:") {
       send("failed");
       return;
     }
@@ -86,7 +93,7 @@
       if (typeof data?.type !== "string") return;
       let json;
       try { json = JSON.stringify(data); } catch { return; }
-      if (json.length <= messageLimit(data)) send("message", { origin: "null", json, input: input.has(data.type) || withPress(data), ...(vouched(data) && { chord: true }) });
+      if (json.length <= messageLimit(data)) send("message", { origin: own, json, input: input.has(data.type) || withPress(data), ...(vouched(data) && { chord: true }) });
     };
     send("ready");
   }

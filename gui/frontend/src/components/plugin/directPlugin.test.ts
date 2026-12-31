@@ -8,9 +8,11 @@ const documentURL = "cf-document://plugin/one/index.html";
 
 // Inject the same isolated-world script as WKWebView. A synthetic DOM
 // MessageEvent cannot model a trusted transfer, so drive that listener here.
-function documentPort() {
+function documentPort(own = "null", opener: unknown = null) {
   const native = vi.fn<(packet: unknown) => void>();
   const world = {
+    origin: own,
+    opener,
     webkit: { messageHandlers: { pagePort: { postMessage: native } } },
     deliver: vi.fn<(packet: object, url: string) => void>(),
   };
@@ -22,7 +24,7 @@ function documentPort() {
     const port = { postMessage: vi.fn(), onmessage: null as null | ((event: { data: object }) => void) };
     listeners.get("message")?.({
       data: "cf:view:connect", source: world, isTrusted: true, ports: [port],
-      origin: "null", stopImmediatePropagation: vi.fn(), ...overrides,
+      origin: own, stopImmediatePropagation: vi.fn(), ...overrides,
     });
     return port;
   }
@@ -111,6 +113,23 @@ it("isolates the verified preview channel from SDK ports, subframes and host rep
   world.deliver({ type: "post", data }, "stale");
   world.deliver({ type: "post", data }, href);
   expect(world.postMessage).toHaveBeenCalledExactlyOnceWith(data, origin);
+});
+
+it("binds a page that may open dialogs at its document's own origin, and leaves the dialogs' windows alone", () => {
+  // A plugin's page that opens dialogs has an origin of its own (pageview_darwin.m's sandbox).
+  const own = "cf-document://0123456789abcdef0123456789abcdef";
+  const page = documentPort(own);
+  page.connect({ origin: "null" });
+  expect(page.native).toHaveBeenCalledExactlyOnceWith({ type: "failed", documentURL });
+  const again = documentPort(own);
+  const port = again.connect();
+  expect(again.native).toHaveBeenCalledExactlyOnceWith({ type: "ready", documentURL });
+  port.onmessage?.({ data: { type: "cf:view:read" } });
+  expect(again.native).toHaveBeenLastCalledWith(expect.objectContaining({ type: "message", origin: own }));
+  // A dialog's window shares the page's scripts but is no page: it has no host.
+  const dialog = documentPort(own, {});
+  dialog.connect();
+  expect(dialog.native).not.toHaveBeenCalled();
 });
 
 it("binds a single private port to the opaque main document", () => {

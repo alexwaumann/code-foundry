@@ -7,7 +7,12 @@ import * as ui from "./ui";
 import { appTheme, cfColours, documentStyles, pageSafelist, typeRoleNames } from "./theme";
 
 /** Every component module in components/ui, by file (tests left out). */
-const components = import.meta.glob<Record<string, unknown>>(["../components/ui/*.tsx", "!../components/ui/*.test.tsx"], { eager: true });
+// The app's Dialog and DialogContent are left out: a page's are its own, over the whole app (./dialog.tsx),
+// around the same parts (components/ui/dialog-frame.tsx).
+const components = import.meta.glob<Record<string, unknown>>(
+  ["../components/ui/*.tsx", "!../components/ui/*.test.tsx", "!../components/ui/dialog.tsx"],
+  { eager: true },
+);
 
 describe("@cf/ui (/cf/v1/ui.js)", () => {
   it("re-exports every component file in components/ui, every export unchanged", () => {

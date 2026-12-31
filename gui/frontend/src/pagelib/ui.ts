@@ -1,5 +1,6 @@
 /**
- * /cf/v1/ui.js (`@cf/ui`): every component in components/ui as the app has it
+ * /cf/v1/ui.js (`@cf/ui`): every component in components/ui as the app has it, but Dialog, which
+ * is the page's own (./dialog.tsx)
  * (components/ui/sonner.tsx brings sonner's toast, the Toaster's other half), plus cn.
  * ui.test.ts fails when a component file is missing here; the pages skill's
  * reference/components.md names every export (internal/skills/pages_test.go, against
@@ -14,7 +15,9 @@ export * from "@/components/ui/checkbox";
 export * from "@/components/ui/collapsible";
 export * from "@/components/ui/command";
 export * from "@/components/ui/context-menu";
-export * from "@/components/ui/dialog";
+// A page's Dialog is its own: over the whole app, in a window the page opens, with the app's frame
+// parts inside (./dialog.tsx).
+export * from "./dialog";
 export * from "@/components/ui/dropdown-menu";
 export * from "@/components/ui/hover-card";
 export * from "@/components/ui/input";

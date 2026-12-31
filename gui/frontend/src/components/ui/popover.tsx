@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Popover as PopoverPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
+import { usePortalContainer } from "@/lib/portalContainer"
 
 /**
  * In a page, a popover closes when the keyboard goes elsewhere in the app: the user pressed somewhere
@@ -81,8 +82,10 @@ function PopoverContent({ className, align = "start", sideOffset = 6, alignOffse
       window.removeEventListener(KEYBOARD_LEFT, onLeft)
     }
   }, [listens])
+  // In a page's dialog over the whole app: that dialog's document (lib/portalContainer.ts).
+  const portal = usePortalContainer()
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={portal}>
       <PopoverPrimitive.Content
         data-slot="popover-content"
         align={align}

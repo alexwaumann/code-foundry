@@ -22,6 +22,8 @@ static WKContentWorld *pluginWorld(void) {
 @property(copy) NSString *html;
 @property(copy) NSString *documentURL;
 @property(copy) NSString *previewID;
+// A plugin's page, which may open the windows of its dialogs (dialogs below).
+@property BOOL dialogs;
 @end
 
 @implementation CFDirectDocument
@@ -42,7 +44,12 @@ static WKContentWorld *pluginWorld(void) {
     self.html = nil;
     NSDictionary *headers = @{
         @"Content-Type":@"text/html; charset=utf-8",
-        @"Content-Security-Policy":@"sandbox allow-scripts; frame-src 'none'; object-src 'none'",
+        // A page that may open its dialogs' windows has an origin of its own (allow-same-origin: its
+        // host is its document's id, so no two pages share one), to reach the document of the window
+        // it opens, and may ask to open one at all (allow-popups). The window answers only the one
+        // that the shell expects (createWebViewWithConfiguration:).
+        @"Content-Security-Policy":self.dialogs ? @"sandbox allow-scripts allow-popups allow-same-origin; frame-src 'none'; object-src 'none'"
+                                                : @"sandbox allow-scripts; frame-src 'none'; object-src 'none'",
         @"Referrer-Policy":@"no-referrer",
         @"Cache-Control":@"no-store",
     };
@@ -112,6 +119,8 @@ static void tellMissing(WKWebView *view, NSString *url);
 @property(retain) NSDictionary *mount;
 @property(retain) NSArray *exclusions;
 @property BOOL blocked;
+// The window is handing the keyboard back to it as its dialog closes, while the shell still blocks it.
+@property BOOL handing;
 // Laid out but unseen, behind the page that stands in for it until it has drawn (standIn.ts).
 // Neither view moves above the other for that.
 @property BOOL held;
@@ -149,6 +158,10 @@ static void tellMissing(WKWebView *view, NSString *url);
 // no window, until it is back. It holds the page until rehome: or closePage: clears it, so that
 // what is queued never runs on a page that has gone.
 @property(copy) void (^lost)(void);
+// The keys of the dialogs' windows that the shell said this page may open, oldest first, each with
+// when it stops being good; and the windows it has open, in the order they opened.
+@property(retain) NSMutableArray<NSArray *> *expected;
+@property(retain) NSMutableArray *dialogs;
 - (void)cancelCredential;
 - (void)paintCanvas:(NSString *)surface;
 @end
@@ -219,7 +232,7 @@ NSView *cfPageHit(NSView *page, NSView *hit, BOOL fullscreen, Class overlay) {
     return hit;
 }
 
-static NSView *cfShellOf(NSWindow *win);
+static NSView *cfKeyboardBack(NSWindow *win);
 
 // Whether view, asked to take the keyboard, takes it. A page under a layer of the app's (a dialog,
 // the palette: its layout says blocked) does not by itself: a focus() in its document makes WebKit
@@ -227,7 +240,8 @@ static NSView *cfShellOf(NSWindow *win);
 // page does that as it closes, giving its button the focus back a moment after its item opened one of
 // the app's dialogs. AppKit has had the view that had the keyboard resign by then: once AppKit is
 // done, the keyboard goes to back's view (the shell), unless something took it meanwhile. The shell
-// gives the page the keyboard back once nothing blocks it (`return`).
+// gives the page the keyboard back once nothing blocks it (`return`). Under the page's own dialog, back
+// is that dialog's window.
 BOOL cfMayTakeKeyboard(NSView *view, BOOL blocked, NSView *(*back)(NSWindow *)) {
     if (!blocked) return YES;
     NSWindow *win = view.window;
@@ -245,7 +259,7 @@ BOOL cfMayTakeKeyboard(NSView *view, BOOL blocked, NSView *(*back)(NSWindow *)) 
 }
 
 - (BOOL)becomeFirstResponder {
-    return cfMayTakeKeyboard(self, self.blocked, cfShellOf) && [super becomeFirstResponder];
+    return cfMayTakeKeyboard(self, self.blocked && !self.handing, cfKeyboardBack) && [super becomeFirstResponder];
 }
 
 // The keyboard went from the page to something else in the window: the page hears that it lost it to
@@ -316,6 +330,8 @@ BOOL cfMayTakeKeyboard(NSView *view, BOOL blocked, NSView *(*back)(NSWindow *)) 
     [_canvas release];
     [_laidOut release];
     [_lost release];
+    [_expected release];
+    [_dialogs release];
     [super dealloc];
 }
 
@@ -327,11 +343,45 @@ BOOL cfMayTakeKeyboard(NSView *view, BOOL blocked, NSView *(*back)(NSWindow *)) 
 }
 @end
 
+// The window that a plugin's page opened for one of its dialogs (pagelib/dialog.tsx). Its document is
+// the page's own: the page draws into it with a React portal from its own script, so that state, data
+// and calls stay in the one page. It has no bridge of its own, opens nothing and goes nowhere. It lies
+// above the shell over the whole app, transparent, and its document draws all of the dialog: the
+// backdrop, the frame and the content. It is out of sight until its document says it has drawn it at
+// its size, and while one of the app's own dialogs is over it (layoutDialog:).
+@interface CFDialogView : WKWebView
+@property(copy) NSString *key;
+@property(assign) CFPageView *owner;
+// On screen and on top: it has the keyboard, and takes it again as it comes back on top.
+@property BOOL onTop;
+@end
+
+@implementation CFDialogView
+- (void)dealloc {
+    [_key release];
+    [super dealloc];
+}
+
+// Out of sight, it takes no press: what is under it (the app's dialog over it) does.
+- (NSView *)hitTest:(NSPoint)point {
+    return self.hidden || self.alphaValue < 0.01 ? nil : [super hitTest:point];
+}
+
+- (NSArray *)accessibilityChildren {
+    return self.hidden || self.alphaValue < 0.01 ? @[] : [super accessibilityChildren];
+}
+
+- (void)willOpenMenu:(NSMenu *)menu withEvent:(NSEvent *)event {
+    [super willOpenMenu:menu withEvent:event];
+    cfTrimPageMenu(menu);
+}
+@end
+
 static char fullscreenContext;
 
 // A non-drawing view above the shell. Hit testing happens entirely in AppKit:
 // a slow page can't hold the main thread up waiting for a script reply.
-@interface CFPageRouter : NSView <WKScriptMessageHandler, WKNavigationDelegate>
+@interface CFPageRouter : NSView <WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate>
 @property(assign) WKWebView *shell;
 @property BOOL capture;
 @property(copy) NSString *document;
@@ -352,6 +402,19 @@ static char fullscreenContext;
 static BOOL hasKeyboard(NSView *view) {
     NSResponder *first = view.window.firstResponder;
     return [first isKindOfClass:[NSView class]] && [(NSView *)first isDescendantOf:view];
+}
+
+// The page's dialog that has the keyboard, if one has.
+static CFDialogView *dialogKeyboard(CFPageView *page) {
+    for (CFDialogView *dialog in page.dialogs) {
+        if (hasKeyboard(dialog)) return dialog;
+    }
+    return nil;
+}
+
+// What is typed in a page's dialog is typed in the page: the dialog is the page's own document.
+static BOOL pageKeyboard(CFPageView *page) {
+    return hasKeyboard(page) || dialogKeyboard(page) != nil;
 }
 
 static NSRect boundsOf(NSDictionary *box, CGFloat zoom) {
@@ -428,8 +491,9 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
 
 - (void)tellShell:(CFPageView *)page packet:(NSDictionary *)packet {
     if (!page || self.pages[page.pageID] != page) return;
-    BOOL present = !self.capture && page.entered && !page.hidden && !page.blocked &&
-                   page.window.keyWindow && hasKeyboard(page);
+    // The app's frame of a page's own dialog blocks the page under it, and input in the dialog is the page's.
+    BOOL present = !self.capture && page.entered && !page.hidden && page.window.keyWindow &&
+                   (dialogKeyboard(page) || (!page.blocked && hasKeyboard(page)));
     // The real input that an action or a read of a direct page came just after. Which
     // others may follow it without one is the shell's to say (pageGesture.ts).
     NSTimeInterval press = 0;
@@ -505,14 +569,22 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             [router endHold];
             if (event.type == NSEventTypeKeyDown) {
                 for (CFPageView *page in router.pages.allValues) {
-                    if (page.direct && hasKeyboard(page)) page.lastInput = page.lastKey = event.timestamp;
+                    if (page.direct && pageKeyboard(page)) page.lastInput = page.lastKey = event.timestamp;
                 }
                 router.tabAt = event.keyCode == 48 && hasKeyboard(router.shell) ? event.timestamp : 0;
                 router.tabBackwards = (event.modifierFlags & NSEventModifierFlagShift) != 0;
                 return event;
             }
             router.tabAt = 0;
-            CFPageView *hit = [router pageAt:[router.superview convertPoint:event.locationInWindow fromView:nil]];
+            NSPoint point = [router.superview convertPoint:event.locationInWindow fromView:nil];
+            // A press in a page's dialog is a press in the page.
+            CFDialogView *dialog = [router dialogAt:point];
+            if (dialog) {
+                for (CFPageView *page in router.pages.allValues) page.entered = page == dialog.owner;
+                dialog.owner.lastInput = event.timestamp;
+                return event;
+            }
+            CFPageView *hit = [router pageAt:point];
             for (CFPageView *page in router.pages.allValues) page.entered = page == hit;
             if (hit.direct) hit.lastInput = event.timestamp;
             if (hit) [router tellShell:hit packet:@{@"type":@"enter"}];
@@ -525,6 +597,9 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
 
 - (void)closePage:(CFPageView *)page {
     if (!page) return;
+    // Its dialogs go with it, and the window expects none of its.
+    for (CFDialogView *dialog in [[page.dialogs copy] autorelease]) [self closeDialog:dialog tell:YES];
+    [page.expected removeAllObjects];
     if (page.fullscreenable) [page removeObserver:self forKeyPath:@"fullscreenState" context:&fullscreenContext];
     page.laidOut = nil;
     page.lost = nil;
@@ -605,6 +680,10 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             if (handler.files) [config setURLSchemeHandler:handler forURLScheme:@"cf-package"];
             [config setURLSchemeHandler:source forURLScheme:@"cf-document"];
             packageFiles = handler;
+            // A plugin's page may open its dialogs' windows (mountPage: says which document may). The
+            // window.open comes after the page has heard back from the shell, a moment after the
+            // user's press, and is answered only for the dialog the shell expects.
+            if (!self.capture) config.preferences.javaScriptCanOpenWindowsAutomatically = YES;
         }
         WKUserScript *bridge = [[[WKUserScript alloc] initWithSource:self.directScript
             injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES
@@ -666,6 +745,15 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     }
     page.hidden = YES;
     page.navigationDelegate = self;
+    // A plugin's page, not an artifact or a picture: its document may open its dialogs' windows. A
+    // reused view is told again for each document, which its sandbox follows (CFDirectDocument).
+    page.source.dialogs = direct && !page.source.previewID && !self.capture && [packet[@"dialogs"] boolValue];
+    page.UIDelegate = page.source.dialogs ? self : nil;
+    if (!page.dialogs) page.dialogs = [NSMutableArray array];
+    if (!page.expected) page.expected = [NSMutableArray array];
+    // A reused view's earlier document had its own dialogs: they went with it.
+    for (CFDialogView *dialog in [[page.dialogs copy] autorelease]) [self closeDialog:dialog tell:NO];
+    [page.expected removeAllObjects];
     self.pages[page.pageID] = page;
     if (page.fullscreenable) [page addObserver:self forKeyPath:@"fullscreenState" options:0 context:&fullscreenContext];
     [self.superview addSubview:page positioned:NSWindowBelow relativeTo:self.shell];
@@ -689,7 +777,16 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         [request setValue:page.source.previewID forHTTPHeaderField:@"X-Code-Foundry-Document"];
         [page loadRequest:request];
     } else if (direct) {
-        page.source.documentURL = [NSString stringWithFormat:@"cf-document://plugin/%@/index.html", NSUUID.UUID.UUIDString];
+        // A page that may open dialogs has an origin of its own, whose host is its document's id (128
+        // random bits, from the shell), so that no two pages reach each other's windows or storage.
+        NSString *host = @"plugin";
+        NSString *docID = packet[@"id"];
+        if (page.source.dialogs) {
+            NSRegularExpression *hex = [NSRegularExpression regularExpressionWithPattern:@"^[0-9a-f]{32}$" options:0 error:nil];
+            host = [docID isKindOfClass:NSString.class] && [hex numberOfMatchesInString:docID options:0 range:NSMakeRange(0, docID.length)] == 1
+                ? docID : [[NSUUID.UUID.UUIDString stringByReplacingOccurrencesOfString:@"-" withString:@""] lowercaseString];
+        }
+        page.source.documentURL = [NSString stringWithFormat:@"cf-document://%@/%@/index.html", host, NSUUID.UUID.UUIDString];
         page.source.html = packet[@"srcDoc"];
         page.allowInitialLoad = YES;
         if (!reused) {
@@ -847,6 +944,14 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             if ([type isEqual:@"close"]) [self leavePage:page];
             else if ([type isEqual:@"evict"]) [self evictPage:page];
             else if ([type isEqual:@"layout"]) [self layoutPage:page packet:packet];
+            // What the shell says of the page's dialogs (components/plugin/PageDialogs.tsx).
+            else if ([type isEqual:@"dialog-expect"]) [self expectDialog:page key:packet[@"key"]];
+            else if ([type isEqual:@"dialog-layout"]) [self layoutDialog:page packet:packet];
+            else if ([type isEqual:@"dialog-close"]) {
+                for (CFDialogView *dialog in [[page.dialogs copy] autorelease]) {
+                    if ([dialog.key isEqual:packet[@"key"]]) [self closeDialog:dialog tell:NO];
+                }
+            }
             // The tab's name, for a document that was loaded before its tab or kept from another.
             else if ([type isEqual:@"label"] && page.direct && [packet[@"name"] isKindOfClass:NSString.class]) page.accessibilityLabel = packet[@"name"];
             // The app is to show something: the page leaves full screen (endFullscreen:), and the shell
@@ -899,8 +1004,186 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     [self tellShell:page packet:packet];
 }
 
+// A page's dialogs ---------------------------------------------------------------------------------
+
+// The most a page may have open or expected at once: a dialog, one opened from it, and one more.
+static const NSUInteger maxDialogs = 3;
+// How long the window waits for the window.open that the shell said would come.
+static const NSTimeInterval expectSeconds = 5;
+
+// A page may open a dialog only while it is on screen in the window in front.
+static BOOL mayOpenDialog(CFPageView *page) {
+    return page.source.dialogs && !page.hidden && page.window.isKeyWindow;
+}
+
+// The page's dialog on top at point (in the router's superview), if one is on screen there.
+- (CFDialogView *)dialogAt:(NSPoint)point {
+    CFDialogView *found = nil;
+    for (CFPageView *page in self.pages.allValues) {
+        for (CFDialogView *dialog in page.dialogs) {
+            if (dialog.onTop && NSPointInRect(point, dialog.frame)) found = dialog;
+        }
+    }
+    return found;
+}
+
+// The dialog that is on screen and on top, if a page has one.
+- (CFDialogView *)topDialog {
+    for (CFPageView *page in self.pages.allValues) {
+        for (CFDialogView *dialog in page.dialogs) {
+            if (dialog.onTop) return dialog;
+        }
+    }
+    return nil;
+}
+
+- (void)expectDialog:(CFPageView *)page key:(NSString *)key {
+    if (self.capture || !mayOpenDialog(page) || ![key isKindOfClass:NSString.class] || key.length == 0 || key.length > 64) return;
+    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+    [page.expected filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSArray *entry, NSDictionary *bindings) {
+        return [entry[1] doubleValue] > now;
+    }]];
+    if (page.expected.count + page.dialogs.count >= maxDialogs) return;
+    [page.expected addObject:@[key, @(now + expectSeconds)]];
+}
+
+// Only the dialog that the shell expects gets a window: about:blank, opened by the page's own main
+// frame while it is on screen in the window in front, at most maxDialogs. Every other window.open of
+// the page answers null, and so does one of a dialog's document (it is no CFPageView).
+- (WKWebView *)webView:(WKWebView *)webView createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
+   forNavigationAction:(WKNavigationAction *)action windowFeatures:(WKWindowFeatures *)features {
+    if (![webView isKindOfClass:CFPageView.class]) return nil;
+    CFPageView *page = (CFPageView *)webView;
+    NSString *url = action.request.URL.absoluteString ?: @"";
+    if (self.pages[page.pageID] != page || self.capture || !mayOpenDialog(page) || !action.sourceFrame.isMainFrame ||
+        (url.length && ![url isEqual:@"about:blank"]) || page.dialogs.count >= maxDialogs) return nil;
+    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+    NSString *key = nil;
+    while (page.expected.count && !key) {
+        NSArray *entry = [[page.expected.firstObject retain] autorelease];
+        [page.expected removeObjectAtIndex:0];
+        if ([entry[1] doubleValue] > now) key = entry[0];
+    }
+    if (!key) return nil;
+    CFDialogView *dialog = [[[CFDialogView alloc] initWithFrame:NSZeroRect configuration:configuration] autorelease];
+    dialog.key = key;
+    dialog.owner = page;
+    dialog.UIDelegate = self;
+    dialog.navigationDelegate = self;
+    dialog.hidden = YES;
+    dialog.alphaValue = 0;
+    dialog.accessibilityLabel = page.accessibilityLabel;
+    dialog.appearance = page.appearance;
+    @try {
+        // Transparent: it lies over the whole app, which shows through its document's backdrop.
+        [dialog setValue:@NO forKey:@"drawsBackground"];
+    } @catch (NSException *exception) {
+    }
+    // Over the shell, and over the dialogs before it.
+    NSView *below = self;
+    for (CFPageView *other in self.pages.allValues) {
+        for (CFDialogView *open in other.dialogs) {
+            if ([self.superview.subviews indexOfObject:open] > [self.superview.subviews indexOfObject:below]) below = open;
+        }
+    }
+    [self.superview addSubview:dialog positioned:NSWindowAbove relativeTo:below];
+    [page.dialogs addObject:dialog];
+    [self tellShell:page packet:@{@"type":@"dialog-opened", @"key":key}];
+    return dialog;
+}
+
+// WebKit gives the keyboard away when Tab runs past a document's last control (WKUIDelegatePrivate; 0
+// is backward). A dialog keeps it, and its document comes round to its other end (pagelib/dialog.tsx,
+// cf:dialog-wrap); a page goes on to the next view, as WebKit does for a view whose delegate does not
+// answer this.
+- (void)_webView:(WKWebView *)webView takeFocus:(NSInteger)direction {
+    NSWindow *window = webView.window;
+    if (![webView isKindOfClass:CFDialogView.class]) {
+        if (direction == 0) [window selectKeyViewPrecedingView:webView];
+        else [window selectKeyViewFollowingView:webView];
+        return;
+    }
+    if (window.firstResponder == webView) [window makeFirstResponder:window];
+    [window makeFirstResponder:webView];
+    [webView evaluateJavaScript:direction == 0
+        ? @"document.dispatchEvent(new CustomEvent('cf:dialog-wrap', { detail: 'backward' })), 0"
+        : @"document.dispatchEvent(new CustomEvent('cf:dialog-wrap', { detail: 'forward' })), 0"
+        completionHandler:nil];
+}
+
+// The page closed its dialog's window itself (window.close()).
+- (void)webViewDidClose:(WKWebView *)webView {
+    if ([webView isKindOfClass:CFDialogView.class]) [self closeDialog:(CFDialogView *)webView tell:YES];
+}
+
+- (void)closeDialog:(CFDialogView *)dialog tell:(BOOL)tell {
+    CFPageView *page = dialog.owner;
+    if (![page.dialogs containsObject:dialog]) return;
+    [[dialog retain] autorelease];
+    BOOL keys = hasKeyboard(dialog);
+    [page.dialogs removeObject:dialog];
+    dialog.onTop = NO;
+    dialog.UIDelegate = nil;
+    dialog.navigationDelegate = nil;
+    [dialog stopLoading];
+    [dialog removeFromSuperview];
+    if (keys) {
+        // The keyboard goes back where it came from: to the dialog under it, which the shell lays out
+        // on top next; else to the page, the user's place while it is on screen, though the frame the
+        // shell is taking down still blocks it.
+        if (page.dialogs.count || self.pages[page.pageID] != page || page.hidden) [self.window makeFirstResponder:self.shell];
+        else {
+            for (CFPageView *other in self.pages.allValues) other.entered = other == page;
+            page.handing = YES;
+            [self.window makeFirstResponder:page];
+            page.handing = NO;
+        }
+    }
+    if (tell && self.pages[page.pageID] == page) [self tellShell:page packet:@{@"type":@"dialog-closed", @"key":dialog.key}];
+}
+
+// The shell lays the dialog's view over the whole app: its document draws the backdrop, the frame and
+// the content (pagelib/dialog.tsx). shown: the document is drawn at this size. top: none of the app's
+// dialogs is over it. Until both, the view is out of sight and takes no press, so that all of it comes
+// on screen in one frame, and the app's dialog over it is seen and pressed; its document keeps what is
+// typed in it. As it comes on top it has the keyboard, where its document had it.
+- (void)layoutDialog:(CFPageView *)page packet:(NSDictionary *)packet {
+    CFDialogView *dialog = nil;
+    for (CFDialogView *open in page.dialogs) {
+        if ([open.key isEqual:packet[@"key"]]) dialog = open;
+    }
+    if (!dialog) return;
+    CGFloat zoom = self.shell.pageZoom;
+    NSRect box = boundsOf(packet, zoom);
+    if (!self.shell.isFlipped) box.origin.y = NSHeight(self.shell.bounds) - NSMaxY(box);
+    BOOL seen = [packet[@"shown"] boolValue] && [packet[@"top"] boolValue] && !NSIsEmptyRect(box) && !page.hidden;
+    if (!NSIsEmptyRect(box)) {
+        dialog.frame = [self.shell convertRect:box toView:self.superview];
+        if (dialog.pageZoom != zoom) dialog.pageZoom = zoom;
+    }
+    // Drawing, but out of sight: a hidden view would not draw its document at its size.
+    dialog.hidden = NSIsEmptyRect(box);
+    dialog.alphaValue = seen ? 1 : 0;
+    if (!seen) {
+        dialog.onTop = NO;
+        if (hasKeyboard(dialog)) [self.window makeFirstResponder:self.shell];
+    } else if (!dialog.onTop) {
+        dialog.onTop = YES;
+        for (CFPageView *other in self.pages.allValues) other.entered = other == page;
+        [self.window makeFirstResponder:dialog];
+    }
+}
+
+// -------------------------------------------------------------------------------------------------
+
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)action
         decisionHandler:(void (^)(WKNavigationActionPolicy))decide {
+    // A dialog's document is the about:blank the page writes into.
+    if ([webView isKindOfClass:CFDialogView.class]) {
+        BOOL blank = action.targetFrame.mainFrame && [action.request.URL.absoluteString isEqual:@"about:blank"];
+        decide(blank ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+        return;
+    }
     CFPageView *page = (CFPageView *)webView;
     NSString *url = action.request.URL.absoluteString;
     if (page.direct) {
@@ -929,6 +1212,10 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
 // preview bytes must never execute as the verified top-level document.
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationResponse:(WKNavigationResponse *)response
         decisionHandler:(void (^)(WKNavigationResponsePolicy))decide {
+    if (![webView isKindOfClass:CFPageView.class]) {
+        decide(WKNavigationResponsePolicyAllow);
+        return;
+    }
     CFPageView *page = (CFPageView *)webView;
     if (page.source.previewID && response.isForMainFrame) {
         NSHTTPURLResponse *http = [response.response isKindOfClass:NSHTTPURLResponse.class] ? (NSHTTPURLResponse *)response.response : nil;
@@ -944,6 +1231,12 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
 }
 
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)view {
+    // A dialog shares its page's process, and goes with it.
+    if ([view isKindOfClass:CFDialogView.class]) {
+        [self closeDialog:(CFDialogView *)view tell:YES];
+        return;
+    }
+    for (CFDialogView *dialog in [[((CFPageView *)view).dialogs copy] autorelease]) [self closeDialog:dialog tell:YES];
     ((CFPageView *)view).spare = NO;
     [self tellShell:(CFPageView *)view packet:@{@"type":@"failed", @"reason":@"The page's process ended"}];
 }
@@ -967,7 +1260,11 @@ static CFPageRouter *routerFor(NSWindow *win) {
     return nil;
 }
 
-static NSView *cfShellOf(NSWindow *win) { return routerFor(win).shell; }
+// Where the keyboard goes when a blocked page refused it: its dialog on top, else the shell.
+static NSView *cfKeyboardBack(NSWindow *win) {
+    CFPageRouter *router = routerFor(win);
+    return [router topDialog] ?: router.shell;
+}
 
 static void tellMissing(WKWebView *view, NSString *url) {
     [routerFor(view.window) tellShell:(CFPageView *)view packet:@{@"type":@"missing", @"url":url}];

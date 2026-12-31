@@ -373,6 +373,32 @@ describe("a page's document in a browser", () => {
     expect(frame.style.clipPath).toContain("M200 150h90v40h-90Z");
   });
 
+  it("lies over the shell's dim while its own dialog is on top, and under one of the app's questions", async () => {
+    const { frame } = await mount();
+    const blocked = { type: "layout", id: "d1", x: 10, y: 20, w: 300, h: 200, blocked: true };
+    views().postMessage(blocked);
+    // The shell expects the page's dialog: it is open at once, as the page opens its own frame for it.
+    views().postMessage({ type: "dialog-expect", id: "d1", key: "k1" });
+    expect(heard.at(-1)).toMatchObject({ id: "d1", packet: { type: "dialog-opened", key: "k1" } });
+    // Its layer is on top: the page takes input, over the shell's layer that blocks it.
+    views().postMessage({ type: "dialog-layout", id: "d1", key: "k1", top: true });
+    expect([frame.style.zIndex, frame.style.pointerEvents]).toEqual(["2147483000", "auto"]);
+    views().postMessage(blocked);
+    expect(frame.style.zIndex).toBe("2147483000");
+    // One of the app's questions came over it.
+    views().postMessage({ type: "dialog-layout", id: "d1", key: "k1", top: false });
+    expect([frame.style.zIndex, frame.style.pointerEvents]).toEqual(["-1", "none"]);
+    views().postMessage({ type: "dialog-layout", id: "d1", key: "k1", top: true });
+    // Closed on top, it leaves the page as it is, with the keyboard, until the shell lays it out.
+    views().postMessage({ type: "dialog-close", id: "d1", key: "k1" });
+    expect(frame.style.zIndex).toBe("2147483000");
+    views().postMessage(blocked);
+    expect(frame.style.zIndex).toBe("-1");
+    // At most three, as in the window.
+    for (const key of ["a", "b", "c", "d"]) views().postMessage({ type: "dialog-expect", id: "d1", key });
+    expect(heard.filter((h) => h.packet.type === "dialog-opened").map((h) => (h.packet as { key?: string }).key)).toEqual(["k1", "a", "b", "c"]);
+  });
+
   it("is not drawn at an address: that stays in its own frame", async () => {
     views().postMessage({ type: "mount", id: "a1", src: "http://127.0.0.1:1/x.html", sandbox: "allow-scripts" });
     await vi.waitFor(() => { expect(heard.map((d) => d.packet.type)).toEqual(["failed"]); });

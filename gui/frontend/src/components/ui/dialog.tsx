@@ -214,7 +214,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="dialog-footer" className={cn("flex justify-end gap-2", className)} {...props} />
 }
 
-// The frame's parts, in a file of their own (dialog-frame.tsx).
+// The frame's parts, which a page's dialog has too (pagelib/dialog.tsx).
 export {
   DialogTrigger,
   DialogClose,

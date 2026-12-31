@@ -140,7 +140,7 @@ export function preloadFor(command: string, argsJson?: string, shows?: FileShown
   window.addEventListener("cf-page-view", p.hear);
   const dark = document.documentElement.classList.contains("dark");
   port.postMessage({
-    type: "mount", id: doc.id, srcDoc: source.srcDoc, name: "", assets: source.assets, packageSession: source.session,
+    type: "mount", id: doc.id, dialogs: true, srcDoc: source.srcDoc, name: "", assets: source.assets, packageSession: source.session,
     // A plugin's page, as NativePage's fullscreen says.
     fullscreen: true,
     scheme: dark ? "dark" : "light",

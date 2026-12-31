@@ -1,6 +1,6 @@
 /**
- * The parts of the dialog frame that every dialog of the app has: what goes inside DialogContent
- * (components/ui/dialog.tsx).
+ * The parts of the dialog frame that every dialog of the app has, and a plugin page's too: what goes
+ * inside DialogContent (components/ui/dialog.tsx for the app's, pagelib/dialog.tsx for a page's).
  */
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "radix-ui"

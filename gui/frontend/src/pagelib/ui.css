@@ -17,16 +17,13 @@
 @source "./code/Cut.tsx";
 @source "./code/DiffFileRow.tsx";
 @source "./code/DiffBody.tsx";
+@source "./dialog.tsx";
 /* cf:safelist */
 
 /* cf:app-theme */
 
 /* A page's base, not the app's: the page scrolls and selects (no overflow or user-select
  * rules), the body keeps its children's margins and borders take the theme's colour. */
-/* A page's dialog stops at the card's bottom edge and scrolls, so a long one keeps its
- * buttons in reach (the wheel cannot scroll the page under a modal, and the card is only as
- * tall as the page). DialogContent sits 14vh down. Not the app's dialogs: they size
- * themselves. A max-h-* or overflow-* utility on it still wins (a lower layer). */
 @layer components {
   /* cf:document */
   .cf-markdown [data-missing-image] {
@@ -34,10 +31,6 @@
     padding-inline: 6px;
     border: 1px solid var(--cf-border);
     border-radius: 4px;
-  }
-  [data-slot="dialog-content"] {
-    max-height: calc(86vh - 0.75rem);
-    overflow-y: auto;
   }
 }
 @layer base {

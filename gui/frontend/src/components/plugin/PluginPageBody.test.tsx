@@ -52,7 +52,7 @@ const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0));
 let presses = 0;
 function receive(instance: string | undefined, data: object, { present = true, key = false, doc = mounts().at(-1) } = {}) {
   act(() => {
-    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet: { type: "message", origin: "null", json: JSON.stringify({ instance, ...data }) }, present, press: present ? ++presses : 0, key } }));
+    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet: { type: "message", origin: `cf-document://${String(doc)}`, json: JSON.stringify({ instance, ...data }) }, present, press: present ? ++presses : 0, key } }));
   });
 }
 
@@ -573,7 +573,7 @@ describe("a watch that the page starts while its run is away", () => {
     const port = {
       postMessage: (data: object) => {
         if (closed) return;
-        window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: mounts().at(-1), packet: { type: "message", origin: "null", json: JSON.stringify(data) }, present: false, press: 0, key: false } }));
+        window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: mounts().at(-1), packet: { type: "message", origin: `cf-document://${String(mounts().at(-1))}`, json: JSON.stringify(data) }, present: false, press: 0, key: false } }));
       },
       onmessage: null as ((event: MessageEvent) => void) | null,
     };

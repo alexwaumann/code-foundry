@@ -65,8 +65,9 @@ Imports (`/cf/v1/jsx.js` maps them; no other bare name resolves):
   no Dialog that asks before merging or archiving: the app's own dialog does (`{yes: true}`
   in place of it: `verbs.md`).
 - Keep the row's id from when it was drawn, as in plain pages; rows stay put.
-- `Dialog`, `Popover`, menus and toasts draw inside the card, not over the app: give the
-  root a `min-h-112` when a dialog opens. Render one `<Toaster />` for `toast`.
+- `Popover`, menus and toasts draw inside the card, not over the app: give the root a
+  `min-h-112` for a long menu. Render one `<Toaster />` for `toast`. A `Dialog` lies over the page here
+  (over the whole app in a plugin's page: `components.md`).
 
 ## Light only, or bigger
 

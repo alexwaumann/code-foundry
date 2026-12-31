@@ -829,11 +829,73 @@
       removeEventListener("focus", focus);
     }, 1000);
   }
+  // The windows of the page's dialogs over the whole app (pagelib/dialog.tsx). The app says that the
+  // page may open one, and tells the window to expect it (pageDialogHost.ts); the page then opens it
+  // itself (pageview_darwin.m). In a browser there is none: WebKit keeps every sandboxed frame from
+  // every other, its own children too, so the dialog is drawn in the page, over its pane.
+  /** @typedef {{ready?: (result: {ok: true, key: string, window: Window | null} | {ok: false, error: string}) => void, request: (reason: string) => void, gone: () => void}} DialogWindow */
+  /** @type {Map<string, DialogWindow>} */
+  const dialogWindows = new Map();
+  let dialogSeq = 0;
+  /** @param {{request: (reason: string) => void, gone: () => void}} on */
+  function openDialogWindow(on) {
+    if (artifact || capture) return Promise.resolve({ ok: false, error: "this page opens no dialog over the app" });
+    const key = "d" + String(++dialogSeq) + "-" + Math.random().toString(36).slice(2, 10);
+    return new Promise(resolve => {
+      dialogWindows.set(key, { ...on, ready: resolve });
+      send("window", { op: "open", key });
+    });
+  }
+  /** @param {{key: string, op: string, ok?: boolean, error?: string, reason?: string, inPane?: boolean}} msg */
+  function dialogWindowSaid(msg) {
+    const at = dialogWindows.get(msg.key);
+    if (!at) return;
+    if (msg.op === "ready") {
+      const ready = at.ready;
+      at.ready = undefined;
+      if (!msg.ok) {
+        dialogWindows.delete(msg.key);
+        ready?.({ ok: false, error: msg.error || "refused" });
+        return;
+      }
+      if (msg.inPane) {
+        ready?.({ ok: true, key: msg.key, window: null });
+        return;
+      }
+      const opened = window.open("about:blank", "_blank");
+      if (!opened) {
+        dialogWindows.delete(msg.key);
+        send("window", { op: "close", key: msg.key });
+        ready?.({ ok: false, error: "the dialog's window did not open" });
+        return;
+      }
+      ready?.({ ok: true, key: msg.key, window: opened });
+    } else if (msg.op === "request") {
+      at.request(msg.reason || "escape");
+    } else if (msg.op === "gone") {
+      dialogWindows.delete(msg.key);
+      at.gone();
+    }
+  }
   const client = {
     onFind: find.onFind,
     // Asked for at any time, also before the first snapshot.
     ...(artifact && { workInBackground() { send("background", {}); } }),
     ...(!artifact && {
+      dialogWindows: Object.freeze({
+        open: openDialogWindow,
+        /** The dialog is drawn at its size in its window: the window shows it. @param {string} key */
+        drawn(key) {
+          if (dialogWindows.has(key)) send("window", { op: "drawn", key });
+        },
+        /** @param {string} key */
+        close(key) {
+          const at = dialogWindows.get(key);
+          if (!at) return;
+          dialogWindows.delete(key);
+          send("window", { op: "close", key });
+        },
+      }),
       dialogs: Object.freeze({
         /** @param {import("../../pagelib/view").WindowDialog} spec @param {Partial<import("../../pagelib/view").DialogValue>} [initial] @param {import("../../pagelib/view").CallOptions} [options] */
         open(spec, initial = {}, options) {
@@ -1160,6 +1222,8 @@
       clearTimeout(primedTimer);
       primedTimer = setTimeout(forgetPrimed, PRIMED_MS);
       for (const at of mine) primeOne(at);
+    } else if (/** @type {{type?: unknown} | null} */ (msg)?.type === "cf:view:window") {
+      dialogWindowSaid(/** @type {Parameters<typeof dialogWindowSaid>[0]} */ (/** @type {unknown} */ (msg)));
     } else if (msg?.type === "cf:view:resource") {
       // Without values it is the answer to one that the host does not start.
       told(msg.values ?? [{ id: msg.id, result: msg.result, ended: !msg.result.ok }], msg.later);

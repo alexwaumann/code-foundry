@@ -376,7 +376,9 @@ describe("custom plugin pages", () => {
     return messages.filter((m) => m.id === id && m.type === "post").at(-1);
   }
   let presses = 0;
-  function receive(id: string, data: object, present = false, origin = "null") {
+  /** A plugin's page that may open dialogs has an origin of its own, its document's id; a picture's is opaque (NativePage.tsx, pageHost.js). */
+  const originOf = (id: string) => messages.some((m) => m.type === "mount" && m.id === id && m.dialogs) ? "cf-document://" + id : "null";
+  function receive(id: string, data: object, present = false, origin = originOf(id)) {
     const packet = { type: "message", origin, json: JSON.stringify({ instance: INSTANCE, ...data }) };
     act(() => {
       // WebKit has opened the document before its page can say anything. Without this the app
@@ -876,7 +878,7 @@ describe("custom plugin pages", () => {
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
     const unrendered = (on: boolean) => {
       // Not in act(): nothing renders until the test lets it.
-      window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet: { type: "message", origin: "null", json: JSON.stringify({ instance: INSTANCE, type: "cf:view:unheld", on }) }, present: false, press: 0 } }));
+      window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet: { type: "message", origin: originOf(doc), json: JSON.stringify({ instance: INSTANCE, type: "cf:view:unheld", on }) }, present: false, press: 0 } }));
     };
     unrendered(true);
     expect(isUnheld(tab.id)).toBe(true);
@@ -991,7 +993,7 @@ describe("custom plugin pages", () => {
     const pin = { type: "cf:view:invoke", version: 2, command: "thread.pin", args: { pinned: true } };
     const press = 7;
     const click = (data: object) => {
-      const packet = { type: "message", origin: "null", json: JSON.stringify({ instance: INSTANCE, ...data }) };
+      const packet = { type: "message", origin: originOf(doc), json: JSON.stringify({ instance: INSTANCE, ...data }) };
       act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet, present: true, press } })); });
     };
     try {
@@ -1584,7 +1586,7 @@ describe("custom plugin pages", () => {
     expect(messages.filter((m) => m.type === "layout" && m.id === doc).at(-1)).toMatchObject({ w: box.width, blocked: true });
     const api = pageCall.mockClear();
     // Even said as with the user's click: it is not on screen.
-    const packet = { type: "message", origin: "null", json: JSON.stringify({ instance, type: "cf:view:invoke", id: 1, version: 2, command: "thread.pin", args: { pinned: true } }) };
+    const packet = { type: "message", origin: originOf(doc), json: JSON.stringify({ instance, type: "cf:view:invoke", id: 1, version: 2, command: "thread.pin", args: { pinned: true } }) };
     act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet, present: true, press: 9 } })); });
     await tick();
     expect(api).not.toHaveBeenCalled();

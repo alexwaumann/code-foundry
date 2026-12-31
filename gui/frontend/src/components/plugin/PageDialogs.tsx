@@ -1,0 +1,106 @@
+/**
+ * The dialogs that plugins' pages have open over the whole window (stores/pageDialogs.ts). The page's
+ * own window draws all of a dialog: the backdrop, the frame and the content (pagelib/dialog.tsx). The
+ * window keeps it out of sight until its document says it is drawn at its size (`drawn`), so that all
+ * of it comes on screen together, and while one of the app's own dialogs is over it (`top`): its
+ * document keeps what was typed in it, and where, for when it is on top again.
+ *
+ * Here each one is a modal layer of the app's that draws nothing in the window (in a browser, the dim
+ * around the page's pane), so that what is under it acts as it does under any other: pages are
+ * blocked (NativePage's blockers), the app's chords wait (lib/modalFocus.ts topModal). Not Radix's
+ * dialog: its focus trap would pull the keyboard out of the page's frame in a browser. Each opens and
+ * closes at once, with no animation: one on its way out would still block the page that has the
+ * keyboard back.
+ */
+import { useLayoutEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { topModal } from "@/lib/modalFocus";
+import { cn } from "@/lib/utils";
+import { usePageDialogsStore, type PageDialog } from "@/stores/pageDialogs";
+
+export function PageDialogs() {
+  const list = usePageDialogsStore((s) => s.list);
+  return <>{list.filter((d) => d.opened).map((d) => <PageDialogLayer key={d.id} dialog={d} />)}</>;
+}
+
+/** Whether el is the app's top modal layer, as that changes: none of the app's dialogs is over it. */
+function useOnTop(el: HTMLElement | null): boolean {
+  const [top, setTop] = useState(false);
+  useLayoutEffect(() => {
+    if (!el) return;
+    const check = () => { setTop(topModal() === el); };
+    check();
+    const changes = new MutationObserver(check);
+    changes.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-state"] });
+    return () => { changes.disconnect(); };
+  }, [el]);
+  return top;
+}
+
+function PageDialogLayer({ dialog }: { dialog: PageDialog }) {
+  // The layer as state, not a ref: its layout runs once it is there.
+  const [layer, setLayer] = useState<HTMLDivElement | null>(null);
+  const top = useOnTop(layer);
+  const { native, key, drawn, request, inPane } = dialog;
+  // The window lays its view over the whole app, wherever that is now (zoom, a resize of the window).
+  useLayoutEffect(() => {
+    const el = layer;
+    if (!el) return;
+    let last = "";
+    const send = () => {
+      const { x, y, width: w, height: h } = el.getBoundingClientRect();
+      const packet = { type: "dialog-layout", key, x, y, w, h, top, shown: drawn };
+      const json = JSON.stringify(packet);
+      if (json === last) return;
+      last = json;
+      native(packet);
+    };
+    send();
+    let frame = 0;
+    const later = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(send);
+    };
+    const resize = new ResizeObserver(later);
+    resize.observe(el);
+    window.addEventListener("resize", later);
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      window.removeEventListener("resize", later);
+    };
+  }, [layer, native, key, top, drawn]);
+  // Escape while the app has the keyboard (the page's dialog takes its own in its document).
+  useLayoutEffect(() => {
+    if (!top) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      request("escape");
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => { window.removeEventListener("keydown", onKey, true); };
+  }, [top, request]);
+  return createPortal(
+    <>
+      <div
+        data-slot="dialog-overlay"
+        data-plugin-dialog={dialog.id}
+        className={cn("fixed inset-0 z-50", inPane && "bg-cf-scrim")}
+        // In the app the page's window lies over this; in a browser a press beside its pane lands here.
+        onPointerDown={(e) => { if (e.button === 0 && top) request("outside"); }}
+      />
+      <div
+        ref={setLayer}
+        data-slot="dialog-content"
+        data-state="open"
+        data-plugin-dialog={dialog.id}
+        data-drawn={drawn || undefined}
+        aria-hidden
+        className="pointer-events-none fixed inset-0 z-50"
+      />
+    </>,
+    document.body,
+  );
+}

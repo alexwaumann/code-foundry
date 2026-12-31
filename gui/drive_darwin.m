@@ -43,7 +43,7 @@ static BOOL simulated;
 static NSWindow *driven;
 static BOOL (*windowIsKey)(id, SEL), (*windowIsMain)(id, SEL), (*appIsActive)(id, SEL);
 static NSWindow *(*appKeyWindow)(id, SEL), *(*appMainWindow)(id, SEL);
-static void (*pageMoved)(id, SEL);
+static void (*pageMoved)(id, SEL), (*dialogMoved)(id, SEL);
 static BOOL (*takesFirstClick)(id, SEL, NSEvent *);
 
 static BOOL isKey(id self, SEL sel) {
@@ -72,6 +72,13 @@ static void didMove(id self, SEL sel) {
     // Before WebKit takes the move as its reason to look whether the page can be seen.
     if (simulated) watchOcclusion(self, NO);
     pageMoved(self, sel);
+}
+
+// A page's dialog is a view of its own over the window (CFDialogView): the same, or its document is
+// hidden and gets no frames, and never says that it is drawn.
+static void dialogDidMove(id self, SEL sel) {
+    if (simulated) watchOcclusion(self, NO);
+    dialogMoved(self, sel);
 }
 
 static IMP override(Class cls, SEL sel, IMP with) {
@@ -146,11 +153,15 @@ void cfDriveFocus(void *window, bool simulate, uintptr_t token) {
         appMainWindow = (NSWindow *(*)(id, SEL))override(NSApp.class, @selector(mainWindow), (IMP)theMainWindow);
         takesFirstClick = (BOOL (*)(id, SEL, NSEvent *))override(WKWebView.class, @selector(acceptsFirstMouse:), (IMP)firstClick);
         pageMoved = (void (*)(id, SEL))override(NSClassFromString(@"CFPageView"), @selector(viewDidMoveToWindow), (IMP)didMove);
+        dialogMoved = (void (*)(id, SEL))override(NSClassFromString(@"CFDialogView"), @selector(viewDidMoveToWindow), (IMP)dialogDidMove);
     });
     simulated = simulate;
     behind = simulate;
     if (!simulate) unnameKeyWindow();
     for (WKWebView *view in [pagesOf(driven) arrayByAddingObject:cfShotWebView(driven.contentView)]) watchOcclusion(view, !simulate);
+    for (NSView *view in driven.contentView.subviews) {
+        if ([view isKindOfClass:NSClassFromString(@"CFDialogView")]) watchOcclusion((WKWebView *)view, !simulate);
+    }
     // WebKit asks again when the window says so, and only then: until it does, a document that was
     // hidden stays so, gets no frames, and a dialog closing in it blocks the page under it for good.
     [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:driven];

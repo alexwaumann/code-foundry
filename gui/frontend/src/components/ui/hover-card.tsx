@@ -1,6 +1,7 @@
 import * as React from "react"
 import { HoverCard as HoverCardPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
+import { usePortalContainer } from "@/lib/portalContainer"
 
 function HoverCard({ ...props }: React.ComponentProps<typeof HoverCardPrimitive.Root>) {
   return <HoverCardPrimitive.Root data-slot="hover-card" {...props} />
@@ -11,8 +12,10 @@ function HoverCardTrigger({ ...props }: React.ComponentProps<typeof HoverCardPri
 }
 
 function HoverCardContent({ className, align = "start", sideOffset = 8, collisionPadding = 12, ...props }: React.ComponentProps<typeof HoverCardPrimitive.Content>) {
+  // In a page's dialog over the whole app: that dialog's document (lib/portalContainer.ts).
+  const portal = usePortalContainer()
   return (
-    <HoverCardPrimitive.Portal>
+    <HoverCardPrimitive.Portal container={portal}>
       <HoverCardPrimitive.Content
         data-slot="hover-card-content"
         align={align}

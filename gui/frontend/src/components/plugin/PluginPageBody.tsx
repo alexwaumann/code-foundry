@@ -28,7 +28,8 @@ import { errorMessage } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/page/NativePage";
 import { focusOwnPane, forwardFrameChord } from "@/components/page/frameInput";
 import { PageErrors } from "@/components/page/PageErrors";
-import { usePagePortAvailable } from "@/components/page/pagePort";
+import { pagePort, usePagePortAvailable } from "@/components/page/pagePort";
+import { closePageDialogs, pageDialogMessage, pageDialogSaid } from "./pageDialogHost";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { frameChordOf, frameChordRuns, frameSaveChord } from "@/keys/frameKeys";
@@ -566,9 +567,15 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
 
   // The document is the SDK's script and then the page's HTML.
   const source = (port: PageHandle) => ({ entry: assetEntry, before: srcDoc.slice(0, -page.html.length).split("\n").length - 1, missing: memoryOf(port.document).missing });
+  // A page's dialogs go as it leaves the screen, or its document this tab (pageDialogHost.ts).
+  useEffect(() => {
+    if (!ready || hidden || capture) return;
+    return () => { closePageDialogs(ready); };
+  }, [ready, hidden, capture]);
   function receive({ origin, data }: PageMessage) {
     const port = handle.current;
-    if (!port || origin !== "null" || typeof data !== "object" || data === null) return;
+    // The page's own origin exactly: opaque, or its own for a page that may open dialogs (pageHost.js).
+    if (!port || origin !== port.origin || typeof data !== "object" || data === null) return;
     const msg = data as Record<string, unknown>;
     if (msg.type === "cf:view:failed") {
       fail(documentFailureOf(msg, source(port)));
@@ -594,6 +601,10 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       return;
     }
     if (ready !== port) return;
+    if (msg.type === "cf:view:window") {
+      pageDialogMessage(msg, port, { capture: !!capture, hidden, inPane: !!pagePort()?.documentsOnly });
+      return;
+    }
     if (msg.type === "cf:view:watchResources") {
       // Each takes the checks of an ask, and one that fails is refused alone.
       const list = Array.isArray(msg.watches) && msg.watches.length <= maxWatches ? msg.watches as unknown[] : [];
@@ -994,6 +1005,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         assets={page.bundle?.assets}
         packageSession={!capture && id && !page.packaged ? session : undefined}
         fullscreen
+        dialogs={!capture}
+        onDialog={packet => { if (handle.current) pageDialogSaid(packet, handle.current); }}
         scheme={theme.scheme}
         background={theme.slots["--cf-surface"] ?? "Canvas"}
         name={provider ?? page.title}

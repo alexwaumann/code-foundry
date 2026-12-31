@@ -3,6 +3,7 @@ import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 import { CheckIcon, ChevronRightIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { itemLeaveWhileClosing } from "@/components/ui/menuItemLeave"
+import { usePortalContainer } from "@/lib/portalContainer"
 
 const contentClass =
   "z-50 max-h-[var(--radix-context-menu-content-available-height)] min-w-[10rem] overflow-x-hidden overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg cf-menu-fade"
@@ -19,8 +20,10 @@ function ContextMenuTrigger({ ...props }: React.ComponentProps<typeof ContextMen
 }
 
 function ContextMenuContent({ className, alignOffset, collisionPadding, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
+  // In a page's dialog over the whole app: that dialog's document (lib/portalContainer.ts).
+  const portal = usePortalContainer()
   return (
-    <ContextMenuPrimitive.Portal>
+    <ContextMenuPrimitive.Portal container={portal}>
       <ContextMenuPrimitive.Content data-slot="context-menu-content" className={cn(contentClass, className)} alignOffset={alignOffset} collisionPadding={collisionPadding} {...props} />
     </ContextMenuPrimitive.Portal>
   )
@@ -77,8 +80,10 @@ function ContextMenuSubTrigger({ className, children, chevron = true, ...props }
 }
 
 function ContextMenuSubContent({ className, sideOffset, alignOffset, collisionPadding, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
+  // In a page's dialog over the whole app: that dialog's document (lib/portalContainer.ts).
+  const portal = usePortalContainer()
   return (
-    <ContextMenuPrimitive.Portal>
+    <ContextMenuPrimitive.Portal container={portal}>
       <ContextMenuPrimitive.SubContent
         data-slot="context-menu-sub-content"
         className={cn(contentClass, className)}

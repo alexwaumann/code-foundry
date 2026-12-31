@@ -319,12 +319,16 @@ that say why, for the palette's Merge and Review.
   back to the pick; a caller's ask has none. One that is not ready says what is missing, and offers to merge when it is ready or
   to open it. A review names the commit it is for, and opens the diff.
 
-**A plugin's own dialog (a prototype comes first).** `Dialog` of the page library today stays inside the page's own pane. The aim
-is that the same component shows over the whole window, with the plugin's own React content in it and the page's state at hand.
-The app draws the backdrop, frame, title and close button, and names a plugin that the user installed. It has Escape, a click
-outside, and the keyboard's way in and back. The plugin has everything inside, the width and height (left out, they follow the
-content, and never pass the window's), and may refuse a close while there is unsaved text. A trusted HTML page may get the
-same, through a call.
+**A plugin's own dialog.** `Dialog` of the page library (pagelib/dialog.tsx) shows over the whole window, with the plugin's own
+React content in it and the page's state at hand. Inside are the parts of the app's frame (components/ui/dialog-frame.tsx), so that
+a plugin's dialog is written as the app's are. The page draws all of it, backdrop and frame, into a window that it opens for it: in
+the app a web view over the whole window (pageview_darwin.m), shown only once it is drawn at its size, so that it comes on screen
+whole; in a browser in the page itself, over its pane, with the rest dimmed. It has Escape, a click outside, ⌘Enter for the main
+button, and the keyboard's way in and back; no asker is named. The plugin has everything inside, the width (448, 560 or its
+own) and height (left out, it follows the content, and never passes the window's), and may refuse a close while there is unsaved
+text. Only a plugin's page on screen in the front window opens one, never one behind a tab or kept in the cache, and never over
+one of the app's own dialogs: the call is refused, not kept for later. One of the app's questions always lies over it, and it takes
+no input meanwhile; what was typed in it, and where, is there again after. A trusted HTML page may get the same, through a call.
 
 **A question** has a title, a Markdown text and any number of buttons, each with an id, a label and one of the app's looks. The answer
 is the button's id, or nothing if the user closed it. It has no fields: a form is a dialog of the plugin's own. The plugin's code goes

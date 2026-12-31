@@ -1,8 +1,10 @@
 /**
- * What the dialog frame's parts (components/ui/dialog-frame.tsx) share with the DialogContent that holds
- * them (components/ui/dialog.tsx): its steps' ways back, whether its main and destructive buttons take a
- * press yet, and its keys. Apart from both, so that another dialog can hold the same parts with the
- * same keys.
+ * What the dialog frame's parts (components/ui/dialog-frame.tsx) share with the dialog that holds them:
+ * the app's DialogContent (components/ui/dialog.tsx), or a plugin page's, drawn in a window of its own
+ * over the app (pagelib/dialog.tsx). Both provide FrameContext and ArmedContext around them, and keep
+ * the same keys with frameKeys, focusFirstField and dialogStepBack. Apart from both, so that the page
+ * library's declarations reach the parts without the app's Dialog, which has the page's name
+ * (scripts/pluginTypes.ts).
  */
 import * as React from "react"
 
@@ -52,3 +54,13 @@ export function frameKeys(e: React.KeyboardEvent<HTMLElement>): void {
   // picker's handled its row before it got here.
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) e.preventDefault()
 }
+
+/** Why a page's dialog closes: the user's Escape, a press outside, its Close; or it went (its page left the screen). */
+export type DialogCloseReason = "escape" | "outside" | "close" | "gone"
+
+/** A page's dialog (components/ui/page-dialog.tsx) to its content (pagelib/dialog.tsx): whether it is open, and the way to ask. */
+export interface DialogRoot {
+  open: boolean
+  change: (open: boolean, reason?: DialogCloseReason) => void
+}
+export const DialogRootContext = React.createContext<DialogRoot | null>(null)
