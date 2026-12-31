@@ -492,8 +492,9 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
 - (void)tellShell:(CFPageView *)page packet:(NSDictionary *)packet {
     if (!page || self.pages[page.pageID] != page) return;
     // The app's frame of a page's own dialog blocks the page under it, and input in the dialog is the page's.
-    BOOL present = !self.capture && page.entered && !page.hidden && page.window.keyWindow &&
-                   (dialogKeyboard(page) || (!page.blocked && hasKeyboard(page)));
+    // So is a page behind another tab while its dialog is on screen: its document is still the user's.
+    BOOL present = !self.capture && page.entered && page.window.keyWindow &&
+                   (dialogKeyboard(page) || (!page.hidden && !page.blocked && hasKeyboard(page)));
     // The real input that an action or a read of a direct page came just after. Which
     // others may follow it without one is the shell's to say (pageGesture.ts).
     NSTimeInterval press = 0;
@@ -929,8 +930,9 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         NSAccessibilityPostNotification(page, NSAccessibilityLayoutChangedNotification);
     }
     page.exclusions = packet[@"exclude"];
-    if (page.hidden || page.blocked) {
-        [page cancelCredential];
+    if (page.hidden || page.blocked) [page cancelCredential];
+    // Its dialog's input is the page's, also while its own frame is blocked or behind another tab.
+    if ((page.hidden || page.blocked) && !dialogKeyboard(page)) {
         page.lastInput = 0;
         page.entered = NO;
     }
@@ -1025,9 +1027,10 @@ static const NSUInteger maxDialogs = 3;
 // How long the window waits for the window.open that the shell said would come.
 static const NSTimeInterval expectSeconds = 5;
 
-// A page may open a dialog only while it is on screen in the window in front.
+// A page may open a dialog only while it is on screen in the window in front, or from its dialog
+// that has the keyboard: a tab that went behind it while it was open does not take that away.
 static BOOL mayOpenDialog(CFPageView *page) {
-    return page.source.dialogs && !page.hidden && page.window.isKeyWindow;
+    return page.source.dialogs && page.window.isKeyWindow && (!page.hidden || dialogKeyboard(page));
 }
 
 // The page's dialog on top at point (in the router's superview), if one is on screen there.
@@ -1144,7 +1147,8 @@ static BOOL mayOpenDialog(CFPageView *page) {
     if (keys) {
         // The keyboard goes back where it came from: to the dialog under it, which the shell lays out
         // on top next; else to the page, the user's place while it is on screen, though the frame the
-        // shell is taking down still blocks it.
+        // shell is taking down still blocks it. A page behind another tab gives it to the shell, which
+        // gives it to what is on screen now.
         if (page.dialogs.count || self.pages[page.pageID] != page || page.hidden) [self.window makeFirstResponder:self.shell];
         else {
             for (CFPageView *other in self.pages.allValues) other.entered = other == page;
@@ -1170,7 +1174,8 @@ static BOOL mayOpenDialog(CFPageView *page) {
     CGFloat zoom = self.shell.pageZoom;
     NSRect box = boundsOf(packet, zoom);
     if (!self.shell.isFlipped) box.origin.y = NSHeight(self.shell.bounds) - NSMaxY(box);
-    BOOL seen = [packet[@"shown"] boolValue] && [packet[@"top"] boolValue] && !NSIsEmptyRect(box) && !page.hidden;
+    // Its page may be behind another tab meanwhile: the dialog stays, and the switch is behind it.
+    BOOL seen = [packet[@"shown"] boolValue] && [packet[@"top"] boolValue] && !NSIsEmptyRect(box);
     if (!NSIsEmptyRect(box)) {
         dialog.frame = [self.shell convertRect:box toView:self.superview];
         if (dialog.pageZoom != zoom) dialog.pageZoom = zoom;

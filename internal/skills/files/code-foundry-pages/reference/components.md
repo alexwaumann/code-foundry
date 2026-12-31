@@ -81,7 +81,7 @@ import { Archive } from "@cf/icons";
 
 ## Overlays
 
-A plugin's page's `Dialog` lies over the whole app, as the app's own do, drawn by the page's React with its state and calls at hand. It opens only while the page is on screen in front: behind another tab or over one of the app's own dialogs it does not, and `onOpenChange(false, "gone")` says so. In an HTML page it lies over the page. The other overlays draw inside the page's viewer: give the page room for a long menu with a root `min-h-112` (448px; sizes go in 4px steps, `min-h-96` is 384px). An arbitrary value (`min-h-[420px]`) does nothing without `/cf/v1/tailwind.js`.
+A plugin's page's `Dialog` lies over the whole app, as the app's own do, drawn by the page's React with its state and calls at hand. It opens only while the page is on screen in front: behind another tab or over one of the app's own dialogs it does not, and `onOpenChange(false, "gone")` says so. Once open it stays when a thread or the CLI brings another tab to the front: that happens behind the dialog, and what is typed and run in it is still the page's. It goes ("gone") when its tab closes, its document reloads or its plugin is turned off. A page must not hold the app: a dialog it has not drawn within 5 s goes, and so does one whose page has not answered within 2 s when the app asks it to close, which the page does by itself once `onOpenChange` has run. Keep its handler short, and anything slow after it. In an HTML page it lies over the page. The other overlays draw inside the page's viewer: give the page room for a long menu with a root `min-h-112` (448px; sizes go in 4px steps, `min-h-96` is 384px). An arbitrary value (`min-h-[420px]`) does nothing without `/cf/v1/tailwind.js`.
 
 ```tsx
 <Dialog open={open} onOpenChange={(next) => { if (!next && dirty) return; setOpen(next); }}>
@@ -106,7 +106,7 @@ A plugin's page's `Dialog` lies over the whole app, as the app's own do, drawn b
 </Dialog>
 ```
 
-- `Dialog`: `open` + `onOpenChange(open, reason)`, or a `DialogTrigger` inside it. Every close the user asks for (`reason` escape, outside or close) goes through `onOpenChange`: keep `open` to refuse it, as while text is unsaved.
+- `Dialog`: `open` + `onOpenChange(open, reason)`, or a `DialogTrigger` inside it. Every close the user asks for (`reason` escape, outside or close) goes through `onOpenChange`: keep `open` to refuse it, as while text is unsaved. ⌘W still closes the page's tab, with the question its unsaved text asks.
 - `DialogTrigger`: what opens it (`asChild` around a `Button`).
 - `DialogContent`: the dialog, in the app's frame with its padding and keys: ⌘Enter presses the main button, plain Enter does not, also not from a field, and its first field (or the dialog) has the keyboard when it opens, never a button. `width` 448 (a question, a short form; the default), 560 (a form with more in it), or the plugin's own in pixels; `height` to fix it, else it follows the content and scrolls past the window's. No ×: Escape, a press outside and the row's Cancel close it.
 - `DialogHeader`: the title and the lines under it, stacked.

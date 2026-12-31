@@ -7,6 +7,8 @@
  * A page opens a dialog only while it is on screen in front, with nothing of the app's over it but its
  * own dialogs, and never in a picture: otherwise the call is refused, not kept for later. The window
  * checks the same of its view (pageview_darwin.m), and opens only the window that the app expects.
+ * A page whose tab went behind another while its dialog was open is still on screen in that dialog
+ * (PluginPageBody's dialogOpen), and may open the next one from it.
  *
  * A page must not be able to lock the app: its dialog blocks the whole window, and a document that
  * hangs would hold it there. So a dialog the page does not draw in time closes, and so does one whose
@@ -25,7 +27,7 @@ import { addPageDialog, MAX_PAGE_DIALOGS, pageDialogsOf, removePageDialog, updat
 export interface PageDialogPlace {
   /** A picture of the page (PageCaptureContext). */
   capture: boolean;
-  /** Its tab is behind another. */
+  /** Its tab is behind another, and it has no dialog open over the app. */
   hidden: boolean;
   /** The browser's stand-in for the window: the dialog lies over the page's pane. */
   inPane: boolean;
