@@ -122,6 +122,28 @@ describe("UpdateDialog", () => {
     expect(useUpdateStore.getState().dialogOpen).toBe(false);
   });
 
+  it("a Check again that fails says its error once, as the last check's", async () => {
+    invokeCommand.mockImplementationOnce(() => Promise.reject(new Error("update.check: github: 403 API rate limit exceeded")));
+    show(status("idle", { lastCheckedAt: new Date(), lastCheckError: "github: 403 API rate limit exceeded" }));
+    expect(text("update-check-error")).toBe("Last check failed: github: 403 API rate limit exceeded");
+    fireEvent.click(within(dialog()).getByTestId("update-check"));
+    await waitFor(() => {
+      expect(useUpdateStore.getState().error).toContain("403");
+    });
+    expect(q("update-error")).toBeNull();
+    expect(dialog().textContent.split("403").length).toBe(2);
+  });
+
+  it("an error that is not the check's still shows", async () => {
+    invokeCommand.mockImplementationOnce(() => Promise.reject(new Error("Code Foundry's daemon is not reachable.")));
+    show(status("idle", { lastCheckedAt: new Date(), lastCheckError: "github: 403 API rate limit exceeded" }));
+    fireEvent.click(within(dialog()).getByTestId("update-check"));
+    await waitFor(() => {
+      expect(text("update-error")).toBe("Code Foundry's daemon is not reachable.");
+    });
+    expect(text("update-check-error")).toBe("Last check failed: github: 403 API rate limit exceeded");
+  });
+
   it("available: Download, release notes and Later; the chip offers it; Download runs app.update", async () => {
     show(status("available", { notesUrl: "https://example.com/notes" }));
     expect(chip()).toEqual(["available", "v0.2.0 available", "Download"]);
