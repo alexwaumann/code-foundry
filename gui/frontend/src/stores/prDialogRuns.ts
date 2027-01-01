@@ -8,10 +8,9 @@
  * so (show), so that the outcome lands there.
  */
 import { create, type StoreApi, type UseBoundStore } from "zustand";
-import { notify } from "@/lib/notify";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import type { AskedAnswer } from "./askedOpenDialog";
-import { runCommandForResult, type CommandResult } from "./commands";
+import { commandRun, runAsked, type AskedAnswer } from "./askedOpenDialog";
+import type { CommandResult } from "./commands";
 import { pullRequestKey } from "./gh";
 
 /** The opening of a dialog whose confirm starts a run: its number, its pull request, and the caller's ask it answers. */
@@ -87,39 +86,26 @@ export function createPrDialogRuns<W>(): PrDialogRuns<W> {
     // Closed while its confirm waited (for dictation's last phrase): the user's no, nothing is sent.
     if (!shows(from.opening) || useStore.getState().running[key]) return;
     setRunning(key, { what: r.what, opening: from.opening });
-    // Its end answers the caller, also once the dialog has closed.
-    asked?.hold(true);
-    const failed: { message: string | null } = { message: null };
-    const res = await runCommandForResult(r.command, { ...r.args, ...asked?.args }, {
-      quiet: true,
-      asked: true,
-      onError: (message) => {
-        failed.message = message;
-      },
-      expected: () => true,
+    // The dialog that shows this pull request once it ends, the one that ran it or opened again for
+    // it, takes the outcome; another pull request's is left alone.
+    const here = () => (showing?.key === key ? showing : null);
+    const mine = () => here()?.opening === from.opening;
+    // Its end answers the caller, also once the dialog has closed: a refusal that its opening no
+    // longer shows is told to it, and toasted unless the dialog opened again shows it.
+    const end = await runAsked(asked, (args) => commandRun(r.command, { ...r.args, ...args }, { asked: true }), {
+      shows: mine,
+      shownElsewhere: () => here() !== null,
+      failed: r.failed,
     });
     setRunning(key, null);
-    asked?.hold(false);
-    // The dialog that shows this pull request now, the one that ran it or opened again for it,
-    // takes the outcome; another pull request's is left alone.
-    const here = showing?.key === key ? showing : null;
-    const mine = here?.opening === from.opening;
-    if (res) {
-      const over = r.succeeded(res);
-      // The daemon answered the caller with this run.
-      asked?.done();
+    const at = here();
+    if (end.ok) {
       // Opened again for a later caller, which watched this run: the user closed nothing, and it
       // hears that an earlier try did the work (unavailable), not a no.
-      if (over) here?.landed(mine ? null : r.overtaken);
+      if (r.succeeded(end.value)) at?.landed(mine() ? null : r.overtaken);
       return;
     }
-    // Still in place for the caller to wait on, or told to it now that nothing shows it.
-    if (!(here && mine)) asked?.answer(failed.message === null ? "declined" : "refused", failed.message ?? undefined);
-    if (here) {
-      here.refused(failed.message, r.facts);
-      return;
-    }
-    if (failed.message !== null) notify({ level: "error", title: r.failed, description: failed.message });
+    at?.refused(end.refusal, r.facts);
   }
 
   return {

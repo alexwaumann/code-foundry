@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionView } from "@/api/actions";
 
 const deleteAction = vi.hoisted(() => vi.fn<(id: string, projectId: string) => Promise<string | null>>());
-const saveAction = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
+const saveAction = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<{ ok: true; value: null } | { ok: false; refusal: string | null }>>(() => Promise.resolve({ ok: true, value: null })));
 vi.mock("@/stores/actionActions", async (orig) => ({ ...(await orig<typeof import("@/stores/actionActions")>()), deleteAction, saveAction }));
 
 const { openActionEditor } = await import("./openActionDialog");
@@ -102,7 +102,7 @@ describe("the action editor", () => {
       await Promise.resolve();
     });
     expect(saveAction).toHaveBeenCalledTimes(1);
-    expect(saveAction).toHaveBeenCalledWith({ projectId: "web", actionId: "a-1" }, { name: "Test", command: "go test", icon: "test", onWorktreeCreate: false }, null, undefined);
+    expect(saveAction).toHaveBeenCalledWith({ projectId: "web", actionId: "a-1" }, { name: "Test", command: "go test", icon: "test", onWorktreeCreate: false }, {}, undefined);
   });
 
   it("the icon tiles are one radio group: one tab stop, arrow keys move the choice", async () => {
@@ -129,7 +129,7 @@ describe("the action editor", () => {
       fireEvent.keyDown(tiles[2] as HTMLElement, { key: "Enter", metaKey: true });
       await Promise.resolve();
     });
-    expect(saveAction).toHaveBeenCalledWith({ projectId: "web", actionId: "a-1" }, { name: "Test", command: "go test", icon: "lint", onWorktreeCreate: false }, null, undefined);
+    expect(saveAction).toHaveBeenCalledWith({ projectId: "web", actionId: "a-1" }, { name: "Test", command: "go test", icon: "lint", onWorktreeCreate: false }, {}, undefined);
   });
 
   // e2e/actions.spec.ts's icon tiles test, whose dialog opened from the Projects page.
@@ -179,7 +179,7 @@ describe("the action editor", () => {
   });
 
   it("a refusal goes, with the Name field's red state, once the user edits the name", async () => {
-    saveAction.mockImplementationOnce(() => Promise.resolve('this project already has an action named "Test"' as never));
+    saveAction.mockImplementationOnce(() => Promise.resolve({ ok: false, refusal: 'this project already has an action named "Test"' }));
     await openEditor({ mode: "new", projectId: "web", from: "thread" });
     const name = screen.getByTestId<HTMLInputElement>("action-name");
     fireEvent.change(name, { target: { value: "test" } });

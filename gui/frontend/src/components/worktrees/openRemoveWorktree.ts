@@ -11,12 +11,11 @@
  * worktree.delete with ask opens it too (stores/views.ts), on what the call gave: the user's Remove
  * runs worktree.delete, and that run answers the caller.
  */
-import { notify } from "@/lib/notify";
 import { defineDialog, openDialog, openedDialogs, type OpenedEntry } from "@/lib/openDialog";
 import type { DialogResult } from "@/lib/dialogResult";
 import { errorMessage } from "@/api/stream";
 import { openAsked } from "@/stores/askedDialog";
-import { AskedAnswer, showAsked } from "@/stores/askedOpenDialog";
+import { AskedAnswer, answerRefusal, showAsked } from "@/stores/askedOpenDialog";
 import { invokeConfirmed } from "@/stores/commands";
 import { registerConfirmPresenter, registerSecondStagePresenter, requestConfirm, type ConfirmRequest } from "@/stores/confirm";
 import { getUiContext } from "@/stores/context";
@@ -79,11 +78,10 @@ async function showForCaller(props: RemoveWorktreeProps, answer: AskedAnswer | n
   try {
     // The dialog was the question, so the first invoke goes confirmed; uncommitted work asks again
     // unless this dialog showed it (presentSecond). A no there is the user's no.
-    if ((await invokeConfirmed(REMOVE_WORKTREE_COMMAND, args, getUiContext(), undefined, { asked: true })) === null) answer?.answer("declined");
+    if ((await invokeConfirmed(REMOVE_WORKTREE_COMMAND, args, getUiContext(), undefined, { asked: true })) === null) answerRefusal(answer, null, null);
   } catch (err) {
     // The dialog has closed: the caller hears the refusal that the user saw.
-    notify({ level: "error", title: "Remove Worktree failed", description: errorMessage(err) });
-    answer?.answer("refused", errorMessage(err));
+    answerRefusal(answer, errorMessage(err), "Remove Worktree failed");
   }
 }
 

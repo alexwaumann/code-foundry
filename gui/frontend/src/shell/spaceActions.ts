@@ -9,7 +9,7 @@ import { notify } from "@/lib/notify";
 import { errorMessage } from "@/api/stream";
 import { invokeConfirmed, runCommandForResult, type CommandSource } from "@/stores/commands";
 import { getUiContext } from "@/stores/context";
-import { askedArgs, type AskedDialog } from "@/stores/askedDialog";
+import type { AskedRun } from "@/stores/askedOpenDialog";
 import { inOrder, useLayoutStore } from "@/stores/layout";
 import { keyboardIntoFocusedPane } from "./keyboardReturn";
 import { afterRev, runLayoutCommand, type LayoutCommandResult } from "./commands";
@@ -97,19 +97,18 @@ export function moveSpace(id: string, index: number): Promise<LayoutCommandResul
 /**
  * Removes a space (space.remove) as the remove dialog chose: its threads move to another space or
  * are archived. The dialog was the question, so the daemon's own confirmation is answered yes.
- * Resolves whether it was removed.
+ * `args` make this run a caller's answer (AskedAnswer.args). Keep editing at the unsaved-files
+ * question is a cancel; a refusal is given back for the dialog to show (runAsked).
  */
-export async function removeSpace(id: string, choice: RemoveChoice, asked: AskedDialog | null = null): Promise<boolean> {
+export async function removeSpace(id: string, choice: RemoveChoice, args: Readonly<Record<string, string>> = {}): Promise<AskedRun<null>> {
   // Unsaved files it would end are asked about first: its threads' when it archives them, and
   // either way the File tabs it closes (unlinked, or "Closes with thread" off).
-  if (!(await guardRemoveSpace(id, choice.kind === "archive"))) return false;
+  if (!(await guardRemoveSpace(id, choice.kind === "archive"))) return { ok: false, refusal: null };
   try {
-    // With a caller's ask, this run is its answer (stores/askedDialog).
-    const res = await invokeConfirmed("space.remove", { ...removeSpaceArgs(id, choice), ...askedArgs(asked) }, getUiContext(), undefined, { ask: () => Promise.resolve(true) });
-    return res !== null;
+    const res = await invokeConfirmed("space.remove", { ...removeSpaceArgs(id, choice), ...args }, getUiContext(), undefined, { ask: () => Promise.resolve(true) });
+    return res === null ? { ok: false, refusal: null } : { ok: true, value: null };
   } catch (err) {
-    notify({ level: "error", title: "Remove Space failed", description: errorMessage(err) });
-    return false;
+    return { ok: false, refusal: errorMessage(err) };
   }
 }
 

@@ -922,7 +922,7 @@ describe("what it shows once something is added, and what a caller that waits he
     expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "done", value: `project:${id}` }]);
   });
 
-  it("closed while On this Mac adds: the caller hears declined, and the toast still says what was added", async () => {
+  it("closed while On this Mac adds, then added: the caller hears what was added, and the toast says it", async () => {
     let add!: () => void;
     fakeDaemon.registerWaits = new Promise((r) => {
       add = r;
@@ -933,13 +933,35 @@ describe("what it shows once something is added, and what a caller that waits he
     await settle();
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
     await settle();
-    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
-    // What the daemon adds after the close is shown all the same; the caller had its answer.
+    expect(screen.queryByTestId("add-project-dialog")).toBeNull();
+    // Its run answers the caller, not the close.
+    expect(answers()).toEqual([]);
     add();
     await settle();
     expect(screen.getByText("Added new-app")).toBeTruthy();
     expect(page().getAttribute("data-page")).toBe("index");
-    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+    const id = Object.values(useProjectsStore.getState().byId).find((p) => p.name === "new-app")?.id ?? "";
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "done", value: `project:${id}` }]);
+  });
+
+  it("closed while On this Mac adds, then refused: the caller hears the refusal, and a toast says it", async () => {
+    let add!: () => void;
+    fakeDaemon.registerWaits = new Promise((r) => {
+      add = r;
+    });
+    await asked({});
+    await typePath("src/nope");
+    cmdEnter(localInput());
+    await settle();
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    await settle();
+    expect(answers()).toEqual([]);
+    add();
+    await settle();
+    const why = "stat /Users/dev/src/nope: no such file or directory";
+    expect(screen.getByText("Could not add the folder")).toBeTruthy();
+    expect(screen.getByText(why)).toBeTruthy();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: why }]);
   });
 
   it("a folder of repositories added as a workspace: the caller hears the workspace", async () => {

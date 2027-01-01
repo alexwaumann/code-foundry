@@ -1,12 +1,12 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { FolderOpen, FolderPlus } from "lucide-react";
+import { errorMessage, isAbort } from "@/api/stream";
 import { GithubMark } from "@/components/icons/GithubMark";
 import { DialogContent, DialogDescription, DialogHeader, DialogStep, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DialogRootContext } from "@/lib/dialogFrame";
 import { notify } from "@/lib/notify";
-import { useBeforeClose, type DialogRenderProps } from "@/lib/openDialog";
-import type { AskedAnswer } from "@/stores/askedOpenDialog";
+import { useBeforeClose, useDialogShown, type DialogRenderProps } from "@/lib/openDialog";
+import { runAsked, type AskedAnswer, type AskedRun } from "@/stores/askedOpenDialog";
 import { selectAddedProject, type AddProjectTab, type FolderChoiceAsk } from "@/stores/addProject";
 import { showWorkspacePage } from "@/stores/projectsPage";
 import { deleteCreatedProject } from "@/stores/publish";
@@ -15,7 +15,7 @@ import { GitHubTab } from "./GitHubTab";
 import { LocalFolderTab } from "./LocalFolderTab";
 import { NewTab } from "./NewTab";
 import { RefusedPublishStep } from "./RefusedPublishStep";
-import { AddProjectSessionContext, type AddProjectSession, type NewProjectStep } from "./session";
+import { AddProjectSessionContext, type Added, type AddProjectSession, type NewProjectStep } from "./session";
 
 const tabs: { id: AddProjectTab; label: string; icon: typeof FolderPlus }[] = [
   { id: "new", label: "New", icon: FolderPlus },
@@ -51,43 +51,49 @@ export function AddProjectDialog({ props, resolve, cancel }: DialogRenderProps<A
   const [folderChoice, setFolderChoice] = useState<FolderChoiceAsk | null>(null);
   // What a close reads at once, before the next render: Escape right after Create still finds it busy.
   const now = useRef(step);
-  // Whether it still shows: false from the moment it has its result (closed by the user, taken
-  // back by the daemon), not only once its exit has been drawn and it has gone.
-  const open = useContext(DialogRootContext)?.open ?? false;
-  const shown = useRef(open);
-  useLayoutEffect(() => {
-    shown.current = open;
-  }, [open]);
-  useEffect(
-    () => () => {
-      shown.current = false;
-    },
-    [],
-  );
+  const shown = useDialogShown();
 
   const setStep = (next: Partial<NewProjectStep>) => {
-    if (!shown.current) return;
+    if (!shown()) return;
     now.current = { ...now.current, ...next };
     setStepState(now.current);
   };
-  // What On this Mac, its folder step and GitHub add is still shown once the dialog has gone (the
-  // user closed it while the daemon added): only the answer and the close are the dialog's.
-  const added: AddProjectSession["added"] = (what, notice) => {
+  // What was added shows, also once the dialog has gone (the user closed it while the daemon added):
+  // only the close is the dialog's.
+  const show = ({ what, notice }: Added) => {
     if (stay) notify({ level: "success", ...notice });
-    if (shown.current) {
-      asked?.answer("done", "project" in what ? `project:${what.project}` : `workspace:${what.workspace}`);
-      resolve();
-    }
+    if (shown()) resolve();
     if (stay) return;
     if ("project" in what) selectAddedProject(what.project);
     // Its cursor on the new card, once the card is there.
     else showWorkspacePage(what.workspace);
   };
-  // The New tab cannot be closed while it creates: one that finishes after the dialog was taken
-  // back says nothing.
+  const answerOf = ({ what }: Added) => ("project" in what ? `project:${what.project}` : `workspace:${what.workspace}`);
+  const adding: AddProjectSession["adding"] = async (run, failed) => {
+    const end = await runAsked(
+      asked,
+      async (): Promise<AskedRun<Added>> => {
+        try {
+          return { ok: true, value: await run() };
+        } catch (err) {
+          return { ok: false, refusal: isAbort(err) ? null : errorMessage(err) };
+        }
+      },
+      { shows: shown, failed, answer: answerOf },
+    );
+    if (end.ok) {
+      show(end.value);
+      return null;
+    }
+    return shown() ? end.refusal : null;
+  };
+  // The New tab cannot be closed while it creates, so its project is answered here, not by a
+  // runAsked; one that finishes after the dialog was taken back says nothing.
   const finishNew: AddProjectSession["finishNew"] = (project, description) => {
-    if (!shown.current) return;
-    added({ project: project.id }, { title: `Created ${project.name}`, ...(description ? { description } : {}) });
+    if (!shown()) return;
+    const a: Added = { what: { project: project.id }, notice: { title: `Created ${project.name}`, ...(description ? { description } : {}) } };
+    asked?.answer("done", answerOf(a));
+    show(a);
   };
   const session: AddProjectSession = {
     ...step,
@@ -98,7 +104,7 @@ export function AddProjectDialog({ props, resolve, cancel }: DialogRenderProps<A
     working: (on) => {
       asked?.working(on);
     },
-    added,
+    adding,
     finishNew,
     deleteCreated: async (project) => {
       setStep({ busy: "delete" });
@@ -107,7 +113,7 @@ export function AddProjectDialog({ props, resolve, cancel }: DialogRenderProps<A
       } finally {
         setStep({ busy: null });
       }
-      if (shown.current) {
+      if (shown()) {
         // Nothing was added: the caller hears that, and the close keeps nothing.
         asked?.answer("declined");
         resolve();

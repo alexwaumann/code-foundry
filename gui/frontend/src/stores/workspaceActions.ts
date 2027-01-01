@@ -12,7 +12,8 @@ import { editInstructionsPrompt, instructionsStep, workspaceFolder } from "@/lib
 import { notify } from "@/lib/notify";
 import { projectRef } from "@/lib/projects";
 import { newTerminalWith } from "@/shell/terminalActions";
-import { runCommand, runCommandForResult, type CommandSource } from "./commands";
+import { commandRun, type AskedRun } from "./askedOpenDialog";
+import { runCommand, runCommandForResult, type CommandResult, type CommandSource } from "./commands";
 import { emptyContext } from "./context";
 import { openFileInPanel } from "./filePanel";
 import { useProjectsStore, type ProjectsData } from "./projects";
@@ -165,23 +166,10 @@ export async function editWorkspaceInstructions(workspaceId: string): Promise<bo
 }
 
 /**
- * workspace.new with its members (the New workspace dialog). Resolves with the daemon's
- * error message on failure (shown in the dialog), "" on success.
+ * workspace.new with its members (the New workspace dialog): its result, or the daemon's refusal,
+ * which the dialog shows (stores/askedOpenDialog.ts commandRun).
  */
-export async function createWorkspace(name: string, projectIds: readonly string[], args?: Record<string, string>): Promise<string> {
-  let error = "";
-  const res = await runCommandForResult(
-    "workspace.new",
-    // With the ask of a caller that waits (AskedAnswer.args), this run is its answer.
-    { name: name.trim(), projects: projectIds.map(ref).join(","), ...args },
-    {
-      ctx: { ...emptyContext, activeView: "projects" },
-      quiet: true,
-      onError: (m) => {
-        error = m;
-      },
-      expected: () => true,
-    },
-  );
-  return res ? "" : error || "cancelled";
+export function createWorkspace(name: string, projectIds: readonly string[], args: Readonly<Record<string, string>> = {}): Promise<AskedRun<CommandResult>> {
+  // With the ask of a caller that waits (AskedAnswer.args), this run is its answer.
+  return commandRun("workspace.new", { name: name.trim(), projects: projectIds.map(ref).join(","), ...args }, { ctx: { ...emptyContext, activeView: "projects" } });
 }

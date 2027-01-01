@@ -318,6 +318,27 @@ export function useBeforeClose(check: BeforeClose): void {
 }
 
 /**
+ * Whether the dialog it is drawn in still shows, read at any time (after an await): false from the
+ * moment the dialog has its result (closed by the user, resolved, or taken back), not only once its
+ * exit has been drawn, and false once it has gone. A run that outlives its dialog asks it before it
+ * shows what it got there (stores/askedOpenDialog.ts runAsked). Outside a dialog it throws.
+ */
+export function useDialogShown(): () => boolean {
+  const root = React.useContext(DialogRootContext)
+  if (!root) throw new Error("useDialogShown: called outside a dialog. It belongs in what a Dialog or a defineDialog draws.")
+  const open = root.open
+  const shown = React.useRef(open)
+  React.useLayoutEffect(() => {
+    shown.current = open
+    return () => {
+      shown.current = false
+    }
+  }, [open])
+  const [read] = React.useState(() => () => shown.current)
+  return read
+}
+
+/**
  * What sits over a dialog and takes a press outside it first: an open select, menu, popover or hover
  * card, by their contents' slots and Radix's wrapper around what it positions. Tooltips do not count
  * (one can still show as the pointer leaves for the backdrop), nor anything inside the dialog, nor a

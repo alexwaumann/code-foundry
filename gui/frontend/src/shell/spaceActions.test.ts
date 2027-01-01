@@ -96,13 +96,13 @@ describe("removeSpace", () => {
     ["archiving them", { kind: "archive" } as const, true],
   ])("%s asks about unsaved files first; Keep editing removes nothing", async (_name, choice, archive) => {
     guardRemoveSpace.mockReturnValueOnce(Promise.resolve(false));
-    await expect(removeSpace("sp-a", choice)).resolves.toBe(false);
+    await expect(removeSpace("sp-a", choice)).resolves.toEqual({ ok: false, refusal: null });
     expect(guardRemoveSpace).toHaveBeenCalledWith("sp-a", archive);
     expect(invokeConfirmed).not.toHaveBeenCalled();
   });
 
   it("with nothing to ask it removes the space", async () => {
-    await expect(removeSpace("sp-a", { kind: "move", to: "sp-b" })).resolves.toBe(true);
+    await expect(removeSpace("sp-a", { kind: "move", to: "sp-b" })).resolves.toEqual({ ok: true, value: null });
     expect(invokeConfirmed).toHaveBeenCalledWith("space.remove", { space: "sp-a", to: "sp-b" }, expect.anything(), undefined, expect.anything());
   });
 });

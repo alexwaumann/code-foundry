@@ -7,6 +7,12 @@ import { createContext, useContext } from "react";
 import type { AddedInDialog, FolderChoiceAsk, NewProjectBusy, RefusedPublish } from "@/stores/addProject";
 import type { CreatedProject } from "@/stores/publish";
 
+/** What a run of the dialog added, and the toast that says it. */
+export interface Added {
+  what: AddedInDialog;
+  notice: { title: string; description?: string };
+}
+
 export interface NewProjectStep {
   /** The project the New tab created (its publish may have been refused). */
   created: CreatedProject | null;
@@ -31,11 +37,15 @@ export interface AddProjectSession extends NewProjectStep {
    */
   working: (on: boolean) => void;
   /**
-   * Closes it on what it added: the toast when the window stays where it is (a page, a thread or
-   * the CLI opened it), else the Projects page on it; a caller that waits hears what it was. Added
-   * after the user closed it, the toast or the page still shows it.
+   * Runs what adds a project or a workspace (On this Mac, its folder step, GitHub). A caller that
+   * waits is held until it ends, and hears what was added, also when the user closed the dialog
+   * meanwhile. Added: it closes on it, with the toast when the window stays where it is (a page, a
+   * thread or the CLI opened it), else the Projects page on it; the toast or the page shows it also
+   * after a close. Refused while the dialog shows: the refusal, for the step to show in place.
+   * Refused after a close: a toast (`failed`), and the caller hears it. Null otherwise (added, or
+   * stopped: a clone that the close or the next clone stopped).
    */
-  added: (what: AddedInDialog, notice: { title: string; description?: string }) => void;
+  adding: (run: () => Promise<Added>, failed: string) => Promise<string | null>;
   /** Keeps the project the New tab made: Create, a publish, Keep it on this Mac and closing all end here. */
   finishNew: (project: CreatedProject, description?: string) => void;
   /** Delete folder, after a refused publish: the dialog closes once the folder is in the Trash; the daemon's refusal is thrown. */

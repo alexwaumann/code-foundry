@@ -13,6 +13,8 @@ const runCommandForResult = vi.hoisted(() => vi.fn());
 const invokeConfirmed = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult, invokeConfirmed }));
 const startCommandNamed = vi.hoisted(() => vi.fn(() => true));
+const notify = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/notify", async (orig) => ({ ...(await orig<typeof import("@/lib/notify")>()), notify }));
 // This window's events stream, which a caller's ask names.
 vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 // The real view actions' chords, unless a test takes cmd+b away.
@@ -459,6 +461,74 @@ describe("the remove space dialog", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await settle();
     expect(runs).toEqual([{ name: "dialog.answered", args: { dialog: "d2", window: "w1", answer: "declined" } }]);
+  });
+
+  describe("a caller's remove that runs on", () => {
+    const answers = () => runs.filter((r) => r.name === "dialog.answered").map((r) => r.args);
+    /** The caller's ask opened, Remove pressed with space.remove held; `end` ends it (a throw: the daemon's refusal). */
+    async function removeHeld(end: () => void) {
+      notify.mockClear();
+      let release!: () => void;
+      const released = new Promise<void>((r) => {
+        release = r;
+      });
+      invokeConfirmed.mockImplementationOnce(async (name: string, args: Record<string, string>) => {
+        runs.push({ name, args });
+        await released;
+        end();
+        return { message: "", resultJson: "" };
+      });
+      render(<AppDialogOutlet />);
+      act(() => {
+        presentAskedRemoveSpace({ space: "sp-b", to: "sp-c", id: "d1", window: "w1" });
+      });
+      const dialog = await screen.findByTestId("remove-space-dialog");
+      fireEvent.click(within(dialog).getByTestId("remove-space-submit"));
+      await settle();
+      return release;
+    }
+    const closeIt = async () => {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      await settle();
+      expect(screen.queryByTestId("remove-space-dialog")).toBeNull();
+      // Its run answers the caller, not the close.
+      expect(answers()).toEqual([]);
+    };
+    const refuse = () => {
+      throw new Error("space sp-b is the last one");
+    };
+
+    it("closed, then removed: the daemon's run was the caller's answer, and nothing more is said", async () => {
+      const release = await removeHeld(() => undefined);
+      await closeIt();
+      release();
+      await settle();
+      expect(answers()).toEqual([]);
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it("closed, then refused: the caller hears the refusal, and a toast says it", async () => {
+      const release = await removeHeld(refuse);
+      await closeIt();
+      release();
+      await settle();
+      expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: "space sp-b is the last one" }]);
+      expect(notify).toHaveBeenCalledWith({ level: "error", title: "Could not remove the space", description: "space sp-b is the last one" });
+    });
+
+    it("refused while it shows: the refusal stays in it, with no toast, and the caller waits on what the user does next", async () => {
+      const release = await removeHeld(refuse);
+      release();
+      await settle();
+      const dialog = screen.getByTestId("remove-space-dialog");
+      expect(within(dialog).getByTestId("remove-space-error").textContent).toBe("space sp-b is the last one");
+      expect(within(dialog).getByTestId<HTMLButtonElement>("remove-space-submit").disabled).toBe(false);
+      expect(notify).not.toHaveBeenCalled();
+      expect(answers()).toEqual([]);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await settle();
+      expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+    });
   });
 
   // Remove Space from the palette or a key (keys/bindings presentCommand): the dialog the tab's menu opens.

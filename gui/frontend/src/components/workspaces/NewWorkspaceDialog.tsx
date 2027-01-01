@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -14,11 +14,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DialogRootContext } from "@/lib/dialogFrame";
-import { notify } from "@/lib/notify";
-import type { DialogRenderProps } from "@/lib/openDialog";
+import { useDialogShown, type DialogRenderProps } from "@/lib/openDialog";
 import { workspaceNameError } from "@/lib/workspaceCard";
-import type { AskedAnswer } from "@/stores/askedOpenDialog";
+import { runAsked, type AskedAnswer, type AskedRun } from "@/stores/askedOpenDialog";
 import { useProjectsStore } from "@/stores/projects";
 import { saveThreadAsWorkspace } from "@/stores/saveWorkspace";
 import { createWorkspace } from "@/stores/workspaceActions";
@@ -79,50 +77,33 @@ function NewWorkspaceBody({ opened, onDone, onCancel }: { opened: NewWorkspacePr
   const nameId = useId();
   const nameError = name.trim() === "" ? "" : workspaceNameError(name, names);
   const ready = name.trim() !== "" && !nameError && picked.length > 0 && !busy;
-  // Whether it still shows: false from the moment it has its result, not only once it has gone.
-  const open = useContext(DialogRootContext)?.open ?? false;
-  const shown = useRef(open);
-  useLayoutEffect(() => {
-    shown.current = open;
-  }, [open]);
-  useEffect(
-    () => () => {
-      shown.current = false;
-    },
-    [],
-  );
+  const shown = useDialogShown();
   const submit = async () => {
     if (!ready) return;
     setBusy(true);
     setError("");
-    const { asked } = opened;
-    // Its end answers the caller, also once the dialog has closed.
-    asked?.hold(true);
-    const err =
-      opened.threadId && sameSet(picked, threadSet)
-        ? ((await saveThreadAsWorkspace(opened.threadId, name)) ?? "")
-        : // In the page order (by name): the daemon makes the first one given the default primary.
-          await createWorkspace(name, projects.filter((p) => picked.includes(p)), asked?.args);
-    asked?.hold(false);
-    if (!err) {
-      // The run was the answer of a caller that waits (asked.args): closing after it says nothing.
-      asked?.done();
-      if (shown.current) onDone();
+    const save = opened.threadId && sameSet(picked, threadSet);
+    // Its end answers the caller, also once the dialog has closed; a refusal that nothing shows then is toasted.
+    const end = await runAsked(
+      opened.asked,
+      async (args): Promise<AskedRun<unknown>> => {
+        if (save) {
+          const err = await saveThreadAsWorkspace(opened.threadId, name);
+          return err === null ? { ok: true, value: null } : { ok: false, refusal: err };
+        }
+        // In the page order (by name): the daemon makes the first one given the default primary.
+        return createWorkspace(name, projects.filter((p) => picked.includes(p)), args);
+      },
+      { shows: shown, failed: "Could not create the workspace" },
+    );
+    if (!shown()) return;
+    if (end.ok) {
+      onDone();
       return;
     }
-    if (shown.current) {
-      // It stays, with why; a close then declines.
-      setError(err === "cancelled" ? "" : err);
-      setBusy(false);
-      return;
-    }
-    // Closed while it ran: nothing shows the refusal now but the toast, and the caller hears it.
-    if (err === "cancelled") {
-      asked?.answer("declined");
-      return;
-    }
-    asked?.answer("refused", err);
-    notify({ level: "error", title: "Could not create the workspace", description: err });
+    // It stays, with why; a close then declines.
+    setError(end.refusal ?? "");
+    setBusy(false);
   };
   return (
     <>

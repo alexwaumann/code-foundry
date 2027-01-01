@@ -1,5 +1,4 @@
 import { useId, useState } from "react";
-import { errorMessage } from "@/api/stream";
 import { DialogBody, DialogButton, DialogButtons, DialogNotice, DialogSubtitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { folderChoiceHeading, projectChoiceLine, workspaceChoiceLine } from "@/lib/folderChoice";
@@ -32,16 +31,16 @@ function FolderChoice({ ask }: { ask: FolderChoiceAsk }) {
     if (busy) return;
     setBusy(true);
     setError(null);
-    try {
+    const refusal = await session.adding(async () => {
       if (as === "workspace") {
         const w = await addFolderAsWorkspace(ask.typed);
-        session.added({ workspace: w.id }, { title: `Added workspace ${w.name}` });
-      } else {
-        const project = await registerFolder(ask.typed);
-        session.added({ project: project.id }, { title: `Added ${project.name}` });
+        return { what: { workspace: w.id }, notice: { title: `Added workspace ${w.name}` } };
       }
-    } catch (err) {
-      setError(errorMessage(err));
+      const project = await registerFolder(ask.typed);
+      return { what: { project: project.id }, notice: { title: `Added ${project.name}` } };
+    }, "Could not add the folder");
+    if (refusal !== null) {
+      setError(refusal);
       setBusy(false);
     }
   };

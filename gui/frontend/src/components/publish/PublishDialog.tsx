@@ -14,9 +14,9 @@ import {
   DialogSubtitle,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useBeforeClose, type DialogRenderProps } from "@/lib/openDialog";
+import { useBeforeClose, useDialogShown, type DialogRenderProps } from "@/lib/openDialog";
 import { projectNameError, type PublishOwnerView, type Visibility } from "@/lib/publish";
-import type { AskedAnswer } from "@/stores/askedOpenDialog";
+import { runAsked, type AskedAnswer, type AskedRun } from "@/stores/askedOpenDialog";
 import { publishProject } from "@/stores/publish";
 import { useProjectsStore } from "@/stores/projects";
 import { PublishPicker } from "./PublishPicker";
@@ -51,6 +51,7 @@ function PublishBody({ projectId, given, asked, onDone, onCancel }: PublishDialo
   // Cancel, Escape, an outside click and a second press share the lock, even before the next render.
   const running = useRef(false);
   useBeforeClose(() => !running.current);
+  const shown = useDialogShown();
   const [error, setError] = useState<string | null>(null);
   const owners = usePublishOwners(
     true,
@@ -66,18 +67,28 @@ function PublishBody({ projectId, given, asked, onDone, onCancel }: PublishDialo
     running.current = true;
     setBusy(true);
     setError(null);
-    try {
-      // The publish answers a caller that waits (asked.args), so closing after it says nothing.
-      const msg = await publishProject({ projectId, owner: choice.owner, name, visibility: choice.visibility, args: asked?.args });
-      asked?.done();
-      running.current = false;
+    const { visibility } = choice;
+    // The publish answers a caller that waits (asked.args). It cannot be closed while it runs, so a
+    // refusal always shows in it.
+    const end = await runAsked(
+      asked,
+      async (args): Promise<AskedRun<string>> => {
+        try {
+          return { ok: true, value: await publishProject({ projectId, owner: choice.owner, name, visibility, args: { ...args } }) };
+        } catch (err) {
+          return { ok: false, refusal: errorMessage(err) };
+        }
+      },
+      { shows: shown, failed: `Could not publish ${project}` },
+    );
+    running.current = false;
+    if (end.ok) {
       onDone();
-      notify({ level: "success", title: `Published ${project}`, ...(msg ? { description: msg } : {}) });
-    } catch (err) {
-      running.current = false;
-      setBusy(false);
-      setError(errorMessage(err));
+      notify({ level: "success", title: `Published ${project}`, ...(end.value ? { description: end.value } : {}) });
+      return;
     }
+    setBusy(false);
+    setError(end.refusal);
   };
 
   const notice = nameError ?? error;

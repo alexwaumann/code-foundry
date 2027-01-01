@@ -28,7 +28,7 @@ vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>
 vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 
 const { CommandPalette } = await import("./CommandPalette");
-const { daemon, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
+const { daemon, invocationsOf, refuse, resetDaemon } = await import("@/test/daemonFakes");
 const { seedWorld } = await import("@/test/projectsWorld");
 const { seedPrWorld } = await import("@/test/prWorld");
 const { pickToLink, presentLink } = await import("@/stores/prLink");
@@ -174,6 +174,17 @@ describe("thread.pr.link with ask", () => {
     await settle();
     expect(links()).toEqual([{ repo: CF, number: "142", thread: "s-4", dialog: "d1", window: "w1" }]);
     expect(answers()).toEqual([]);
+  });
+
+  it("a refused link: the caller hears the refusal, and a toast says it", async () => {
+    daemon.handlers.set("thread.pr.link", () => {
+      throw refuse("thread s-4 has ended");
+    });
+    await asked();
+    fireEvent.click(row("s-4"));
+    await settle();
+    expect(answers()).toEqual(["refused:thread s-4 has ended"]);
+    expect(notices).toEqual([{ level: "error", title: "Could not link #142", description: "thread s-4 has ended" }]);
   });
 
   it("the palette closed without a pick declines", async () => {

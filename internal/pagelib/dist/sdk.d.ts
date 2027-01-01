@@ -587,6 +587,13 @@ declare module "@cf/ui" {
    * Dialog, the declarative one too, as it is the root's; outside one it throws.
    */
   export function useBeforeClose(check: BeforeClose): void;
+  /**
+   * Whether the dialog it is drawn in still shows, read at any time (after an await): false from the
+   * moment the dialog has its result (closed by the user, resolved, or taken back), not only once its
+   * exit has been drawn, and false once it has gone. A run that outlives its dialog asks it before it
+   * shows what it got there (stores/askedOpenDialog.ts runAsked). Outside a dialog it throws.
+   */
+  function useDialogShown(): () => boolean;
   /** Whether a layer of the dialog is open over it (LAYERS), in the dialog's own document. */
   function layerOpen(content: Element): boolean;
   /** The events a host's dismissable layer hands over: only what the close path reads of them. */
