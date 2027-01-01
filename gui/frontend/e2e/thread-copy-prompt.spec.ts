@@ -35,6 +35,9 @@ test("hovering a message's bubble or line shows its Copy, and nothing moves", as
   await expect(copy).toHaveCSS("opacity", "0");
   // No fade: an agreed rule for this pane's hover controls.
   await expect(copy).toHaveCSS("transition-duration", "0s");
+  // The reply's two paths turn into chips once the daemon confirms the files (PathChip), and a
+  // chip's line is half a pixel taller: measured before that, the rows would move on their own.
+  await expect(timeline(page).getByTestId("path-chip")).toHaveCount(2);
   const before = await boxes(page);
   const at = await when.boundingBox();
   await msg.locator(".bubble").hover();
