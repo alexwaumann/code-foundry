@@ -11,10 +11,12 @@ vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/
 vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>()), ...(await import("@/test/prWorld")).prGhFakes }));
 vi.mock("@/api/dictation", async (orig) => ({ ...(await orig<typeof import("@/api/dictation")>()), ...(await import("@/test/dictation")).fakeDictationApi }));
 
-const { ReviewDialogHost } = await import("./ReviewDialog");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+const { dialogShows, openedDialogs } = await import("@/lib/openDialog");
+const { openReviewDialog, presentAskedReview, presentReview, ReviewPullRequest } = await import("./openPrTextDialogs");
 const { daemon, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 const { PR_COMMANDS, seedPrWorld, SLUG, VIEWER } = await import("@/test/prWorld");
-const { closeReviewDialog, openReviewDialog, presentAskedReview, presentReview, setReviewDraft, useReviewDialogStore } = await import("@/stores/reviewDialog");
+const { setReviewDraft, useReviewDraftsStore, useReviewRunsStore } = await import("@/stores/reviewDialog");
 const { pullRequestDetailResource, pullRequestKey } = await import("@/stores/gh");
 const { answerConfirm, requestConfirm, useConfirmStore } = await import("@/stores/confirm");
 const { resetLayout } = await import("@/stores/layout");
@@ -27,7 +29,7 @@ const { useSettingsStore } = await import("@/stores/settings");
 const { resetDictationForTests, useDictationStore } = await import("@/stores/dictation");
 
 /**
- * The app's review dialog (stores/reviewDialog.ts), as the palette's Review #139 opens it, over
+ * The app's review dialog (ReviewPullRequest, ./openPrTextDialogs.ts), as the palette's Review #139 opens it, over
  * the mock's pull requests (src/test/prWorld.ts): #139 is a teammate's and asks for the
  * viewer's review, #142 is the viewer's own, #138 is merged. What it says of each is
  * lib/pr/review.test.ts's; this checks what it shows, sends and does with the answer.
@@ -58,7 +60,6 @@ async function settle(n = 3): Promise<void> {
 
 /** The dialog for #number, read. */
 async function open(number: number, opts: Parameters<typeof openReviewDialog>[1] = {}): Promise<void> {
-  if (!document.querySelector("[data-review-host]")) render(<div data-review-host><ReviewDialogHost /></div>);
   act(() => {
     openReviewDialog({ slug: SLUG, number }, opts);
   });
@@ -85,13 +86,12 @@ beforeEach(() => {
   pullRequestDetailResource.store.setState({ entries: {} });
   // The world's lists leave #139's head out; GitHub always has one, and the review is of it.
   world.update(139, pushTo(HEAD_139));
-  useReviewDialogStore.setState({ open: null, shown: false, running: {}, refusal: null, drafts: {} });
+  useReviewDraftsStore.setState({ drafts: {} });
+  useReviewRunsStore.setState({ running: {} });
+  render(<AppDialogOutlet />);
 });
 
 afterEach(() => {
-  act(() => {
-    closeReviewDialog();
-  });
   cleanup();
   useConfirmStore.setState({ pending: null });
   vi.useRealTimers();
@@ -159,7 +159,7 @@ describe("the review dialog", () => {
     expect(reviews()).toEqual([[{ repo: SLUG, number: "139", verdict: "request-changes", head: HEAD_139, body: "Rename it" }, true]]);
     expect(dialog()).toBeNull();
     expect(notified()).toEqual([["success", "Requested changes on #139", undefined]]);
-    expect(useReviewDialogStore.getState().drafts).toEqual({});
+    expect(useReviewDraftsStore.getState().drafts).toEqual({});
   });
 
   it("Approve with no text sends no body; while it runs the confirm says so and a second press sends nothing", async () => {
@@ -311,15 +311,14 @@ describe("a refusal", () => {
     release();
     await settle();
     expect(notified()).toEqual([["error", "Could not review #139", expect.stringMatching(/^pull request #139: GitHub did not confirm the review/)]]);
-    expect(useReviewDialogStore.getState().shown).toBe(false);
-    expect(useReviewDialogStore.getState().drafts[pullRequestKey(SLUG, 139)]).toEqual({ verdict: "comment", text: "Nice" });
+    expect(dialogShows(openedDialogs.getState())).toBe(false);
+    expect(useReviewDraftsStore.getState().drafts[pullRequestKey(SLUG, 139)]).toEqual({ verdict: "comment", text: "Nice" });
   });
 });
 
 describe("a caller's ask (pr.review with ask)", () => {
   /** The dialog that the caller's ask opens, read, and armed unless `wait` (a caller's ask is guarded). */
   async function asked(params: Record<string, string>, wait = false): Promise<void> {
-    if (!document.querySelector("[data-review-host]")) render(<div data-review-host><ReviewDialogHost /></div>);
     act(() => {
       presentAskedReview({ repo: SLUG, number: "139", ...params, id: "d1", window: "w1" });
     });
@@ -475,7 +474,7 @@ describe("a review that is still sent", () => {
     release();
     await settle();
     expect(dialog()).toBeNull();
-    expect(useReviewDialogStore.getState().drafts).toEqual({});
+    expect(useReviewDraftsStore.getState().drafts).toEqual({});
   });
 });
 
@@ -512,10 +511,11 @@ describe("the palette's Review #139 (presentReview)", () => {
     useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
     useThreadsStore.setState({ byId: {}, order: [] });
     expect(presentReview()).toBe(false);
-    expect(useReviewDialogStore.getState().shown).toBe(false);
+    expect(dialogShows(openedDialogs.getState())).toBe(false);
     await seedLayout(layoutOf([space(pane("p-1", [tab("t-pr", "pullrequest", "", { params: { slug: SLUG, number: "139" } })]), "p-1")]));
     expect(presentReview()).toBe(true);
-    expect(useReviewDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 139 } });
+    const review = openedDialogs.getState().find((e) => e.open && e.definition === (ReviewPullRequest as unknown));
+    expect(review?.props).toMatchObject({ pr: { slug: SLUG, number: 139 } });
     resetLayout();
   });
 });
@@ -534,7 +534,6 @@ describe("the review dialog's mic", () => {
 
   /** The dialog for #139 with real timers, once its pull request is read. */
   async function show(): Promise<void> {
-    render(<ReviewDialogHost />);
     act(() => {
       openReviewDialog({ slug: SLUG, number: 139 }, { verdict: "comment" });
     });

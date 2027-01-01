@@ -26,6 +26,17 @@ const Publish = defineDialog(() => (
   </DialogContent>
 ));
 
+/** A dialog that says what it did for its caller, or the refusal it shows, as Request a Review does. */
+const Request = defineDialog<{ asked: InstanceType<typeof AskedAnswer> | null }>(({ props }) => (
+  <DialogContent aria-describedby={undefined}>
+    <DialogTitle>Request</DialogTitle>
+    <DialogButtons>
+      <DialogButton onClick={() => props.asked?.showing("GitHub said no")}>Refused</DialogButton>
+      <DialogButton onClick={() => props.asked?.did("kim")}>Asked kim</DialogButton>
+    </DialogButtons>
+  </DialogContent>
+));
+
 const answers = () => invocationsOf("dialog.answered").map((i) => i.args);
 const shown = () => screen.queryByRole("dialog");
 
@@ -96,6 +107,28 @@ describe("a caller's ask answered by an openDialog", () => {
     fireEvent.keyDown(shown() as HTMLElement, { key: "Escape" });
     await settle();
     expect(answers()).toHaveLength(1);
+  });
+
+  it("closed by the user on a refusal it shows: refused with it; on what it did for the caller: done with that, ahead of a refusal", async () => {
+    act(() => {
+      openAskedDialog({ id: "d1", window: "w1" }, Request, (asked) => ({ asked }));
+    });
+    await settle();
+    fireEvent.click(screen.getByText("Refused"));
+    fireEvent.keyDown(shown() as HTMLElement, { key: "Escape" });
+    await settle();
+    act(() => {
+      openAskedDialog({ id: "d2", window: "w1" }, Request, (asked) => ({ asked }));
+    });
+    await settle();
+    fireEvent.click(screen.getByText("Refused"));
+    fireEvent.click(screen.getByText("Asked kim"));
+    fireEvent.keyDown(shown() as HTMLElement, { key: "Escape" });
+    await settle();
+    expect(answers()).toEqual([
+      { dialog: "d1", window: "w1", answer: "refused", value: "GitHub said no" },
+      { dialog: "d2", window: "w1", answer: "done", value: "kim" },
+    ]);
   });
 
   it("another window's: not shown here", async () => {

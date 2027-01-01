@@ -1,34 +1,26 @@
 import { commentDialogState, reviewFacts } from "@/lib/pr/review";
-import { closeCommentDialog, commentDraft, commentRunning, confirmComment, setCommentDraft, useCommentDialogStore, type CommentDialogOpen } from "@/stores/commentDialog";
-import { PrTextDialog } from "./PrTextDialog";
-import { useDialogPullRequest } from "./useDialogPullRequest";
+import type { DialogRenderProps } from "@/lib/openDialog";
+import { commentDraft, commentRunning, confirmComment, setCommentDraft, showComment, useCommentDraftsStore, useCommentRunsStore } from "@/stores/commentDialog";
+import { PrTextDialog, type PrTextOpen } from "./PrTextDialog";
+import { usePrDialog } from "./usePrDialog";
 
 /**
- * The window's comment dialog (stores/commentDialog.ts), mounted in App, in the frame of the
+ * The window's comment dialog (CommentOnPullRequest, ./openPrTextDialogs.ts), in the frame of the
  * dialogs that send a text about a pull request (PrTextDialog): "Comment on pull request", Write and
  * Preview over the text, and Comment. A comment goes on any pull request's conversation, merged
- * and closed ones too, so only one not read yet keeps it from being sent.
+ * and closed ones too, so only one not read yet keeps it from being sent. Its text is the pull
+ * request's draft (stores/commentDialog.ts); closed while its comment is posted, the post runs on.
  */
-export function CommentDialogHost() {
-  const open = useCommentDialogStore((s) => s.open);
-  const shown = useCommentDialogStore((s) => s.shown);
-  return open && <OpenCommentDialog key={open.seq} open={open} shown={shown} />;
-}
-
-function OpenCommentDialog({ open, shown }: { open: CommentDialogOpen; shown: boolean }) {
-  const { pr: prRef } = open;
-  const { detail, loadError, retry } = useDialogPullRequest(prRef, shown);
-  const { text } = useCommentDialogStore((s) => commentDraft(s, prRef));
-  const running = useCommentDialogStore((s) => commentRunning(s, prRef));
-  const refusal = useCommentDialogStore((s) => s.refusal);
+export function OpenCommentDialog({ props: open, resolve, cancel }: DialogRenderProps<PrTextOpen, void>) {
+  const { pr: prRef, asked } = open;
+  const { detail, loadError, facts, refusal, from, retry, clearRefusal } = usePrDialog(showComment, prRef, asked, reviewFacts, resolve);
+  const { text } = useCommentDraftsStore((s) => commentDraft(s, prRef));
+  const running = useCommentRunsStore((s) => commentRunning(s, prRef));
   const state = commentDialogState(prRef.number, detail, loadError);
-  const facts = reviewFacts(detail);
-  // What the dialog says of its last try: a caller's ask that the user closes on it hears it.
-  const shownRefusal = refusal && refusal.facts === facts ? refusal.message : null;
   return (
     <PrTextDialog
-      open={open}
-      shown={shown}
+      pr={prRef}
+      guarded={asked !== null}
       testId="pr-comment-dialog"
       heading="Comment on pull request"
       prTitle={detail?.pullRequest.title ?? ""}
@@ -36,19 +28,20 @@ function OpenCommentDialog({ open, shown }: { open: CommentDialogOpen; shown: bo
       setText={(t) => {
         setCommentDraft(prRef, t);
       }}
-      latestText={() => commentDraft(useCommentDialogStore.getState(), prRef).text}
+      latestText={() => commentDraft(useCommentDraftsStore.getState(), prRef).text}
       label="Comment"
       placeholder="Leave a comment"
       state={state}
       onRetry={retry}
-      refusal={shownRefusal}
-      onClose={() => {
-        closeCommentDialog(shownRefusal);
-      }}
+      refusal={refusal}
+      onCancel={cancel}
       canSend={(t) => t.trim() !== ""}
       busy={running}
       confirm={{ label: "Comment", busy: "Commenting…", ariaLabel: `Comment on #${String(prRef.number)}` }}
-      onConfirm={(t) => confirmComment(t, facts)}
+      onConfirm={(t) => {
+        clearRefusal();
+        return confirmComment(from, t, facts);
+      }}
     />
   );
 }

@@ -1,32 +1,27 @@
 import { useState } from "react";
 import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
 import { canSubmit, disabledVerdicts, initialVerdict, OWN_PULL_REQUEST_NOTE, reviewDialogState, reviewFacts, VERDICT_SPECS, VERDICTS, yourReview, type Verdict } from "@/lib/pr/review";
+import type { DialogRenderProps } from "@/lib/openDialog";
 import { useViewerLogin } from "@/stores/gh";
-import { closeReviewDialog, confirmReview, reviewDraft, reviewRunning, setReviewDraft, useReviewDialogStore, type ReviewDialogOpen } from "@/stores/reviewDialog";
-import { PrTextDialog } from "./PrTextDialog";
-import { useDialogPullRequest } from "./useDialogPullRequest";
+import { confirmReview, reviewDraft, reviewRunning, setReviewDraft, showReview, useReviewDraftsStore, useReviewRunsStore } from "@/stores/reviewDialog";
+import { PrTextDialog, type PrTextOpen } from "./PrTextDialog";
+import { usePrDialog } from "./usePrDialog";
 
 /**
- * The window's review dialog (stores/reviewDialog.ts), mounted in App, in the frame of the dialogs
- * that send a text about a pull request (PrTextDialog): "Review pull request", a segmented Comment |
- * Approve | Request changes, the text, the commit the review is of under it, and a main button in
- * the verdict's words, the theme's primary colour for each of them. On the viewer's own pull
- * request Approve and Request changes are off and one line says why. It says above the buttons
- * why it cannot send (merged, closed, pushed to since it opened).
+ * The window's review dialog (ReviewPullRequest, ./openPrTextDialogs.ts), in the frame of the
+ * dialogs that send a text about a pull request (PrTextDialog): "Review pull request", a segmented
+ * Comment | Approve | Request changes, the text, the commit the review is of under it, and a main
+ * button in the verdict's words, the theme's primary colour for each of them. On the viewer's own
+ * pull request Approve and Request changes are off and one line says why. It says above the
+ * buttons why it cannot send (merged, closed, pushed to since it opened). Its text is the pull
+ * request's draft (stores/reviewDialog.ts); closed while its review is sent, the review runs on.
  */
-export function ReviewDialogHost() {
-  const open = useReviewDialogStore((s) => s.open);
-  const shown = useReviewDialogStore((s) => s.shown);
-  return open && <OpenReviewDialog key={open.seq} open={open} shown={shown} />;
-}
-
-function OpenReviewDialog({ open, shown }: { open: ReviewDialogOpen; shown: boolean }) {
-  const { pr: prRef } = open;
-  const { detail, loadError, retry } = useDialogPullRequest(prRef, shown);
+export function OpenReviewDialog({ props: open, resolve, cancel }: DialogRenderProps<PrTextOpen, void>) {
+  const { pr: prRef, asked } = open;
+  const { detail, loadError, facts, refusal, from, retry, clearRefusal } = usePrDialog(showReview, prRef, asked, reviewFacts, resolve);
   const viewer = useViewerLogin();
-  const draft = useReviewDialogStore((s) => reviewDraft(s, prRef));
-  const running = useReviewDialogStore((s) => reviewRunning(s, prRef));
-  const refusal = useReviewDialogStore((s) => s.refusal);
+  const draft = useReviewDraftsStore((s) => reviewDraft(s, prRef));
+  const running = useReviewRunsStore((s) => reviewRunning(s, prRef));
   // The head it opened at: the caller's, else the first that it reads. The review is of it.
   const [first, setFirst] = useState(open.head);
   const head = detail?.pullRequest.headSha ?? "";
@@ -45,14 +40,11 @@ function OpenReviewDialog({ open, shown }: { open: ReviewDialogOpen; shown: bool
   const { text } = draft;
   const spec = VERDICT_SPECS[verdict];
   const state = reviewDialogState(prRef.number, detail, loadError, moved);
-  const facts = reviewFacts(detail);
-  // What the dialog says of its last try: a caller's ask that the user closes on it hears it.
-  const shownRefusal = refusal && refusal.facts === facts ? refusal.message : null;
 
   return (
     <PrTextDialog
-      open={open}
-      shown={shown}
+      pr={prRef}
+      guarded={asked !== null}
       testId="pr-review-dialog"
       data={{ "data-verdict": verdict }}
       heading="Review pull request"
@@ -70,19 +62,20 @@ function OpenReviewDialog({ open, shown }: { open: ReviewDialogOpen; shown: bool
       setText={(t) => {
         setReviewDraft(prRef, { text: t });
       }}
-      latestText={() => reviewDraft(useReviewDialogStore.getState(), prRef).text}
+      latestText={() => reviewDraft(useReviewDraftsStore.getState(), prRef).text}
       label="Review comment"
       placeholder={spec.placeholder}
       state={state}
       onRetry={retry}
-      refusal={shownRefusal}
-      onClose={() => {
-        closeReviewDialog(shownRefusal);
-      }}
+      refusal={refusal}
+      onCancel={cancel}
       canSend={(t) => canSubmit(verdict, t) && !disabled.includes(verdict)}
       busy={running !== null}
       confirm={{ label: spec.confirm, busy: running !== null ? VERDICT_SPECS[running].busy : spec.busy, ariaLabel: `${spec.confirm} #${String(prRef.number)}` }}
-      onConfirm={(t) => confirmReview(verdict, t, first, facts)}
+      onConfirm={(t) => {
+        clearRefusal();
+        return confirmReview(from, verdict, t, first, facts);
+      }}
     >
       <RadioGroup
         variant="segmented"

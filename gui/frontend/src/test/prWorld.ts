@@ -643,7 +643,8 @@ class PrWorld {
       // No detail in the result: the store reads the (fresh) cache again.
       return { message: `${d.pullRequest.repoSlug}#${String(n)} ${d.pullRequest.title}`, resultJson: "" };
     });
-    h.set("pr.request-review", (inv) => {
+    h.set("pr.request-review", async (inv) => {
+      await this.gate("pr.request-review");
       const [slug, n, d] = this.target(inv);
       const login = (inv.args.login ?? "").trim();
       const requested = inv.args.requested !== "false";

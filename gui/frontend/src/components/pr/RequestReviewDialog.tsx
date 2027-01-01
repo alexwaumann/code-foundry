@@ -1,15 +1,18 @@
-import { useEffect, useId, useState } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useState } from "react";
 import { Check, SearchIcon, Users } from "lucide-react";
 import { listReviewerCandidates, type PullRequestDetailView, type ReviewerCandidateView } from "@/api/gh";
 import { errorMessage } from "@/api/stream";
-import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogNotice } from "@/components/ui/dialog";
+import { DialogBody, DialogButton, DialogButtons, DialogContent, DialogNotice } from "@/components/ui/dialog";
+import { DialogRootContext } from "@/lib/dialogFrame";
 import { stepKey } from "@/lib/gotoList";
 import { imeKeyDown } from "@/lib/ime";
-import { requestLabel, reviewerInitials, reviewerKeys, reviewerPick, reviewerQuery, type Reviewer, type ReviewerGroup, type ReviewerRow } from "@/lib/pr/reviewerPick";
+import { requestLabel, reviewerInitials, reviewerKey, reviewerKeys, reviewerPick, reviewerQuery, type Reviewer, type ReviewerGroup, type ReviewerRow } from "@/lib/pr/reviewerPick";
+import type { DialogRenderProps } from "@/lib/openDialog";
 import { useListSelection } from "@/lib/useListSelection";
 import { cn } from "@/lib/utils";
 import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail } from "@/stores/gh";
-import { closeRequestReviewDialog, confirmRequestReview, toggleReviewer, useRequestReviewDialogStore, type RequestReviewOpen } from "@/stores/requestReviewDialog";
+import type { AskedAnswer } from "@/stores/askedOpenDialog";
+import { confirmRequestReview, reviewerLogins, showRequestReview } from "@/stores/requestReviewDialog";
 import { useRecentReviewers } from "@/stores/reviewerRecents";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { PrDialogHeading } from "./PrDialogHeading";
@@ -106,8 +109,7 @@ function cannotAsk(detail: PullRequestDetailView | null): string {
  */
 export function RequestReviewDialog({
   prRef,
-  open,
-  onOpenChange,
+  onCancel,
   detail,
   groups,
   searching,
@@ -123,8 +125,8 @@ export function RequestReviewDialog({
   onConfirm,
 }: {
   prRef: PrRef;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  /** Cancel (Escape and a click outside are the dialog's own). */
+  onCancel: () => void;
   detail: PullRequestDetailView | null;
   groups: readonly ReviewerGroup[];
   searching: boolean;
@@ -180,112 +182,139 @@ export function RequestReviewDialog({
   };
   const status = searchError || (keys.length === 0 ? (searching ? "Finding people…" : empty) : "");
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent width="md" guarded={guarded} data-testid="request-review-dialog">
-        <PrDialogHeading heading="Request a review" slug={prRef.slug} number={prRef.number} prTitle={detail?.pullRequest.title ?? ""} testId="request-review-dialog" />
-        <DialogBody className="flex flex-col gap-3">
-          <div className="flex h-9 items-center gap-2 rounded-md border border-cf-input px-2.5 focus-within:border-cf-focus">
-            <SearchIcon className="size-4 shrink-0 text-cf-text-muted" aria-hidden />
-            <input
-              value={query}
-              onChange={(e) => {
-                onQuery(e.target.value);
-              }}
-              onKeyDown={onKeyDown}
-              disabled={why !== ""}
-              placeholder="Name, login, or org/team"
-              aria-label="Find reviewers"
-              role="combobox"
-              aria-expanded
-              aria-controls={listId}
-              aria-activedescendant={keys.includes(selected) ? optionId(selected) : undefined}
-              spellCheck={false}
-              autoComplete="off"
-              className="h-8 min-w-0 flex-1 bg-transparent text-body outline-hidden placeholder:text-cf-placeholder"
-              data-testid="request-review-input"
-            />
-          </div>
-          {(keys.length > 0 || status !== "") && (
-            <div id={listId} role="listbox" aria-multiselectable aria-label="Reviewers" className="max-h-[min(320px,50vh)] overflow-y-auto rounded-lg border border-cf-border" data-testid="request-review-list">
-              {groups.map((g) => (
-                <div key={g.title} role="group" aria-label={g.title}>
-                  <div role="presentation" className="px-3 pt-2 pb-1 text-caption text-cf-text-muted" data-testid="request-review-group">
-                    {g.title}
-                  </div>
-                  {g.rows.map((row) => (
-                    <PersonRow
-                      key={row.key}
-                      row={row}
-                      id={optionId(row.key)}
-                      highlighted={row.key === selected}
-                      onHover={() => {
-                        setSelected(row.key);
-                      }}
-                      onPick={() => {
-                        pick(row);
-                      }}
-                    />
-                  ))}
+    <DialogContent width="md" guarded={guarded} data-testid="request-review-dialog">
+      <PrDialogHeading heading="Request a review" slug={prRef.slug} number={prRef.number} prTitle={detail?.pullRequest.title ?? ""} testId="request-review-dialog" />
+      <DialogBody className="flex flex-col gap-3">
+        <div className="flex h-9 items-center gap-2 rounded-md border border-cf-input px-2.5 focus-within:border-cf-focus">
+          <SearchIcon className="size-4 shrink-0 text-cf-text-muted" aria-hidden />
+          <input
+            value={query}
+            onChange={(e) => {
+              onQuery(e.target.value);
+            }}
+            onKeyDown={onKeyDown}
+            disabled={why !== ""}
+            placeholder="Name, login, or org/team"
+            aria-label="Find reviewers"
+            role="combobox"
+            aria-expanded
+            aria-controls={listId}
+            aria-activedescendant={keys.includes(selected) ? optionId(selected) : undefined}
+            spellCheck={false}
+            autoComplete="off"
+            className="h-8 min-w-0 flex-1 bg-transparent text-body outline-hidden placeholder:text-cf-placeholder"
+            data-testid="request-review-input"
+          />
+        </div>
+        {(keys.length > 0 || status !== "") && (
+          <div id={listId} role="listbox" aria-multiselectable aria-label="Reviewers" className="max-h-[min(320px,50vh)] overflow-y-auto rounded-lg border border-cf-border" data-testid="request-review-list">
+            {groups.map((g) => (
+              <div key={g.title} role="group" aria-label={g.title}>
+                <div role="presentation" className="px-3 pt-2 pb-1 text-caption text-cf-text-muted" data-testid="request-review-group">
+                  {g.title}
                 </div>
-              ))}
-              {status !== "" && (
-                <p role="status" className={cn("px-3 py-2.5 text-body-sm", searchError ? "text-cf-error" : "text-cf-text-muted", keys.length > 0 && "border-t border-cf-border")} data-testid="request-review-status">
-                  {status}
-                </p>
-              )}
-            </div>
-          )}
-        </DialogBody>
-        {why !== "" && <DialogNotice data-testid="request-review-dialog-reason">{why}</DialogNotice>}
-        {refusal && (
-          <DialogNotice tone="error" data-testid="request-review-dialog-error">
-            {refusal}
-          </DialogNotice>
+                {g.rows.map((row) => (
+                  <PersonRow
+                    key={row.key}
+                    row={row}
+                    id={optionId(row.key)}
+                    highlighted={row.key === selected}
+                    onHover={() => {
+                      setSelected(row.key);
+                    }}
+                    onPick={() => {
+                      pick(row);
+                    }}
+                  />
+                ))}
+              </div>
+            ))}
+            {status !== "" && (
+              <p role="status" className={cn("px-3 py-2.5 text-body-sm", searchError ? "text-cf-error" : "text-cf-text-muted", keys.length > 0 && "border-t border-cf-border")} data-testid="request-review-status">
+                {status}
+              </p>
+            )}
+          </div>
         )}
-        <DialogButtons>
-          <DialogButton
-            onClick={() => {
-              onOpenChange(false);
-            }}
-            data-testid="request-review-dialog-cancel"
-          >
-            Cancel
-          </DialogButton>
-          <DialogButton
-            main
-            disabled={picked === 0 || running || why !== ""}
-            onClick={() => {
-              onConfirm();
-            }}
-            data-testid="request-review-dialog-confirm"
-          >
-            {running ? "Requesting…" : requestLabel(picked)}
-          </DialogButton>
-        </DialogButtons>
-      </DialogContent>
-    </Dialog>
+      </DialogBody>
+      {why !== "" && <DialogNotice data-testid="request-review-dialog-reason">{why}</DialogNotice>}
+      {refusal && (
+        <DialogNotice tone="error" data-testid="request-review-dialog-error">
+          {refusal}
+        </DialogNotice>
+      )}
+      <DialogButtons>
+        <DialogButton onClick={onCancel} data-testid="request-review-dialog-cancel">
+          Cancel
+        </DialogButton>
+        <DialogButton
+          main
+          disabled={picked === 0 || running || why !== ""}
+          onClick={() => {
+            onConfirm();
+          }}
+          data-testid="request-review-dialog-confirm"
+        >
+          {running ? "Requesting…" : requestLabel(picked)}
+        </DialogButton>
+      </DialogButtons>
+    </DialogContent>
   );
 }
 
-/**
- * The window's Request a Review dialog (stores/requestReviewDialog.ts), for the pull request it
- * was opened for: it watches that pull request's detail while it shows, so that a request that
- * lands (from here or elsewhere) is marked as asked.
- */
-export function RequestReviewDialogHost() {
-  const open = useRequestReviewDialogStore((s) => s.open);
-  const shown = useRequestReviewDialogStore((s) => s.shown);
-  return open && <OpenRequestReviewDialog key={open.seq} open={open} shown={shown} />;
+/** What the Request a Review dialog is opened with (./openRequestReview.ts). */
+export interface RequestReviewProps {
+  pr: PrRef;
+  /** Somebody the caller picked already. */
+  picked: readonly Reviewer[];
+  /** The caller's ask that waits for it; null for none. */
+  asked: AskedAnswer | null;
 }
 
-function OpenRequestReviewDialog({ open, shown }: { open: RequestReviewOpen; shown: boolean }) {
-  const { pr: ref } = open;
+let openings = 0;
+
+/**
+ * The window's Request a Review dialog (RequestReview, ./openRequestReview.ts), for the pull
+ * request it was opened for: it watches that pull request's detail while it shows, so that a
+ * request that lands (from here or elsewhere) is marked as asked. Who is picked, who this opening
+ * asked and its last refusal are its own; the requests its main button sends go on when it closes
+ * (stores/requestReviewDialog.ts).
+ */
+export function OpenRequestReviewDialog({ props: open, resolve, cancel }: DialogRenderProps<RequestReviewProps, void>) {
+  const { pr: ref, asked } = open;
+  const [opening] = useState(() => ++openings);
+  const shown = useContext(DialogRootContext)?.open ?? false;
   const key = pullRequestKey(ref.slug, ref.number);
   useEffect(() => (shown ? pullRequestDetailResource.watch(key) : undefined), [key, shown]);
   const detail = usePullRequestDetail(key);
-  const picked = useRequestReviewDialogStore((s) => s.picked);
-  const running = useRequestReviewDialogStore((s) => s.running);
-  const refusal = useRequestReviewDialogStore((s) => s.refusal);
+  /** Who the user picked and is not asked yet, in the order picked. */
+  const [picked, setPicked] = useState(open.picked);
+  /** Who this opening asked: its caller hears them. */
+  const [done, setDone] = useState<readonly Reviewer[]>([]);
+  const [running, setRunning] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  // What a close answers the caller with: who it asked, else the refusal it shows.
+  useLayoutEffect(() => {
+    asked?.showing(refusal);
+    asked?.did(done.length > 0 ? reviewerLogins(done) : null);
+  }, [asked, refusal, done]);
+  // While it shows, what its requests do lands here.
+  useLayoutEffect(() => {
+    if (!shown) return undefined;
+    return showRequestReview({
+      opening,
+      asked: (person) => {
+        const k = reviewerKey(person);
+        setPicked((now) => now.filter((p) => reviewerKey(p) !== k));
+        setDone((now) => [...now, person]);
+      },
+      ended: (why) => {
+        setRunning(false);
+        setRefusal(why);
+        if (why === null) resolve();
+      },
+    });
+  }, [shown, opening, resolve]);
   const recents = useRecentReviewers(ref.slug);
   const [query, setQuery] = useState("");
   const search = reviewerQuery(query);
@@ -303,10 +332,7 @@ function OpenRequestReviewDialog({ open, shown }: { open: RequestReviewOpen; sho
   return (
     <RequestReviewDialog
       prRef={ref}
-      open={shown}
-      onOpenChange={(o) => {
-        if (!o) closeRequestReviewDialog();
-      }}
+      onCancel={cancel}
       detail={detail}
       groups={groups}
       searching={searching}
@@ -318,11 +344,17 @@ function OpenRequestReviewDialog({ open, shown }: { open: RequestReviewOpen; sho
       running={running}
       refusal={refusal}
       onPick={(row) => {
-        toggleReviewer(row.person);
+        // Nothing while the requests are sent.
+        if (running) return;
+        const k = reviewerKey(row.person);
+        setPicked((now) => (now.some((p) => reviewerKey(p) === k) ? now.filter((p) => reviewerKey(p) !== k) : [...now, row.person]));
       }}
-      guarded={open.asked !== null}
+      guarded={asked !== null}
       onConfirm={() => {
-        void confirmRequestReview();
+        if (running || picked.length === 0) return;
+        setRunning(true);
+        setRefusal(null);
+        void confirmRequestReview({ opening, pr: ref, asked, done }, picked);
       }}
     />
   );

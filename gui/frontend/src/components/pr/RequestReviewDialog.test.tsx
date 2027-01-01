@@ -9,10 +9,11 @@ vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/e
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>()), ...(await import("@/test/prWorld")).prGhFakes }));
 
-const { RequestReviewDialogHost } = await import("./RequestReviewDialog");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+const { openedDialogs } = await import("@/lib/openDialog");
+const { openRequestReviewDialog, presentAskedRequestReview, presentRequestReview, RequestReview } = await import("./openRequestReview");
 const { daemon, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 const { PR_COMMANDS, seedPrWorld, SLUG } = await import("@/test/prWorld");
-const { closeRequestReviewDialog, openRequestReviewDialog, presentAskedRequestReview, presentRequestReview, useRequestReviewDialogStore } = await import("@/stores/requestReviewDialog");
 const { useReviewerRecentsStore } = await import("@/stores/reviewerRecents");
 const { pullRequestDetailResource } = await import("@/stores/gh");
 const { resetLayout } = await import("@/stores/layout");
@@ -22,7 +23,7 @@ const { CONFIRM_ARM_MS } = await import("@/lib/useArmed");
 const { layoutOf, pane, seedLayout, space, tab } = await import("@/test/shellLayout");
 
 /**
- * The app's Request a Review dialog (stores/requestReviewDialog.ts) over the mock's pull requests
+ * The app's Request a Review dialog (RequestReview, ./openRequestReview.ts) over the mock's pull requests
  * (src/test/prWorld.ts): #145 open, with kim, ana and acme/core asked already; #138 merged. Which
  * people the list offers for what is typed is lib/pr/reviewerPick.test.ts; this checks the
  * dialog: the search's pace, the keys, the requests one after the other, and a caller's answer.
@@ -37,6 +38,12 @@ const confirm = () => screen.getByTestId<HTMLButtonElement>("request-review-dial
 const groups = () => screen.queryAllByTestId("request-review-group").map((g) => g.textContent);
 const rows = () => screen.queryAllByTestId("request-review-row").map((r) => [r.dataset.key, r.getAttribute("aria-selected"), r.getAttribute("aria-disabled")]);
 const highlighted = () => screen.queryAllByTestId("request-review-row").find((r) => r.dataset.highlighted)?.dataset.key;
+const rowOf = (key: string) => {
+  const row = screen.queryAllByTestId("request-review-row").find((r) => r.dataset.key === key);
+  if (!row) throw new Error(`no row ${key}`);
+  return row;
+};
+const picked = () => screen.queryAllByTestId("request-review-row").filter((r) => r.getAttribute("aria-selected") === "true").map((r) => r.dataset.key);
 const requests = () => invocationsOf("pr.request-review").map((i) => i.args);
 const answers = () => invocationsOf("dialog.answered").map((i) => i.args);
 const notified = () => notify.mock.calls.map(([n]) => [n.level, n.title, n.description]);
@@ -56,13 +63,8 @@ async function wait(ms: number): Promise<void> {
   });
 }
 
-const host = () => {
-  if (!document.querySelector("[data-request-review-host]")) render(<div data-request-review-host><RequestReviewDialogHost /></div>);
-};
-
 /** The dialog for #number, read. */
 async function open(number: number): Promise<void> {
-  host();
   act(() => {
     openRequestReviewDialog({ slug: SLUG, number });
   });
@@ -87,14 +89,11 @@ beforeEach(() => {
   daemon.commands = PR_COMMANDS;
   notify.mockClear();
   pullRequestDetailResource.store.setState({ entries: {} });
-  useRequestReviewDialogStore.setState({ open: null, shown: false, picked: [], done: [], running: false, refusal: null });
   useReviewerRecentsStore.setState({ bySlug: {} });
+  render(<AppDialogOutlet />);
 });
 
 afterEach(() => {
-  act(() => {
-    closeRequestReviewDialog();
-  });
   cleanup();
   vi.useRealTimers();
 });
@@ -155,7 +154,7 @@ describe("the Request a Review dialog", () => {
     expect(highlighted()).toBe("user:ben-ellis");
     enter();
     expect(confirm().textContent).toBe("Request 2 reviews");
-    expect(useRequestReviewDialogStore.getState().picked.map((p) => p.login)).toEqual(["ada-ellis", "ben-ellis"]);
+    expect(picked()).toEqual(["user:ada-ellis", "user:ben-ellis"]);
     // Plain Enter only picks.
     await settle();
     expect(requests()).toEqual([]);
@@ -181,7 +180,7 @@ describe("the Request a Review dialog", () => {
     expect(requests().map((a) => a.login)).toEqual(["outside-olga", "ada-ellis"]);
     expect(dialog()).not.toBeNull();
     expect(byTestId("request-review-dialog-error").textContent).toContain("outside-olga");
-    expect(useRequestReviewDialogStore.getState().picked.map((p) => p.login)).toEqual(["outside-olga"]);
+    expect(picked()).toEqual(["user:outside-olga"]);
     expect(notified()).toEqual([]);
   });
 
@@ -195,7 +194,6 @@ describe("the Request a Review dialog", () => {
 
 describe("a caller's ask (pr.request-review with ask)", () => {
   const asked = async (params: Record<string, string>) => {
-    host();
     act(() => {
       presentAskedRequestReview({ repo: SLUG, number: "145", ...params, id: "d1", window: "w1" });
     });
@@ -223,6 +221,53 @@ describe("a caller's ask (pr.request-review with ask)", () => {
     await settle();
     expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
   });
+
+  it("refused for everyone and closed: the caller hears the refusal it showed", async () => {
+    await asked({ login: "outside-olga", kind: "user" });
+    await wait(CONFIRM_ARM_MS);
+    fireEvent.click(confirm());
+    await settle(6);
+    const refusal = byTestId("request-review-dialog-error").textContent;
+    expect(answers()).toEqual([]);
+    fireEvent.keyDown(input(), { key: "Escape" });
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: refusal }]);
+  });
+
+  it("some asked and one refused, then closed: the caller hears who was asked", async () => {
+    await asked({ login: "outside-olga", kind: "user" });
+    await search("ada-ell");
+    // A click: a key pressed and not let go (fireEvent sends no keyup) keeps a guarded dialog from arming.
+    fireEvent.click(rowOf("user:ada-ellis"));
+    await wait(CONFIRM_ARM_MS);
+    fireEvent.click(confirm());
+    await settle(6);
+    expect(requests().map((a) => a.login)).toEqual(["outside-olga", "ada-ellis"]);
+    expect(byTestId("request-review-dialog-error").textContent).toContain("outside-olga");
+    fireEvent.click(byTestId("request-review-dialog-cancel"));
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "done", value: "ada-ellis" }]);
+  });
+
+  it("closed while it asks: the requests go on, and their end answers the caller; a refusal nothing shows is toasted", async () => {
+    await asked({ login: "outside-olga", kind: "user" });
+    await search("ada-ell");
+    // A click: a key pressed and not let go (fireEvent sends no keyup) keeps a guarded dialog from arming.
+    fireEvent.click(rowOf("user:ada-ellis"));
+    await wait(CONFIRM_ARM_MS);
+    const release = world.hold("pr.request-review");
+    fireEvent.click(confirm());
+    await settle();
+    fireEvent.click(byTestId("request-review-dialog-cancel"));
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(answers()).toEqual([]);
+    release();
+    await settle(6);
+    expect(requests().map((a) => a.login)).toEqual(["outside-olga", "ada-ellis"]);
+    expect(notified()).toEqual([["error", "Could not request a review", expect.stringContaining("outside-olga")]]);
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "done", value: "ada-ellis" }]);
+  });
 });
 
 describe("the palette's Request a Review on #145 (presentRequestReview)", () => {
@@ -231,12 +276,12 @@ describe("the palette's Request a Review on #145 (presentRequestReview)", () => 
     useThreadsStore.setState({ byId: {}, order: [] });
     expect(presentRequestReview()).toBe(false);
     await seedLayout(layoutOf([space(pane("p-1", [tab("t-pr", "pullrequest", "", { params: { slug: SLUG, number: "145" } })]), "p-1")]));
-    host();
     act(() => {
       expect(presentRequestReview()).toBe(true);
     });
     await settle();
-    expect(useRequestReviewDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 145 } });
+    const request = openedDialogs.getState().find((e) => e.open && e.definition === (RequestReview as unknown));
+    expect(request?.props).toMatchObject({ pr: { slug: SLUG, number: 145 } });
     expect(dialog()).not.toBeNull();
     resetLayout();
   });

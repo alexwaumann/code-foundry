@@ -10,10 +10,13 @@ vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/
 vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>()), ...(await import("@/test/prWorld")).prGhFakes }));
 vi.mock("@/api/dictation", async (orig) => ({ ...(await orig<typeof import("@/api/dictation")>()), ...(await import("@/test/dictation")).fakeDictationApi }));
 
-const { CommentDialogHost } = await import("./CommentDialog");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+const { openedDialogs } = await import("@/lib/openDialog");
+const { CommentOnPullRequest, openCommentDialog, presentAskedComment, presentComment } = await import("./openPrTextDialogs");
 const { daemon, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 const { PR_COMMANDS, seedPrWorld, SLUG } = await import("@/test/prWorld");
-const { closeCommentDialog, openCommentDialog, presentAskedComment, presentComment, setCommentDraft, useCommentDialogStore } = await import("@/stores/commentDialog");
+const { setCommentDraft, useCommentDraftsStore, useCommentRunsStore } = await import("@/stores/commentDialog");
+const { closeAsked } = await import("@/stores/askedDialog");
 const { pullRequestDetailResource, pullRequestKey } = await import("@/stores/gh");
 const { resetLayout } = await import("@/stores/layout");
 const { useThreadsStore } = await import("@/stores/threads");
@@ -26,7 +29,7 @@ const { resetDictationForTests, useDictationStore } = await import("@/stores/dic
 const { useSettingsStore } = await import("@/stores/settings");
 
 /**
- * The app's comment dialog (stores/commentDialog.ts) over the mock's pull requests
+ * The app's comment dialog (CommentOnPullRequest, ./openPrTextDialogs.ts) over the mock's pull requests
  * (src/test/prWorld.ts): #139 a teammate's, #138 merged. How it opens, keeps a draft, sends and
  * answers a caller is the review dialog's too (stores/prTextDialog.ts, ReviewDialog.test.tsx);
  * this checks what is its own: no verdict, any pull request, Write and Preview.
@@ -43,7 +46,7 @@ const confirm = () => screen.getByTestId<HTMLButtonElement>("pr-comment-dialog-c
 const comments = () => invocationsOf("pr.comment").map((i) => [i.args, i.confirmed]);
 const answers = () => invocationsOf("dialog.answered").map((i) => i.args);
 const notified = () => notify.mock.calls.map(([n]) => [n.level, n.title, n.description]);
-const draftOf = (n: number) => useCommentDialogStore.getState().drafts[pullRequestKey(SLUG, n)]?.text;
+const draftOf = (n: number) => useCommentDraftsStore.getState().drafts[pullRequestKey(SLUG, n)]?.text;
 
 /** Lets the daemon's answers and the detail's reads land. */
 async function settle(n = 3): Promise<void> {
@@ -54,13 +57,8 @@ async function settle(n = 3): Promise<void> {
   }
 }
 
-const host = () => {
-  if (!document.querySelector("[data-comment-host]")) render(<div data-comment-host><CommentDialogHost /></div>);
-};
-
 /** The dialog for #number, read. */
 async function open(number: number, opts: Parameters<typeof openCommentDialog>[1] = {}): Promise<void> {
-  host();
   act(() => {
     openCommentDialog({ slug: SLUG, number }, opts);
   });
@@ -69,9 +67,8 @@ async function open(number: number, opts: Parameters<typeof openCommentDialog>[1
 
 /** The dialog that a caller's ask opens, read, and armed unless `wait` (a caller's ask is guarded). */
 async function asked(params: Record<string, string>, wait = false): Promise<void> {
-  host();
   act(() => {
-    presentAskedComment({ repo: SLUG, number: "139", ...params, id: "d1", window: "w1" });
+    presentAskedComment({ repo: SLUG, number: "139", id: "d1", window: "w1", ...params });
   });
   await settle();
   if (wait) return;
@@ -92,13 +89,12 @@ beforeEach(() => {
   daemon.commands = PR_COMMANDS;
   notify.mockClear();
   pullRequestDetailResource.store.setState({ entries: {} });
-  useCommentDialogStore.setState({ open: null, shown: false, running: {}, refusal: null, drafts: {} });
+  useCommentDraftsStore.setState({ drafts: {} });
+  useCommentRunsStore.setState({ running: {} });
+  render(<AppDialogOutlet />);
 });
 
 afterEach(() => {
-  act(() => {
-    closeCommentDialog();
-  });
   cleanup();
   vi.useRealTimers();
 });
@@ -137,7 +133,7 @@ describe("the comment dialog", () => {
     expect(comments()).toEqual([[{ repo: SLUG, number: "139", body: "Looks good" }, true]]);
     expect(dialog()).toBeNull();
     expect(notified()).toEqual([["success", "Commented on #139", undefined]]);
-    expect(useCommentDialogStore.getState().drafts).toEqual({});
+    expect(useCommentDraftsStore.getState().drafts).toEqual({});
   });
 
   it("#138, merged: a comment goes on it all the same, with nothing said under the box", async () => {
@@ -212,7 +208,6 @@ describe("the mic beside Write and Preview", () => {
   it("is offered in Write and not in Preview, where what it writes would land unseen", async () => {
     const snap = dictationSnap();
     fakeDictation.publish(snap);
-    host();
     act(() => {
       openCommentDialog({ slug: SLUG, number: 139 });
     });
@@ -257,18 +252,123 @@ describe("a caller's ask (pr.comment with ask)", () => {
   });
 });
 
+describe("the draft: the user's unsent text outlives each opening", () => {
+  const cancel = async () => {
+    fireEvent.click(byTestId("pr-comment-dialog-cancel"));
+    await settle();
+  };
+
+  /** A press on the backdrop, once Radix listens for one. */
+  async function pressOutside(): Promise<void> {
+    await settle(1);
+    const backdrop = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]');
+    if (!backdrop) throw new Error("no backdrop");
+    fireEvent.pointerDown(backdrop);
+    fireEvent.pointerUp(backdrop);
+    fireEvent.click(backdrop);
+    await settle();
+  }
+
+  it("closed by Cancel, Escape or a press outside, it opens again on the same text; each pull request has its own", async () => {
+    await open(139);
+    fireEvent.change(input(), { target: { value: "By Cancel" } });
+    await cancel();
+    expect(dialog()).toBeNull();
+    await open(139);
+    expect(input().value).toBe("By Cancel");
+    fireEvent.change(input(), { target: { value: "By Escape" } });
+    fireEvent.keyDown(input(), { key: "Escape" });
+    await settle();
+    expect(dialog()).toBeNull();
+    await open(139);
+    expect(input().value).toBe("By Escape");
+    fireEvent.change(input(), { target: { value: "By a press outside" } });
+    await pressOutside();
+    expect(dialog()).toBeNull();
+    await open(138);
+    expect(input().value).toBe("");
+    await cancel();
+    await open(139);
+    expect(input().value).toBe("By a press outside");
+    expect(comments()).toEqual([]);
+  });
+
+  it("a refusal keeps it: in place, after closing on it, and when it came after the dialog closed", async () => {
+    await open(139);
+    fireEvent.change(input(), { target: { value: "Locked?" } });
+    world.failNext.add("pr.comment");
+    fireEvent.click(confirm());
+    await settle();
+    expect(queryTestId("pr-comment-dialog-error")).not.toBeNull();
+    expect(input().value).toBe("Locked?");
+    fireEvent.keyDown(input(), { key: "Escape" });
+    await settle();
+    await open(139);
+    expect(input().value).toBe("Locked?");
+
+    // Closed while it is posted, then refused: toasted, and the text waits for the next open.
+    world.failNext.add("pr.comment");
+    const release = world.hold("pr.comment");
+    fireEvent.click(confirm());
+    await settle();
+    await cancel();
+    release();
+    await settle();
+    expect(notified()).toEqual([["error", "Could not comment on #139", "pull request #139: Unable to create comment because issue is locked."]]);
+    expect(draftOf(139)).toBe("Locked?");
+    await open(139);
+    expect(input().value).toBe("Locked?");
+  });
+
+  it("a caller's ask fills only a box the user left empty, and what it filled stays as the draft once the user closes it", async () => {
+    await asked({ body: "From the page" });
+    expect(input().value).toBe("From the page");
+    await cancel();
+    expect(draftOf(139)).toBe("From the page");
+    await open(139);
+    expect(input().value).toBe("From the page");
+    fireEvent.change(input(), { target: { value: "Mine now" } });
+    await cancel();
+    await asked({ body: "Theirs", id: "d2" });
+    expect(input().value).toBe("Mine now");
+    await cancel();
+    expect(draftOf(139)).toBe("Mine now");
+  });
+
+  it("a second caller while it is open hears busy and changes nothing; the daemon closing it for its caller keeps the text", async () => {
+    await asked({});
+    fireEvent.change(input(), { target: { value: "Half written" } });
+    act(() => {
+      presentAskedComment({ repo: SLUG, number: "139", id: "d2", window: "w1", body: "Theirs" });
+    });
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d2", window: "w1", answer: "busy" }]);
+    expect(input().value).toBe("Half written");
+    // Its caller went: the dialog closes, and nobody hears it.
+    act(() => {
+      closeAsked({ id: "d1", window: "w1" });
+    });
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(answers()).toEqual([{ dialog: "d2", window: "w1", answer: "busy" }]);
+    expect(draftOf(139)).toBe("Half written");
+    await open(139);
+    expect(input().value).toBe("Half written");
+  });
+});
+
 describe("the palette's Comment on #139 (presentComment)", () => {
   it("opens the dialog for the pull request in front; with none, the palette asks for the arguments", async () => {
     useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
     useThreadsStore.setState({ byId: {}, order: [] });
     expect(presentComment()).toBe(false);
     await seedLayout(layoutOf([space(pane("p-1", [tab("t-pr", "pullrequest", "", { params: { slug: SLUG, number: "139" } })]), "p-1")]));
-    host();
     act(() => {
       expect(presentComment()).toBe(true);
     });
     await settle();
-    expect(useCommentDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 139 } });
+    const comment = openedDialogs.getState().find((e) => e.open && e.definition === (CommentOnPullRequest as unknown));
+    expect(comment?.props).toMatchObject({ pr: { slug: SLUG, number: 139 } });
     expect(dialog()).not.toBeNull();
     resetLayout();
   });
