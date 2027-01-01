@@ -322,7 +322,7 @@ test.describe("text Code Foundry holds asks before its tab closes", () => {
     await expect(line(page, 1)).toHaveText("port = 10");
     await expect(dot(page)).toBeVisible();
     await close(page);
-    await page.getByTestId("confirm-alternate").click();
+    await page.getByTestId("confirm-dialog").getByRole("button", { name: "Discard" }).click();
     await expect(page.getByRole("tab", { name: "config.toml" })).toHaveCount(0);
     await expect.poll(async () => (await invocations()).filter((c) => c.name === "file.discard").length).toBe(1);
     expect(await disk(FILE)).toBe("port = 1\nhost = \"a\"\n");

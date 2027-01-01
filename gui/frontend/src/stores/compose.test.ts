@@ -467,7 +467,7 @@ describe("switchDraftTarget", () => {
     updateDraft("repo-cf", { text: "new idea" });
     updateDraft("repo-gp", { text: "older idea", attachments: [image("a2")] });
     const cancelled = switchDraftTarget(cf, gp);
-    expect(useConfirmStore.getState().pending).toMatchObject({ title: "Replace the draft in gp?", message: "What you typed there and did not send is lost.", confirmLabel: "Replace draft" });
+    expect(useConfirmStore.getState().pending).toMatchObject({ options: { title: "Replace the draft in gp?", text: "What you typed there and did not send is lost.", buttons: [{ label: "Replace draft" }] } });
     answerConfirm(false);
     await expect(cancelled).resolves.toBe(false);
     expect(getDraft("repo-cf").text).toBe("new idea");

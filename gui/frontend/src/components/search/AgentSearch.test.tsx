@@ -801,7 +801,7 @@ describe("restore and Recent searches", () => {
     confirmFirst("search.remove", "Clear the search history? Every agent search's transcript is deleted too.");
     fireEvent.click(screen.getByTestId("search-recent-clear"));
     await settle(10);
-    expect(useConfirmStore.getState().pending?.message).toContain("Clear the search history?");
+    expect(useConfirmStore.getState().pending?.options.text).toContain("Clear the search history?");
     act(() => {
       answerConfirm(true);
     });

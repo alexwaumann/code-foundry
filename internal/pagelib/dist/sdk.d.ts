@@ -1905,7 +1905,8 @@ declare module "@cf/view" {
   /**
    * Why a dialog closed without an answer: its row's Cancel (`cancel`); its × or a DialogClose elsewhere
    * (`close`); the user's Escape or a press outside; the one it belongs to went (`owner-gone`: its page
-   * left the screen, its tab closed); or who opened it took it back (`aborted`).
+   * left the screen, its tab closed); or who opened it took it back (`aborted`). The same six words as the
+   * reason of a question's answer (dialog.show).
    */
   export type DialogCancelReason = "cancel" | "close" | "escape" | "outside" | "owner-gone" | "aborted";
   /** The reasons the user gives. The others are not theirs, and no `onBeforeClose` is asked about them. */

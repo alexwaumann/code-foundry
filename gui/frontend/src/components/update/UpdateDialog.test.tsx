@@ -219,7 +219,7 @@ describe("UpdateDialog", () => {
       show(status("downloaded"));
       fireEvent.click(within(dialog()).getByTestId("update-restart"));
       await waitFor(() => {
-        expect(useConfirmStore.getState().pending).toMatchObject({ title: "Restart Code Foundry?", message: "The unsaved text in /w/.env is lost.", confirmLabel: "Restart" });
+        expect(useConfirmStore.getState().pending).toMatchObject({ options: { title: "Restart Code Foundry?", text: "The unsaved text in /w/.env is lost.", buttons: [{ label: "Restart" }] } });
       });
       act(() => {
         answerConfirm(false);

@@ -345,7 +345,8 @@ does the page's own question (`dialog.show`) asked while its dialog is on top; a
 
 **A question, `dialog.show` (built).** A title of one line, a text in Markdown, and one to three buttons, each with an id, a
 label and `destructive` where it does what cannot be undone. The app adds Cancel, and the last button is the main one: a row has
-no room for more, and a choice among more is a pick. Besides, each optional: a muted line under the title (`subtitle`, 120
+no room for more, and a choice among more is a pick. A destructive button that is not the main one sits at the left, apart
+(Discard … Cancel, Save), as in the app's own questions. Besides, each optional: a muted line under the title (`subtitle`, 120
 characters), a notice above the buttons in the colour of its tone (`notice`, `{tone, text}`: info, success, warning or error, 300
 characters; an error is read out at once), Cancel's own words (`cancelLabel`, 40), the dialog in the middle of the window rather than
 near the top (`position: "center"`), and Escape or a click outside that does not close it (`dismissOnEscape`,

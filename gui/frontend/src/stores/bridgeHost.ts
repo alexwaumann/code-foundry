@@ -132,7 +132,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { publishedTheme } from "@/lib/theme";
 import { commandTitle } from "./commands";
 import { onQuestionClose } from "./askedDialog";
-import { confirmShown, requestConfirm, withdrawConfirm, type ConfirmRequest } from "./confirm";
+import { questionShown, requestConfirm, type ConfirmRequest } from "./confirm";
 import { onDaemonLost } from "./health";
 import { isAbort } from "@/api/stream";
 import { emptyContext } from "./context";
@@ -332,7 +332,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   /** Whether the document in the frame was written for an earlier version. */
   let outdated = false;
   /** The runs whose question is open or queued, by call id: cancel declines it. */
-  const asking = new Map<CallId, { cancelled: boolean; req: ConfirmRequest }>();
+  const asking = new Map<CallId, { cancelled: boolean; taken: AbortController }>();
   /** The document's runs and fetches in flight, by call id: cancel aborts them. A new document does
    * too, but for a run that `acts`: that one goes on, and the user hears how it ends (`left`).
    * `held`: a fetch's hold on the page's click (PageGesture.hold). */
@@ -478,7 +478,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     resources?.close();
     resources = null;
     for (const id of [...reading.keys()]) endResource(id);
-    for (const call of asking.values()) withdrawConfirm(call.req);
+    for (const call of asking.values()) call.taken.abort();
     asking.clear();
   };
 
@@ -489,7 +489,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     const call = asking.get(id);
     if (!call) return;
     call.cancelled = true;
-    withdrawConfirm(call.req);
+    call.taken.abort();
   };
 
   /** Why this frame may not open a new question now, or null. */
@@ -524,15 +524,15 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     return why === null ? asked(ask, (stopped) => stopped === null) : failed("unavailable", why);
   };
 
-  /** A run's question: the answer, a no if the page gave up on it first. */
-  const confirm = async (forDoc: number, id: CallId, req: ConfirmRequest): Promise<boolean> => {
+  /** A run's question: the answer, a no if the page gave up on it first. `taken` takes it back, open or waiting. */
+  const confirm = async (forDoc: number, id: CallId, req: ConfirmRequest, taken: AbortController): Promise<boolean> => {
     // A check never asks: what needs a yes is not tried.
     if (frame.check) return false;
-    const call = { cancelled: false, req };
+    const call = { cancelled: false, taken };
     asking.set(id, call);
     post(forDoc, { type: "cf:pending", id, reason: "confirm" });
     try {
-      return await asked(async () => (await requestConfirm(req)) && !call.cancelled, (yes) => yes);
+      return await asked(async () => (await requestConfirm(req, taken.signal)) && !call.cancelled, (yes) => yes);
     } finally {
       if (asking.get(id) === call) asking.delete(id);
     }
@@ -566,18 +566,19 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     // It waits for the user however long they take. The daemon lets go of it when the page goes
     // (onQuestionClose), and with itself, when it goes before the user answers.
     const until: { lost: boolean; closed?: string } = { lost: false };
+    const taken = new AbortController();
     const stopWatching = onDaemonLost(() => {
       until.lost = true;
-      withdrawConfirm(req);
+      taken.abort();
     });
     const stopClose = onQuestionClose(q.id, (said) => {
-      const shown = confirmShown(req);
+      const shown = questionShown(req);
       until.closed = said;
-      withdrawConfirm(req);
+      taken.abort();
       return shown;
     });
     try {
-      const yes = await confirm(forDoc, id, req);
+      const yes = await confirm(forDoc, id, req, taken);
       if (until.lost) return restartedBeforeAnswer;
       if (until.closed !== undefined) return failed("unavailable", until.closed || "the question closed before the user answered");
       if (yes) {

@@ -250,8 +250,8 @@ describe("bridge host", () => {
     h.receive(run("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).toMatchObject({
-        title: "Remove Note", message: "Remove the note? It has 3 lines.", confirmLabel: "Remove Note", command: "plugin.demo.remove",
-        guarded: true, caller: "a page", callerDetail: 'Page "page.html" in thread "Fix stale badge"',
+        options: { title: "Remove Note", text: "Remove the note? It has 3 lines.", buttons: [{ label: "Remove Note" }] },
+        context: { command: "plugin.demo.remove", guarded: true, caller: "a page", callerDetail: 'Page "page.html" in thread "Fix stale badge"', plainText: true },
       });
     });
     answerConfirm(false);
@@ -275,7 +275,7 @@ describe("bridge host", () => {
     const { h } = host();
     h.receive(run("a", "plugin.demo.post"));
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).toMatchObject({ title: "Publish", confirmLabel: "Publish now", tone: "success" });
+      expect(useConfirmStore.getState().pending).toMatchObject({ options: { title: "Publish", buttons: [{ label: "Publish now", destructive: false }] } });
     });
   });
 
@@ -334,9 +334,9 @@ describe("bridge host", () => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
     const shown = useConfirmStore.getState().pending;
-    expect(shown?.caller).toBe("a page");
-    expect(shown?.callerDetail).toContain('\\"\\nAsked by');
-    expect(shown?.callerDetail?.length).toBeLessThan(140);
+    expect(shown?.context.caller).toBe("a page");
+    expect(shown?.context.callerDetail).toContain('\\"\\nAsked by');
+    expect(shown?.context.callerDetail?.length).toBeLessThan(140);
   });
 
   it("refuses a run while the user is not in a browser's frame, whatever the page's script said", async () => {
@@ -714,11 +714,11 @@ describe("bridge host", () => {
     const { h, posts } = host();
     h.receive(run("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.message).toBe("Remove the note? It has 3 lines.");
+      expect(useConfirmStore.getState().pending?.options.text).toBe("Remove the note? It has 3 lines.");
     });
     answerConfirm(true);
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.message).toBe("It changed since: remove 4 lines?");
+      expect(useConfirmStore.getState().pending?.options.text).toBe("It changed since: remove 4 lines?");
     });
     answerConfirm(true);
     await vi.waitFor(() => {
@@ -764,7 +764,7 @@ describe("bridge host", () => {
     const { h, posts } = host();
     h.receive(runYes("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).toMatchObject({ message: "Install a plugin's code?", guarded: true, caller: "a page" });
+      expect(useConfirmStore.getState().pending).toMatchObject({ options: { text: "Install a plugin's code?" }, context: { guarded: true, caller: "a page" } });
     });
     answerConfirm(true);
     await vi.waitFor(() => {
@@ -795,7 +795,7 @@ describe("bridge host", () => {
     const { h } = host();
     h.receive(run("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.guarded).toBe(true);
+      expect(useConfirmStore.getState().pending?.context.guarded).toBe(true);
     });
     expect(own).not.toHaveBeenCalled();
     stop();
@@ -836,7 +836,7 @@ describe("bridge host", () => {
     await vi.waitFor(() => {
       expect(heard).toHaveBeenCalledWith(true);
     });
-    expect(useConfirmStore.getState().pending?.guarded).toBe(true);
+    expect(useConfirmStore.getState().pending?.context.guarded).toBe(true);
   });
 
   it("cancels its open question, tells the daemon no, and drops every answer once disposed", async () => {
@@ -1286,7 +1286,7 @@ describe("bridge host: cf.invoke", () => {
     const { h, posts } = host();
     h.receive(invoke("a", "pr.close"));
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, message: "Close #7?" });
+      expect(useConfirmStore.getState().pending).toMatchObject({ options: { text: "Close #7?" }, context: { guarded: true } });
     });
     answerConfirm(false);
     await vi.waitFor(() => {
@@ -1452,7 +1452,7 @@ describe("bridge host: a page no thread owns", () => {
     acts.act.mockResolvedValueOnce({ asked: question() });
     h.receive(run("a", "plugin.demo.remove", { id: "t-1" }));
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: "a page", callerDetail: 'Page "page.html" at ~/p/page.html' });
+      expect(useConfirmStore.getState().pending).toMatchObject({ context: { guarded: true, caller: "a page", callerDetail: 'Page "page.html" at ~/p/page.html' } });
     });
   });
 

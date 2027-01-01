@@ -4,7 +4,7 @@ import type { FileWriteView } from "@/test/fakeUnsaved";
 import type { ThreadView } from "@/api/threads";
 import { fileOfTab, fileTab } from "@/surfaces/fileTarget";
 import { applyLayoutOp } from "@/api/layout";
-import { answerAlternate, answerConfirm, useConfirmStore } from "./confirm";
+import { answerButton, answerConfirm, useConfirmStore } from "./confirm";
 import { useFileEditStore } from "./fileEdit";
 import { openFileInPanel } from "./filePanel";
 import { confirmCloseFile } from "./fileRequest";
@@ -119,7 +119,7 @@ describe("a tab whose file's text only the daemon holds", () => {
   it("asks about that text, reads nothing into the window, and Keep editing leaves the tab to its view", async () => {
     const closing = confirmCloseFile(PANEL, await held());
     if (closing === true) throw new Error("did not ask");
-    expect(question()).toMatchObject({ title: "Save changes to .env?", confirmLabel: "Save", alternateLabel: "Discard", cancelLabel: "Keep editing" });
+    expect(question()?.options).toMatchObject({ title: "Save changes to .env?", buttons: [{ id: "discard", label: "Discard", destructive: true }, { id: "save", label: "Save" }], cancelLabel: "Keep editing", position: "center" });
     answerConfirm(false);
     await expect(closing).resolves.toBe(false);
     expect(api.read).not.toHaveBeenCalled();
@@ -129,7 +129,7 @@ describe("a tab whose file's text only the daemon holds", () => {
   it("Save writes what the daemon holds; with a request, Save and tell tells", async () => {
     api.write.mockResolvedValue(written());
     const closing = confirmCloseFile(PANEL, await held({ edit: true, ask: ASK }));
-    expect(question()?.confirmLabel).toBe("Save and tell thread");
+    expect(question()?.options.buttons.at(-1)?.label).toBe("Save and tell thread");
     answerConfirm(true);
     await expect(closing).resolves.toBe(true);
     expect(calls).toEqual(["write", "send"]);
@@ -151,7 +151,7 @@ describe("a tab whose file's text only the daemon holds", () => {
 
   it("Discard drops the text once the tab has gone, as its page would hand it in again before", async () => {
     const closing = confirmCloseFile(PANEL, await held());
-    answerAlternate();
+    answerButton("discard");
     await expect(closing).resolves.toBe(true);
     await new Promise((r) => setTimeout(r, 20));
     expect(fakeUnsaved.get(ENV)?.text).toBe(SECRET);
@@ -164,7 +164,7 @@ describe("a tab whose file's text only the daemon holds", () => {
 
   it("Discard drops only the text it was asked about: what is handed in after stays", async () => {
     const closing = confirmCloseFile(PANEL, await held());
-    answerAlternate();
+    answerButton("discard");
     await closing;
     await vi.waitFor(() => {
       expect(calls).toEqual([]);
@@ -182,7 +182,7 @@ describe("a tab whose file's text only the daemon holds", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     onTestFinished(() => { vi.useRealTimers(); });
     const closing = confirmCloseFile(PANEL, await held());
-    answerAlternate();
+    answerButton("discard");
     await expect(closing).resolves.toBe(true);
     // The close failed: the tab is still there long after.
     await vi.advanceTimersByTimeAsync(60_000);
@@ -258,7 +258,7 @@ describe("a tab whose file's text only the daemon holds", () => {
     await expect(saving).resolves.toBe(false);
     expect(notes).toHaveBeenCalledWith({ level: "error", title: "Could not save .env", description: "Code Foundry's daemon is not reachable." });
     const discarding = confirmCloseFile(PANEL, t);
-    answerAlternate();
+    answerButton("discard");
     await expect(discarding).resolves.toBe(true);
     await applyLayoutOp({ op: "close_tab", tab: layoutId() });
     await layoutSettled();

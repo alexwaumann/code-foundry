@@ -15,7 +15,7 @@ const PAGE = `<!doctype html><html><head><link rel="stylesheet" href="cf-sdk://v
   import { createElement as h, useState } from "react";
   import { createRoot } from "react-dom/client";
   import { Button, Dialog, DialogBody, DialogButton, DialogButtons, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogStep, DialogTitle, Input } from "@cf/ui";
-  import { view } from "@cf/view";
+  import { ask as askUser } from "@cf/view";
   function App() {
     const [open, setOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -23,10 +23,10 @@ const PAGE = `<!doctype html><html><head><link rel="stylesheet" href="cf-sdk://v
     const [log, setLog] = useState([]);
     const say = (line) => { setLog((l) => [...l, line]); };
     const close = () => { setOpen(false); setDeleting(false); setNotes(""); };
-    // A question of the page's own (dialog.show) while its dialog is on top.
+    // A question of the page's own (ask, dialog.show) while its dialog is on top.
     const ask = () => {
-      void view.invoke("dialog.show", { title: "Keep the draft?", notice: { tone: "info", text: "Only this page has it." }, buttons: [{ id: "keep", label: "Keep" }] })
-        .then((r) => { say("asked:" + (r.ok ? r.data.status + ":" + (r.data.reason ?? r.data.data.button) : r.error)); });
+      void askUser({ title: "Keep the draft?", notice: { tone: "info", text: "Only this page has it." }, buttons: [{ id: "keep", label: "Keep" }] })
+        .then((r) => { say("asked:" + r.status + ":" + (r.status === "cancelled" ? r.reason : r.data.button)); }, (e) => { say("asked:" + e.code); });
     };
     return h("main", { style: { padding: 16 } },
       h(Button, { onClick: () => { setOpen(true); } }, "Edit release"),

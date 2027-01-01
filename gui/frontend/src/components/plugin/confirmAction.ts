@@ -1,23 +1,24 @@
 import { confirmButtonLabel, confirmWords } from "@/api/command";
 import { cancelled, declined, failed } from "@/api/pageFailure";
 import { onQuestionClose } from "@/stores/askedDialog";
-import { confirmShown, requestConfirm, withdrawConfirm, type ConfirmRequest } from "@/stores/confirm";
+import { questionShown, requestConfirm, type ConfirmRequest } from "@/stores/confirm";
 
 // The dialog keeps no time of its own: a page's question waits for the user, and ends without them
 // only when its page goes (signal) or the daemon ends it (onQuestionClose).
 async function confirm(pending: ConfirmRequest, signal: AbortSignal, id: string) {
-  const cancel = () => { withdrawConfirm(pending); };
+  const taken = new AbortController();
+  const cancel = () => { taken.abort(); };
   signal.addEventListener("abort", cancel, { once: true });
   let closed: string | undefined;
   const stopClose = onQuestionClose(id, (said) => {
-    const shown = confirmShown(pending);
+    const shown = questionShown(pending);
     closed = said;
-    withdrawConfirm(pending);
+    taken.abort();
     return shown;
   });
   let yes: boolean;
   try {
-    yes = !signal.aborted && await requestConfirm(pending);
+    yes = !signal.aborted && await requestConfirm(pending, taken.signal);
   } finally {
     signal.removeEventListener("abort", cancel);
     stopClose();

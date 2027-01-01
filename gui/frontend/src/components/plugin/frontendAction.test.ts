@@ -44,7 +44,8 @@ it("acts for the page it names, and answers the question that the act asked, eac
   const action = runFrontendCall({ ...req, yes: true }, new AbortController().signal);
   await vi.waitFor(() => {
     expect(useConfirmStore.getState().pending).toMatchObject({
-      guarded: true, caller: question.caller, message: question.message, confirmLabel: question.label, tone: "success",
+      options: { text: question.message, buttons: [{ label: question.label, destructive: false }] },
+      context: { guarded: true, caller: question.caller },
     });
   });
   // The window gives up where the daemon's limit is, for a command that does not heed it, and the yes has the whole time again.
@@ -68,7 +69,7 @@ it("asks a question with its detail as the title over the detail", async () => {
   act.mockReset().mockResolvedValue(asks({ ...question, id: "detailed", message: "Merge #2 into main?", detail: "Its branch is deleted." }));
   const action = runFrontendCall(req, new AbortController().signal);
   await vi.waitFor(() => {
-    expect(useConfirmStore.getState().pending).toMatchObject({ title: "Merge #2 into main?", message: "Its branch is deleted.", confirmLabel: question.label });
+    expect(useConfirmStore.getState().pending).toMatchObject({ options: { title: "Merge #2 into main?", text: "Its branch is deleted.", buttons: [{ label: question.label }] } });
   });
   answerConfirm(false);
   await action;
@@ -90,7 +91,7 @@ it("withdraws a queued prompt without dismissing another window action", async (
   await Promise.resolve();
   controller.abort();
   expect(await action).toMatchObject({ ok: false, code: "cancelled" });
-  expect(useConfirmStore.getState().pending?.title).toBe("Other");
+  expect(useConfirmStore.getState().pending?.options.title).toBe("Other");
   answerConfirm(true);
   expect(await other).toBe(true);
   expect(useConfirmStore.getState().pending).toBeNull();
@@ -103,13 +104,13 @@ it("asks first about text that only a page holds in the tab its act closes, its 
   try {
     const close = { ...req, command: "tab.close", argsJson: JSON.stringify({ tab: ["t-v"] }), tabId: "t-v" };
     const kept = runFrontendCall(close, new AbortController().signal);
-    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard your text in notes.txt?"); });
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.options.title).toBe("Discard your text in notes.txt?"); });
     answerConfirm(false);
     expect(await kept).toMatchObject({ ok: false, code: "declined" });
     expect(act).not.toHaveBeenCalled();
     act.mockResolvedValue(did("closed"));
     const closed = runFrontendCall(close, new AbortController().signal);
-    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard your text in notes.txt?"); });
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.options.title).toBe("Discard your text in notes.txt?"); });
     answerConfirm(true);
     expect(await closed).toMatchObject({ ok: true });
     expect(act).toHaveBeenCalledOnce();
@@ -127,9 +128,9 @@ it("keeps the question about text that only a page holds when the daemon goes, a
     act.mockReset().mockRejectedValue(new TypeError("Load failed"));
     const close = { ...req, command: "tab.close", argsJson: JSON.stringify({ tab: ["t-v"] }), tabId: "t-v" };
     const action = runFrontendCall(close, new AbortController().signal);
-    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard your text in notes.txt?"); });
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.options.title).toBe("Discard your text in notes.txt?"); });
     useHealthStore.setState({ status: "error" });
-    expect(useConfirmStore.getState().pending?.title).toBe("Discard your text in notes.txt?");
+    expect(useConfirmStore.getState().pending?.options.title).toBe("Discard your text in notes.txt?");
     expect(act).not.toHaveBeenCalled();
     answerConfirm(true);
     await expect(action).rejects.toThrow("Load failed");
@@ -144,9 +145,9 @@ it("asks again when what the yes was about changed, and runs on the second yes",
     .mockResolvedValueOnce(asks({ ...question, id: "again", message: "Merge #2 now?" }))
     .mockResolvedValueOnce(did("Merged"));
   const action = runFrontendCall(req, new AbortController().signal);
-  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: "Merge #2?" }); });
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ options: { text: "Merge #2?" } }); });
   answerConfirm(true);
-  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: "Merge #2 now?" }); });
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ options: { text: "Merge #2 now?" } }); });
   answerConfirm(true);
   expect(await action).toEqual(told);
   expect(answers()).toEqual([["once", true], ["again", true]]);
@@ -213,7 +214,7 @@ it("says nothing of a question that the daemon ends while it waits its turn", as
   await vi.waitFor(() => { expect(act).toHaveBeenCalled(); });
   closeAsked({ id: "once", window: "w1", said: "Review board stopped, so its question closed." });
   expect(await action).toMatchObject({ ok: false, code: "unavailable" });
-  expect(useConfirmStore.getState().pending).toMatchObject({ title: "First" });
+  expect(useConfirmStore.getState().pending).toMatchObject({ options: { title: "First" } });
   expect(notify).not.toHaveBeenCalled();
   answerConfirm(false);
   await before;

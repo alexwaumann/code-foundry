@@ -12,7 +12,8 @@ user's click, `no-window` when the window where it asked went, `invalid` for opt
 
 A title of one line (80 characters), a text in Markdown (2,000: no images, and a link opens only on the
 user's click) and one to three buttons `{ id, label, destructive? }`: the app adds Cancel, and the last one
-is the main one. A choice among more is a list in your page. Besides, all optional:
+is the main one. A destructive one that is not the main one sits at the left, apart (Discard … Cancel,
+Save). A choice among more is a list in your page. Besides, all optional:
 
 - `subtitle`: a muted line under the title, one line of 120 characters.
 - `notice`: `{ tone, text }`, a line above the buttons in the colour of its tone (`info`, `success`,

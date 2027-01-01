@@ -8,7 +8,7 @@ vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice:
 const { invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 const { showQuestion } = await import("./pluginQuestion");
 const { closeAsked } = await import("./askedDialog");
-const { answerButton, answerConfirm, requestConfirm, useConfirmStore } = await import("./confirm");
+const { answerButton, answerConfirm, closeQuestion, requestConfirm, useConfirmStore } = await import("./confirm");
 
 const buttons = JSON.stringify([{ id: "discard", label: "Discard", destructive: true }, { id: "save", label: "Save" }]);
 const params = (id: string, window = "w1") => ({ id, window, title: "Save the notes?", text: "They are **not** saved.", buttons });
@@ -25,12 +25,15 @@ beforeEach(() => {
 // answers with the button the user pressed, or declined with how they closed it.
 it.each([
   ["a button", () => { answerButton("save"); }, { answer: "done", value: "save" }],
-  ["cancel", () => { answerConfirm(false, "cancel"); }, { answer: "declined", value: "cancel" }],
-  ["escape", () => { answerConfirm(false, "escape"); }, { answer: "declined", value: "escape" }],
-  ["closed", () => { answerConfirm(false); }, { answer: "declined", value: "close" }],
+  ["cancel", () => { answerConfirm(false); }, { answer: "declined", value: "cancel" }],
+  ["escape", () => { closeQuestion("escape"); }, { answer: "declined", value: "escape" }],
+  ["outside", () => { closeQuestion("outside"); }, { answer: "declined", value: "outside" }],
+  ["closed", () => { closeQuestion("close"); }, { answer: "declined", value: "close" }],
 ])("answers %s", async (_, answer, want) => {
   showQuestion(params("q1"));
-  expect(useConfirmStore.getState().pending).toMatchObject({ title: "Save the notes?", message: "They are **not** saved.", markdown: true, guarded: true, buttons: [{ id: "discard", label: "Discard", destructive: true }, { id: "save", label: "Save", destructive: false }] });
+  const p = useConfirmStore.getState().pending;
+  expect(p).toMatchObject({ options: { title: "Save the notes?", text: "They are **not** saved.", buttons: [{ id: "discard", label: "Discard", destructive: true }, { id: "save", label: "Save", destructive: false }] }, context: { guarded: true, persistent: true } });
+  expect(p?.context.plainText).toBeUndefined();
   answer();
   await vi.waitFor(() => {
     expect(answers()).toEqual([{ dialog: "q1", window: "w1", ...want }]);
@@ -40,11 +43,12 @@ it.each([
 // What the daemon checked goes through as it wrote it; what is left out, or it did not write, stays out.
 it("shows its subtitle, notice, Cancel's label, place and ways to close", () => {
   showQuestion({ ...params("q1"), subtitle: "notes.md", notice: JSON.stringify({ tone: "warning", text: "Not pushed." }), cancelLabel: "Keep", position: "center", dismissOnEscape: "false", dismissOnOutsideClick: "false", child: "true" });
-  expect(useConfirmStore.getState().pending).toMatchObject({ subtitle: "notes.md", notice: { tone: "warning", text: "Not pushed." }, cancelLabel: "Keep", centered: true, dismissOnEscape: false, dismissOnOutsideClick: false, child: true });
+  expect(useConfirmStore.getState().pending).toMatchObject({ options: { subtitle: "notes.md", notice: { tone: "warning", text: "Not pushed." }, cancelLabel: "Keep", position: "center", dismissOnEscape: false, dismissOnOutsideClick: false }, context: { child: true } });
   answerConfirm(false);
   showQuestion({ ...params("q2"), notice: JSON.stringify({ tone: "loud", text: "x" }), position: "upper", dismissOnEscape: "true" });
   const p = useConfirmStore.getState().pending;
-  for (const key of ["subtitle", "notice", "cancelLabel", "centered", "dismissOnEscape", "dismissOnOutsideClick", "child"]) expect(p).not.toHaveProperty(key);
+  for (const key of ["subtitle", "notice", "cancelLabel", "position", "dismissOnEscape", "dismissOnOutsideClick"]) expect(p?.options).not.toHaveProperty(key);
+  expect(p?.context).not.toHaveProperty("child");
 });
 
 it("is for the window the daemon names alone", () => {

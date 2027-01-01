@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 import type { QuitEnds } from "@/api/app";
-import { answerConfirm, useConfirmStore, type ConfirmRequest } from "./confirm";
+import { answerConfirm, useConfirmStore } from "./confirm";
 import { useFileEditStore } from "./fileEdit";
 import { useHealthStore } from "./health";
 import { markUnheld } from "./pageUnheld";
@@ -96,7 +96,7 @@ afterEach(() => {
 const told = () => new Promise((done) => setTimeout(done, 0));
 
 /** Every question `answered` saw, in full. */
-const asked: ConfirmRequest[] = [];
+const asked: NonNullable<ReturnType<typeof useConfirmStore.getState>["pending"]>[] = [];
 
 /** The questions asked, answered with Keep editing at `keepAt` (else Discard each), and whether the window may go. */
 async function answered(going: Promise<boolean>, keepAt = -1): Promise<{ titles: string[]; goes: boolean }> {
@@ -107,7 +107,7 @@ async function answered(going: Promise<boolean>, keepAt = -1): Promise<{ titles:
     if (!p || p === last) return;
     last = p;
     asked.push(p);
-    titles.push(p.title);
+    titles.push(p.options.title);
     const yes = titles.length - 1 !== keepAt;
     queueMicrotask(() => {
       answerConfirm(yes);
@@ -191,7 +191,7 @@ describe("before a log out, a restart or a shutdown", () => {
     marks.push(markUnheld("f-1", handIn));
     await expect(answered(beforeEnd("logout"), 0)).resolves.toEqual({ titles: ["Log out?"], goes: false });
     expect(daemon.reads).toBe(1);
-    expect(asked[0]).toMatchObject({ message: "The unsaved text in 2 files (/r/a.md, /r/b.md) is lost.", confirmLabel: "Log out" });
+    expect(asked[0]).toMatchObject({ options: { text: "The unsaved text in 2 files (/r/a.md, /r/b.md) is lost.", buttons: [{ label: "Log out" }] } });
     expect(host.front).toHaveBeenCalledTimes(1);
   });
 
@@ -199,7 +199,7 @@ describe("before a log out, a restart or a shutdown", () => {
     daemon.holds = ["/r/b.md"];
     marks.push(markUnheld("f-1", () => Promise.resolve(false)));
     await expect(answered(beforeEnd("restart"))).resolves.toEqual({ titles: ["Restart the Mac?"], goes: true });
-    expect(asked[0]).toMatchObject({ message: "The unsaved text in 2 files (notes.md, /r/b.md) is lost.", confirmLabel: "Restart" });
+    expect(asked[0]).toMatchObject({ options: { text: "The unsaved text in 2 files (notes.md, /r/b.md) is lost.", buttons: [{ label: "Restart" }] } });
   });
 
   it.each([
@@ -214,7 +214,7 @@ describe("before a log out, a restart or a shutdown", () => {
     daemon.links = links;
     marks.push(markUnheld("f-1", () => Promise.resolve(false)), markUnheld("f-2", () => Promise.resolve(false)));
     await expect(answered(beforeEnd("logout"), 0)).resolves.toEqual({ titles: ["Log out?"], goes: false });
-    expect(asked[0]).toMatchObject({ message: "The unsaved text in 2 files (notes.md, /r/b.md) is lost." });
+    expect(asked[0]).toMatchObject({ options: { text: "The unsaved text in 2 files (notes.md, /r/b.md) is lost." } });
   });
 
   it("writes the composer drafts and asks nothing about them", async () => {
@@ -223,7 +223,7 @@ describe("before a log out, a restart or a shutdown", () => {
     expect(drafts.save).toHaveBeenCalledWith(1000);
     daemon.holds = ["/r/a.md"];
     await expect(answered(beforeEnd("shutdown"))).resolves.toEqual({ titles: ["Shut down the Mac?"], goes: true });
-    expect(asked[0]).toMatchObject({ message: "The unsaved text in /r/a.md is lost.", confirmLabel: "Shut down" });
+    expect(asked[0]).toMatchObject({ options: { text: "The unsaved text in /r/a.md is lost.", buttons: [{ label: "Shut down" }] } });
   });
 });
 

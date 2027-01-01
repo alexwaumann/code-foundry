@@ -75,7 +75,7 @@ describe("a page's call of a command that asks", () => {
     render(<ConfirmDialog />);
     page();
     const dialog = await screen.findByTestId("confirm-dialog");
-    expect(useConfirmStore.getState().pending?.guarded).toBe(true);
+    expect(useConfirmStore.getState().pending?.context.guarded).toBe(true);
     expect(document.activeElement).toBe(dialog);
     expect(screen.getByTestId("confirm-ok").getAttribute("aria-disabled")).toBe("true");
     expect(yeses()).toEqual([]);

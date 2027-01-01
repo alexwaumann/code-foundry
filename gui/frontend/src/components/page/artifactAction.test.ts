@@ -57,7 +57,7 @@ it("requires presence and routes only the host identity and an offered operation
   prompt();
   session.receive({ ...request, documentId: "forged", approved: true });
   session.receive(request);
-  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: question.caller, message: question.message }); });
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ options: { text: question.message }, context: { guarded: true, caller: question.caller } }); });
   expect(acts()).toEqual([{ name: command, page, argsJson: JSON.stringify(args), gesture: true, yes: false, context: { activeThreadId: "" }, window: currentClientId() }]);
   expect(post).toHaveBeenCalledTimes(4);
   answerConfirm(true);
@@ -130,7 +130,7 @@ it.each([
   await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
   answerConfirm(true);
   if (again) {
-    await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: "Revert #7 now?" }); });
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ options: { text: "Revert #7 now?" } }); });
     answerConfirm(true);
   }
   await vi.waitFor(() => { expect(signal).toBeDefined(); });
@@ -148,9 +148,9 @@ it("asks again when what the user said yes to has changed, and runs only on the 
   rpc.invoke.mockImplementation((c: Call) => Promise.resolve(
     c.gesture ? asks() : c.answer?.requestId === "secret" ? asks({ id: "again", message: "Revert #7 now?" }) : done({ resultJson: '{"number":8}' })));
   session.receive(request);
-  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: question.message }); });
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ options: { text: question.message } }); });
   answerConfirm(true);
-  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: "Revert #7 now?" }); });
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ options: { text: "Revert #7 now?" } }); });
   expect(post).not.toHaveBeenCalled();
   answerConfirm(true);
   await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
@@ -182,7 +182,7 @@ it("hands the page's yes to the daemon, and asks what the daemon asks all the sa
 
   prompt();
   session.receive({ ...request, id: 2, yes: "true" });
-  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: question.message }); });
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ options: { text: question.message } }); });
   expect(acts().at(-1)).toMatchObject({ yes: false });
 });
 

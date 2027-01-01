@@ -14,7 +14,7 @@ import type { DialogHeight, DialogWidth } from "@/lib/dialogPolicy";
 import type { DialogCancelReason, DialogResult } from "@/lib/dialogResult";
 import { DialogOutlet } from "@/lib/DialogOutlet";
 import { defineDialog, openDialog, useBeforeClose, type DialogDefinition, type DialogRenderProps } from "@/lib/openDialog";
-import type { DialogCancelReason as DaemonReason, DialogStatus, QuestionChoice, QuestionResult, Tone } from "@/pagelib/operations";
+import type { DialogCancelReason as DaemonReason, DialogStatus, PickerChoice, PickerResult, QuestionChoice, QuestionResult, Tone } from "@/pagelib/operations";
 import { CONFIRM_ARM_MS } from "@/lib/useArmed";
 import * as PageHost from "@/pagelib/dialog";
 
@@ -737,13 +737,14 @@ describe("the close path itself (newDialogCloser), as both hosts run it", () => 
 });
 
 // The daemon's shapes (proto, generated) and the foundation's, which stay two because the page library's
-// ui types cannot take in operations.ts: the same six reasons, a question's answer is a DialogResult,
-// and a question's notice takes the frame's tones, so that none needs a mapping.
+// ui types cannot take in operations.ts: the same six reasons, a question's and a pick's answer is a
+// DialogResult, and a question's notice takes the frame's tones, so that none needs a mapping.
 describe("the daemon's dialog shapes", () => {
-  it("are the foundation's: reasons, result and notice tones", () => {
+  it("are the foundation's: reasons, results and notice tones", () => {
     expectTypeOf<DialogCancelReason>().toEqualTypeOf<DaemonReason>();
     expectTypeOf<DialogResult<QuestionChoice>["status"]>().toEqualTypeOf<DialogStatus>();
     expectTypeOf<DialogResult<QuestionChoice>>().toExtend<QuestionResult>();
+    expectTypeOf<DialogResult<PickerChoice>>().toExtend<PickerResult>();
     expectTypeOf<NonNullable<ComponentProps<typeof PageHost.DialogNotice>["tone"]>>().toEqualTypeOf<Tone>();
     expectTypeOf<NonNullable<ComponentProps<typeof AppHost.DialogNotice>["tone"]>>().toEqualTypeOf<Tone>();
   });
