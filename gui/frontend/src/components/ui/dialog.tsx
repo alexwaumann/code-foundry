@@ -138,6 +138,9 @@ function useDrawnWhileClosing(props: DialogContentProps): DialogContentProps {
 }
 
 
+/** The app's toasts (the Toaster of ./sonner.tsx): a press on one does not close a dialog. */
+const APP_TOASTER = "[data-slot=toaster]"
+
 /** Hands the content's element to the ref its user passed too, as Radix's composeRefs does. */
 function passRef<T>(ref: React.Ref<T> | undefined, node: T | null): void {
   if (typeof ref === "function") ref(node)
@@ -190,7 +193,7 @@ function DialogContent(live: DialogContentProps) {
     },
     [ref, opened]
   )
-  const dismiss = useContentDismiss(root?.request, () => ({ frame, content: content.current }), open ? document : null, {
+  const dismiss = useContentDismiss(root?.request, () => ({ frame, content: content.current }), open ? document : null, APP_TOASTER, {
     onEscapeKeyDown,
     onFocusOutside,
     onInteractOutside,

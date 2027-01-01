@@ -69,6 +69,9 @@ interface DialogWindows {
 function dialogWindows(): DialogWindows | undefined {
   return (window as unknown as { cfView?: { dialogWindows?: DialogWindows } }).cfView?.dialogWindows;
 }
+/** A page's toasts, where its own Toaster is in the dialog's document (the Toaster of components/ui/sonner.tsx). */
+const PAGE_TOASTER = "[data-slot=toaster]";
+
 /** A page with no windows of its own (an HTML page, an artifact) has its dialog over the page itself. */
 const NO_WINDOWS: DialogWindows = {
   open: () => Promise.resolve({ ok: true, key: "", window: null }),
@@ -208,7 +211,10 @@ export function DialogContent({ width = "sm", height = "auto", className, childr
   useShownTitle(frameEl);
 
   // Escape and a press outside, as the app's dialog has them: Radix's layer, in the dialog's document.
-  const dismiss = useContentDismiss(state?.request, () => at.current(), target ? target.root.ownerDocument : null);
+  // A press on a toast of the page's own Toaster (@cf/ui's, components/ui/sonner.tsx) is none, where
+  // the dialog is drawn over the page. In a window of its own, the app's toasts are in the app's
+  // document, and the window leaves a hole for them (PageDialogs.tsx): a press there never comes here.
+  const dismiss = useContentDismiss(state?.request, () => at.current(), target ? target.root.ownerDocument : null, PAGE_TOASTER);
 
   if (!target) return null;
   return createPortal(

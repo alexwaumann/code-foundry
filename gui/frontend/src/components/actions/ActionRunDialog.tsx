@@ -136,14 +136,7 @@ export interface ActionRunOutputProps {
 export function ActionRunOutputDialog({ props, resolve, cancel }: DialogRenderProps<ActionRunOutputProps, void>) {
   const run = useSyncExternalStore(props.run.subscribe, props.run.current);
   return (
-    <DialogContent
-      width="md"
-      data-testid="action-run-dialog"
-      onInteractOutside={(e) => {
-        // A toast's button is not the backdrop: another failed run's Open shows that run here.
-        if (e.target instanceof Element && e.target.closest("[data-sonner-toaster]")) e.preventDefault();
-      }}
-    >
+    <DialogContent width="md" data-testid="action-run-dialog">
       <RunOutput key={run.seq} runId={run.runId} name={run.name} onClose={cancel} onRunAgain={resolve} />
     </DialogContent>
   );

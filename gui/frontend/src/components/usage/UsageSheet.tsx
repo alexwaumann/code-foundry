@@ -37,10 +37,6 @@ export function UsageSheet() {
           e.preventDefault();
           first.focus();
         }}
-        onInteractOutside={(e) => {
-          // A toast's button is not the backdrop.
-          if (e.target instanceof Element && e.target.closest("[data-sonner-toaster]")) e.preventDefault();
-        }}
       >
         <UsagePage />
       </DialogContent>
