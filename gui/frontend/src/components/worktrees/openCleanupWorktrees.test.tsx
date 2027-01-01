@@ -84,6 +84,31 @@ describe("worktree.cleanup with ask", () => {
     expect(invokeCommand.mock.calls.some((c) => c[0] === "worktree.cleanup")).toBe(false);
   });
 
+  it("a call that picked none is asked about every worktree that would go, from the dry run", async () => {
+    previewCleanup.mockResolvedValue([
+      { path: A, branch: "cf/a", kind: "merged", baseRef: "origin/main" },
+      { path: B, branch: "cf/b", kind: "no commits", baseRef: "origin/main" },
+    ]);
+    ask();
+    await settle();
+    expect(rows()).toEqual([
+      [A, "Merged"],
+      [B, "No commits"],
+    ]);
+    fireEvent.click(within(dialog() as HTMLElement).getAllByTestId("cleanup-pick")[1] as HTMLElement);
+    fireEvent.click(within(dialog() as HTMLElement).getByTestId("cleanup-ok"));
+    await settle();
+    expect(invokeCommand).toHaveBeenCalledWith("worktree.cleanup", expect.anything(), { project: "p1", worktree: A, dialog: "d1", window: "w1" }, undefined, { confirmed: true });
+  });
+
+  it("a call that picked none, with nothing to go by the time the window looks: the caller hears why", async () => {
+    previewCleanup.mockResolvedValue([]);
+    ask();
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(invokeCommand.mock.calls.find((c) => c[0] === "dialog.answered")?.[2]).toMatchObject({ answer: "declined", value: "no worktree of the project would go now" });
+  });
+
   it("open already: the caller hears busy, and the one open stays", async () => {
     ask(A);
     ask(B);

@@ -95,12 +95,26 @@ async function showForCaller(props: CleanupWorktreesProps, answer: AskedAnswer |
 /**
  * worktree.cleanup with ask (its ShowView): the dialog on the worktrees the call picked (the daemon's
  * dry run found them), which the window must have. Their rows come from the window's worktrees, and
- * take their kind from worktree.cleanable once it answers.
+ * take their kind from worktree.cleanable once it answers. A call that picked none is asked about
+ * every worktree that would go, as the window's own Clean up asks: the rows of that dry run.
  */
 export function presentAskedCleanup(params: Readonly<Record<string, string>> | undefined): void {
   const project = params?.project ?? "";
   const picks = (params?.worktree ?? "").split("\n").filter(Boolean);
   openAsked(params, () => openedDialogs.getState().some(isCleanUpWorktrees), (asked) => {
+    if (picks.length === 0) {
+      const answer = asked ? new AskedAnswer(asked) : null;
+      previewCleanup(project).then(
+        (rows) => {
+          if (rows.length > 0) void showForCaller({ project, rows }, answer);
+          else answer?.unavailable("no worktree of the project would go now");
+        },
+        (err: unknown) => {
+          answer?.unavailable(errorMessage(err));
+        },
+      );
+      return null;
+    }
     const data = useProjectsStore.getState();
     const rows = picks.flatMap((path): CleanupRowView[] => {
       const w = findWorktree(data, project, path);
