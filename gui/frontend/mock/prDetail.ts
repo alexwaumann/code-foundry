@@ -522,6 +522,9 @@ export class PrDetailWorld {
         { name: "build", workflow: "CI", status: CheckStatus.COMPLETED, conclusion: CheckConclusion.SUCCESS, startedAt: this.at(DAY + 4 * HOUR), completedAt: this.at(DAY + 3 * HOUR) },
         { name: "lint", workflow: "CI", status: CheckStatus.COMPLETED, conclusion: CheckConclusion.SUCCESS, startedAt: this.at(DAY + 4 * HOUR), completedAt: this.at(DAY + 3 * HOUR) },
         { name: "test (macos-15)", workflow: "CI", status: CheckStatus.COMPLETED, conclusion: CheckConclusion.SUCCESS, startedAt: this.at(DAY + 4 * HOUR), completedAt: this.at(DAY + 3 * HOUR) },
+        // The rest of the 12 that its rollup counts (mock/github.ts).
+        ...["test (ubuntu-24.04)", "vet", "staticcheck", "typecheck", "frontend", "e2e", "docs", "licenses", "release dry run"].map((name) => (
+          { name, workflow: "CI", status: CheckStatus.COMPLETED, conclusion: CheckConclusion.SUCCESS, startedAt: this.at(DAY + 4 * HOUR), completedAt: this.at(DAY + 3 * HOUR) })),
       ],
       mergeCommitSha: "3c3c4651aa0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d",
       mergedBy: this.h.viewer,

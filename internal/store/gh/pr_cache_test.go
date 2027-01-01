@@ -389,9 +389,8 @@ func TestPendingCICheckTicksAvoidFullRefetchUntilSettle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantCheck := fmt.Sprintf("ci-%d-of-12", i)
-		if d2.Refreshing || len(d2.Checks) == 0 || d2.Checks[0].Name != wantCheck {
-			t.Errorf("tick %d post-checks: refreshing=%v checks=%+v, want %s", i, d2.Refreshing, d2.Checks, wantCheck)
+		if d2.Refreshing || len(d2.Checks) != 12 || passedRuns(d2.Checks) != i {
+			t.Errorf("tick %d post-checks: refreshing=%v checks=%+v, want %d of 12 passed", i, d2.Refreshing, d2.Checks, i)
 		}
 	}
 	if n := f.count("PullRequestFull") - fullBefore; n != 0 {

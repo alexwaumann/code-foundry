@@ -163,7 +163,7 @@ func TestCheckRowsAfterAPushMeanwhile(t *testing.T) {
 	w.s.records.observe(fullKey{}, readAnswer(pushed, w.s.reqSeq.Add(1), w.clk.now())) // as a poll tells it
 	close(release)
 	r := <-done
-	if r.err != nil || r.d.PullRequest.HeadSHA != "pushed" || len(r.d.Checks) != 1 || r.d.Checks[0].Name != "ci-1-of-12" {
+	if r.err != nil || r.d.PullRequest.HeadSHA != "pushed" || len(r.d.Checks) != 12 || passedRuns(r.d.Checks) != 1 {
 		t.Errorf("the checks read over a push: %+v, %v", r.d, r.err)
 	}
 }

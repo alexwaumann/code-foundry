@@ -274,7 +274,7 @@ func TestPullRequestChecks(t *testing.T) {
 		t.Errorf("%d events, want 1", n)
 	}
 	wantOps(t, "when the counts moved", w.asked(func() { d = w.checks(t) }), "Checks")
-	if d.PullRequest.Checks != want || len(d.Checks) != 1 || d.Checks[0].Name != "ci-2-of-12" {
+	if d.PullRequest.Checks != want || len(d.Checks) != 12 || passedRuns(d.Checks) != 2 {
 		t.Errorf("checks = %+v %+v", d.PullRequest.Checks, d.Checks)
 	}
 
@@ -304,7 +304,7 @@ func TestPullRequestChecks(t *testing.T) {
 	w.g.edit("PR_x", func(p *PullRequest) { p.Checks = CheckRollup{State: RollupFailure, Total: 12, Passed: 11, Failed: 1} })
 	pollOnce(t, w.s, w.f)
 	w.g.failNext("Checks", errors.New("boom"))
-	if d = w.checks(t); d.LastError == "" || d.PullRequest.Checks.State != RollupFailure || len(d.Checks) != 1 {
+	if d = w.checks(t); d.LastError == "" || d.PullRequest.Checks.State != RollupFailure || passedRuns(d.Checks) != 12 {
 		t.Errorf("after a failure: %+v", d)
 	}
 
@@ -312,7 +312,7 @@ func TestPullRequestChecks(t *testing.T) {
 	w.g.edit("PR_x", func(p *PullRequest) { p.HeadSHA, p.UpdatedAt, p.Checks = "pushed", w.t0.Add(time.Hour), w.pendingOf(1) })
 	pollOnce(t, w.s, w.f)
 	wantOps(t, "after a push", w.asked(func() { d = w.checks(t) }), "Checks")
-	if d.PullRequest.HeadSHA != "pushed" || d.Checks[0].Name != "ci-1-of-12" {
+	if d.PullRequest.HeadSHA != "pushed" || len(d.Checks) != 12 || passedRuns(d.Checks) != 1 {
 		t.Errorf("after a push: %+v", d)
 	}
 
