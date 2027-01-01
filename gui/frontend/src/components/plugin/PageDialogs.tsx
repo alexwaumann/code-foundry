@@ -15,6 +15,7 @@
 import { hideOthers } from "aria-hidden";
 import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { mainPress } from "@/lib/dialogFrame";
 import { topModal } from "@/lib/modalFocus";
 import { cn } from "@/lib/utils";
 import { usePageDialogsStore, type PageDialog } from "@/stores/pageDialogs";
@@ -99,7 +100,7 @@ function PageDialogLayer({ dialog }: { dialog: PageDialog }) {
         data-plugin-dialog={dialog.id}
         className={cn("fixed inset-0 z-50", inPane && "bg-cf-scrim")}
         // In the app the page's window lies over this; in a browser a press beside its pane lands here.
-        onPointerDown={(e) => { if (e.button === 0 && top) request("outside"); }}
+        onPointerDown={(e) => { if (mainPress(e) && top) request("outside"); }}
       />
       <div
         ref={setLayer}

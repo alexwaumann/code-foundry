@@ -71,7 +71,10 @@ describe("PageDialogs", () => {
     const overlay = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"][data-plugin-dialog="doc:d1"]');
     if (!overlay) throw new Error("no overlay");
     expect(overlay.className).toContain("bg-cf-scrim");
+    // The right and middle buttons, and Control with the main one (the secondary click), as on a dialog's own backdrop.
     fireEvent.pointerDown(overlay, { button: 2 });
+    fireEvent.pointerDown(overlay, { button: 1 });
+    fireEvent.pointerDown(overlay, { button: 0, ctrlKey: true });
     expect(request).not.toHaveBeenCalled();
     fireEvent.pointerDown(overlay, { button: 0 });
     expect(request).toHaveBeenCalledExactlyOnceWith("outside");

@@ -617,6 +617,12 @@ declare module "@cf/ui" {
    */
   function useContentDismiss(request: DialogRoot["request"] | undefined, at: () => CloseAt, doc: Document | null, own?: Partial<ContentDismiss>): ContentDismiss;
   /**
+   * Whether a press outside is one that closes: the main button's, without Control. The right button and
+   * Control with the main one are the secondary click, and the middle button is no click on the dialog's
+   * empty space either. Radix's modal Content keeps the first two from closing, its non-modal one none.
+   */
+  function mainPress(e: object): boolean;
+  /**
    * Names the dialog by the title of the step that shows: each DialogTitle has an id of its own, and the
    * others are in an inert step.
    */

@@ -384,10 +384,20 @@ export function useContentDismiss(
       // The caller's first: it may keep a press on a toast's button from closing it.
       own.onInteractOutside?.(e)
       if (e.defaultPrevented) return
-      if (focusOut.has(e)) e.preventDefault()
+      if (focusOut.has(e) || !mainPress(e.detail.originalEvent)) e.preventDefault()
       else dismiss().outside(e)
     },
   }
+}
+
+/**
+ * Whether a press outside is one that closes: the main button's, without Control. The right button and
+ * Control with the main one are the secondary click, and the middle button is no click on the dialog's
+ * empty space either. Radix's modal Content keeps the first two from closing, its non-modal one none.
+ */
+export function mainPress(e: object): boolean {
+  const { button = 0, ctrlKey = false } = e as { button?: number; ctrlKey?: boolean }
+  return button === 0 && !ctrlKey
 }
 
 /**
