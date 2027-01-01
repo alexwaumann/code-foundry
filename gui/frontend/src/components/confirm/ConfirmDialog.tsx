@@ -120,6 +120,7 @@ function QuestionBody({ pending }: { pending: Pending | null }) {
  */
 export function ConfirmDialog() {
   const pending = useConfirmStore((s) => s.pending);
+  const seq = useConfirmStore((s) => s.seq);
   const guarded = pending?.context.guarded === true;
   const { className: scopeClass, ...scope } = useReadableScope(guarded);
   const options = pending?.options;
@@ -135,14 +136,12 @@ export function ConfirmDialog() {
     >
       <DialogContent
         guarded={guarded}
-        guardKey={pending?.seq}
+        guardKey={seq}
         className={scopeClass}
-        // Where the default theme stands in, a main button that goes ahead is green (index.css .cf-guarded).
-        data-tone={options?.buttons.at(-1)?.destructive ? undefined : "success"}
         data-testid="confirm-dialog"
         {...scope}
       >
-        <QuestionBody key={pending?.seq} pending={pending} />
+        <QuestionBody key={seq} pending={pending} />
       </DialogContent>
     </Dialog>
   );

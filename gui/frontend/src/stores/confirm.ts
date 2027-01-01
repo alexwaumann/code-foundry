@@ -165,23 +165,27 @@ export function secondStagePresenter(command: string): ConfirmPresenter | undefi
   return secondStage.get(command);
 }
 
-/** A question asked: what it shows, who asks, and its answer, which settles once. */
+/**
+ * A question asked: what it shows, who asks, and its answer, which settles once. It is one object
+ * from its ask to its answer, in the line and on screen, never a copy: what takes it back (withdraw,
+ * questionShown) finds it where it is, also after the user's own question sent it back to wait.
+ */
 interface Question {
-  options: QuestionOptions;
-  context: QuestionContext;
-  key: object;
-  settler: DialogSettler<{ button: string }>;
+  readonly options: QuestionOptions;
+  readonly context: QuestionContext;
+  readonly key: object;
+  readonly settler: DialogSettler<{ button: string }>;
 }
 
 interface ConfirmState {
-  /** The question on screen, and its number: the dialog starts over on a new one. */
-  pending: (Question & { seq: number }) | null;
+  /** The question on screen. */
+  pending: Question | null;
+  /** How many times one has opened, beside it: the dialog starts over each time, for a question shown again too. */
+  seq: number;
 }
 
-export const useConfirmStore = create<ConfirmState>()(() => ({ pending: null }));
+export const useConfirmStore = create<ConfirmState>()(() => ({ pending: null, seq: 0 }));
 
-/** Each opened question's number. */
-let seq = 0;
 /** Guarded questions waiting their turn, oldest first. */
 const waiting: Question[] = [];
 /** The app's dialogs that are not this one, each answering whether it is open. */
@@ -195,12 +199,14 @@ export function appDialogOpen(): boolean {
 }
 
 function show(q: Question): void {
-  useConfirmStore.setState({ pending: { ...q, seq: ++seq } });
+  useConfirmStore.setState((s) => ({ pending: q, seq: s.seq + 1 }));
 }
 
 /** Opens the oldest waiting question that may open, if nothing else is open: a child first. */
 function showWaiting(): void {
   if (useConfirmStore.getState().pending !== null || [...ownDialogs].some((open) => open())) return;
+  // One that has settled while it waited has nobody to hear it.
+  for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i]?.settler.settled) waiting.splice(i, 1);
   const held = [...questionsWaitFor].some((open) => open());
   const child = waiting.findIndex((w) => w.context.child === true);
   const i = child >= 0 ? child : waiting.findIndex((w) => !(held && w.context.persistent));
@@ -242,7 +248,7 @@ function makeRoom(): void {
 function withdraw(q: Question): void {
   const i = waiting.indexOf(q);
   if (i >= 0) waiting.splice(i, 1);
-  else if (useConfirmStore.getState().pending?.settler === q.settler) useConfirmStore.setState({ pending: null });
+  else if (useConfirmStore.getState().pending === q) useConfirmStore.setState({ pending: null });
   q.settler.cancel("aborted");
 }
 

@@ -192,6 +192,32 @@ describe("a guarded question", () => {
 });
 
 describe("a persistent question", () => {
+  // Sent back to wait by the user's own question, it is the same question: its signal still takes
+  // it back, and it does not open later with nobody to hear it.
+  it("sent back to wait, is taken back by its signal and does not open again", async () => {
+    const taken = new AbortController();
+    const asked = ask({ title: "Plugin", buttons: [{ id: "a", label: "A" }] }, { ...plugin, signal: taken.signal });
+    void requestConfirm({ title: "User", message: "", confirmLabel: "Go" });
+    expect(useConfirmStore.getState().pending?.options.title).toBe("User");
+    taken.abort();
+    await expect(asked).resolves.toEqual({ status: "cancelled", reason: "aborted" });
+    answerConfirm(true);
+    expect(useConfirmStore.getState().pending).toBeNull();
+  });
+
+  it("sent back to wait, is still known as itself, and opens again as a new showing", async () => {
+    const options = question("one");
+    const answer = ask(options, plugin);
+    const first = useConfirmStore.getState().seq;
+    void requestConfirm(app);
+    expect(questionShown(options)).toBe(false);
+    answerConfirm(false);
+    expect(questionShown(options)).toBe(true);
+    expect(useConfirmStore.getState().seq).toBeGreaterThan(first + 1);
+    answerButton("save");
+    await expect(answer).resolves.toEqual({ status: "resolved", data: { button: "save" } });
+  });
+
   it("waits behind the app's question, and is not dropped by the user's own", async () => {
     void requestConfirm(app);
     const asked = question("one");
