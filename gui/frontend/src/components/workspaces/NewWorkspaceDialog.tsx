@@ -78,6 +78,11 @@ function NewWorkspaceBody({ opened, onDone, onCancel }: { opened: NewWorkspacePr
   const nameError = name.trim() === "" ? "" : workspaceNameError(name, names);
   const ready = name.trim() !== "" && !nameError && picked.length > 0 && !busy;
   const shown = useDialogShown();
+  // An edit of what the run sends makes its refusal stale: the line goes, and a close no longer answers with it.
+  const edited = () => {
+    setError("");
+    opened.asked?.showing(null);
+  };
   const submit = async () => {
     if (!ready) return;
     setBusy(true);
@@ -129,6 +134,7 @@ function NewWorkspaceBody({ opened, onDone, onCancel }: { opened: NewWorkspacePr
             data-testid="new-workspace-name"
             onChange={(e) => {
               setName(e.target.value);
+              edited();
             }}
           />
         </div>
@@ -146,6 +152,7 @@ function NewWorkspaceBody({ opened, onDone, onCancel }: { opened: NewWorkspacePr
                   disabled={busy}
                   onChange={(on) => {
                     setPicked((cur) => (on ? [...cur, p] : cur.filter((x) => x !== p)));
+                    edited();
                   }}
                 />
               ))}

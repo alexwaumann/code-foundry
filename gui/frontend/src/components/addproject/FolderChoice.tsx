@@ -61,6 +61,9 @@ function FolderChoice({ ask }: { ask: FolderChoiceAsk }) {
           value={as}
           onValueChange={(v) => {
             setAs(v === "project" ? "project" : "workspace");
+            // The other choice makes the last Add's refusal stale: the line goes, and a close no longer answers with it.
+            setError(null);
+            session.refusalGone();
           }}
           disabled={busy}
           aria-label={`How to add ${shown}`}

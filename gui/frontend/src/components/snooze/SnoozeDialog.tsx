@@ -168,6 +168,11 @@ export function SnoozeUntilDialog({ props, resolve, cancel }: DialogRenderProps<
   const [error, setError] = useState<string | null>(null);
   const shown = useDialogShown();
   const ready = untilMs !== null && untilMs > now && !busy;
+  // An edit of what the run sends makes its refusal stale: the line goes, and a close no longer answers with it.
+  const edited = () => {
+    setError(null);
+    asked?.showing(null);
+  };
   const submit = async () => {
     if (!ready) return;
     if (!asked) {
@@ -200,7 +205,14 @@ export function SnoozeUntilDialog({ props, resolve, cancel }: DialogRenderProps<
         <DialogDescription className="sr-only">Pick the day and time the {many ? "threads come" : "thread comes"} back to the list.</DialogDescription>
       </DialogHeader>
       <DialogBody>
-        <Calendar now={now} selected={day} onSelect={setDay} />
+        <Calendar
+          now={now}
+          selected={day}
+          onSelect={(d) => {
+            setDay(d);
+            edited();
+          }}
+        />
         <label className="flex flex-col gap-1.5">
           <span className="text-label">Time</span>
           <span className="relative flex items-center">
@@ -210,6 +222,7 @@ export function SnoozeUntilDialog({ props, resolve, cancel }: DialogRenderProps<
               value={time}
               onChange={(e) => {
                 setTime(e.target.value);
+                edited();
               }}
               className="pl-8 tabular-nums"
               data-testid="snooze-time"
