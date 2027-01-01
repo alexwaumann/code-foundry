@@ -15,6 +15,7 @@ const PAGE = `<!doctype html><html><head><link rel="stylesheet" href="cf-sdk://v
   import { createElement as h, useState } from "react";
   import { createRoot } from "react-dom/client";
   import { Button, Dialog, DialogBody, DialogButton, DialogButtons, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogStep, DialogTitle, Input } from "@cf/ui";
+  import { view } from "@cf/view";
   function App() {
     const [open, setOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -22,6 +23,11 @@ const PAGE = `<!doctype html><html><head><link rel="stylesheet" href="cf-sdk://v
     const [log, setLog] = useState([]);
     const say = (line) => { setLog((l) => [...l, line]); };
     const close = () => { setOpen(false); setDeleting(false); setNotes(""); };
+    // A question of the page's own (dialog.show) while its dialog is on top.
+    const ask = () => {
+      void view.invoke("dialog.show", { title: "Keep the draft?", notice: { tone: "info", text: "Only this page has it." }, buttons: [{ id: "keep", label: "Keep" }] })
+        .then((r) => { say("asked:" + (r.ok ? r.data.status + ":" + (r.data.reason ?? r.data.data.button) : r.error)); });
+    };
     return h("main", { style: { padding: 16 } },
       h(Button, { onClick: () => { setOpen(true); } }, "Edit release"),
       h("output", null, log.join(";")),
@@ -34,7 +40,7 @@ const PAGE = `<!doctype html><html><head><link rel="stylesheet" href="cf-sdk://v
         h(DialogContent, null,
           h(DialogStep, { shown: !deleting },
             h(DialogHeader, null, h(DialogTitle, null, "Edit v0.30.0")),
-            h(DialogBody, null, h(Input, { "aria-label": "Notes", value: notes, onChange: (e) => { setNotes(e.target.value); } })),
+            h(DialogBody, null, h(Input, { "aria-label": "Notes", value: notes, onChange: (e) => { setNotes(e.target.value); } }), h(Button, { onClick: ask }, "Ask")),
             h(DialogButtons, { start: h(DialogButton, { onClick: () => { setDeleting(true); } }, "Delete release…") },
               h(DialogClose, { asChild: true }, h(DialogButton, null, "Cancel")),
               h(DialogButton, { main: true, onClick: () => { say("saved:" + notes); close(); } }, "Save"))),
@@ -112,9 +118,41 @@ test("keeps unsaved text on Escape, and asks a second question in the same dialo
   await expect(said(page)).toHaveText("close:escape;close:close");
 });
 
+// A question that the page asks from its own dialog is that dialog's child, which the dialog waits
+// for: it comes over it at once, and the dialog is there again after, as it was.
+test("a question from its dialog comes over it at once, and the dialog is there after", async ({ page }) => {
+  await opened(page);
+  await page.keyboard.type("Draft");
+  await dialog(page).getByRole("button", { name: "Ask" }).click();
+  const question = page.getByRole("dialog", { name: "Keep the draft?" });
+  await expect(question).toBeVisible();
+  await expect(question).toContainText("Only this page has it.");
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(said(page)).toHaveText("asked:cancelled:escape");
+  await expect(dialog(page).getByRole("textbox", { name: "Notes" })).toHaveValue("Draft");
+});
+
 test("closes on a press beside its pane once the page lets it", async ({ page }) => {
   await opened(page);
   await page.mouse.click(5, 300);
   await expect(said(page)).toHaveText("close:outside");
   await expect(dialog(page)).toHaveCount(0);
 });
+
+for (const scheme of ["dark", "light"] as const) {
+  test.describe(`page question shots (${scheme})`, () => {
+    test.use({ colorScheme: scheme, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 } });
+    test.beforeEach(({ browserName }) => {
+      test.skip(!process.env.SHOTS || browserName !== "webkit", "SHOTS=<dir> with WebKit only");
+    });
+
+    test("a question over the page's own dialog", async ({ page }) => {
+      await opened(page);
+      await dialog(page).getByRole("button", { name: "Ask" }).click();
+      await expect(page.getByRole("dialog", { name: "Keep the draft?" })).toBeVisible();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${String(process.env.SHOTS)}/page-question-${scheme}.png` });
+    });
+  });
+}

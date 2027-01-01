@@ -56,8 +56,9 @@ var kept = map[string]string{
 // statuses are the types that a field may be called status for. Everything else has a state: how
 // far it is, in one word. A status is what somebody says or what stands beside a state: what a
 // thread does while its state says whether it runs, what an open pull request waits for, how its
-// task went by its own report, what Git says of a file, and what GitHub calls so.
-var statuses = []string{"CheckStatus", "FileChange", "MergeStatus", "PullRequestStatus", "ThreadReportArgsStatus", "ThreadReportStatus", "ThreadStatus"}
+// task went by its own report, how the user answered a dialog (resolved or cancelled, the result
+// envelope of every dialog), what Git says of a file, and what GitHub calls so.
+var statuses = []string{"CheckStatus", "DialogStatus", "FileChange", "MergeStatus", "PullRequestStatus", "ThreadReportArgsStatus", "ThreadReportStatus", "ThreadStatus"}
 
 // planned are the types whose at is not when something happened, which has a name of its own
 // (createdAt, archivedAt), but what the thing is set for.

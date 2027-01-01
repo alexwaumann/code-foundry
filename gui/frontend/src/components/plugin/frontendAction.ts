@@ -23,6 +23,6 @@ export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, as
   // takes away of text that only a page holds is asked about first, by its tab's thread, which the
   // daemon runs it for.
   const before = () => pageActFirst(req.command, req.argsJson, useLayoutStore.getState().tabs[req.tabId ?? ""]?.thread ?? "");
-  return runPageAct(pageOf(req), { command: req.command, argsJson: req.argsJson, yes: req.yes ?? false, ask: req.ask ?? false, pick: req.pick ?? false, threadId: "", timeoutMs: pageCallMs(req.command, callMs), before, ...(agreed && { answered: agreed }), ...(settle && { settle }), ...(opened && { opened }) }, signal,
+  return runPageAct(pageOf(req), { command: req.command, argsJson: req.argsJson, yes: req.yes ?? false, ask: req.ask ?? false, pick: req.pick ?? false, ...(req.overPageDialog && { overPageDialog: true }), threadId: "", timeoutMs: pageCallMs(req.command, callMs), before, ...(agreed && { answered: agreed }), ...(settle && { settle }), ...(opened && { opened }) }, signal,
     (reply, life, answer) => endAction(req.command, reply, life, answer, { shown: asks, agreed }));
 }

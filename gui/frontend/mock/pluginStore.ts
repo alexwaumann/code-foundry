@@ -39,7 +39,7 @@ import {
   type SurfaceActRequest,
   type SurfaceRef,
 } from "../src/gen/codefoundry/v1/plugin_pb";
-import type { Command } from "../src/pagelib/operations";
+import type { Command, QuestionResult } from "../src/pagelib/operations";
 import { viewRoles } from "../src/api/viewRoles";
 import { bundledPlugin, isBundled } from "./bundled";
 import { formatCall } from "./call";
@@ -304,6 +304,8 @@ export interface PluginDeps {
   invoke?: (name: string, args: Record<string, string>, ctx: UiContext) => string | Promise<InvokeOut>;
   /** thread.send (hello's send command, and what its demo asks the assistant). */
   sendToThread: (id: string, text: string) => void;
+  /** Questions.UserRan: the user ran one of the plugin's commands (questions.ts). */
+  userRan?: (plugin: string) => void;
   /** The plugins.registries setting (mock/pluginRegistry.ts). */
   registries: () => string[];
   /** This Code Foundry's version (the mock updater's), for plugins needing a newer one. */
@@ -2462,11 +2464,15 @@ export class MockPlugins {
   /** hello's ask (plugins/examples/hello/main.go ask): a question with three buttons, and which the user pressed. */
   private async askHow(ctx: UiContext | undefined): Promise<InvokeOut> {
     const buttons = [{ id: "wave", label: "Wave" }, { id: "nod", label: "Nod" }, { id: "hug", label: "Hug" }];
-    const call = { ...ctx, origin: CallOrigin.PLUGIN, dialogCaller: { name: "Hello", forUser: true } } as UiContext;
-    const out = await this.deps.invoke?.("dialog.show", { title: "How should Hello greet you?", text: "Pick one, and the command says which you pressed.", buttons: JSON.stringify(buttons) }, call);
-    const pressed = typeof out === "object" ? (JSON.parse(out.resultJson || "{}") as { button?: string }).button : undefined;
-    const button = buttons.find((b) => b.id === pressed);
-    if (!button) return { message: "You closed the question", resultJson: "" };
+    const call = { ...ctx, origin: CallOrigin.PLUGIN, dialogCaller: { name: "Hello", plugin: "hello", backend: true, forUser: true } } as UiContext;
+    const out = await this.deps.invoke?.("dialog.show", { title: "How should Hello greet you?", subtitle: "A greeting from the Hello plugin", text: "Pick one, and the command says which you pressed.", buttons: JSON.stringify(buttons) }, call);
+    const answer = typeof out === "object" ? (JSON.parse(out.resultJson || "{}") as QuestionResult) : undefined;
+    if (answer?.status !== "resolved") {
+      const how = answer?.reason ?? "";
+      return { message: `You closed the question (${how})`, resultJson: JSON.stringify({ closed: how }) };
+    }
+    const button = buttons.find((b) => b.id === answer.data?.button);
+    if (!button) throw new CommandError("unavailable", `dialog.show answered with a button it was not given: "${answer.data?.button ?? ""}"`, true);
     return { message: `You pressed ${button.label}`, resultJson: JSON.stringify({ pressed: button.id }) };
   }
 
@@ -2474,6 +2480,7 @@ export class MockPlugins {
   private runCommand(name: string, cmd: string, ctx: UiContext | undefined, given: Record<string, string>): string | Promise<InvokeOut> {
     const p = this.plugins.get(name);
     if (p?.state !== PluginState.RUNNING) throw new CommandError("unavailable", this.commandDown(p, name), true, { why: "unavailable" });
+    if ((ctx as Partial<CallContext> | undefined)?.fromUser) this.deps.userRan?.(name);
     const a = this.prArgs(name, cmd, ctx, given);
     // hello's greet and minimal's hello: the greeting, and its JSON for --json.
     const greeting = (who: string) => Promise.resolve({ message: `Hello, ${who}!`, resultJson: JSON.stringify({ greeting: `Hello, ${who}!` }) });

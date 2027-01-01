@@ -113,6 +113,44 @@ func TestNoDialogIsShown(t *testing.T) {
 	}
 }
 
+// AskIn asks the window named, in front or not, and only one that has a stream now.
+func TestTheWindowNamedAnswers(t *testing.T) {
+	w := &windows{front: []string{"front", "back"}}
+	d := newDialogs(w)
+	for _, gone := range []string{"", "closed"} {
+		if _, err := d.AskIn(t.Context(), gone, "", 0, func(string, string) { t.Fatalf("shown in %q", gone) }); !errors.Is(err, ErrNoWindow) {
+			t.Fatalf("window %q: %v, want ErrNoWindow", gone, err)
+		}
+	}
+	told := make(chan shown, 1)
+	done := make(chan result, 1)
+	go func() {
+		ans, err := d.AskIn(t.Context(), "back", "", 0, func(id, window string) { told <- shown{id, window} })
+		done <- result{ans, err}
+	}()
+	s := <-told
+	if s.window != "back" {
+		t.Fatalf("shown in %q, want back", s.window)
+	}
+	// The window in front is free for one of its own.
+	front, frontDone := ask(t, d, t.Context())
+	if f := <-front; f.window != "front" {
+		t.Fatalf("the next in %q, want front", f.window)
+	} else {
+		_ = d.Answered(f.id, "front", answer{Cancelled: true})
+		<-frontDone
+	}
+	if _, err := d.AskIn(t.Context(), "back", "", 0, func(string, string) { t.Fatal("a second dialog shown in back") }); !errors.Is(err, ErrBusy) {
+		t.Fatalf("a second dialog in back: %v, want ErrBusy", err)
+	}
+	if err := d.Answered(s.id, "back", answer{Value: "yes"}); err != nil {
+		t.Fatal(err)
+	}
+	if r := <-done; r.err != nil || r.ans.Value != "yes" {
+		t.Fatalf("AskIn = %+v, %v", r.ans, r.err)
+	}
+}
+
 // A window that lost the daemon for a moment comes back to its dialog: only one that is not kept
 // ends it.
 func TestADialogOutlastsItsWindowsBreak(t *testing.T) {

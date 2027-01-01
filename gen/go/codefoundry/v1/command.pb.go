@@ -910,9 +910,15 @@ type InvokeCommandRequest struct {
 	// With gesture: the window that sends the page's act, its events stream's client id
 	// (EventService.Watch). A question that the act asks ends when that window's stream does, since
 	// no other window shows it; "" ends it when the last window goes.
-	Window        string `protobuf:"bytes,14,opt,name=window,proto3" json:"window,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Window string `protobuf:"bytes,14,opt,name=window,proto3" json:"window,omitempty"`
+	// With gesture, for dialog.show, and window: the window says that the page's own dialog is on
+	// top in that window as the page asks, which the window knows from where the page's message
+	// came and what it shows, and the page does not say. The question is then a child of that
+	// dialog, which waits for it: it opens over it at once, outside the line of questions that wait
+	// behind every dialog. Refused with anything else.
+	OverPageDialog bool `protobuf:"varint,15,opt,name=over_page_dialog,json=overPageDialog,proto3" json:"over_page_dialog,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *InvokeCommandRequest) Reset() {
@@ -1041,6 +1047,13 @@ func (x *InvokeCommandRequest) GetWindow() string {
 		return x.Window
 	}
 	return ""
+}
+
+func (x *InvokeCommandRequest) GetOverPageDialog() bool {
+	if x != nil {
+		return x.OverPageDialog
+	}
+	return false
 }
 
 // PageAnswer is the user's answer to a page's question.
@@ -1742,7 +1755,7 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\acontext\x18\x01 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12/\n" +
 	"\x13include_unavailable\x18\x02 \x01(\bR\x12includeUnavailable\"K\n" +
 	"\x14ListCommandsResponse\x123\n" +
-	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\x92\x04\n" +
+	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\xbc\x04\n" +
 	"\x14InvokeCommandRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x123\n" +
 	"\acontext\x18\x02 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12B\n" +
@@ -1758,7 +1771,8 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x06settle\x18\v \x01(\tR\x06settle\x12\x10\n" +
 	"\x03ask\x18\f \x01(\bR\x03ask\x12\x12\n" +
 	"\x04pick\x18\r \x01(\bR\x04pick\x12\x16\n" +
-	"\x06window\x18\x0e \x01(\tR\x06window\x1a7\n" +
+	"\x06window\x18\x0e \x01(\tR\x06window\x12(\n" +
+	"\x10over_page_dialog\x18\x0f \x01(\bR\x0eoverPageDialog\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"A\n" +

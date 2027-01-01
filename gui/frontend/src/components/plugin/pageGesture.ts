@@ -24,12 +24,14 @@ const followMs = 2000;
 const mostMs = 60_000;
 
 /**
- * What the user's answer to a question (an operation that waits for the user, dialog.show) is
- * for the click: a button agrees, closing it declines, so that a page that asks again after each
- * answer stops at the first close and the user is not held in a row of them.
+ * What the user's answer in an operation that waits for them is for the click: a question's button
+ * (dialog.show, resolved) or a pick agrees; closing the question (cancelled) or the picker (closed)
+ * declines, so that a page that asks again after each answer stops at the first close and the user
+ * is not held in a row of them.
  */
 export function questionAnswer(data: unknown): "agreed" | "declined" {
-  return typeof data === "object" && data !== null && "closed" in data && data.closed === true ? "declined" : "agreed";
+  if (typeof data !== "object" || data === null) return "agreed";
+  return ("status" in data && data.status === "cancelled") || ("closed" in data && data.closed === true) ? "declined" : "agreed";
 }
 
 /** An action that has started. */

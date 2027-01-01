@@ -9,6 +9,7 @@
  */
 import { create } from "zustand";
 import type { ConfirmTone, PluginConsentView } from "@/api/command";
+import type { DialogCancelReason, DialogNotice } from "@/pagelib/operations";
 
 /** A question's look: the daemon's tones ("neutral" for a change that loses nothing). */
 export type ConfirmLookTone = ConfirmTone | "neutral";
@@ -58,7 +59,26 @@ export interface ConfirmRequest {
   buttons?: readonly QuestionButton[];
   /** The message is Markdown, drawn without images, whose links open only on a click. */
   markdown?: boolean;
+  /** A muted line under the title (a plugin's question). */
+  subtitle?: string;
+  /** A line above the buttons in the colour of its tone (a plugin's question). */
+  notice?: DialogNotice;
+  /** false: Escape does not close it; Cancel still does. */
+  dismissOnEscape?: boolean;
+  /** false: a click outside does not close it; Cancel still does. */
+  dismissOnOutsideClick?: boolean;
+  /**
+   * A page's question while its own dialog is on top (requestQuestion): that dialog waits for it, so it
+   * does not wait for that dialog, and goes before what waits.
+   */
+  child?: boolean;
 }
+
+/** How the user closed a question without a button: what dialog.answered says with declined. */
+export type QuestionCloseReason = Extract<DialogCancelReason, "cancel" | "close" | "escape" | "outside">;
+
+/** A plugin's question's answer: the button that the user pressed, or how they closed it. */
+export type QuestionReply = { button: string } | { reason: QuestionCloseReason };
 
 /** A button of a plugin's question (pageapi.DialogButton). */
 export interface QuestionButton {
@@ -121,8 +141,11 @@ export function secondStagePresenter(command: string): ConfirmPresenter | undefi
   return secondStage.get(command);
 }
 
+/** Takes the answer of a request: yes or no, and for a no how the user closed the dialog ("close" when the app did). */
+type Resolve = (yes: boolean, how?: QuestionCloseReason) => void;
+
 interface ConfirmState {
-  pending: (ConfirmRequest & { resolve: (yes: boolean) => void; alternate?: () => void; press?: (id: string) => void; seq?: number; asked?: ConfirmRequest }) | null;
+  pending: (ConfirmRequest & { resolve: Resolve; alternate?: () => void; press?: (id: string) => void; seq?: number; asked?: ConfirmRequest }) | null;
 }
 
 export const useConfirmStore = create<ConfirmState>()(() => ({ pending: null }));
@@ -130,7 +153,7 @@ export const useConfirmStore = create<ConfirmState>()(() => ({ pending: null }))
 /** Each opened prompt's number: the dialog starts over on a new one. */
 let seq = 0;
 /** Guarded requests waiting their turn, oldest first. */
-const waiting: { req: ConfirmRequest; resolve: (yes: boolean) => void; press?: (id: string) => void }[] = [];
+const waiting: { req: ConfirmRequest; resolve: Resolve; press?: (id: string) => void }[] = [];
 /** The app's dialogs that are not this one, each answering whether it is open. */
 const ownDialogs = new Set<() => boolean>();
 /** The dialogs that only a plugin's question waits behind: a plugin's own (pageDialogs.ts), whose actions' questions come over it. */
@@ -141,11 +164,15 @@ export function appDialogOpen(): boolean {
   return useConfirmStore.getState().pending !== null || [...ownDialogs].some((open) => open());
 }
 
-/** Opens the oldest guarded request that may open, if nothing else is open: a plugin's question waits behind a plugin's dialog too. */
+/**
+ * Opens the oldest guarded request that may open, if nothing else is open: a plugin's question waits
+ * behind a plugin's dialog too, but for a child of that dialog, which goes first.
+ */
 function showWaiting(): void {
   if (useConfirmStore.getState().pending !== null || [...ownDialogs].some((open) => open())) return;
   const held = [...questionsWaitFor].some((open) => open());
-  const i = waiting.findIndex((w) => !(held && w.press));
+  const child = waiting.findIndex((w) => w.req.child === true);
+  const i = child >= 0 ? child : waiting.findIndex((w) => !(held && w.press));
   const next = i < 0 ? undefined : waiting.splice(i, 1)[0];
   if (next) useConfirmStore.setState({ pending: { ...next.req, resolve: next.resolve, ...(next.press && { press: next.press }), seq: ++seq, asked: next.req } });
 }
@@ -192,11 +219,11 @@ export function requestConfirm(req: ConfirmRequest): Promise<boolean> {
 
 /**
  * Asks a plugin's question (dialog.show), which waits its turn as any guarded request does: resolves
- * the id of the button the user pressed, or null when they closed it or it was taken back (withdrawConfirm).
+ * the button the user pressed, or how they closed it ("close" when it was taken back: withdrawConfirm).
  */
-export function requestQuestion(req: ConfirmRequest & { buttons: readonly QuestionButton[]; guarded: true }): Promise<string | null> {
+export function requestQuestion(req: ConfirmRequest & { buttons: readonly QuestionButton[]; guarded: true }): Promise<QuestionReply> {
   return new Promise((resolve) => {
-    waiting.push({ req, resolve: () => { resolve(null); }, press: resolve });
+    waiting.push({ req, resolve: (_, how = "close") => { resolve({ reason: how }); }, press: (button) => { resolve({ button }); } });
     showWaiting();
   });
 }
@@ -254,12 +281,12 @@ export function answerAlternate(): void {
   p.alternate();
 }
 
-/** Answers the open prompt. */
-export function answerConfirm(yes: boolean): void {
+/** Answers the open prompt; a no says how the user closed it, for a plugin's question. */
+export function answerConfirm(yes: boolean, how?: QuestionCloseReason): void {
   const p = useConfirmStore.getState().pending;
   if (!p) return;
   useConfirmStore.setState({ pending: null });
-  p.resolve(yes);
+  p.resolve(yes, how);
 }
 
 /**

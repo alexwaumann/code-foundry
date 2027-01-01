@@ -42,7 +42,7 @@ declare module "@cf/ui" {
    * status pills are, so a page's status needs no colours of its own.
    */
   export const badgeVariants: (props?: ({
-      variant?: "error" | "warning" | "success" | "default" | "destructive" | "secondary" | "outline" | null | undefined;
+      variant?: "error" | "success" | "warning" | "default" | "destructive" | "secondary" | "outline" | null | undefined;
   } & import("class-variance-authority/types").ClassProp) | undefined) => string;
   export function Badge({ className, variant, asChild, ...props }: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & {
       asChild?: boolean;
@@ -2599,17 +2599,29 @@ declare module "@cf/view" {
       ];
       /** Stop the daemon and leave it off: no client starts it by itself, the app's window neither, until `code-foundry daemon start` or the window's Start. Threads keep their history; a turn or background work running is cut off. Changes no watch: the result does not wait. */
       "daemon.stop": [Record<string, never>, DaemonStopped | null];
-      /** Ask the user a question in the app's own dialog: a title, a text in Markdown, Cancel and the buttons given. The answer is the button that the user pressed, or closed when they closed the dialog. It waits for the user as long as they take: with no window open, for a window, and behind another dialog, until that one is closed. A plugin has one question open at a time; a call that ends takes its question back. Closed means no: a page asks again only after the user's next click in it, and a backend not within a minute unless the user runs one of its commands. For a plugin's backend and its own pages. A button grants nothing: an action run after it asks what it asks. A call waits for the user's answer as long as they take. Changes no watch: the result does not wait. */
+      /** Asks the user a question in the app's own dialog: a title, a line under it, a text in Markdown, a notice above the buttons, Cancel and the buttons given. It is resolved with the button that the user pressed, or cancelled with how they closed the dialog, which is no error; no window, another question of the caller's open or a refusal is an error. It waits for the user as long as they take: with no window open, for a window, and behind another dialog until that one closes. A page's question while its own dialog is on top opens over that dialog at once. A plugin has one question open at a time, and so has a page; a call that ends takes its question back. Cancelled means no: a page asks again only after the user's next click in it, and a backend not within a minute unless the user runs one of its commands. For a plugin's backend and pages, and a page that the user trusts, from their click in it. A button grants nothing: an action run after it asks what it asks. A call waits for the user's answer as long as they take. Changes no watch: the result does not wait. */
       "dialog.show": [
           {
-              /** The question, one line of at most 80 characters */
+              /** The question: one line of at most 80 characters. */
               title: string;
-              /** What it is about, in Markdown, at most 2000 characters: no images, and a link opens only on the user's click */
+              /** A muted line under the title: one line of at most 120 characters. */
+              subtitle?: string;
+              /** What it is about, in Markdown, at most 2000 characters: no images, and a link opens only on the user's click. */
               text?: string;
-              /** 1 to 3 buttons, left to right, the last the main one: [{"id":"save","label":"Save"}]; "destructive": true draws one in the error colour. Cancel, which closes the dialog, is the app's own */
+              /** A line above the buttons, in the colour of its tone. An error is read out at once. */
+              notice?: DialogNotice;
+              /** 1 to 3 buttons, left to right, the last the main one. Cancel, which closes the dialog, is the app's own. */
               buttons: DialogButton[];
+              /** What Cancel says, when Cancel does not say what closing keeps: one line of at most 40 characters. */
+              cancelLabel?: string;
+              /** Where the dialog is: upper, near the top, if left out; center, in the middle, for a question about what lies under it. */
+              position?: DialogPosition;
+              /** A click outside closes it, unless false. Cancel always does. */
+              dismissOnOutsideClick?: boolean;
+              /** Escape closes it, unless false. Cancel always does. */
+              dismissOnEscape?: boolean;
           },
-          DialogShowResult | null
+          QuestionResult | null
       ];
       /** Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes. The result waits for the page's watches of dictation.status. */
       "dictation.model.download": [Record<string, never>, DictationSummary | null];
@@ -2900,7 +2912,7 @@ declare module "@cf/view" {
               /** More detail, at most 1000 characters */
               body?: string;
               /** How serious it is (success: a toast's alone) */
-              level?: NotificationPostLevel;
+              level?: Tone;
               /** Identifies it: post the key again to update it, notification withdraw to take it back */
               key?: string;
               /** The thread it asks the user to look at; on a toast, the thread its Open button opens, on the user's click (or a unique suffix of 4+ characters) */
@@ -4696,6 +4708,22 @@ declare module "@cf/view" {
       threadsInterrupted: number;
   }
   /**
+   * DialogNotice is a line above a dialog's buttons, in the colour of its tone: what the user should
+   * know before they answer. No icon, no box.
+   */
+  export interface DialogNotice {
+      /** Its colour: info, success, warning or error. */
+      tone: Tone;
+      /** What it says: one line of at most 300 characters. */
+      text: string;
+  }
+  /**
+   * Tone is how a message reads: in the theme's text colour of its name, and, for a screen reader,
+   * an error at once and the others when it is free. A dialog's notice has one, and so has a
+   * notification.
+   */
+  export type Tone = "info" | "success" | "warning" | "error";
+  /**
    * DialogButton is one of a question's buttons, left to right as they are given: the last is the
    * main one.
    */
@@ -4707,16 +4735,32 @@ declare module "@cf/view" {
       /** The button does what cannot be undone, and is drawn in the error colour. */
       destructive?: boolean;
   }
+  /** DialogPosition is where a dialog is in the window. */
+  export type DialogPosition = "upper" | "center";
   /**
-   * DialogShowResult is dialog.show's result: the button that the user pressed, or that they
-   * closed the question.
+   * QuestionResult is dialog.show's result: resolved with the button that the user pressed, or
+   * cancelled with how they closed the question, which is no error.
    */
-  export interface DialogShowResult {
-      /** The id of the button that the user pressed. */
-      button?: string;
-      /** The user closed the question without pressing a button. */
-      closed?: boolean;
+  export interface QuestionResult {
+      /** resolved: the user pressed a button, which data names; cancelled: they closed the question, as reason says. */
+      status: DialogStatus;
+      /** With resolved: the button that the user pressed. */
+      data?: QuestionChoice;
+      /** With cancelled: how the user closed it. */
+      reason?: DialogCancelReason;
   }
+  /** DialogStatus is how a dialog ended: with what the user chose, or without it. */
+  export type DialogStatus = "resolved" | "cancelled";
+  /** QuestionChoice is what the user chose in a question: the button they pressed. */
+  export interface QuestionChoice {
+      /** The id of the button that the user pressed. */
+      button: string;
+  }
+  /**
+   * DialogCancelReason is how a dialog was closed without an answer. What is not the user's (no
+   * window, another question open, a refusal) is never one: the call fails instead.
+   */
+  export type DialogCancelReason = "cancel" | "close" | "escape" | "outside" | "owner-gone" | "aborted";
   /** DictationSummary is dictation.status's result. */
   export interface DictationSummary {
       /** The setting dictation.enabled. */
@@ -6015,8 +6059,6 @@ declare module "@cf/view" {
       /** Give it as after for the page that follows. Left out on the last page. */
       next?: string;
   }
-  /** NotificationPostLevel is the --level of notification.post. */
-  export type NotificationPostLevel = "info" | "warning" | "error" | "success";
   /** NotificationPosted is notification.post's result: the notification and what the post did. */
   export interface NotificationPosted {
       /** What the post did. Left out when nothing was posted. */

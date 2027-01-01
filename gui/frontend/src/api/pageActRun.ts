@@ -33,6 +33,8 @@ export interface PageAct {
   ask?: boolean;
   /** The command's picker in the app has the user pick (InvokeCommandRequest.pick). */
   pick?: boolean;
+  /** A question (dialog.show) over the page's own dialog, which is on top (InvokeCommandRequest.over_page_dialog). */
+  overPageDialog?: boolean;
   settle?: { session: string | undefined; got: (reply: SettledReply | undefined) => void };
   timeoutMs?: number;
   before?: () => true | Promise<boolean>;
@@ -76,7 +78,7 @@ export async function runPageAct(page: PageRefInit, act: PageAct, lifetime: Abor
   try {
     let first: PageActView;
     try {
-      first = await actPage(page, act.command, act.argsJson, { threadId: act.threadId, yes: act.yes, ...(act.ask && { ask: true }), ...(act.pick && { pick: true }), signal, settle, ...time });
+      first = await actPage(page, act.command, act.argsJson, { threadId: act.threadId, yes: act.yes, ...(act.ask && { ask: true }), ...(act.pick && { pick: true }), ...(act.overPageDialog && { overPageDialog: true }), signal, settle, ...time });
     } catch (err) {
       if ((act.ask || act.pick) && pageFailure(err).code === "running") act.answered?.();
       throw err;

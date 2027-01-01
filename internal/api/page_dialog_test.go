@@ -3,6 +3,7 @@ package api
 import (
 	"cmp"
 	"context"
+	"errors"
 	"maps"
 	"os"
 	"strings"
@@ -103,6 +104,49 @@ func TestAPagesThreadDialogChecksThePageAtTheAnswer(t *testing.T) {
 			}
 			if err == nil || !strings.Contains(err.Error(), "the page that asked for the thread pick has gone or changed") || asked == nil || runs.Load() != 0 {
 				t.Fatalf("the window's run: %v, the page's call: %v, ran %d", err, asked, runs.Load())
+			}
+		})
+	}
+}
+
+// A trusted HTML page asks a question after the user's click: as its document, in the window that
+// sent the act, and over its own dialog only as that window says. The answer says how the user
+// closed it.
+func TestATrustedPagesQuestion(t *testing.T) {
+	for _, over := range []bool{false, true} {
+		t.Run(map[bool]string{false: "in line", true: "over its dialog"}[over], func(t *testing.T) {
+			e := newPageEnv(t)
+			art := e.artifact(t, "ask.html", "<!-- cf:artifact v1 -->ask")
+			reg := command.NewRegistry()
+			if err := errors.Join(command.RegisterDialogShow(reg), command.RegisterDialogAnswers(reg)); err != nil {
+				t.Fatal(err)
+			}
+			window := oneWindow{shown: make(chan map[string]string, 8)}
+			reg.SetDialogs(command.AppDialogs{Emitter: window, Questions: command.NewQuestions(window)})
+			p := newActingPages(t, e, reg, nil)
+			type reply struct {
+				res *connect.Response[v1.InvokeCommandResponse]
+				err error
+			}
+			done := make(chan reply, 1)
+			go func() {
+				res, err := p.client.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "dialog.show", Page: artifactRef(art),
+					ArgsJson: `{"title":"Send the report?","notice":{"tone":"info","text":"It goes to the team."},"buttons":[{"id":"send","label":"Send"}]}`,
+					Gesture:  true, Window: "w1", OverPageDialog: over}))
+				done <- reply{res, err}
+			}()
+			shown := <-window.shown
+			child := map[bool]string{true: "true"}[over]
+			if shown["view"] != command.ViewDialogShow || shown["window"] != "w1" || shown["title"] != "Send the report?" || shown["notice"] != `{"tone":"info","text":"It goes to the team."}` || shown["child"] != child {
+				t.Fatalf("shown %v", shown)
+			}
+			if _, err := reg.Invoke(t.Context(), command.Context{Window: true, ActiveView: "projects"}, "dialog.answered",
+				map[string]string{"dialog": shown["id"], "window": "w1", "answer": "declined", "value": "outside"}); err != nil {
+				t.Fatal(err)
+			}
+			r := <-done
+			if r.err != nil || r.res.Msg.GetResultJson() != `{"status":"cancelled","reason":"outside"}` {
+				t.Fatalf("answered %v, %v", r.res, r.err)
 			}
 		})
 	}

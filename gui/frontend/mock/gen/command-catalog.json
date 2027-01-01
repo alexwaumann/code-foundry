@@ -1674,7 +1674,7 @@
         {
           "name": "value",
           "type": "string",
-          "description": "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog; with refused: the refusal the user saw",
+          "description": "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog, or for a question (dialog.show) how the user closed it (cancel, close, escape, outside); with refused: the refusal the user saw",
           "values": []
         }
       ],
@@ -1685,7 +1685,7 @@
       "title": "Ask the User a Question",
       "kind": "action",
       "category": "Plugins",
-      "description": "Ask the user a question in the app's own dialog: a title, a text in Markdown, Cancel and the buttons given. The answer is the button that the user pressed, or closed when they closed the dialog. It waits for the user as long as they take: with no window open, for a window, and behind another dialog, until that one is closed. A plugin has one question open at a time; a call that ends takes its question back. Closed means no: a page asks again only after the user's next click in it, and a backend not within a minute unless the user runs one of its commands. For a plugin's backend and its own pages. A button grants nothing: an action run after it asks what it asks.",
+      "description": "Ask the user a question in the app's own dialog: a title, a line under it, a text in Markdown, a notice above the buttons, Cancel and the buttons given. The answer is resolved with the button that the user pressed, or cancelled with how they closed the dialog, which is no error. It waits for the user as long as they take: with no window open, for a window, and behind another dialog, until that one is closed; a page's question while its own dialog is on top opens over that dialog at once. One question is open at a time for a plugin, and for a page; a call that ends takes its question back. Cancelled means no: a page asks again only after the user's next click in it, and a backend not within a minute unless the user runs one of its commands. For a plugin's backend and its pages, and a trusted page, from the user's click in it. A button grants nothing: an action run after it asks what it asks.",
       "args": [
         {
           "name": "title",
@@ -1695,9 +1695,32 @@
           "values": []
         },
         {
+          "name": "subtitle",
+          "type": "string",
+          "description": "A muted line under the title, at most 120 characters",
+          "values": []
+        },
+        {
           "name": "text",
           "type": "string",
           "description": "What it is about, in Markdown, at most 2000 characters: no images, and a link opens only on the user's click",
+          "values": []
+        },
+        {
+          "name": "notice-tone",
+          "type": "enum",
+          "description": "The colour of the notice, a line above the buttons, with --notice-text: an error is read out at once",
+          "values": [
+            "info",
+            "success",
+            "warning",
+            "error"
+          ]
+        },
+        {
+          "name": "notice-text",
+          "type": "string",
+          "description": "What the notice says, with --notice-tone: one line of at most 300 characters",
           "values": []
         },
         {
@@ -1706,11 +1729,43 @@
           "description": "1 to 3 buttons, left to right, the last the main one: [{\"id\":\"save\",\"label\":\"Save\"}]; \"destructive\": true draws one in the error colour. Cancel, which closes the dialog, is the app's own",
           "required": true,
           "values": []
+        },
+        {
+          "name": "cancel-label",
+          "type": "string",
+          "description": "What Cancel says, when that does not say what closing keeps: one line of at most 40 characters",
+          "values": []
+        },
+        {
+          "name": "position",
+          "type": "enum",
+          "description": "Where the dialog is: upper, near the top; center, in the middle, for a question about what lies under it",
+          "values": [
+            "upper",
+            "center"
+          ],
+          "default": "upper"
+        },
+        {
+          "name": "dismiss-on-outside-click",
+          "type": "bool",
+          "description": "A click outside closes it (false: only Cancel and Escape do)",
+          "values": [],
+          "default": "true"
+        },
+        {
+          "name": "dismiss-on-escape",
+          "type": "bool",
+          "description": "Escape closes it (false: only Cancel and a click outside do)",
+          "values": [],
+          "default": "true"
         }
       ],
       "result": [
-        "button",
-        "closed"
+        "status",
+        "data",
+        "data.button",
+        "reason"
       ]
     },
     {

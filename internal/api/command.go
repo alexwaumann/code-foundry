@@ -86,8 +86,8 @@ func (h *Command) Invoke(ctx context.Context, req *connect.Request[v1.InvokeComm
 	if req.Msg.GetPage() != nil {
 		return h.invokePage(ctx, req.Msg)
 	}
-	if req.Msg.GetArgsJson() != "" || len(req.Msg.GetSelect()) > 0 || req.Msg.GetGesture() || req.Msg.GetAnswer() != nil || req.Msg.GetSettle() != "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("args_json, select, gesture, answer and settle are a page's, which names its page"))
+	if req.Msg.GetArgsJson() != "" || len(req.Msg.GetSelect()) > 0 || req.Msg.GetGesture() || req.Msg.GetAnswer() != nil || req.Msg.GetSettle() != "" || req.Msg.GetOverPageDialog() {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("args_json, select, gesture, answer, settle and over_page_dialog are a page's, which names its page"))
 	}
 	if req.Msg.GetContext().GetOrigin() == v1.CallOrigin_CALL_ORIGIN_PAGE {
 		return nil, errPageOrigin
@@ -119,7 +119,7 @@ func (h *Command) invokePage(ctx context.Context, q *v1.InvokeCommandRequest) (*
 	var res *v1.InvokeCommandResponse
 	switch {
 	case q.GetAnswer() != nil:
-		if q.GetName() != "" || len(q.GetArgs()) > 0 || q.GetArgsJson() != "" || len(q.GetSelect()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() || q.GetAsk() || q.GetPick() || q.GetGesture() || q.GetWindow() != "" {
+		if q.GetName() != "" || len(q.GetArgs()) > 0 || q.GetArgsJson() != "" || len(q.GetSelect()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() || q.GetAsk() || q.GetPick() || q.GetGesture() || q.GetWindow() != "" || q.GetOverPageDialog() {
 			return nil, errPageAnswer
 		}
 		res, err = h.pageReads.answerPage(ctx, doc, mounted, q.GetAnswer(), q.GetSettle())
@@ -131,9 +131,12 @@ func (h *Command) invokePage(ctx context.Context, q *v1.InvokeCommandRequest) (*
 		if thread != "" && mounted != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a plugin's page acts in its own context, which names its thread"))
 		}
-		res, err = h.pageReads.actPage(ctx, doc, mounted, q.GetPage().GetHtml().GetViewId(), q.GetName(), q.GetArgsJson(), thread, plugin.Upfront{Yes: q.GetYes(), Ask: q.GetAsk(), Pick: q.GetPick()}, q.GetSettle(), q.GetWindow())
+		if q.GetOverPageDialog() && (q.GetName() != "dialog.show" || q.GetWindow() == "") {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("over_page_dialog is the window's word on a page's dialog.show, with the window that sends it"))
+		}
+		res, err = h.pageReads.actPage(ctx, doc, mounted, q.GetPage().GetHtml().GetViewId(), q.GetName(), q.GetArgsJson(), thread, plugin.Upfront{Yes: q.GetYes(), Ask: q.GetAsk(), Pick: q.GetPick()}, q.GetSettle(), pageWindow{id: q.GetWindow(), overOwnDialog: q.GetOverPageDialog()})
 	default:
-		if len(q.GetArgs()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() || q.GetAsk() || q.GetPick() || q.GetSettle() != "" || q.GetWindow() != "" {
+		if len(q.GetArgs()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() || q.GetAsk() || q.GetPick() || q.GetSettle() != "" || q.GetWindow() != "" || q.GetOverPageDialog() {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a page's read takes its arguments in args_json and its context from its page, settles nothing and opens no dialog"))
 		}
 		var data string

@@ -23,9 +23,22 @@ const commandValue = (key: string, value: unknown): string => {
   if (value.some((w) => typeof w !== "string" || /[\r\n]/.test(w))) throw pageReadRefused(`each of ${key} is one line`);
   return value.join("\n");
 };
-const commandArgs = (args: Args): Record<string, string> =>
-  Object.fromEntries(Object.entries(args).filter(([, value]) => !Array.isArray(value) || value.length > 0)
-    .map(([key, value]) => [commandArg(key), commandValue(commandArg(key), value)]));
+// An object's members are arguments of their own (quote.file is quote-file), and a list of objects
+// is one argument, its JSON (internal/store/plugin commandArg).
+const commandArgs = (args: Args): Record<string, string> => {
+  const out: Record<string, string> = {};
+  const put = (key: string, value: unknown, nested: boolean) => {
+    if (Array.isArray(value)) {
+      if (value.length === 0) return;
+      out[key] = nested && value.some((v) => typeof v === "object" && v !== null) ? JSON.stringify(value) : commandValue(key, value);
+    } else if (typeof value === "object" && value !== null) {
+      if (!nested) throw pageReadRefused(`a command has no argument like ${key}`);
+      for (const [member, v] of Object.entries(value)) put(key + "-" + commandArg(member), v, false);
+    } else out[key] = String(value);
+  };
+  for (const [key, value] of Object.entries(args)) put(commandArg(key), value, true);
+  return out;
+};
 
 const isSha = (value: unknown) => typeof value === "string" && isCommitSha(value);
 

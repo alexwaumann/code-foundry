@@ -22,10 +22,12 @@ beforeEach(() => {
 });
 
 // The window that the daemon names shows the question, in Markdown with its buttons, guarded, and
-// answers with the button the user pressed, or declined when they closed it.
+// answers with the button the user pressed, or declined with how they closed it.
 it.each([
   ["a button", () => { answerButton("save"); }, { answer: "done", value: "save" }],
-  ["closed", () => { answerConfirm(false); }, { answer: "declined" }],
+  ["cancel", () => { answerConfirm(false, "cancel"); }, { answer: "declined", value: "cancel" }],
+  ["escape", () => { answerConfirm(false, "escape"); }, { answer: "declined", value: "escape" }],
+  ["closed", () => { answerConfirm(false); }, { answer: "declined", value: "close" }],
 ])("answers %s", async (_, answer, want) => {
   showQuestion(params("q1"));
   expect(useConfirmStore.getState().pending).toMatchObject({ title: "Save the notes?", message: "They are **not** saved.", markdown: true, guarded: true, buttons: [{ id: "discard", label: "Discard", destructive: true }, { id: "save", label: "Save", destructive: false }] });
@@ -33,6 +35,16 @@ it.each([
   await vi.waitFor(() => {
     expect(answers()).toEqual([{ dialog: "q1", window: "w1", ...want }]);
   });
+});
+
+// What the daemon checked goes through as it wrote it; what is left out, or it did not write, stays out.
+it("shows its subtitle, notice, Cancel's label, place and ways to close", () => {
+  showQuestion({ ...params("q1"), subtitle: "notes.md", notice: JSON.stringify({ tone: "warning", text: "Not pushed." }), cancelLabel: "Keep", position: "center", dismissOnEscape: "false", dismissOnOutsideClick: "false", child: "true" });
+  expect(useConfirmStore.getState().pending).toMatchObject({ subtitle: "notes.md", notice: { tone: "warning", text: "Not pushed." }, cancelLabel: "Keep", centered: true, dismissOnEscape: false, dismissOnOutsideClick: false, child: true });
+  answerConfirm(false);
+  showQuestion({ ...params("q2"), notice: JSON.stringify({ tone: "loud", text: "x" }), position: "upper", dismissOnEscape: "true" });
+  const p = useConfirmStore.getState().pending;
+  for (const key of ["subtitle", "notice", "cancelLabel", "centered", "dismissOnEscape", "dismissOnOutsideClick", "child"]) expect(p).not.toHaveProperty(key);
 });
 
 it("is for the window the daemon names alone", () => {

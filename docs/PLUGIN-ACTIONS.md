@@ -436,7 +436,7 @@ Where things are and what is focused.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `dialog.show` | **title**, text, **buttons** (one to three) | Ask the user a question in the app's own dialog, and get the button that they pressed, or `closed`. It waits for a window, and behind other dialogs, as long as the user takes. For a plugin's backend and its own pages. A form is a dialog that the plugin draws itself. | **new** |
+| `dialog.show` | **title**, subtitle, text, notice, **buttons** (one to three), cancelLabel, position, dismissOnEscape, dismissOnOutsideClick | Ask the user a question in the app's own dialog: resolved with the button that they pressed, or cancelled with how they closed it. It waits for a window, and behind other dialogs, as long as the user takes; a page's question over its own dialog opens at once. For a plugin's backend and pages, and a trusted page after the user's click. A form is a dialog that the plugin draws itself. | **new** |
 | `picker.show` | **title**, placeholder, **items** (one to 500) | Have the user pick one of the plugin's rows in the app's palette, as Go to Thread lists threads, and get the row's id, or `closed`. A pick answers the user: a page shows it after a click, a backend while one of its commands runs for the user. With no window open, or the palette or a dialog open already, it is refused at once. For a plugin's backend and its own pages. | **new** |
 
 ### request

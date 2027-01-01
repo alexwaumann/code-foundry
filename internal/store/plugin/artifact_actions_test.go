@@ -51,6 +51,9 @@ func TestArtifactActions(t *testing.T) {
 		{"thread.archive", `{"thread":"s-abc"}`, map[string]string{"thread": "s-abc"}},
 		{"thread.archive", `{"thread":"s-abc","archived":false}`, map[string]string{"thread": "s-abc", "archived": "false"}},
 		{"composer.stage", `{"text":" a\n","thread":"s-abc"}`, map[string]string{"text": " a\n", "thread": "s-abc"}},
+		// A question's notice is an object, which the command takes as an argument for each member.
+		{"dialog.show", `{"title":"Save?","notice":{"tone":"warning","text":"Not pushed."},"buttons":[{"id":"save","label":"Save"}],"position":"center","dismissOnEscape":false}`,
+			map[string]string{"title": "Save?", "notice-tone": "warning", "notice-text": "Not pushed.", "buttons": `[{"id":"save","label":"Save"}]`, "position": "center", "dismiss-on-escape": "false"}},
 		{"terminal.new", "{}", map[string]string{"focus": "true"}},
 		{"terminal.new", `{"run":"make","focus":false}`, map[string]string{"run": "make", "focus": "false"}},
 		{"terminal.new", `{"thread":"s-abc","cwd":"/w/lib"}`, map[string]string{"thread": "s-abc", "cwd": "/w/lib", "focus": "true"}},

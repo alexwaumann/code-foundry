@@ -477,7 +477,12 @@ func (g *gen) shape(c command.Command, a command.ArgSpec) string {
 		t, list = t.Elem(), "[]"
 	}
 	if t == nil || t.PkgPath() != reflect.TypeFor[pageapi.None]().PkgPath() || t.Name() == "" || t.Kind() != reflect.Struct {
-		g.fail("%s: --%s is an object: say its Shape, a struct of pluginsdk/pageapi or a list of one, so that a page can give it", c.Name, a.Name)
+		g.fail("%s: --%s is an object: say its Shape, a list of a struct of pluginsdk/pageapi, so that a page can give it", c.Name, a.Name)
+		return ""
+	}
+	if list == "" {
+		// plugin.CommandArg: a page's object is arguments of the command's own, one for each member.
+		g.fail("%s: --%s is one object, which reaches the command as an argument for each member (quote.file is --quote-file): declare those, and the operation by hand in pluginsdk/pageapi with the struct", c.Name, a.Name)
 		return ""
 	}
 	return list + t.Name()

@@ -263,6 +263,12 @@ func TestAPageActTakesNothingElse(t *testing.T) {
 		"an answer alone":     {Answer: &v1.PageAnswer{RequestId: "pq-1", Allow: true}},
 		"a read's settle":     {Name: "pr.list", Page: ref, Settle: "page"},
 		"a settle alone":      {Name: "pr.open", Settle: "page"},
+		// over_page_dialog is the window's word on a page's question, as it sends it.
+		"over another act":    {Name: "pr.open", Page: ref, Gesture: true, Window: "w1", OverPageDialog: true},
+		"over with no window": {Name: "dialog.show", Page: ref, Gesture: true, OverPageDialog: true},
+		"over a read":         {Name: "dialog.show", Page: ref, OverPageDialog: true},
+		"over an answer":      {Page: ref, OverPageDialog: true, Answer: &v1.PageAnswer{RequestId: "pq-1", Allow: true}},
+		"over alone":          {Name: "dialog.show", OverPageDialog: true},
 	} {
 		if _, err := p.client.Invoke(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: %v", name, err)

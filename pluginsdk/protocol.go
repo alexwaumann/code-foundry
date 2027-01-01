@@ -212,7 +212,7 @@ type EnvironmentResult struct {
 }
 
 // ToastLevel is how a toast looks: the level of notification.post, which a toast is.
-type ToastLevel = pageapi.NotificationPostLevel
+type ToastLevel = pageapi.Tone
 
 // The values of ToastLevel.
 const (

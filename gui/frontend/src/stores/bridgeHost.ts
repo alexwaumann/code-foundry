@@ -96,7 +96,8 @@ import type { PageErrorCode } from "@/pagelib/operations";
 import type { PageFailure, PageResult } from "@/pagelib/result";
 import type { FramedResources, ResourceCall } from "@/components/page/framedResources";
 import type { QuestionGate } from "@/components/plugin/pageAction";
-import { PageGesture, type GestureAction, type PageSight } from "@/components/plugin/pageGesture";
+import { PageGesture, questionAnswer, type GestureAction, type PageSight } from "@/components/plugin/pageGesture";
+import { pageOperations } from "@/api/pageOperations";
 import {
   appCommand,
   BRIDGE_LIMITS,
@@ -342,7 +343,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   let resources: FramedResources | null = null;
   /** The reads and actions not answered yet and the watches, by call id; `waiting`: nothing came for it so far. `held`: a read's
    * hold on the page's click, or an action that runs, which the next run may follow (PageGesture). */
-  const reading = new Map<CallId, { kind: ResourceCall["kind"]; call: string; waiting: boolean; held?: Pick<GestureAction, "end"> | undefined; waits?: boolean }>();
+  const reading = new Map<CallId, { kind: ResourceCall["kind"]; call: string; waiting: boolean; held?: Pick<GestureAction, "end"> | undefined; waits?: boolean; question?: boolean }>();
   /** When the user last answered, in the app's dialog or picker, an ask or pick of the document now
    * in the frame (what they made or picked, or work they started there that runs on). For as long
    * as bridge.js's own press lasts after it, the page may follow up on it, as after a click in the
@@ -767,7 +768,9 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       held?.end();
       return;
     }
-    reading.set(m.id, { kind: m.kind, call, waiting: true, held, waits: m.kind === "invoke" && (m.ask === true || m.pick === true) });
+    // A question (dialog.show) waits for the user as a call with ask or pick does.
+    const question = m.kind === "invoke" && pageOperations.get(m.name)?.waitsForUser === true;
+    reading.set(m.id, { kind: m.kind, call, waiting: true, held, waits: m.kind === "invoke" && (m.ask === true || m.pick === true || question), question });
     // A check waits for a read, and for the first value of a watch.
     frame.check?.busy(1);
     if (m.kind === "watch" && dev) dev.subscriptions++;
@@ -775,9 +778,10 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       const values = came.filter(({ id, result }) => {
         const r = reading.get(id);
         if (r?.kind !== "invoke") return !!r;
-        if (r.waits && (result.ok || result.code === "running")) answered = { doc: forDoc, at: performance.now() };
-        // The user's no ends what the click let the page do.
-        r.held?.end(!result.ok && result.code === "declined");
+        // The user's no ends what the click let the page do: a closed question (cancelled) is one.
+        const no = result.ok ? r.question === true && questionAnswer(result.data) === "declined" : result.code === "declined";
+        if (r.waits && !no && (result.ok || result.code === "running")) answered = { doc: forDoc, at: performance.now() };
+        r.held?.end(no);
         r.held = undefined;
         answer(forDoc, id, r.call, result);
         endResource(id);

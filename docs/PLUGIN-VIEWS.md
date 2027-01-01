@@ -340,24 +340,34 @@ whole; in a browser in the page itself, over its pane, with the rest dimmed. It 
 button, and the keyboard's way in and back; no asker is named. The plugin has everything inside, the width (448, 560 or its
 own) and height (left out, it follows the content, and never passes the window's), and may refuse a close while there is unsaved
 text. Only a plugin's page on screen in the front window opens one, never one behind a tab or kept in the cache, and never over
-one of the app's own dialogs: the call is refused, not kept for later. One of the app's questions about an action always lies over it (a plugin's own question, `dialog.show`, waits until it
-is closed), and it takes no input meanwhile; what was typed in it, and where, is there again after. A trusted HTML page may get the same, through a call.
+one of the app's own dialogs: the call is refused, not kept for later. One of the app's questions about an action always lies over it, and so
+does the page's own question (`dialog.show`) asked while its dialog is on top; another plugin's question waits until it is closed. It takes no input meanwhile; what was typed in it, and where, is there again after. A trusted HTML page may get the same, through a call.
 
 **A question, `dialog.show` (built).** A title of one line, a text in Markdown, and one to three buttons, each with an id, a
 label and `destructive` where it does what cannot be undone. The app adds Cancel, and the last button is the main one: a row has
-no room for more, and a choice among more is a pick. The answer is the id of the button that the user pressed, or `closed` when
-they closed it, which is no error. It has no fields: a form is a dialog of the plugin's own. The text draws no image and no HTML,
-and a link in it opens in the browser only on a click. A title, text or label with a character that the user would not see is
-refused, as any caller's text is. It is drawn as the app's confirmation is: no asker is named, and its main and destructive
-buttons take no press in the first moment. A plugin's backend asks it, and its own pages; a thread asks in its conversation, and
-an HTML page does not get it. A button grants nothing: what the plugin does after it asks what it asks, as any call does. When
-the question was the confirmation, the plugin passes `yes` with its call, which answers only the ordinary "are you sure".
+no room for more, and a choice among more is a pick. Besides, each optional: a muted line under the title (`subtitle`, 120
+characters), a notice above the buttons in the colour of its tone (`notice`, `{tone, text}`: info, success, warning or error, 300
+characters; an error is read out at once), Cancel's own words (`cancelLabel`, 40), the dialog in the middle of the window rather than
+near the top (`position: "center"`), and Escape or a click outside that does not close it (`dismissOnEscape`,
+`dismissOnOutsideClick`: Cancel always does). The answer is the result of every dialog: `{status: "resolved", data: {button}}` with
+the button that the user pressed, or `{status: "cancelled", reason}` with how they closed it (`cancel`, `close`, `escape`,
+`outside`), which is no error; what is not the user's (no window, another question open, a refusal) is an error, never cancelled.
+It has no fields: a form is a dialog of the plugin's own. The text draws no image and no HTML, and a link in it opens in the
+browser only on a click. A title, subtitle, notice or label with a character that the user would not see is refused, as any
+caller's text is. It is drawn as the app's confirmation is: no asker is named, and its main and destructive buttons take no press
+in the first moment. A plugin's backend asks it, and its pages, and a page that the user trusts while it is on screen and just
+after their click or key in it; a thread asks in its conversation, and an untrusted page, a picture of a page and web content do
+not get it. A button grants nothing: what the caller does after it asks what it asks, as any call does. When the question was the
+confirmation, the plugin passes `yes` with its call, which answers only the ordinary "are you sure".
 
 The questions wait for the user as long as they take. The daemon keeps them in one line (`internal/command/dialog_show.go`) and
 hands the window in front one at a time, the oldest first, the next once that one is answered, taken back or its window gone.
 With no window open a question waits for one. It never comes over a dialog that is up, a plugin's or the app's, and waits until that is
 closed; one the user opens over it sends it back to wait, first in line. When its window goes it is first in line again, for
-the next window. A plugin has one question open at a time: a second is `too-many`. A call that ends takes its question back,
+the next window. But a page's question while its own dialog is on top is that dialog's child, which the dialog waits for: it opens
+over it at once, outside the line, in the page's window, and ends with that window (`unavailable`). The window says so from where
+the call came and the dialog on top (`InvokeCommandRequest.over_page_dialog`); no argument of the caller does. A plugin has one
+question open at a time, over a dialog or in line, and so has a page: a second is `too-many`. A call that ends takes its question back,
 and so does the plugin that stops or the page that asked going; the app says so ("Release Notes stopped, so its question
 closed.") only when the user had it on screen. Closing a question means no: a page asks again only after the user's next click in
 it, and a backend's next question within a minute is `unavailable`, unless the user runs one of the plugin's commands first, so

@@ -1251,6 +1251,7 @@ export class World {
   /** Plugins and their surfaces (mock/pluginStore.ts); the EventService plugin source. */
   readonly plugins = new MockPlugins({
     publish: (v) => this.events.publish({ source: EventSource.PLUGIN, event: { event: { case: "plugin", value: v } } }),
+    userRan: (plugin) => { this.questions.userRan(plugin); },
     sendToThread: (id, text) => {
       if (!this.threads.has(id)) throw new CommandError("notfound", `no thread ${id}`);
       this.logs.send(id, text, []);

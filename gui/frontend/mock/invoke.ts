@@ -96,7 +96,15 @@ export type CallContext = UiContext & {
 
 /** command.DialogCaller (the mock's): who asks (an HTML page's file name too, `page`), and the check of a Guarded dialog at the answer. */
 /** forUser: a backend's call while one of its commands runs for the user (DialogCaller.ForUser), which may show a pick. */
-export interface DialogCaller { name: string; page?: string; still?: () => void; forUser?: boolean }
+export interface DialogCaller {
+  name: string; page?: string; still?: () => void; forUser?: boolean;
+  /** The plugin that asks, by its id, and whether its backend does (DialogCaller.Plugin, Backend). */
+  plugin?: string; backend?: boolean;
+  /** A trusted HTML page's document (DialogCaller.Document). */
+  document?: string;
+  /** The window that sent a page's act, and whether it says the page's own dialog is on top there (DialogCaller.Window, OverOwnDialog). */
+  window?: string; overOwnDialog?: boolean;
+}
 
 /** The DialogCaller of a call's context, if a page put one there. */
 export function dialogCaller(ctx: UiContext | undefined): DialogCaller | undefined {

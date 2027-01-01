@@ -512,10 +512,13 @@ export interface FrontendCall {
   /** The layout tab that shows the page: the file that the user showed in a File tab is its view's
    * there, and in no other tab (file.show). */
   tabId?: string;
+  /** The page's question (dialog.show) while its own dialog is on top, which the window found
+   * (stores/pageDialogs.ts pageDialogOnTop): it opens over that dialog at once. */
+  overPageDialog?: boolean;
 }
 
 /** A plugin page's read, as the window names it: FrontendCall without what only an act has. */
-export type PluginRead = Omit<FrontendCall, "readOnly" | "yes" | "ask" | "pick">;
+export type PluginRead = Omit<FrontendCall, "readOnly" | "yes" | "ask" | "pick" | "overPageDialog">;
 
 /** What a plugin page's read answered: the value alone, null for none. */
 export interface PluginReadReply { data: unknown; message: string }

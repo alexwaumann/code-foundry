@@ -55,6 +55,15 @@ it("acts for the page it names, and answers the question that the act asked, eac
   expect(answer).toHaveBeenCalledExactlyOnceWith(page, "once", true, expect.objectContaining({ timeoutMs }));
 });
 
+// A question over the page's own dialog, which the window found on top, says so to the daemon.
+it("passes the window's word that the page's dialog is on top to the act", async () => {
+  act.mockReset().mockResolvedValue(did("asked"));
+  await runFrontendCall({ ...req, command: "dialog.show", overPageDialog: true }, new AbortController().signal);
+  expect(act).toHaveBeenLastCalledWith(page, "dialog.show", "{}", expect.objectContaining({ overPageDialog: true }));
+  await runFrontendCall({ ...req, command: "dialog.show" }, new AbortController().signal);
+  expect(act.mock.lastCall?.[3]).not.toHaveProperty("overPageDialog");
+});
+
 it("asks a question with its detail as the title over the detail", async () => {
   act.mockReset().mockResolvedValue(asks({ ...question, id: "detailed", message: "Merge #2 into main?", detail: "Its branch is deleted." }));
   const action = runFrontendCall(req, new AbortController().signal);

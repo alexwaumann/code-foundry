@@ -76,7 +76,33 @@ type DialogCaller struct {
 	// the last such run ends; nil when none runs. A pick answers the user, so only such a call
 	// shows one, and it closes with the run (picker.show).
 	ForUser <-chan struct{}
+	// Document is a trusted HTML page's document, which has one question open at a time as a
+	// plugin has (owner): "" for any other caller.
+	Document string
+	// Window is the window that sent a page's act, where the page is on screen: "" for any other
+	// caller.
+	Window string
+	// OverOwnDialog: the window says that the page's own dialog is on top in Window as the page
+	// asks (InvokeCommandRequest.over_page_dialog). Its question is then a child of that dialog,
+	// which waits for it: it opens over it at once, outside the line (dialog.show). Only the
+	// window's page act sets it, never what the page sends.
+	OverOwnDialog bool
 }
+
+// owner is who has one question open at a time: the plugin, from its backend or any of its pages,
+// or a trusted page's document; else the name it asks under.
+func (c DialogCaller) owner() string {
+	switch {
+	case c.Plugin != "":
+		return "plugin:" + c.Plugin
+	case c.Document != "":
+		return "page:" + c.Document
+	}
+	return c.Name
+}
+
+// asker is how the errors of a question name who asks.
+func (c DialogCaller) asker() string { return cmp.Or(c.Name, c.Page, "the plugin") }
 
 // said is what the app tells the user when the caller's dialog closes because the caller went
 // (or changed), while the user had it open: "" for a caller with no name, the user's own
@@ -634,7 +660,7 @@ func (r *Registry) dialogAnswered() Command {
 			{Name: "dialog", Type: String, Required: true, Description: "The dialog's id, the ShowView's"},
 			{Name: "window", Type: String, Required: true, Description: "The window that answers: its events stream's client id"},
 			{Name: "answer", Type: Enum, Enum: []string{"done", "declined", "refused", "started", "stopped", "busy", "shown"}, Required: true, Description: "What became of the dialog"},
-			{Name: "value", Type: String, Description: "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog; with refused: the refusal the user saw"},
+			{Name: "value", Type: String, Description: "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog, or for a question (dialog.show) how the user closed it (cancel, close, escape, outside); with refused: the refusal the user saw"},
 		},
 		Run: func(_ context.Context, _ Context, a Args) (Result, error) {
 			id, window := a.String("dialog"), a.String("window")
