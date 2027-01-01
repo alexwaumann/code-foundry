@@ -25,7 +25,7 @@ import { focusFirstField, type DialogOptions } from "@/lib/dialogFrame"
 import type { DialogDefinition, OpenDialogOptions } from "@/lib/dialogDefinition"
 import { DialogError, dialogSettler, type DialogCancelReason, type DialogResult, type DialogSettler } from "@/lib/dialogResult"
 
-export { defineDialog, useBeforeClose, type BeforeClose, type DialogDefinition, type DialogRenderProps, type OpenDialogOptions } from "@/lib/dialogDefinition"
+export { defineDialog, useBeforeClose, useDialogShown, type BeforeClose, type DialogDefinition, type DialogRenderProps, type OpenDialogOptions } from "@/lib/dialogDefinition"
 
 /** One dialog that a call opened, from its opening until it has gone. */
 export interface OpenedEntry {

@@ -4,11 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogNotice, DialogSubtitle, DialogTitle } from "@/components/ui/dialog";
 import { useNow } from "@/lib/clock";
-import type { DialogRenderProps } from "@/lib/openDialog";
+import { useDialogShown, type DialogRenderProps } from "@/lib/openDialog";
 import { addDays, compareDays, dayOf, formatClock, formatDay, monthGrid, monthTitle, parseTimeValue, sameDay, shiftMonth, SNOOZE_HOUR, wallTime, type Day } from "@/lib/snooze";
 import { cn } from "@/lib/utils";
-import type { AskedAnswer } from "@/stores/askedOpenDialog";
-import { runCommandForResult } from "@/stores/commands";
+import { commandRun, runAsked, type AskedAnswer, type AskedRun } from "@/stores/askedOpenDialog";
 import { snoozeThread, THREAD_COMMANDS, threadContext } from "@/stores/threadActions";
 import { snoozeThreads } from "@/stores/bulkThreadActions";
 import { useThreadsStore } from "@/stores/threads";
@@ -133,12 +132,14 @@ export interface SnoozeUntilProps {
 
 /**
  * Snooze for a caller's ask: one thread.snooze of its threads, whose result answers the caller
- * (its dialog and window). Whether it ran.
+ * (AskedAnswer.args). Some of several threads that could not be snoozed still end it: the daemon
+ * answered the caller with what it did, and the toast names what failed, as the sidebar's bulk
+ * snooze says it. Refused: the daemon's words.
  */
-async function snoozeForAsk({ threadId, ids }: SnoozeUntilProps, asked: AskedAnswer, at: string): Promise<boolean> {
+async function snoozeForAsk({ threadId, ids }: SnoozeUntilProps, args: Readonly<Record<string, string>>, at: string): Promise<AskedRun<null>> {
   const thread = (ids.length > 0 ? ids : [threadId]).join(",");
-  const res = await runCommandForResult(THREAD_COMMANDS.snooze, { at, thread, ...asked.args }, { ctx: threadContext(threadId), inView: true });
-  return res !== null && !res.batch?.failed.length;
+  const end = await commandRun(THREAD_COMMANDS.snooze, { at, thread, ...args }, { ctx: threadContext(threadId), inView: true });
+  return end.ok || end.refusal === null ? { ok: true, value: null } : end;
 }
 
 /**
@@ -150,8 +151,9 @@ async function snoozeForAsk({ threadId, ids }: SnoozeUntilProps, asked: AskedAns
  * its own. Save for later is not here: it is its own entry in the Snooze menus.
  *
  * With `ids` (several threads from the sidebar's selection) they are snoozed by one thread.snooze
- * given all of them. With a caller's ask it stays open until its thread.snooze runs, so that a
- * refusal (toasted) leaves the caller waiting on what the user does next; closing it is the user's no.
+ * given all of them. With a caller's ask it stays open, pending, until its thread.snooze answers: a
+ * refusal stays in it, and the caller waits on what the user does next; closing it without a snooze
+ * is the user's no, and closing it while one runs leaves the run to answer (runAsked).
  */
 export function SnoozeUntilDialog({ props, resolve, cancel }: DialogRenderProps<SnoozeUntilProps, void>) {
   const { threadId, ids, untilMs: given, asked } = props;
@@ -162,19 +164,29 @@ export function SnoozeUntilDialog({ props, resolve, cancel }: DialogRenderProps<
   const many = ids.length > 1;
   const parsed = parseTimeValue(time);
   const untilMs = parsed ? wallTime(day, parsed.hour, parsed.minute) : null;
-  const ready = untilMs !== null && untilMs > now;
-  const submit = () => {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const shown = useDialogShown();
+  const ready = untilMs !== null && untilMs > now && !busy;
+  const submit = async () => {
     if (!ready) return;
-    if (asked) {
-      void snoozeForAsk(props, asked, new Date(untilMs).toISOString()).then((ran) => {
-        if (!ran) return;
-        asked.done();
-        resolve();
-      });
+    if (!asked) {
+      resolve();
+      void (many ? snoozeThreads(ids, untilMs) : snoozeThread(threadId, untilMs));
       return;
     }
-    resolve();
-    void (many ? snoozeThreads(ids, untilMs) : snoozeThread(threadId, untilMs));
+    setBusy(true);
+    setError(null);
+    const at = new Date(untilMs).toISOString();
+    // Its end answers the caller, also once the dialog has closed; a refusal that nothing shows then is toasted.
+    const end = await runAsked(asked, (args) => snoozeForAsk(props, args, at), { shows: shown, failed: "Could not snooze" });
+    if (!shown()) return;
+    if (end.ok) {
+      resolve();
+      return;
+    }
+    setError(end.refusal);
+    setBusy(false);
   };
   return (
     <DialogContent data-testid="snooze-dialog" data-thread={threadId}>
@@ -205,15 +217,21 @@ export function SnoozeUntilDialog({ props, resolve, cancel }: DialogRenderProps<
           </span>
         </label>
       </DialogBody>
-      {untilMs !== null && !ready && (
+      {untilMs !== null && untilMs <= now ? (
         <DialogNotice tone="error" data-testid="snooze-past">
           That time has passed: pick a later one.
         </DialogNotice>
+      ) : (
+        error && (
+          <DialogNotice tone="error" data-testid="snooze-error">
+            {error}
+          </DialogNotice>
+        )
       )}
       {/* The day and time it comes back. */}
       <DialogButtons note={untilMs === null ? formatDay(day, now) : `${formatDay(day, now)} at ${formatClock(untilMs)}`}>
         <DialogButton onClick={cancel}>Cancel</DialogButton>
-        <DialogButton main disabled={!ready} onClick={submit} data-testid="snooze-submit">
+        <DialogButton main disabled={!ready && !busy} pending={busy} pendingLabel="Snoozing…" onClick={() => void submit()} data-testid="snooze-submit">
           Snooze
         </DialogButton>
       </DialogButtons>

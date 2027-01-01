@@ -7,7 +7,9 @@
  */
 import { openDialog, openedDialogs, type DialogDefinition, type OpenDialogOptions } from "@/lib/openDialog";
 import { DialogError, type DialogResult } from "@/lib/dialogResult";
+import { notify } from "@/lib/notify";
 import { answerAsked, askedArgs, couldNotShow, onAskedClose, openAsked, type AskedDialog } from "./askedDialog";
+import { runCommandForResult, type CommandResult, type RunOptions } from "./commands";
 
 /** The caller's ask, as a dialog sees it: how its run answers, and what a close says. */
 export class AskedAnswer {
@@ -122,4 +124,72 @@ export async function showAsked<P, R>(definition: DialogDefinition<P, R>, props:
   } finally {
     stop();
   }
+}
+
+/** How a dialog's run ended: done with what it gave, or refused with the daemon's words (null: cancelled, as when the user said no to a question it asked). */
+export type AskedRun<T> = { ok: true; value: T } | { ok: false; refusal: string | null };
+
+export interface RunAskedOptions<T> {
+  /** Whether the dialog still shows (useDialogShown), read once the run has ended. */
+  shows: () => boolean;
+  /** The title of the toast of a refusal that no dialog shows any more: "Could not …". */
+  failed: string;
+  /** Whether another opening of the dialog shows the refusal (opened again for the same thing): the caller hears it, with no toast. */
+  shownElsewhere?: () => boolean;
+  /**
+   * The value the window answers the caller with, for a run that is not the caller's command (it
+   * takes no AskedAnswer.args): "project:<id>". Left out, the daemon's run of the caller's command
+   * answered the caller itself.
+   */
+  answer?: (value: T) => string;
+}
+
+/**
+ * A run of the dialog's own whose end answers its caller, also once the user has closed the dialog:
+ * held while it runs, so that a close says nothing. Done: the caller had its answer (the daemon's, or
+ * `answer`'s). Refused while the dialog still shows: given back, for the dialog to show in place,
+ * where a later close answers as the dialog says (AskedAnswer.showing). Refused once it has gone:
+ * answerRefusal. `run` gets the arguments that make a command the caller's answer (AskedAnswer.args).
+ */
+export async function runAsked<T>(asked: AskedAnswer | null, run: (args: Readonly<Record<string, string>>) => Promise<AskedRun<T>>, o: RunAskedOptions<T>): Promise<AskedRun<T>> {
+  asked?.hold(true);
+  let end: AskedRun<T>;
+  try {
+    end = await run(asked?.args ?? {});
+  } finally {
+    asked?.hold(false);
+  }
+  if (end.ok) {
+    if (o.answer) asked?.answer("done", o.answer(end.value));
+    else asked?.done();
+  } else if (!o.shows()) answerRefusal(asked, end.refusal, o.shownElsewhere?.() ? null : o.failed);
+  return end;
+}
+
+/**
+ * A refusal that the caller's dialog no longer shows: the caller hears it (refused; declined for a
+ * cancel), and a toast titled `failed` says it, whether or not a caller waits (null: something else
+ * on screen shows it).
+ */
+export function answerRefusal(asked: AskedAnswer | null, refusal: string | null, failed: string | null): void {
+  asked?.answer(refusal === null ? "declined" : "refused", refusal ?? undefined);
+  if (refusal !== null && failed !== null) notify({ level: "error", title: failed, description: refusal });
+}
+
+/**
+ * The usual run for runAsked: one command, with no success toast, and its refusal given back rather
+ * than toasted (runAsked toasts it once nothing shows it). A null result without a refusal is a cancel.
+ */
+export async function commandRun(name: string, args: Record<string, string>, opts: Omit<RunOptions, "quiet" | "onError" | "expected"> = {}): Promise<AskedRun<CommandResult>> {
+  // Set by onError, which control flow does not follow.
+  let refusal = null as string | null;
+  const res = await runCommandForResult(name, args, {
+    ...opts,
+    quiet: true,
+    onError: (m) => {
+      refusal = m;
+    },
+    expected: () => true,
+  });
+  return res ? { ok: true, value: res } : { ok: false, refusal };
 }

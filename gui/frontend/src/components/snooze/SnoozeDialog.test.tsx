@@ -8,6 +8,8 @@ const snoozeThreads = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 vi.mock("@/stores/bulkThreadActions", () => ({ snoozeThreads }));
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
+const notify = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/notify", async (orig) => ({ ...(await orig<typeof import("@/lib/notify")>()), notify }));
 const { daemon, invocationsOf, refuse, resetDaemon } = await import("@/test/daemonFakes");
 
 const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
@@ -177,6 +179,9 @@ describe("SnoozeDialog for a caller's ask", () => {
       await Promise.resolve();
     });
     expect(shows()).toBe(true);
+    // The refusal stays in it, with no toast.
+    expect(screen.getByTestId("snooze-error").textContent).toBe("no thread s-1");
+    expect(notify).not.toHaveBeenCalled();
     expect(answers()).toEqual([]);
     daemon.handlers.delete("thread.snooze");
     await act(async () => {
@@ -185,6 +190,84 @@ describe("SnoozeDialog for a caller's ask", () => {
     });
     expect(invocationsOf("thread.snooze").at(-1)?.args).toEqual({ at: new Date(2026, 9, 15, 9, 0).toISOString(), thread: "s-1", dialog: "d1", window: "w1" });
     expect(shows()).toBe(false);
+    expect(answers()).toEqual([]);
+  });
+
+  /** Snooze pressed with thread.snooze held until the returned release; `end` ends it (a throw: the daemon's refusal). */
+  async function snoozeHeld(end: () => unknown = () => ({ message: "", resultJson: "" })) {
+    let release!: () => void;
+    const released = new Promise<void>((r) => {
+      release = r;
+    });
+    daemon.handlers.set("thread.snooze", async () => {
+      await released;
+      return end() as never;
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("snooze-submit"));
+      await Promise.resolve();
+    });
+    return async () => {
+      await act(async () => {
+        release();
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+      });
+    };
+  }
+  const escape = async () => {
+    await act(async () => {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      await Promise.resolve();
+    });
+  };
+
+  it("pending while its snooze runs: a second press sends nothing", async () => {
+    openAsked();
+    const release = await snoozeHeld();
+    const submit = screen.getByTestId<HTMLButtonElement>("snooze-submit");
+    expect(submit.textContent).toBe("Snoozing…");
+    fireEvent.click(submit);
+    await release();
+    expect(invocationsOf("thread.snooze")).toHaveLength(1);
+    expect(shows()).toBe(false);
+  });
+
+  it("closed while its snooze runs, then snoozed: the daemon's run was the caller's answer, and nothing more is said", async () => {
+    openAsked();
+    const release = await snoozeHeld();
+    await escape();
+    expect(shows()).toBe(false);
+    expect(answers()).toEqual([]);
+    await release();
+    expect(answers()).toEqual([]);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("closed while its snooze runs, then refused: the caller hears the refusal, and a toast says it", async () => {
+    openAsked();
+    const release = await snoozeHeld(() => {
+      throw refuse("no thread s-1");
+    });
+    await escape();
+    expect(answers()).toEqual([]);
+    await release();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: "no thread s-1" }]);
+    expect(notify).toHaveBeenCalledWith({ level: "error", title: "Could not snooze", description: "no thread s-1" });
+  });
+
+  it("several threads, some of which could not be snoozed: it closes, and the toast names what failed", async () => {
+    useThreadsStore.setState({ byId: { "s-1": { id: "s-1", name: "One", worktreePath: "/w" } as unknown as ThreadView, "s-2": { id: "s-2", name: "Two", worktreePath: "/w" } as unknown as ThreadView }, order: ["s-1", "s-2"] });
+    daemon.handlers.set("thread.snooze", () => ({ message: "", resultJson: JSON.stringify({ done: ["s-1"], failed: [{ id: "s-2", error: "s-2 is running" }] }) }));
+    act(() => {
+      presentAskedSnooze({ thread: "s-1,s-2", id: "d1", window: "w1" });
+      vi.runAllTicks();
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("snooze-submit"));
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    });
+    expect(shows()).toBe(false);
+    expect(notify).toHaveBeenCalledWith({ level: "warning", title: "1 snoozed, 1 failed", description: "s-2 is running" });
     expect(answers()).toEqual([]);
   });
 

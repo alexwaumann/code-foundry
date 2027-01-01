@@ -7,8 +7,8 @@
 import type { ReactNode } from "react"
 import type { DialogOptions } from "@/lib/dialogFrame"
 
-/** What a dialog checks of its own before it closes: beside defineDialog, where its dialogs are written. */
-export { useBeforeClose, type BeforeClose } from "@/lib/dialogFrame"
+/** What a dialog checks of its own before it closes, and whether it still shows: beside defineDialog, where its dialogs are written. */
+export { useBeforeClose, useDialogShown, type BeforeClose } from "@/lib/dialogFrame"
 
 /** What a dialog's render is given. */
 export interface DialogRenderProps<P, R> {

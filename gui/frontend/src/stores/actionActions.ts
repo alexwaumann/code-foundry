@@ -13,10 +13,10 @@ import { addArgs, editArgs, type ActionDraft } from "@/lib/actions";
 import { ACTION_LABEL, ACTION_RUN_LABEL, PROJECT_LABEL, THREAD_LABEL, WORKTREE_LABEL } from "@/lib/termlabel";
 import { useActionsStore } from "./actions";
 import { openActionRunOutput } from "@/components/actions/openActionDialog";
-import type { AskedAnswer } from "./askedOpenDialog";
+import { commandRun, type AskedRun } from "./askedOpenDialog";
 import { clearStopRequested, markStopRequested } from "./actionStops";
 import { closeTerminal, focusTerminalTab, showTerminal } from "@/shell/terminalActions";
-import { refreshCommands, runCommandForResult, useCommandsStore } from "./commands";
+import { refreshCommands, runCommandForResult, useCommandsStore, type CommandResult } from "./commands";
 import { getUiContext, projectContext, worktreeContext } from "./context";
 import { useThreadsStore } from "./threads";
 import { useTerminalsStore } from "./terminals";
@@ -108,37 +108,29 @@ export async function rerunAction(terminalId: string): Promise<string | null> {
 }
 
 /**
- * Save in the editor: action.add for a new action of `projectId`, action.edit (changed
- * fields only) for an existing one. Resolves to null on success (also when nothing
- * changed) or the daemon's refusal, which the editor shows in place (no toast). With the ask
- * of a caller that waits, this run is its answer, with the mode the call gave.
+ * Save in the editor: action.add for a new action of `projectId`, action.edit (changed fields only)
+ * for an existing one: its result (null when nothing changed, so nothing ran), or the daemon's
+ * refusal, which the editor shows in place (runAsked). `args` make this run a caller's answer
+ * (AskedAnswer.args), with the mode the call gave.
  */
-export async function saveAction(target: { projectId: string; actionId?: string }, draft: ActionDraft, asked: AskedAnswer | null = null, mode?: string): Promise<string | null> {
-  let args: Record<string, string> | null;
+export async function saveAction(target: { projectId: string; actionId?: string }, draft: ActionDraft, args: Readonly<Record<string, string>> = {}, mode?: string): Promise<AskedRun<CommandResult | null>> {
+  const asked = Object.keys(args).length > 0;
+  let run: Record<string, string> | null;
   let name: string;
   if (target.actionId === undefined) {
     name = "action.add";
-    args = addArgs(target.projectId, draft);
+    run = addArgs(target.projectId, draft);
   } else {
     const a = useActionsStore.getState().byId[target.actionId];
-    if (!a) return "This action was deleted meanwhile.";
+    if (!a) return { ok: false, refusal: "This action was deleted meanwhile." };
     name = "action.edit";
-    args = editArgs(a, draft);
+    run = editArgs(a, draft);
     // A caller that waits gets the action as it is: its name again changes nothing.
-    if (args === null && asked) args = { action: a.id, name: a.name, project: a.projectId };
-    if (args === null) return null;
+    if (run === null && asked) run = { action: a.id, name: a.name, project: a.projectId };
+    if (run === null) return { ok: true, value: null };
   }
-  const failed = { message: "Could not save the action." };
-  const res = await runCommandForResult(name, { ...args, ...(asked && mode && { mode }), ...asked?.args }, {
-    ctx: projectContext(target.projectId),
-    quiet: true,
-    onError: (m) => {
-      failed.message = m;
-    },
-    expected: () => true,
-  });
-  if (res !== null) asked?.done();
-  return res === null ? failed.message : null;
+  const end = await commandRun(name, { ...run, ...(asked && mode && { mode }), ...args }, { ctx: projectContext(target.projectId) });
+  return end.ok || end.refusal !== null ? end : { ok: false, refusal: "Could not save the action." };
 }
 
 /** Delete in the editor: action.remove. Resolves to null, or the daemon's refusal. */

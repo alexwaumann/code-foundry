@@ -16,7 +16,7 @@ import { defineDialog, openDialog, openedDialogs, type OpenedEntry } from "@/lib
 import { errorMessage } from "@/api/stream";
 import { previewCleanup, removedByCleanup, type CleanupRowView } from "@/api/project";
 import { openAsked } from "@/stores/askedDialog";
-import { AskedAnswer, showAsked } from "@/stores/askedOpenDialog";
+import { AskedAnswer, answerRefusal, showAsked } from "@/stores/askedOpenDialog";
 import { invokeConfirmed, runCommandForResult, type CommandSource } from "@/stores/commands";
 import { registerConfirmPresenter, requestConfirm, type ConfirmAnswer, type ConfirmRequest } from "@/stores/confirm";
 import { getUiContext, projectContext } from "@/stores/context";
@@ -83,12 +83,11 @@ async function showForCaller(props: CleanupWorktreesProps, answer: AskedAnswer |
   const { project } = props;
   try {
     const res = await invokeConfirmed(CLEANUP_COMMAND, { project, worktree: r.data.join("\n"), ...answer?.args }, projectContext(project), undefined, { asked: true });
-    if (res === null) answer?.answer("declined");
+    if (res === null) answerRefusal(answer, null, null);
     else toastCleanupResult(res.resultJson);
   } catch (err) {
     // The dialog has closed: the caller hears the refusal that the user saw.
-    notify({ level: "error", title: "Clean Up Worktrees failed", description: errorMessage(err) });
-    answer?.answer("refused", errorMessage(err));
+    answerRefusal(answer, errorMessage(err), "Clean Up Worktrees failed");
   }
 }
 

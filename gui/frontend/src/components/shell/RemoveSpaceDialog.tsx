@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogNotice, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDrawnValue } from "@/lib/dialogDrawn";
-import type { DialogRenderProps } from "@/lib/openDialog";
+import { useDialogShown, type DialogRenderProps } from "@/lib/openDialog";
 import { removeSpace } from "@/shell/spaceActions";
 import { defaultRemoveTarget, removeSpaceSummary, threadsOfSpace, type RemoveChoice } from "@/shell/spaces";
-import type { AskedAnswer } from "@/stores/askedOpenDialog";
+import { runAsked, type AskedAnswer } from "@/stores/askedOpenDialog";
 import { useLayoutStore } from "@/stores/layout";
 import { useThreadsStore, type ThreadsData } from "@/stores/threads";
 
@@ -34,6 +34,8 @@ export interface RemoveSpaceProps {
 /** The question's body: what closes, and what happens to the threads. */
 function Body({ spaceId, given, asked, onDone, onCancel }: RemoveSpaceProps & { onDone: () => void; onCancel: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const shown = useDialogShown();
   // Removing changes all of these at once: the question stays as it was asked until it has gone.
   const order = useDrawnValue(useLayoutStore((s) => s.spaceOrder), busy);
   const spaces = useDrawnValue(useLayoutStore((s) => s.spaces), busy);
@@ -47,15 +49,23 @@ function Body({ spaceId, given, asked, onDone, onCancel }: RemoveSpaceProps & { 
   const choice: RemoveChoice = kind === "archive" ? { kind } : { kind, to };
   const ready = !busy && (threads === 0 || kind === "archive" || others.includes(to));
   const them = threads === 1 ? "the thread" : "the threads";
-  const remove = () => {
+  const remove = async () => {
     if (!ready) return;
     setBusy(true);
+    setError("");
     // With no thread in it, the threads have nowhere to go: the default target is passed and moves nothing.
-    // With a caller's ask, this run is its answer.
-    void removeSpace(spaceId, threads === 0 ? { kind: "move", to: to || (others[0] ?? "") } : choice, asked?.asked ?? null).then((ok) => {
-      setBusy(false);
-      if (ok) onDone();
+    // Its end answers the caller, also once the dialog has closed; a refusal that nothing shows then is toasted.
+    const end = await runAsked(asked, (args) => removeSpace(spaceId, threads === 0 ? { kind: "move", to: to || (others[0] ?? "") } : choice, args), {
+      shows: shown,
+      failed: "Could not remove the space",
     });
+    if (!shown()) return;
+    if (end.ok) {
+      onDone();
+      return;
+    }
+    setError(end.refusal ?? "");
+    setBusy(false);
   };
   return (
     <>
@@ -104,9 +114,14 @@ function Body({ spaceId, given, asked, onDone, onCancel }: RemoveSpaceProps & { 
           </RadioGroup>
         )}
       </DialogBody>
+      {error && (
+        <DialogNotice tone="error" data-testid="remove-space-error">
+          {error}
+        </DialogNotice>
+      )}
       <DialogButtons>
         <DialogButton onClick={onCancel}>Cancel</DialogButton>
-        <DialogButton main destructive disabled={!ready} onClick={remove} data-testid="remove-space-submit">
+        <DialogButton main destructive disabled={!ready} onClick={() => void remove()} data-testid="remove-space-submit">
           Remove space
         </DialogButton>
       </DialogButtons>
@@ -119,7 +134,8 @@ function Body({ spaceId, given, asked, onDone, onCancel }: RemoveSpaceProps & { 
  * unlinked terminals end; its threads move to another space, picked here (they appear in that
  * sidebar, nothing opens), or are all archived. The last space cannot be removed, so the dialog is
  * never asked for it. One space.remove with --to or --archive, which the dialog runs itself; it adds
- * no user action of its own. A caller's ask hears that run's result, else declined.
+ * no user action of its own. A caller's ask hears that run's result, also once the user has closed
+ * it meanwhile, else declined. A refusal shows in it while it shows, else in a toast.
  */
 export function RemoveSpaceDialog({ props, resolve, cancel }: DialogRenderProps<RemoveSpaceProps, void>) {
   const { spaceId } = props;

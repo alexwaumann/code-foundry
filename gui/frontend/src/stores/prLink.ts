@@ -12,7 +12,7 @@ import { links } from "@/lib/pr/useSpaceThreads";
 import { notify } from "@/lib/notify";
 import { prRefOf, type PrRef } from "@/surfaces/pullrequestTarget";
 import { answerAsked, askedArgs, onAskedClose, type AskedDialog } from "./askedDialog";
-import { runCommandForResult } from "./commands";
+import { AskedAnswer, answerRefusal, commandRun } from "./askedOpenDialog";
 import { getUiContext } from "./context";
 import { gotoPick, pickPullRequest, pickThread, useGotoPickStore } from "./gotoPick";
 import { useThreadsStore } from "./threads";
@@ -26,12 +26,17 @@ const nameOf = (id: string): string => useThreadsStore.getState().byId[id]?.name
 
 /**
  * thread.pr.link of pr with thread id, then what it did as a toast: linked, or already linked
- * (the daemon's linked: false). With `asked` the run answers the caller's ask (askedArgs); a
- * failure is toasted by runCommandForResult, and the caller hears it from the run.
+ * (the daemon's linked: false). With `asked` the run answers the caller's ask (askedArgs). The
+ * pick has closed by then, so a refusal is toasted and told to the caller, whom the daemon's run
+ * answers only when it succeeds.
  */
 async function link(pr: PrRef, id: string, asked: AskedDialog | null): Promise<void> {
-  const res = await runCommandForResult("thread.pr.link", { repo: pr.slug, number: String(pr.number), thread: id, ...askedArgs(asked) }, { quiet: true });
-  if (!res) return;
+  const end = await commandRun("thread.pr.link", { repo: pr.slug, number: String(pr.number), thread: id, ...askedArgs(asked) });
+  if (!end.ok) {
+    answerRefusal(asked && new AskedAnswer(asked), end.refusal, `Could not link #${String(pr.number)}`);
+    return;
+  }
+  const res = end.value;
   const out = JSON.parse(res.resultJson || "{}") as { linked?: boolean };
   const name = nameOf(id), n = String(pr.number);
   if (out.linked === false) notify({ level: "neutral", title: "Already linked", description: `“${name}” links #${n} already. Nothing changed.` });

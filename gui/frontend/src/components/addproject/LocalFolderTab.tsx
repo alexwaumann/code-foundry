@@ -78,11 +78,12 @@ export function LocalFolderTab({ active }: { active: boolean }) {
       setBusy(false);
       return;
     }
-    try {
+    const refusal = await session.adding(async () => {
       const project = await registerFolder(p);
-      session.added({ project: project.id }, { title: `Added ${project.name}` });
-    } catch (err) {
-      setError(errorMessage(err));
+      return { what: { project: project.id }, notice: { title: `Added ${project.name}` } };
+    }, "Could not add the folder");
+    if (refusal !== null) {
+      setError(refusal);
       setBusy(false);
     }
   };

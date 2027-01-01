@@ -334,6 +334,64 @@ describe("the editor for a caller's ask", () => {
     expect(answers()).toEqual([]);
   });
 
+  describe("closed while its Save runs", () => {
+    /** The ask opened, Save pressed with action.add held, then Escape; `end` ends the run (a throw: the daemon's refusal). */
+    async function closeWhileSaving(end: () => void) {
+      const add = daemon.handlers.get("action.add");
+      let release!: () => void;
+      const released = new Promise<void>((r) => {
+        release = r;
+      });
+      daemon.handlers.set("action.add", async (inv) => {
+        await released;
+        end();
+        return add?.(inv) as never;
+      });
+      render(<Toaster />);
+      ask("action.add", { name: "Lint", command: "make lint" });
+      await settle();
+      fireEvent.click(field("action-save"));
+      await settle();
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      await settle();
+      expect(dialog()).toBeNull();
+      // Its run answers the caller, not the close.
+      expect(answers()).toEqual([]);
+      release();
+      await settle();
+    }
+
+    it("saved: the daemon's run was the caller's answer, and nothing more is said", async () => {
+      await closeWhileSaving(() => undefined);
+      expect(invocationsOf("action.add")).toHaveLength(1);
+      expect(answers()).toEqual([]);
+      expect(screen.queryByText("Could not save the action")).toBeNull();
+    });
+
+    it("refused: the caller hears the refusal, and a toast says it", async () => {
+      await closeWhileSaving(() => {
+        throw refuse('this project already has an action named "Lint"');
+      });
+      expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: 'this project already has an action named "Lint"' }]);
+      expect(screen.getByText("Could not save the action")).toBeTruthy();
+    });
+  });
+
+  it("refused while it shows: the refusal stays in it, and the caller waits on what the user does next", async () => {
+    daemon.handlers.set("action.add", () => {
+      throw refuse('this project already has an action named "Lint"');
+    });
+    ask("action.add", { name: "Lint", command: "make lint" });
+    await settle();
+    fireEvent.click(field("action-save"));
+    await settle();
+    expect(field("action-error").textContent).toBe('this project already has an action named "Lint"');
+    expect(answers()).toEqual([]);
+    fireEvent.click(field("action-cancel"));
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+  });
+
   it("an edit saved as it was still answers, with the action as it is", async () => {
     ask("action.edit", { action: ACTION_IDS.build });
     await settle();

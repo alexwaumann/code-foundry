@@ -18,10 +18,10 @@ import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { draftOf, draftProblem, NEW_ACTION_DRAFT, type ActionDraft } from "@/lib/actions";
-import type { DialogRenderProps } from "@/lib/openDialog";
+import { useDialogShown, type DialogRenderProps } from "@/lib/openDialog";
 import { deleteAction, saveAction } from "@/stores/actionActions";
 import { useActionsStore } from "@/stores/actions";
-import type { AskedAnswer } from "@/stores/askedOpenDialog";
+import { runAsked, type AskedAnswer } from "@/stores/askedOpenDialog";
 import { useProjectsStore } from "@/stores/projects";
 import { ACTION_ICON, ACTION_ICON_LABEL } from "./actionIcons";
 
@@ -92,6 +92,7 @@ function ActionForm({ target, asked, onSaved, onCancel }: ActionEditorProps & { 
   const [draft, setDraft] = useState<ActionDraft>(() => ({ ...(existing ? draftOf(existing) : NEW_ACTION_DRAFT), ...draftGiven(target.given) }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const shown = useDialogShown();
   const [deleting, setDeleting] = useState(false);
   // A Delete in flight: the action's removal event usually comes before action.remove
   // answers, and must not read as "deleted meanwhile" for the moment the dialog stays.
@@ -112,10 +113,13 @@ function ActionForm({ target, asked, onSaved, onCancel }: ActionEditorProps & { 
     if (problem !== null || busy || gone) return;
     setBusy(true);
     setError(null);
-    const err = await saveAction(target.mode === "edit" ? { projectId: target.projectId, actionId: target.actionId } : { projectId: target.projectId }, draft, asked, target.given?.mode);
+    const to = target.mode === "edit" ? { projectId: target.projectId, actionId: target.actionId } : { projectId: target.projectId };
+    // Its end answers the caller, also once the dialog has closed; a refusal that nothing shows then is toasted.
+    const end = await runAsked(asked, (args) => saveAction(to, draft, args, target.given?.mode), { shows: shown, failed: "Could not save the action" });
+    if (!shown()) return;
     setBusy(false);
-    if (err === null) onSaved();
-    else setError(err);
+    if (end.ok) onSaved();
+    else setError(end.refusal);
   };
 
   const remove = async () => {

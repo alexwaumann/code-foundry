@@ -189,33 +189,38 @@ export function GitHubTab({ active }: { active: boolean }) {
     let lines: CloneProgressView[] = [];
     setClone({ state: "running", lines });
     session.working(true);
-    try {
-      const added = await cloneRepo(
-        repo.owner,
-        repo.name,
-        (p) => {
-          lines = appendProgress(lines, p);
-          setClone({ state: "running", lines });
-        },
-        undefined,
-        ac.signal,
-      );
-      session.added({ project: added.id }, { title: `Cloned ${repo.slug}` });
-    } catch (err) {
-      session.working(false);
-      if (isAbort(err) || ac.signal.aborted) return;
-      setClone({ state: "failed", lines, error: errorMessage(err) });
-    }
+    const refusal = await session.adding(async () => {
+      try {
+        const added = await cloneRepo(
+          repo.owner,
+          repo.name,
+          (p) => {
+            lines = appendProgress(lines, p);
+            setClone({ state: "running", lines });
+          },
+          undefined,
+          ac.signal,
+        );
+        return { what: { project: added.id }, notice: { title: `Cloned ${repo.slug}` } };
+      } catch (err) {
+        session.working(false);
+        // Stopped (closed, or another clone started): nothing to say.
+        if (ac.signal.aborted) throw new DOMException("stopped", "AbortError");
+        throw err;
+      }
+    }, `Could not clone ${repo.slug}`);
+    if (refusal !== null) setClone({ state: "failed", lines, error: refusal });
   };
 
   // The destination exists (cloned before, by hand or by the app): add that folder.
   const addExisting = async (repo: GitHubRepoView) => {
     setAdding(true);
-    try {
+    const refusal = await session.adding(async () => {
       const added = await registerFolder(repo.clonePath);
-      session.added({ project: added.id }, { title: `Added ${added.name}` });
-    } catch (err) {
-      setClone({ state: "failed", lines: [], error: errorMessage(err) });
+      return { what: { project: added.id }, notice: { title: `Added ${added.name}` } };
+    }, "Could not add the folder");
+    if (refusal !== null) {
+      setClone({ state: "failed", lines: [], error: refusal });
       setAdding(false);
     }
   };
