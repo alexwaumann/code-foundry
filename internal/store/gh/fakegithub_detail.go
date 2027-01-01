@@ -25,7 +25,7 @@ type fakeDetail struct {
 	// named: PullRequest and PullRequestFull have the check runs that Checks answers, not only
 	// their counts.
 	named bool
-	// checkStatus is the status of the one check run (checkNodes), IN_PROGRESS when "".
+	// checkStatus is the status of the pending check runs (checkNodes), IN_PROGRESS when "".
 	checkStatus string
 	// merge is the merge button's state (fakegithub_merge.go).
 	merge fakeMerge
@@ -236,17 +236,41 @@ func (g *fakeGitHub) openPR(repo string, number int, head string) *PullRequest {
 	return &p
 }
 
-// checkNodes is the one check run the fake has of a pull request. Its name says the counts; its
-// ids are the pull request's number, the same as it runs and ends.
+// checkNodes are the check runs of a pull request, as many of each outcome as its rollup
+// counts: the passed, failed and skipped ones ended, the pending ones at checkStatus
+// (IN_PROGRESS when ""). Run k keeps its id while the counts move, so that a run that ends is
+// the run that ran.
 func (g *fakeGitHub) checkNodes(p *PullRequest) []any {
-	return []any{map[string]any{
-		"__typename": "CheckRun",
-		"id":         fmt.Sprintf("CR_%d", p.Number),
-		"databaseId": p.Number,
-		"name":       fmt.Sprintf("ci-%d-of-%d", p.Checks.Passed, p.Checks.Total),
-		"status":     cmpString(g.detail.checkStatus, "IN_PROGRESS"),
-		"conclusion": "",
-	}}
+	nodes := []any{}
+	add := func(n int, status, conclusion string) {
+		for range n {
+			k := len(nodes) + 1
+			nodes = append(nodes, map[string]any{
+				"__typename": "CheckRun",
+				"id":         fmt.Sprintf("CR_%d_%d", p.Number, k),
+				"databaseId": p.Number*1000 + k,
+				"name":       checkName(k),
+				"status":     status,
+				"conclusion": conclusion,
+			})
+		}
+	}
+	c := p.Checks
+	add(c.Passed, "COMPLETED", "SUCCESS")
+	add(c.Failed, "COMPLETED", "FAILURE")
+	add(c.Skipped, "COMPLETED", "SKIPPED")
+	add(c.Pending, cmpString(g.detail.checkStatus, "IN_PROGRESS"), "")
+	return nodes
+}
+
+// checkNames are the fake's check runs' names, in order; a run past them is "check k".
+var checkNames = []string{"build", "test", "lint", "typecheck", "e2e", "docs", "package", "licenses"}
+
+func checkName(k int) string {
+	if k <= len(checkNames) {
+		return checkNames[k-1]
+	}
+	return fmt.Sprintf("check %d", k)
 }
 
 func requestsJSON(p *PullRequest) map[string]any {
@@ -299,7 +323,7 @@ func (g *fakeGitHub) fullJSON(p *PullRequest) map[string]any {
 	return m
 }
 
-// setCheckStatus sets the status of the check run that every pull request has (checkNodes).
+// setCheckStatus sets the status of every pending check run (checkNodes).
 func (g *fakeGitHub) setCheckStatus(status string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
