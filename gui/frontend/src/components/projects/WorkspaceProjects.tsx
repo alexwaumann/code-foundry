@@ -167,7 +167,8 @@ function AddMember({ workspaceId }: { workspaceId: string }) {
       disabled={adding !== null}
       filterPlaceholder="Filter projects…"
       status={addable.length === 0 ? <p className="text-caption">Every project is in it.</p> : undefined}
-      className="font-normal text-cf-text-secondary"
+      // Beside the section title: cut with its text rather than past the pane (bits.tsx SectionHeader).
+      className="min-w-0 shrink font-normal text-cf-text-secondary"
       data-testid="workspace-add-member"
       open={open}
       onOpenChange={(o) => {

@@ -2,6 +2,8 @@ import { Layers } from "lucide-react";
 import type { ProjectKind } from "@/lib/projects";
 import { cn } from "@/lib/utils";
 import { ProjectKindIcon } from "@/components/icons/ProjectKindIcon";
+import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tooltip";
 
 export function KindIcon({ kind, className }: { kind: ProjectKind; className?: string }) {
   return (
@@ -51,10 +53,16 @@ export function StatusDot({ live }: { live: boolean }) {
  * A section's title on the Projects pages (the index, a project's page, a workspace's page):
  * the heading, its row count in parentheses (`count`, left out when undefined), a muted
  * "· hint" (`detail`, truncating) and something at the right (`right`).
+ *
+ * The row never runs out of its pane, as a page scrolls sideways to show what does (a focused
+ * button past the edge cut off the page's left). When the room runs short the hint gives way
+ * first (its basis is 0, so it only takes what is left), then what is at the right (a
+ * HeaderButton cuts its label). The heading and the count keep their width: the longest fits
+ * the narrowest pane (e2e/projects.spec.ts).
  */
 export function SectionHeader({ label, count, detail, right, testId }: { label: string; count?: number; detail?: React.ReactNode; right?: React.ReactNode; testId?: string }) {
   return (
-    <div className="mb-2 flex min-h-7 items-center gap-2" data-testid={testId}>
+    <div className="mb-2 flex min-h-7 min-w-0 items-center gap-2" data-testid={testId}>
       <h2 className="shrink-0 text-title">{label}</h2>
       {count !== undefined && (
         <span className="shrink-0 text-caption text-cf-text-muted tabular-nums" data-testid="section-count">
@@ -62,12 +70,27 @@ export function SectionHeader({ label, count, detail, right, testId }: { label: 
         </span>
       )}
       {detail !== undefined && detail !== "" && (
-        <span className="min-w-0 truncate text-caption text-cf-text-muted" data-testid="section-hint">
+        <span className="min-w-0 flex-1 truncate text-caption text-cf-text-muted" data-testid="section-hint">
           · {detail}
         </span>
       )}
-      {right !== undefined && <span className="ml-auto flex shrink-0 items-center gap-1.5 [--wails-draggable:no-drag]">{right}</span>}
+      {right !== undefined && <span className="ml-auto flex min-w-0 items-center justify-end gap-1.5 [--wails-draggable:no-drag]" data-testid="section-right">{right}</span>}
     </div>
+  );
+}
+
+/**
+ * A button at a SectionHeader's right: an icon and a label that is cut with an ellipsis when the
+ * pane is narrow, and then shows whole in a tooltip.
+ */
+export function HeaderButton({ icon, label, className, ...props }: { icon: React.ReactNode; label: string } & Omit<React.ComponentProps<typeof Button>, "children">) {
+  return (
+    <Tip label={label} whenTruncated>
+      <Button type="button" size="sm" {...props} className={cn("min-w-0 shrink", className)}>
+        {icon}
+        <span className="truncate">{label}</span>
+      </Button>
+    </Tip>
   );
 }
 

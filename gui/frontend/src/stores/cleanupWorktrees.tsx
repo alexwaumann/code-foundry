@@ -5,7 +5,7 @@
  * about the worktrees that stay: one with uncommitted work is never cleaned up (Remove worktree
  * deletes it, asking first). With nothing to remove no dialog opens: a toast says so, with a fetch
  * and a look again. Registered as the command's confirm presenter, so every caller (the project
- * menu, the "Remove the N that are clean" button, the palette) gets it; without a project, or when
+ * menu, the Worktrees without threads title's Clean up…, the palette) gets it; without a project, or when
  * the dry run fails, the generic confirm asks with the daemon's words.
  *
  * worktree.cleanup with ask opens it too (stores/views.ts), on the worktrees the call picked:

@@ -23,7 +23,7 @@ export function projectMenu(id, f, page) {
         items.push({ label: "Open in Finder", onSelect: () => reveal(f.main) });
     items.push("separator", { label: "Rename", onSelect: () => startRename(projectKey(id)) });
     if (f.kind !== "nogit" && f.cleanup !== null)
-        items.push({ label: "Clean up merged worktrees", badge: f.cleanup, disabled: f.cleanup === 0, onSelect: () => void cleanup(id, page) });
+        items.push({ label: "Clean up worktrees", badge: f.cleanup, disabled: f.cleanup === 0, onSelect: () => void cleanup(id, page) });
     if (f.step === "publish")
         items.push({ label: "Publish to GitHub", onSelect: () => publish(id) });
     if (f.step === "init")

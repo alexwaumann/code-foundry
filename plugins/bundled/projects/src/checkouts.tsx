@@ -1,15 +1,15 @@
 import { useMemo } from "react";
-import { Button, Tip, cn } from "@cf/ui";
+import { Tip, cn } from "@cf/ui";
 import { VirtualList, view } from "@cf/view";
 import { ArrowDown, ArrowUp, Broom, Bug, Check, FileDiff, FlaskConical, FolderRoot, Hammer, Layers, ListChecks, Play, Split, Trash2, Wrench } from "@cf/icons";
 import { copyWithToast, newTerminalIn, newThreadIn, openThread, removeWorktree, run, runAsked, showChanges, cleanup } from "./actions.js";
-import { ChecksBadge, Pill, PrStateIcon, RowAction, SectionHeader, StatusDot, useNow, type PillTone } from "./bits.js";
+import { ChecksBadge, HeaderButton, Pill, PrStateIcon, RowAction, SectionHeader, StatusDot, useNow, type PillTone } from "./bits.js";
 import { useBranchPr, type Action, type BranchPr } from "./data.js";
 import { checkoutOpenIn } from "./entries.js";
 import { GearItem, SubSeparator } from "./gear.js";
 import { MenuItem, RowMenu, type Entry } from "./menus.js";
 import {
-  BADGE_WORD, badge, changesCell, checkoutColumns, checkoutThreads, hasChanges, holdsWork, lastArchivedOn, leftoverReason, onCheckout, removeCleanLabel,
+  BADGE_WORD, badge, changesCell, checkoutColumns, checkoutThreads, hasChanges, holdsWork, lastArchivedOn, leftoverReason, onCheckout,
   syncState, terminalHolds, threadsCell, tildify,
   type Project, type SyncKind, type Terminal, type Thread, type Workspace, type Worktree,
 } from "./model.js";
@@ -277,14 +277,14 @@ function LeftoverRow({ p, w, threads, terminals }: { p: Project; w: Worktree; th
   );
 }
 
-/** "Worktrees without threads": every other worktree, why it stayed, Show diff and Remove; the clean ones at once. */
+/** "Worktrees without threads": every other worktree, why it stayed, Show diff and Remove; Clean up… while some are clean, whose dialog says which. */
 export function Leftovers({ p, rows, clean, threads, terminals }: { p: Project; rows: readonly Worktree[]; clean: number; threads: readonly Thread[]; terminals: readonly Terminal[] }) {
   return (
     <div>
       <SectionHeader
         label="Worktrees without threads"
         count={rows.length}
-        right={clean > 0 ? <Button type="button" variant="ghost" size="sm" className="h-6 text-cf-text-secondary" onClick={() => void cleanup(p.id, true)}><Broom />{removeCleanLabel(clean)}</Button> : undefined}
+        right={clean > 0 ? <HeaderButton variant="ghost" className="h-6 text-cf-text-secondary" icon={<Broom />} label="Clean up…" onClick={() => void cleanup(p.id, true)} /> : undefined}
       />
       {rows.length === 0 ? (
         <p className="rounded-lg border px-3 py-2 text-body-sm text-cf-text-muted">Nothing kept. Every worktree here has a thread.</p>

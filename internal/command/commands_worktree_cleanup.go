@@ -72,7 +72,7 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 			Takes: 10 * time.Minute,
 		},
 		JSON:  reflect.TypeFor[pageapi.CleanedWorktrees](),
-		Title: "Clean Up Merged Worktrees",
+		Title: "Clean Up Worktrees",
 		Description: "Fetch, then remove the project's worktrees whose work is in origin/<default>: " +
 			"made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), " +
 			"no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. " +

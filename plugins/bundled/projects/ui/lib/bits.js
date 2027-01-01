@@ -32,9 +32,18 @@ export function Pill({ tone = "neutral", small = false, className, children }) {
 export function StatusDot({ live }) {
     return _jsx("span", { className: cn("size-1.5 shrink-0 rounded-full", live ? "bg-cf-success" : "bg-cf-border-strong"), "aria-hidden": true });
 }
-/** A section's title: the heading, its count, a muted "· hint" and something at the right. */
+/**
+ * A section's title: the heading, its count, a muted "· hint" and something at the right. It never
+ * runs out of its pane, as a page scrolls sideways to show what does: the hint gives way first
+ * (its basis is 0), then what is at the right (a HeaderButton cuts its label). The heading and the
+ * count keep their width.
+ */
 export function SectionHeader({ label, count, detail, right }) {
-    return (_jsxs("div", { className: "mb-2 flex min-h-7 items-center gap-2", children: [_jsx("h2", { className: "shrink-0 text-title", children: label }), count !== undefined && _jsxs("span", { className: "shrink-0 text-caption text-cf-text-muted tabular-nums", children: ["(", count, ")"] }), detail !== undefined && detail !== "" && _jsxs("span", { className: "min-w-0 truncate text-caption text-cf-text-muted", children: ["\u00B7 ", detail] }), right !== undefined && _jsx("span", { className: "ml-auto flex shrink-0 items-center gap-1.5", children: right })] }));
+    return (_jsxs("div", { className: "mb-2 flex min-h-7 min-w-0 items-center gap-2", children: [_jsx("h2", { className: "shrink-0 text-title", children: label }), count !== undefined && _jsxs("span", { className: "shrink-0 text-caption text-cf-text-muted tabular-nums", children: ["(", count, ")"] }), detail !== undefined && detail !== "" && _jsxs("span", { className: "min-w-0 flex-1 truncate text-caption text-cf-text-muted", children: ["\u00B7 ", detail] }), right !== undefined && _jsx("span", { className: "ml-auto flex min-w-0 items-center justify-end gap-1.5", children: right })] }));
+}
+/** A button at a SectionHeader's right: its label is cut with an ellipsis when the pane is narrow, and then shows whole in a tooltip. */
+export function HeaderButton({ icon, label, variant, className, onClick }) {
+    return (_jsx(Tip, { label: label, whenTruncated: true, children: _jsxs(Button, { type: "button", variant: variant, size: "sm", className: cn("min-w-0 shrink", className), onClick: onClick, children: [icon, _jsx("span", { className: "truncate", children: label })] }) }));
 }
 /** The first thing on a project's or workspace's page: its icon, name, a muted meta line, and its ⋯. */
 export function TitleBlock({ icon, name, meta, right }) {

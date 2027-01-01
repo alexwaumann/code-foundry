@@ -221,6 +221,40 @@ test("a page's scroll position comes back to it in the tab; another project's pa
   expect(await scrollY()).toBe(0);
 });
 
+// The narrowest pane the app allows (src/shell/geometry/rects.ts PANE_MINIMUM).
+const NARROWEST_PANE = 480;
+
+test("the narrowest pane: Clean up… stays inside it, and nothing scrolls the page sideways, whatever has the focus or is pressed", async ({ page }) => {
+  await mockPost("leftovers?project=repo-cf&clean=1");
+  const frame = await pageBesideDiff(page, FEAT);
+  await sizePane(page, "p-1", NARROWEST_PANE);
+  const body = frame.locator("body");
+  // Every box in the page that scrolls sideways, or could: how far past its width, and how far scrolled.
+  const sideways = () =>
+    body.evaluate((b) => {
+      const doc = b.ownerDocument;
+      const boxes = [doc.scrollingElement, ...doc.querySelectorAll<HTMLElement>("*")].filter((el): el is Element => !!el && (el === doc.scrollingElement || /auto|scroll/.test(getComputedStyle(el).overflowX)));
+      return { over: Math.max(0, ...boxes.map((el) => el.scrollWidth - el.clientWidth)), left: Math.max(0, ...boxes.map((el) => el.scrollLeft)) };
+    });
+  await expect.poll(sideways).toEqual({ over: 0, left: 0 });
+  const cleanup = frame.getByRole("button", { name: "Clean up…" });
+  await expect(cleanup).toBeVisible();
+  expect(await cleanup.evaluate((el) => el.getBoundingClientRect().right <= el.ownerDocument.documentElement.clientWidth)).toBe(true);
+  const focusables = frame.locator("button:visible, a[href]:visible, input:visible, [tabindex]:not([tabindex='-1']):visible");
+  const n = await focusables.count();
+  expect(n).toBeGreaterThan(5);
+  for (let i = 0; i < n; i++) {
+    await focusables.nth(i).focus();
+    expect(await sideways(), `focus ${String(i)}`).toEqual({ over: 0, left: 0 });
+  }
+  // A page's worktree.cleanup: the app asks first, and the page waits under its dialog until it closes.
+  await cleanup.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect.poll(sideways).toEqual({ over: 0, left: 0 });
+});
+
 test("Worktrees without threads: at the width Show diff leaves, the reason truncates and the icons stay; the menu opens the archived thread", async ({ page }) => {
   await mockPost("leftovers?project=repo-cf");
   const frame = await pageBesideDiff(page, COPY);

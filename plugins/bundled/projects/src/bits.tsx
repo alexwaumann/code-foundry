@@ -49,15 +49,32 @@ export function StatusDot({ live }: { live: boolean }) {
   return <span className={cn("size-1.5 shrink-0 rounded-full", live ? "bg-cf-success" : "bg-cf-border-strong")} aria-hidden />;
 }
 
-/** A section's title: the heading, its count, a muted "· hint" and something at the right. */
+/**
+ * A section's title: the heading, its count, a muted "· hint" and something at the right. It never
+ * runs out of its pane, as a page scrolls sideways to show what does: the hint gives way first
+ * (its basis is 0), then what is at the right (a HeaderButton cuts its label). The heading and the
+ * count keep their width.
+ */
 export function SectionHeader({ label, count, detail, right }: { label: string; count?: number; detail?: ReactNode; right?: ReactNode }) {
   return (
-    <div className="mb-2 flex min-h-7 items-center gap-2">
+    <div className="mb-2 flex min-h-7 min-w-0 items-center gap-2">
       <h2 className="shrink-0 text-title">{label}</h2>
       {count !== undefined && <span className="shrink-0 text-caption text-cf-text-muted tabular-nums">({count})</span>}
-      {detail !== undefined && detail !== "" && <span className="min-w-0 truncate text-caption text-cf-text-muted">· {detail}</span>}
-      {right !== undefined && <span className="ml-auto flex shrink-0 items-center gap-1.5">{right}</span>}
+      {detail !== undefined && detail !== "" && <span className="min-w-0 flex-1 truncate text-caption text-cf-text-muted">· {detail}</span>}
+      {right !== undefined && <span className="ml-auto flex min-w-0 items-center justify-end gap-1.5">{right}</span>}
     </div>
+  );
+}
+
+/** A button at a SectionHeader's right: its label is cut with an ellipsis when the pane is narrow, and then shows whole in a tooltip. */
+export function HeaderButton({ icon, label, variant, className, onClick }: { icon: ReactNode; label: string; variant: "ghost" | "outline"; className?: string; onClick: () => void }) {
+  return (
+    <Tip label={label} whenTruncated>
+      <Button type="button" variant={variant} size="sm" className={cn("min-w-0 shrink", className)} onClick={onClick}>
+        {icon}
+        <span className="truncate">{label}</span>
+      </Button>
+    </Tip>
   );
 }
 
