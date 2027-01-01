@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installBrowserPageViews, type BrowserPageViews } from "./browserPageViews";
+import { apart, installBrowserPageViews, type BrowserPageViews } from "./browserPageViews";
 import { pagePort } from "./pagePort";
 
 /**
@@ -371,6 +371,21 @@ describe("a page's document in a browser", () => {
     views().postMessage({ type: "layout", id: "d1", x: 10, y: 20, w: 300, h: 200, blocked: false, exclude: [{ x: 210, y: 170, w: 90, h: 40 }] });
     expect([frame.style.zIndex, frame.style.pointerEvents]).toEqual(["2147483000", "auto"]);
     expect(frame.style.clipPath).toContain("M200 150h90v40h-90Z");
+  });
+
+  it("keeps the pixels of toasts stacked over each other whole: the clip's holes do not overlap", () => {
+    const front = { x: 0, y: 20, w: 100, h: 40 };
+    const behind = { x: 5, y: 10, w: 90, h: 30 };
+    expect(apart([front, behind])).toEqual([
+      { x: 5, y: 10, w: 90, h: 10 },
+      { x: 0, y: 20, w: 100, h: 20 },
+      { x: 0, y: 40, w: 100, h: 20 },
+    ]);
+    // Side by side in a band they stay two; touching, one.
+    expect(apart([{ x: 0, y: 0, w: 10, h: 10 }, { x: 20, y: 0, w: 10, h: 10 }, { x: 30, y: 0, w: 5, h: 10 }])).toEqual([
+      { x: 0, y: 0, w: 10, h: 10 },
+      { x: 20, y: 0, w: 15, h: 10 },
+    ]);
   });
 
   it("lies over the shell's dim while its own dialog is on top, and under one of the app's questions", async () => {

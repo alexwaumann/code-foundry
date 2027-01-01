@@ -50,7 +50,35 @@ function messageLimit(type: string): number {
 }
 
 type Assets = Record<string, { mime: string; data: string }>;
-type Packet = { type: string; id: string; key?: string; top?: boolean; srcDoc?: string; assets?: Assets; fullscreen?: boolean; name?: string; scheme?: string; background?: string; data?: unknown; blocked?: boolean; held?: boolean; x?: number; y?: number; w?: number; h?: number; exclude?: { x: number; y: number; w: number; h: number }[] };
+type Rect = { x: number; y: number; w: number; h: number };
+
+/**
+ * The rectangles' union as rectangles that do not overlap, band by band from the top. The clip's
+ * even-odd rule draws a part two of them cover as the page again: toasts stacked behind each other
+ * lost their middle to the page, and a click there went to it, where the window's hit test (pageAt in
+ * pageview_darwin.m, a union) gives it to the shell.
+ */
+export function apart(rects: Rect[]): Rect[] {
+  const edges = [...new Set(rects.flatMap((r) => [r.y, r.y + r.h]))].sort((a, b) => a - b);
+  const out: Rect[] = [];
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const top = edges[i] ?? 0;
+    const bottom = edges[i + 1] ?? 0;
+    const spans = rects.filter((r) => r.w > 0 && r.y <= top && r.y + r.h >= bottom).map((r) => [r.x, r.x + r.w] as const).sort((a, b) => a[0] - b[0]);
+    let run: [number, number] | undefined;
+    for (const [left, right] of spans) {
+      if (run && left <= run[1]) run[1] = Math.max(run[1], right);
+      else {
+        if (run) out.push({ x: run[0], y: top, w: run[1] - run[0], h: bottom - top });
+        run = [left, right];
+      }
+    }
+    if (run) out.push({ x: run[0], y: top, w: run[1] - run[0], h: bottom - top });
+  }
+  return out;
+}
+
+type Packet = { type: string; id: string; key?: string; top?: boolean; srcDoc?: string; assets?: Assets; fullscreen?: boolean; name?: string; scheme?: string; background?: string; data?: unknown; blocked?: boolean; held?: boolean; x?: number; y?: number; w?: number; h?: number; exclude?: Rect[] };
 type Doc = {
   id: string;
   key: string;
@@ -191,7 +219,7 @@ export function installBrowserPageViews(): void {
       // Behind the page that stands in for it, as the window's alpha 0 (standIn.ts).
       opacity: p.held ? "0" : "",
       // What floats over the page (a toast) keeps its pixels, as the window excludes them.
-      clipPath: p.exclude?.length ? `path(evenodd, "M0 0H${String(w)}V${String(h)}H0Z ${p.exclude.map((r) => `M${String(r.x - x)} ${String(r.y - y)}h${String(r.w)}v${String(r.h)}h${String(-r.w)}Z`).join(" ")}")` : "",
+      clipPath: p.exclude?.length ? `path(evenodd, "M0 0H${String(w)}V${String(h)}H0Z ${apart(p.exclude).map((r) => `M${String(r.x - x)} ${String(r.y - y)}h${String(r.w)}v${String(r.h)}h${String(-r.w)}Z`).join(" ")}")` : "",
     });
   };
 
