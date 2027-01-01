@@ -15,14 +15,14 @@ const notify = vi.hoisted(() => vi.fn<(n: { level: string; title: string; descri
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
 
 const { ConfirmDialog } = await import("@/components/confirm/ConfirmDialog");
-const { CleanupWorktreesDialog } = await import("./CleanupWorktreesDialog");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 const { cleanupMergedWorktrees } = await import("@/stores/projectActions");
 const { runCommand } = await import("@/stores/commands");
 const { confirmFirst, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 const { seedWorld } = await import("@/test/projectsWorld");
 
 /**
- * worktree.cleanup's own confirm (stores/cleanupWorktrees.tsx): the rows from the
+ * worktree.cleanup's own confirm (./openCleanupWorktrees.tsx): the rows from the
  * daemon's dry run (branch and why in a word, no paths, nothing kept), each ticked for the
  * user to pick which go, and the result toast naming only what went.
  */
@@ -64,7 +64,7 @@ beforeEach(() => {
   render(
     <>
       <ConfirmDialog />
-      <CleanupWorktreesDialog />
+      <AppDialogOutlet />
     </>,
   );
 });

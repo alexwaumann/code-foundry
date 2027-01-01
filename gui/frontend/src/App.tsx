@@ -1,8 +1,7 @@
 import { useEffect } from "react";
-import { CleanupWorktreesDialog } from "@/components/worktrees/CleanupWorktreesDialog";
-import { RemoveWorktreeDialog } from "@/components/worktrees/RemoveWorktreeDialog";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
-import { ConsentDialog } from "@/components/plugin/ConsentDialog";
+// plugin.enable's and plugin.install's consent: the presenters register as the module loads.
+import "@/components/plugin/openConsent";
 import { PageDialogs } from "@/components/plugin/PageDialogs";
 import { HelpOverlay } from "@/components/help/HelpOverlay";
 import { EmberAir, startEmberResetSync } from "@/ember";
@@ -144,9 +143,6 @@ export function App() {
         <CommandPalette />
         <HelpOverlay />
         <ConfirmDialog />
-        <RemoveWorktreeDialog />
-        <CleanupWorktreesDialog />
-        <ConsentDialog />
         <UpdateDialog />
         <AppDialogOutlet />
         <PageDialogs />

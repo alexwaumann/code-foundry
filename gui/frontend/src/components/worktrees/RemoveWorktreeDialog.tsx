@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import {
-  Dialog,
   DialogBody,
   DialogButton,
   DialogButtons,
@@ -13,9 +12,9 @@ import {
 } from "@/components/ui/dialog";
 import { useDrawnValue } from "@/lib/dialogDrawn";
 import { lossFiles, lossLine, uncommittedCount } from "@/lib/leftovers";
+import type { DialogRenderProps } from "@/lib/openDialog";
 import { openCheckoutDiff } from "@/stores/filePanel";
 import { findWorktree, useProjectsStore } from "@/stores/projects";
-import { answerRemoveWorktree, useRemoveWorktreeStore } from "@/stores/removeWorktree";
 import { useResource } from "@/stores/resource";
 import { detailKey, worktreeDetailResource } from "@/stores/worktreeDetail";
 
@@ -54,89 +53,90 @@ function LostFiles({ projectId, path, count }: { projectId: string; path: string
   );
 }
 
+/** The worktree the dialog asks about, and what the call does with its branch. */
+export interface RemoveWorktreeProps {
+  projectId: string;
+  path: string;
+  /** A call's delete-branch: its branch goes too, when merged (with force, always). */
+  deleteBranch?: boolean;
+  /** A call's force: removed while something holds it. */
+  force?: boolean;
+}
+
+/** The user's Remove, and whether the dialog showed uncommitted files then: that yes accepts their loss. */
+export interface RemoveWorktreeAnswer {
+  lossShown: boolean;
+}
+
 /** What becomes of the folder and the branch: the branch stays, unless the call deletes it (when merged; with force, always). */
-function fate(p: { deleteBranch?: boolean; force?: boolean } | null, branch: string): string {
+function fate(p: RemoveWorktreeProps, branch: string): string {
   if (!branch) return "Its folder is deleted.";
-  if (!p?.deleteBranch) return "Its folder is deleted. The branch stays.";
+  if (!p.deleteBranch) return "Its folder is deleted. The branch stays.";
   return p.force ? "Its folder and its branch are deleted." : "Its folder is deleted, and its branch too when it is merged.";
 }
 
 /**
- * worktree.delete's question (stores/removeWorktree.ts): "Remove this worktree?", `project @ branch`
- * under it, and what goes. With uncommitted entries, the files that are lost, the warning above the
- * buttons and Show diff (the Diff tab; the dialog closes). No button has the keyboard: ⌘Enter or a
- * click removes, Escape cancels.
+ * worktree.delete's question (RemoveWorktree, ./openRemoveWorktree.ts): "Remove this worktree?",
+ * `project @ branch` under it, and what goes. With uncommitted entries, the files that are lost, the
+ * warning above the buttons and Show diff (the Diff tab; the dialog closes). No button has the
+ * keyboard: ⌘Enter or a click removes, Escape cancels.
  */
-export function RemoveWorktreeDialog() {
-  const pending = useRemoveWorktreeStore((s) => s.pending);
-  const projectId = pending?.projectId ?? "";
-  const path = pending?.path ?? "";
+export function RemoveWorktreeDialog({ props, resolve, cancel }: DialogRenderProps<RemoveWorktreeProps, RemoveWorktreeAnswer>) {
+  const { projectId, path } = props;
   const project = useProjectsStore((s) => s.byId[projectId]?.name ?? "");
-  const branch = useProjectsStore((s) => (pending ? (findWorktree(s, projectId, path)?.branch ?? "") : ""));
+  const branch = useProjectsStore((s) => findWorktree(s, projectId, path)?.branch ?? "");
   const count = useProjectsStore((s) => {
-    const w = pending ? findWorktree(s, projectId, path) : undefined;
+    const w = findWorktree(s, projectId, path);
     return w ? uncommittedCount(w.status) : 0;
   });
   const name = path.slice(path.lastIndexOf("/") + 1);
-  const dirty = pending !== null && count > 0;
+  const dirty = count > 0;
   return (
-    <Dialog
-      open={pending !== null}
-      onOpenChange={(open) => {
-        if (!open) answerRemoveWorktree(false);
-      }}
-    >
-      <DialogContent data-testid="remove-worktree-dialog" data-dirty={dirty || undefined}>
-        <DialogHeader>
-          <DialogTitle data-testid="remove-worktree-title">Remove this worktree?</DialogTitle>
-          <DialogSubtitle>
-            <span className="truncate" data-testid="remove-worktree-place">
-              {project ? `${project} @ ${branch || name}` : branch || name}
-            </span>
-          </DialogSubtitle>
-        </DialogHeader>
-        <DialogBody>
-          <DialogDescription className="break-words" data-testid="remove-worktree-body">
-            {fate(pending, branch)}
-          </DialogDescription>
-          {dirty && <LostFiles projectId={projectId} path={path} count={count} />}
-        </DialogBody>
-        {dirty && <DialogNotice data-testid="remove-worktree-loss-count">{lossLine(count)}</DialogNotice>}
-        <DialogButtons
-          start={
-            dirty && (
-              <DialogButton
-                data-testid="remove-worktree-show-diff"
-                onClick={() => {
-                  answerRemoveWorktree(false);
-                  openCheckoutDiff("current", projectId, path);
-                }}
-              >
-                Show diff
-              </DialogButton>
-            )
-          }
+    <DialogContent data-testid="remove-worktree-dialog" data-dirty={dirty || undefined}>
+      <DialogHeader>
+        <DialogTitle data-testid="remove-worktree-title">Remove this worktree?</DialogTitle>
+        <DialogSubtitle>
+          <span className="truncate" data-testid="remove-worktree-place">
+            {project ? `${project} @ ${branch || name}` : branch || name}
+          </span>
+        </DialogSubtitle>
+      </DialogHeader>
+      <DialogBody>
+        <DialogDescription className="break-words" data-testid="remove-worktree-body">
+          {fate(props, branch)}
+        </DialogDescription>
+        {dirty && <LostFiles projectId={projectId} path={path} count={count} />}
+      </DialogBody>
+      {dirty && <DialogNotice data-testid="remove-worktree-loss-count">{lossLine(count)}</DialogNotice>}
+      <DialogButtons
+        start={
+          dirty && (
+            <DialogButton
+              data-testid="remove-worktree-show-diff"
+              onClick={() => {
+                cancel();
+                openCheckoutDiff("current", projectId, path);
+              }}
+            >
+              Show diff
+            </DialogButton>
+          )
+        }
+      >
+        <DialogButton data-testid="remove-worktree-cancel" onClick={cancel}>
+          Cancel
+        </DialogButton>
+        <DialogButton
+          main
+          destructive
+          data-testid="remove-worktree-ok"
+          onClick={() => {
+            resolve({ lossShown: dirty });
+          }}
         >
-          <DialogButton
-            data-testid="remove-worktree-cancel"
-            onClick={() => {
-              answerRemoveWorktree(false);
-            }}
-          >
-            Cancel
-          </DialogButton>
-          <DialogButton
-            main
-            destructive
-            data-testid="remove-worktree-ok"
-            onClick={() => {
-              answerRemoveWorktree(true);
-            }}
-          >
-            Remove worktree
-          </DialogButton>
-        </DialogButtons>
-      </DialogContent>
-    </Dialog>
+          Remove worktree
+        </DialogButton>
+      </DialogButtons>
+    </DialogContent>
   );
 }

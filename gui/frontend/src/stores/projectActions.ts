@@ -7,7 +7,7 @@ import { FINDER_BUNDLE_ID } from "@/api/gitops";
 import { startCommandNamed } from "@/keys/bindings";
 import { openAddProject } from "@/components/addproject/openAddProject";
 import { newTerminalInContext } from "@/shell/terminalActions";
-import { toastCleanupResult } from "./cleanupWorktrees";
+import { toastCleanupResult } from "@/components/worktrees/openCleanupWorktrees";
 import { runCommand, runCommandForResult, type CommandSource } from "./commands";
 import { composeIn } from "./compose";
 import { projectContext, worktreeContext } from "./context";
@@ -22,7 +22,7 @@ export function newTerminalIn(projectId: string, path: string): Promise<boolean>
 }
 
 /**
- * worktree.delete, confirmed in the remove-worktree dialog (stores/removeWorktree.ts:
+ * worktree.delete, confirmed in the remove-worktree dialog (components/worktrees/openRemoveWorktree.ts:
  * the path that goes, the branch that stays, the uncommitted files that are lost). The path
  * is passed as an arg so the dialog knows the worktree.
  */
