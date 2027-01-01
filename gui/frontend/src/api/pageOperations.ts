@@ -264,10 +264,16 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: [],
   }],
   ["dialog.show", {
-    kind: "action", watch: false, pluginPagesOnly: true, waitsForUser: true, needs: "plugin", args: {
+    kind: "action", watch: false, waitsForUser: true, needs: "", args: {
       title: { type: "string", required: true },
+      subtitle: { type: "string", required: false },
       text: { type: "string", required: false },
+      notice: { type: "object", required: false, fields: { tone: { type: "string", required: true, values: ["info", "success", "warning", "error"] }, text: { type: "string", required: true } } },
       buttons: { type: "objects", required: true, fields: { id: { type: "string", required: true }, label: { type: "string", required: true }, destructive: { type: "boolean", required: false } } },
+      cancelLabel: { type: "string", required: false },
+      position: { type: "string", required: false, values: ["upper", "center"] },
+      dismissOnOutsideClick: { type: "boolean", required: false },
+      dismissOnEscape: { type: "boolean", required: false },
     },
     argsLimit: 8192,
     changes: [],
@@ -741,7 +747,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "action", watch: false, takesMs: 60000, needs: "", args: {
       title: { type: "string", required: true },
       body: { type: "string", required: false },
-      level: { type: "string", required: false, values: ["info", "warning", "error", "success"] },
+      level: { type: "string", required: false, values: ["info", "success", "warning", "error"] },
       key: { type: "string", required: false },
       thread: { type: "string", required: false },
       timeSensitive: { type: "boolean", required: false },

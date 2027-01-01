@@ -7,9 +7,19 @@ const ArtifactDocument ArtifactKind = "document"
 const ArtifactImages ArtifactKind = "images"
 const ArtifactPage ArtifactKind = "page"
 const Cancelled ErrorCode = "cancelled"
+const CancelledAborted DialogCancelReason = "aborted"
+const CancelledByCancel DialogCancelReason = "cancel"
+const CancelledByClose DialogCancelReason = "close"
+const CancelledByEscape DialogCancelReason = "escape"
+const CancelledOutside DialogCancelReason = "outside"
+const CancelledOwnerGone DialogCancelReason = "owner-gone"
 const Changed ErrorCode = "changed"
 const ConfirmationRequired ErrorCode = "confirmation-required"
 const Declined ErrorCode = "declined"
+const DialogCancelled DialogStatus = "cancelled"
+const DialogCenter DialogPosition = "center"
+const DialogResolved DialogStatus = "resolved"
+const DialogUpper DialogPosition = "upper"
 const DiffEmpty DiffSourceKind = "empty"
 const DiffIndex DiffSourceKind = "index"
 const DiffMergeBase DiffSourceKind = "merge-base"
@@ -63,6 +73,10 @@ const RequestRunning RequestState = "running"
 const Running ErrorCode = "running"
 const TerminalOther TerminalKind = "other"
 const Timeout ErrorCode = "timeout"
+const ToneError Tone = "error"
+const ToneInfo Tone = "info"
+const ToneSuccess Tone = "success"
+const ToneWarning Tone = "warning"
 const TooLarge ErrorCode = "too-large"
 const TooMany ErrorCode = "too-many"
 const Unavailable ErrorCode = "unavailable"
@@ -597,13 +611,35 @@ type DialogButton struct
 DialogButton.Destructive bool `json:"destructive,omitempty"`
 DialogButton.ID string `json:"id"`
 DialogButton.Label string `json:"label"`
+type DialogCancelReason string
+DialogCancelReason has "cancel"
+DialogCancelReason has "close"
+DialogCancelReason has "escape"
+DialogCancelReason has "outside"
+DialogCancelReason has "owner-gone"
+DialogCancelReason has "aborted"
+func (DialogCancelReason) Values() []string
+type DialogNotice struct
+DialogNotice.Text string `json:"text"`
+DialogNotice.Tone Tone `json:"tone"`
+type DialogPosition string
+DialogPosition has "upper"
+DialogPosition has "center"
+func (DialogPosition) Values() []string
 type DialogShowArgs struct
 DialogShowArgs.Buttons []DialogButton `json:"buttons"`
+DialogShowArgs.CancelLabel string `json:"cancelLabel,omitempty"`
+DialogShowArgs.DismissOnEscape *bool `json:"dismissOnEscape,omitempty"`
+DialogShowArgs.DismissOnOutsideClick *bool `json:"dismissOnOutsideClick,omitempty"`
+DialogShowArgs.Notice *DialogNotice `json:"notice,omitempty"`
+DialogShowArgs.Position DialogPosition `json:"position,omitempty"`
+DialogShowArgs.Subtitle string `json:"subtitle,omitempty"`
 DialogShowArgs.Text string `json:"text,omitempty"`
 DialogShowArgs.Title string `json:"title"`
-type DialogShowResult struct
-DialogShowResult.Button string `json:"button,omitempty"`
-DialogShowResult.Closed bool `json:"closed,omitempty"`
+type DialogStatus string
+DialogStatus has "resolved"
+DialogStatus has "cancelled"
+func (DialogStatus) Values() []string
 type DictationDownload struct
 DictationDownload.BytesPerSecond int `json:"bytesPerSecond,omitempty"`
 DictationDownload.ReceivedBytes int `json:"receivedBytes"`
@@ -1648,18 +1684,12 @@ type NotificationPostArgs struct
 NotificationPostArgs.Action string `json:"action,omitempty"`
 NotificationPostArgs.Body string `json:"body,omitempty"`
 NotificationPostArgs.Key string `json:"key,omitempty"`
-NotificationPostArgs.Level NotificationPostLevel `json:"level,omitempty"`
+NotificationPostArgs.Level Tone `json:"level,omitempty"`
 NotificationPostArgs.ShowAt string `json:"showAt,omitempty"`
 NotificationPostArgs.Thread string `json:"thread,omitempty"`
 NotificationPostArgs.TimeSensitive *bool `json:"timeSensitive,omitempty"`
 NotificationPostArgs.Title string `json:"title"`
 NotificationPostArgs.Toast *bool `json:"toast,omitempty"`
-type NotificationPostLevel string
-NotificationPostLevel has "info"
-NotificationPostLevel has "warning"
-NotificationPostLevel has "error"
-NotificationPostLevel has "success"
-func (NotificationPostLevel) Values() []string
 type NotificationPostOutcome string
 NotificationPostOutcome has "posted"
 NotificationPostOutcome has "scheduled"
@@ -2489,9 +2519,15 @@ PullRequests.Total int32 `json:"total"`
 type QuestionAnswer struct
 QuestionAnswer.Answer string `json:"answer"`
 QuestionAnswer.Question string `json:"question"`
+type QuestionChoice struct
+QuestionChoice.Button string `json:"button"`
 type QuestionOption struct
 QuestionOption.Description string `json:"description,omitempty"`
 QuestionOption.Label string `json:"label"`
+type QuestionResult struct
+QuestionResult.Data *QuestionChoice `json:"data,omitempty"`
+QuestionResult.Reason DialogCancelReason `json:"reason,omitempty"`
+QuestionResult.Status DialogStatus `json:"status"`
 type QuickTerminal struct
 QuickTerminal.Open bool `json:"open"`
 QuickTerminal.Revision int `json:"revision"`
@@ -3868,6 +3904,12 @@ ThreadWorkspace.DirMissing bool `json:"dirMissing,omitempty"`
 ThreadWorkspace.ID string `json:"id"`
 ThreadWorkspace.Name string `json:"name,omitempty"`
 ThreadWorkspace.Strays []string `json:"strays"`
+type Tone string
+Tone has "info"
+Tone has "success"
+Tone has "warning"
+Tone has "error"
+func (Tone) Values() []string
 type ToolCallState string
 ToolCallState has "running"
 ToolCallState has "done"
@@ -4255,7 +4297,7 @@ var CommandList = watch[CommandListArgs, Commands]("command.list", AnyPage)
 var ComposerOpen = navigation[ComposerOpenArgs, NavigationResult]("composer.open", AnyPage)
 var ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage)
 var DaemonStop = action[DaemonStopArgs, *DaemonStopped]("daemon.stop", AnyPage)
-var DialogShow = action[DialogShowArgs, *DialogShowResult]("dialog.show", OwnPlugin)
+var DialogShow = action[DialogShowArgs, *QuestionResult]("dialog.show", AnyPage)
 var DictationModelDownload = action[DictationModelDownloadArgs, *DictationSummary]("dictation.model.download", AnyPage)
 var DictationModelRemove = action[DictationModelRemoveArgs, *DictationSummary]("dictation.model.remove", AnyPage)
 var DictationStatus = watch[None, DictationSummary]("dictation.status", AnyPage)

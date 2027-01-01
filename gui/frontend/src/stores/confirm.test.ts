@@ -127,15 +127,18 @@ describe("textBlocks", () => {
 describe("a plugin's question", () => {
   const question = (title: string) => ({ title, message: "Save the **notes**?", confirmLabel: "", guarded: true as const, buttons: [{ id: "discard", label: "Discard", destructive: true }, { id: "save", label: "Save" }] });
 
-  it("answers with the button pressed, or null when closed", async () => {
+  it("answers with the button pressed, or how it was closed", async () => {
     const pressed = requestQuestion(question("one"));
     const closed = requestQuestion(question("two"));
+    const dismissed = requestQuestion(question("three"));
     expect(useConfirmStore.getState().pending?.title).toBe("one");
     answerButton("save");
-    await expect(pressed).resolves.toBe("save");
+    await expect(pressed).resolves.toEqual({ button: "save" });
     expect(useConfirmStore.getState().pending?.title).toBe("two");
+    answerConfirm(false, "outside");
+    await expect(closed).resolves.toEqual({ reason: "outside" });
     answerConfirm(false);
-    await expect(closed).resolves.toBeNull();
+    await expect(dismissed).resolves.toEqual({ reason: "close" });
   });
 
   it("waits behind the app's dialog, and is not dropped by the user's own request", async () => {
@@ -152,18 +155,18 @@ describe("a plugin's question", () => {
     await expect(mine).resolves.toBe(true);
     expect(confirmShown(asked)).toBe(true);
     answerButton("discard");
-    await expect(answer).resolves.toBe("discard");
+    await expect(answer).resolves.toEqual({ button: "discard" });
   });
 
-  it("is taken back as null, open or waiting", async () => {
+  it("is taken back as closed, open or waiting", async () => {
     const open = question("one");
     const waits = question("two");
     const a = requestQuestion(open);
     const b = requestQuestion(waits);
     withdrawConfirm(waits);
-    await expect(b).resolves.toBeNull();
+    await expect(b).resolves.toEqual({ reason: "close" });
     withdrawConfirm(open);
-    await expect(a).resolves.toBeNull();
+    await expect(a).resolves.toEqual({ reason: "close" });
     expect(shown()).toBeUndefined();
   });
 });
@@ -183,7 +186,27 @@ describe("a plugin's dialog", () => {
     await settled();
     expect(useConfirmStore.getState().pending?.title).toBe("Publish?");
     answerButton("publish");
-    await expect(asked).resolves.toBe("publish");
+    await expect(asked).resolves.toEqual({ button: "publish" });
+    stop();
+  });
+
+  // A page's question while its own dialog is on top is that dialog's child: the dialog waits for
+  // it, so it does not wait for the dialog, and goes before a question that does.
+  it("lets a child of its dialog come over it at once, before what waits", async () => {
+    const plugin = create<{ open: boolean }>()(() => ({ open: true }));
+    const stop = registerOwnDialog(plugin, (s) => s.open, { questionsOnly: true });
+    const background = requestQuestion(question);
+    expect(shown()).toBeUndefined();
+    const child = requestQuestion({ ...question, title: "Discard the draft?", child: true });
+    expect(useConfirmStore.getState().pending?.title).toBe("Discard the draft?");
+    answerConfirm(false, "escape");
+    await expect(child).resolves.toEqual({ reason: "escape" });
+    expect(shown()).toBeUndefined();
+    plugin.setState({ open: false });
+    await settled();
+    expect(useConfirmStore.getState().pending?.title).toBe("Publish?");
+    answerButton("publish");
+    await expect(background).resolves.toEqual({ button: "publish" });
     stop();
   });
 });

@@ -49,7 +49,7 @@ async function pageCall(world: World, req: InvokeCommandRequest, signal: AbortSi
   acts.set(world, of);
   const args = Object.keys(req.args).length > 0;
   if (req.answer) {
-    if (req.name || args || req.argsJson || req.select.length > 0 || req.context || req.confirmed || req.yes || req.ask || req.gesture || req.window) {
+    if (req.name || args || req.argsJson || req.select.length > 0 || req.context || req.confirmed || req.yes || req.ask || req.gesture || req.window || req.overPageDialog) {
       throw new ConnectError("an answer names the page and its question, and nothing else", Code.InvalidArgument);
     }
     if (!req.page) throw new ConnectError("no page named", Code.InvalidArgument);
@@ -62,11 +62,14 @@ async function pageCall(world: World, req: InvokeCommandRequest, signal: AbortSi
       throw new ConnectError("a page's act takes its arguments in args_json, and of a context only the thread it acts for", Code.InvalidArgument);
     }
     if (!req.page) throw new ConnectError("no page named", Code.InvalidArgument);
+    if (req.overPageDialog && (req.name !== "dialog.show" || !req.window)) {
+      throw new ConnectError("over_page_dialog is the window's word on a page's dialog.show, with the window that sends it", Code.InvalidArgument);
+    }
     // A read with the gesture is the page's read: it takes nothing from the gesture.
     if (pageOperations.get(req.name)?.kind === "read") return { message: "", resultJson: await read() };
     return of.act(req.page, req, signal);
   }
-  if (args || req.context || req.confirmed || req.yes || req.ask || req.settle || req.window) {
+  if (args || req.context || req.confirmed || req.yes || req.ask || req.settle || req.window || req.overPageDialog) {
     throw new ConnectError("a page's read takes its arguments in args_json and its context from its page, and settles nothing", Code.InvalidArgument);
   }
   // An HTML page's plugin command with no click runs nothing: refused after its trust (page_act.go withoutGesture).
@@ -80,8 +83,8 @@ async function pageCall(world: World, req: InvokeCommandRequest, signal: AbortSi
 
 /** Invoke with a page's arguments and no page. */
 export function pageArgsWithoutPage(req: InvokeCommandRequest): void {
-  if (req.argsJson !== "" || req.select.length > 0 || req.gesture || req.answer || req.settle) {
-    throw new ConnectError("args_json, select, gesture, answer and settle are a page's, which names its page", Code.InvalidArgument);
+  if (req.argsJson !== "" || req.select.length > 0 || req.gesture || req.answer || req.settle || req.overPageDialog) {
+    throw new ConnectError("args_json, select, gesture, answer, settle and over_page_dialog are a page's, which names its page", Code.InvalidArgument);
   }
 }
 

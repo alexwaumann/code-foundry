@@ -56,7 +56,7 @@ func TestCommands(t *testing.T) {
 				if err := json.Unmarshal([]byte(p.Args["buttons"]), &buttons); err != nil || len(buttons) != 3 || p.Args["title"] == "" {
 					return pluginsdk.InvokeResult{}, fmt.Errorf("dialog.show %v: %w", p.Args, err)
 				}
-				return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{JSON: json.RawMessage(`{"button":"` + buttons[2].ID + `"}`)}}, nil
+				return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{JSON: json.RawMessage(`{"status":"resolved","data":{"button":"` + buttons[2].ID + `"}}`)}}, nil
 			}
 			if p.Command == "picker.show" {
 				// The user picks the second row offered.

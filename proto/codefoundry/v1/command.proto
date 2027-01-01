@@ -248,6 +248,12 @@ message InvokeCommandRequest {
   // (EventService.Watch). A question that the act asks ends when that window's stream does, since
   // no other window shows it; "" ends it when the last window goes.
   string window = 14;
+  // With gesture, for dialog.show, and window: the window says that the page's own dialog is on
+  // top in that window as the page asks, which the window knows from where the page's message
+  // came and what it shows, and the page does not say. The question is then a child of that
+  // dialog, which waits for it: it opens over it at once, outside the line of questions that wait
+  // behind every dialog. Refused with anything else.
+  bool over_page_dialog = 15;
 }
 
 // PageAnswer is the user's answer to a page's question.

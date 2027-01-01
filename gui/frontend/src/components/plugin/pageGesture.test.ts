@@ -125,11 +125,14 @@ it("lets reads hold the press no longer than a minute after the click, and a no 
 });
 
 it("takes a question's button as a click and its close as the end", () => {
-  expect(questionAnswer({ button: "publish" })).toBe("agreed");
+  expect(questionAnswer({ status: "resolved", data: { button: "publish" } })).toBe("agreed");
+  expect(questionAnswer({ status: "cancelled", reason: "escape" })).toBe("declined");
+  // A pick, picker.show's.
+  expect(questionAnswer({ item: "main" })).toBe("agreed");
   expect(questionAnswer({ closed: true })).toBe("declined");
   expect(gesture.allows(7)).toBe(true);
   const asked = gesture.start();
-  asked.end(questionAnswer({ closed: true }) === "declined");
+  asked.end(questionAnswer({ status: "cancelled", reason: "cancel" }) === "declined");
   // A page that asks again after the close: refused until the next click.
   expect(gesture.allows(0)).toBe(false);
   expect(gesture.allows(8)).toBe(true);

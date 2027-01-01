@@ -1,11 +1,14 @@
 /**
- * A plugin's question (dialog.show, internal/command/dialog_show.go). The daemon keeps the questions
- * in one line and hands this window one at a time, in a ShowView with its id, title, text and
- * buttons. It waits its turn behind any dialog that is up (requestQuestion), and the answer is the
- * id of the button that the user pressed (dialog.answered done), or declined when they closed it.
- * The daemon takes it back with dialog.close when the plugin or its page went, or its window was away.
+ * A plugin's or a trusted page's question (dialog.show, internal/command/dialog_show.go). The daemon
+ * keeps the questions in one line and hands this window one at a time, in a ShowView with its id,
+ * title, subtitle, text, notice, buttons and how it closes. It waits its turn behind any dialog that
+ * is up (requestQuestion), but for a child (`child`), a page's question over its own dialog, which
+ * comes over it at once. The answer is the id of the button that the user pressed (dialog.answered
+ * done), or declined with how they closed it. The daemon takes it back with dialog.close when the
+ * plugin or its page went, or its window was away.
  */
 import { currentClientId } from "@/api/events";
+import type { DialogNotice } from "@/pagelib/operations";
 import { answerAsked, onQuestionClose } from "./askedDialog";
 import { confirmShown, requestQuestion, withdrawConfirm, type QuestionButton } from "./confirm";
 
@@ -15,7 +18,22 @@ export function showQuestion(params: Readonly<Record<string, string>> | undefine
   const window = currentClientId();
   if (!id || !window || params?.window !== window) return;
   const asked = { id, window };
-  const req = { title: params.title ?? "", message: params.text ?? "", markdown: true, buttons: buttonsOf(params.buttons), guarded: true as const, confirmLabel: "" };
+  const notice = noticeOf(params.notice);
+  const req = {
+    title: params.title ?? "",
+    message: params.text ?? "",
+    markdown: true,
+    buttons: buttonsOf(params.buttons),
+    guarded: true as const,
+    confirmLabel: "",
+    ...(params.subtitle && { subtitle: params.subtitle }),
+    ...(notice && { notice }),
+    ...(params.cancelLabel && { cancelLabel: params.cancelLabel }),
+    ...(params.position === "center" && { centered: true }),
+    ...(params.dismissOnEscape === "false" && { dismissOnEscape: false }),
+    ...(params.dismissOnOutsideClick === "false" && { dismissOnOutsideClick: false }),
+    ...(params.child === "true" && { child: true }),
+  };
   let taken = false;
   // Taken back: down without an answer, and said to have been on screen only if it was.
   const unregister = onQuestionClose(id, () => {
@@ -24,9 +42,11 @@ export function showQuestion(params: Readonly<Record<string, string>> | undefine
     withdrawConfirm(req);
     return shown;
   });
-  void requestQuestion(req).then((button) => {
+  void requestQuestion(req).then((reply) => {
     unregister();
-    if (!taken) answerAsked(asked, button === null ? "declined" : "done", button ?? undefined);
+    if (taken) return;
+    if ("button" in reply) answerAsked(asked, "done", reply.button);
+    else answerAsked(asked, "declined", reply.reason);
   });
 }
 
@@ -42,5 +62,18 @@ function buttonsOf(json: string | undefined): QuestionButton[] {
     });
   } catch {
     return [];
+  }
+}
+
+const tones = new Set<string>(["info", "success", "warning", "error"]);
+
+/** The notice as the daemon wrote it, which it checked, or none. */
+function noticeOf(json: string | undefined): DialogNotice | undefined {
+  if (!json) return undefined;
+  try {
+    const { tone, text } = JSON.parse(json) as Record<string, unknown>;
+    return typeof tone === "string" && tones.has(tone) && typeof text === "string" && text ? { tone: tone as DialogNotice["tone"], text } : undefined;
+  } catch {
+    return undefined;
   }
 }

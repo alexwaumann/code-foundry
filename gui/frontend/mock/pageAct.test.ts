@@ -134,7 +134,9 @@ it("takes of an act and of an answer only what is theirs", async () => {
   ]) {
     await expect(call(req)).rejects.toMatchObject({ code: Code.InvalidArgument });
   }
-  expect(() => { pageArgsWithoutPage(create(InvokeCommandRequestSchema, { name: "pr.revert", gesture: true })); }).toThrow("gesture, answer and settle are a page's");
+  for (const without of [{ gesture: true }, { overPageDialog: true }]) {
+    expect(() => { pageArgsWithoutPage(create(InvokeCommandRequestSchema, { name: "dialog.show", ...without })); }).toThrow("settle and over_page_dialog are a page's");
+  }
 });
 
 it("runs a plugin's command by its name after a click, its JSON as it is, and nothing without one", async () => {

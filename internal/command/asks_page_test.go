@@ -154,7 +154,10 @@ func viewsDoMore(t *testing.T) {
 
 // refusedByRule are the actions that a thread may never do, with the rule: refused to both, the
 // call holds the page to the thread all the same. None is, today.
-var refusedByRule = map[string]string{}
+var refusedByRule = map[string]string{
+	// A page's question does nothing: what it does after a button asks what it asks.
+	"dialog.show": "a thread asks the user in its conversation, and a page only from the user's click in it (dialog_show.go)",
+}
 
 // notCompared are the actions that the test does not compare, with why: a gap to close, kept in
 // sight here. None is, today: pageCallRegistry has what every call needs.
@@ -352,6 +355,7 @@ func (pageWrites) LookAnywhere(_ context.Context, path string) (command.FileWrit
 
 // pageCalls are a call of each action that a page can call, in the command's words.
 var pageCalls = map[string]map[string]string{
+	"dialog.show":                 {"title": "Save the notes?", "buttons": `[{"id":"save","label":"Save"}]`},
 	"dictation.model.download":    {},
 	"dictation.model.remove":      {},
 	"dictation.vocabulary.add":    {"term": "Kowalczyk"},

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfirmationView } from "@/api/command";
+import type { ConfirmRequest, QuestionReply } from "@/stores/confirm";
 
 // The daemon refuses a destructive command with a ConfirmationRequired detail; runCommand
 // shows this dialog and invokes again, confirmed, on a yes.
@@ -391,7 +392,7 @@ describe("ConfirmDialog", () => {
   // A plugin's question: Cancel, then its buttons left to right, the last the main one. Its text is
   // Markdown that draws no image, and whose link opens in the browser only on a click.
   it("a plugin's question has its buttons, and Markdown without images", async () => {
-    let answer!: Promise<string | null>;
+    let answer!: Promise<QuestionReply>;
     act(() => {
       answer = requestQuestion({
         title: "Publish the notes?",
@@ -423,6 +424,37 @@ describe("ConfirmDialog", () => {
       expect(publish.getAttribute("aria-disabled")).not.toBe("true");
     }, { timeout: CONFIRM_ARM_MS + 1000 });
     fireEvent.click(publish);
-    await expect(answer).resolves.toBe("publish");
+    await expect(answer).resolves.toEqual({ button: "publish" });
+  });
+
+  // Its line under the title and its notice, in the notice's colour; and how the user closed it,
+  // which Escape or a click outside may not when the question says so: Cancel always does.
+  it("a plugin's question has its subtitle and notice, and says how it was closed", async () => {
+    const ask = (extra: Omit<Partial<ConfirmRequest>, "guarded">) => {
+      let answer!: Promise<QuestionReply>;
+      act(() => {
+        answer = requestQuestion({ title: "Publish the notes?", message: "", markdown: true, confirmLabel: "", guarded: true, buttons: [{ id: "publish", label: "Publish" }], ...extra });
+      });
+      return answer;
+    };
+    render(<ConfirmDialog />);
+    let answer = ask({ subtitle: "notes.md", notice: { tone: "success", text: "All checks passed." } });
+    const dialog = await screen.findByTestId("confirm-dialog");
+    expect(dialog.querySelector("[data-slot=dialog-subtitle]")?.textContent).toBe("notes.md");
+    const notice = dialog.querySelector("[data-slot=dialog-notice]");
+    expect(notice?.textContent).toBe("All checks passed.");
+    expect(notice?.getAttribute("data-tone")).toBe("success");
+    expect(notice?.getAttribute("role")).toBe("status");
+    expect(notice?.className).toContain("text-cf-success-text");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await expect(answer).resolves.toEqual({ reason: "escape" });
+
+    answer = ask({ dismissOnEscape: false, notice: { tone: "error", text: "The branch is gone." } });
+    const held = await screen.findByTestId("confirm-dialog");
+    expect(held.querySelector("[data-slot=dialog-notice]")?.getAttribute("role")).toBe("alert");
+    fireEvent.keyDown(held, { key: "Escape" });
+    expect(useConfirmStore.getState().pending).not.toBeNull();
+    fireEvent.click(screen.getByTestId("confirm-cancel"));
+    await expect(answer).resolves.toEqual({ reason: "cancel" });
   });
 });

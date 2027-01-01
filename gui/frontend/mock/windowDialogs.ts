@@ -46,8 +46,9 @@ export class MockWindowDialogs<A> {
    * caller waits for it `workMs` (0: as long as it takes), and then hears that it runs on. When the
    * caller goes, the window still shows it.
    */
-  ask(show: (id: string, window: string) => void, signal?: AbortSignal, of = "", workMs = 0): Promise<A> {
-    const window = this.clients.front()[0];
+  ask(show: (id: string, window: string) => void, signal?: AbortSignal, of = "", workMs = 0, inWindow = ""): Promise<A> {
+    // Dialogs.AskIn: the window named, if it is open.
+    const window = inWindow ? this.clients.front().find((w) => w === inWindow) : this.clients.front()[0];
     if (window === undefined) return Promise.reject(new WindowDialogEnded("no-window"));
     if ([...this.byId.values()].some((a) => a.window === window)) return Promise.reject(new WindowDialogEnded("busy"));
     const id = randomBytes(16).toString("hex");

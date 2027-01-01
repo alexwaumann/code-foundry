@@ -161,7 +161,7 @@ var greetings = []pageapi.DialogButton{{ID: "wave", Label: "Wave"}, {ID: "nod", 
 
 // ask asks the user how to greet them in the app's dialog (dialog.show) and says which button
 // they pressed. As with greetPick, the user runs it, and its timeoutSeconds is their time to
-// answer; Cancel, or closing the dialog, is an answer too.
+// answer; Cancel, or closing the dialog, is an answer too: cancelled, with how they closed it.
 func ask(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 	buttons, err := json.Marshal(greetings)
 	if err != nil {
@@ -169,23 +169,30 @@ func ask(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (
 	}
 	res, err := h.Invoke(ctx, pluginsdk.InvokeParams{
 		Command: "dialog.show",
-		Args:    map[string]string{"title": "How should Hello greet you?", "text": "Pick one, and the command says which you pressed.", "buttons": string(buttons)},
+		Args: map[string]string{
+			"title": "How should Hello greet you?", "subtitle": "A greeting from the Hello plugin",
+			"text": "Pick one, and the command says which you pressed.", "buttons": string(buttons),
+		},
 		Context: req.Context,
 	})
 	if err != nil {
 		return pluginsdk.CommandResult{}, fmt.Errorf("dialog.show: %w", err)
 	}
-	var answer pageapi.DialogShowResult
+	var answer pageapi.QuestionResult
 	if err := json.Unmarshal(res.JSON, &answer); err != nil {
 		return pluginsdk.CommandResult{}, fmt.Errorf("dialog.show's answer: %w", err)
 	}
+	if answer.Status == pageapi.DialogCancelled || answer.Data == nil {
+		js, _ := json.Marshal(map[string]string{"closed": string(answer.Reason)})
+		return pluginsdk.CommandResult{Message: "You closed the question (" + string(answer.Reason) + ")", JSON: js}, nil
+	}
 	for _, b := range greetings {
-		if b.ID == answer.Button {
+		if b.ID == answer.Data.Button {
 			js, _ := json.Marshal(map[string]string{"pressed": b.ID})
 			return pluginsdk.CommandResult{Message: "You pressed " + b.Label, JSON: js}, nil
 		}
 	}
-	return pluginsdk.CommandResult{Message: "You closed the question"}, nil
+	return pluginsdk.CommandResult{}, fmt.Errorf("dialog.show answered with a button it was not given: %q", answer.Data.Button)
 }
 
 // greetPR greets the pull request its menu ran it for: the host fills the pr arg

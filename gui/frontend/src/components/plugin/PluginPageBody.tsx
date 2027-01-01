@@ -30,7 +30,7 @@ import { focusOwnPane, forwardFrameChord } from "@/components/page/frameInput";
 import { PageErrors } from "@/components/page/PageErrors";
 import { pagePort, usePagePortAvailable } from "@/components/page/pagePort";
 import { closePageDialogs, pageDialogMessage, pageDialogSaid } from "./pageDialogHost";
-import { usePageDialogsStore } from "@/stores/pageDialogs";
+import { pageDialogOnTop, usePageDialogsStore } from "@/stores/pageDialogs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { frameChordOf, frameChordRuns, frameSaveChord } from "@/keys/frameKeys";
@@ -81,6 +81,8 @@ const watchEntry = Symbol("watch");
 const HOLDS_TEXT: ReadonlySet<string> = new Set(["file.edit", "file.discard", "file.write"]);
 /** The read of the text Code Foundry holds of a file. */
 const UNSAVED = "file.unsaved";
+/** A question to the user (dialog.show), which goes over the page's own dialog when that is on top. */
+const QUESTION = "dialog.show";
 /**
  * The hand-in of a view's text needs no click or key press just before: it writes nothing, and the
  * daemon takes it only for the file of the view's own File tab, as the window names it, and holds
@@ -887,7 +889,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
           ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson, context: usePluginSurfacesStore.getState().watches[watchKey]?.context }, controller.signal)
           // Before a page reads the file's held text, the window's copy of it goes in again where it is not.
           : msg.type === "cf:view:read" && command === UNSAVED ? pageTextFirst(tabId, given).then(() => runFrontendCall({ ...request, command, readOnly }, controller.signal))
-          : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }), ...(!readOnly && msg.ask === true && { ask: true }), ...(!readOnly && msg.pick === true && { pick: true }) }, controller.signal, asks?.signal, acts?.agreed, settle, opened);
+          : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }), ...(!readOnly && msg.ask === true && { ask: true }), ...(!readOnly && msg.pick === true && { pick: true }), ...(!readOnly && command === QUESTION && pageDialogOnTop(port.id) && { overPageDialog: true }) }, controller.signal, asks?.signal, acts?.agreed, settle, opened);
         void promise
           .then(async result => {
             if (call.navigates) preloadAnswered(command, result.ok);

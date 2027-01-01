@@ -65,10 +65,13 @@ res, err := h.Invoke(ctx, pluginsdk.InvokeParams{
   available here. `pluginsdk.ErrorCode(err)` reads it.
 - `dialog.show` asks the user a question of the plugin's own in the app's dialog:
   `` Args: map[string]string{"title": "Publish v2.1?", "text": "Markdown", "buttons": `[{"id":"publish","label":"Publish"}]`} ``
-  (one to three; the app adds Cancel, and the last is the main one). `res.JSON` is `{"button":"publish"}`, or
-  `{"closed":true}` when the user closed it. It waits as long as the user takes, for a window too, so give it a
+  (one to three; the app adds Cancel, and the last is the main one). The rest of `questions.md` is there
+  too, in the command's kebab-case: `subtitle`, `notice-tone` with `notice-text`, `cancel-label`, `position`,
+  `dismiss-on-escape`, `dismiss-on-outside-click`. `res.JSON` is a `pageapi.QuestionResult`:
+  `{"status":"resolved","data":{"button":"publish"}}`, or `{"status":"cancelled","reason":"escape"}` when
+  the user closed it. A failure is an error, never cancelled. It waits as long as the user takes, for a window too, so give it a
   context you cancel when the answer no longer matters: that takes the question back, as stopping the plugin
-  does. One question at a time: a second call fails while the first is open. Closed means no: do not ask again. A
+  does. One question at a time: a second call fails while the first is open. Cancelled means no: do not ask again. A
   question within a minute of a close fails (-32002), unless the user has run one of your commands since. A button
   grants nothing: what you run after it asks what it asks.
 - `picker.show` has the user pick one of your rows in the palette (`questions.md`), but only from a command

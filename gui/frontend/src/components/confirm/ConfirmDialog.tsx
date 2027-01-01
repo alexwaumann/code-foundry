@@ -1,11 +1,16 @@
-import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useRef } from "react";
+import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogNotice, DialogSubtitle, DialogTitle } from "@/components/ui/dialog";
 import { useReadableScope } from "@/lib/dialogReadable";
 import { cn } from "@/lib/utils";
 import { openExternal } from "@/api/app";
 import { MarkdownText } from "@/pagelib/MarkdownText";
-import { answerAlternate, answerButton, answerConfirm, textBlocks, useConfirmStore } from "@/stores/confirm";
+import type { Tone } from "@/pagelib/operations";
+import { answerAlternate, answerButton, answerConfirm, textBlocks, useConfirmStore, type QuestionCloseReason } from "@/stores/confirm";
 
 type Pending = NonNullable<ReturnType<typeof useConfirmStore.getState>["pending"]>;
+
+/** The colour of a notice of each tone: the frame's own for warning and error. */
+const noticeColour: Record<Tone, string | undefined> = { info: "text-cf-info-text", success: "text-cf-success-text", warning: undefined, error: undefined };
 
 /** The dialog's content, one per request: a new request starts over with its focus. */
 function ConfirmBody({ pending }: { pending: Pending | null }) {
@@ -15,6 +20,11 @@ function ConfirmBody({ pending }: { pending: Pending | null }) {
     <>
       <DialogHeader>
         <DialogTitle className="break-words">{pending?.title}</DialogTitle>
+        {pending?.subtitle && (
+          <DialogSubtitle>
+            <span>{pending.subtitle}</span>
+          </DialogSubtitle>
+        )}
       </DialogHeader>
       {pending?.message && pending.markdown && (
         <DialogBody>
@@ -49,6 +59,12 @@ function ConfirmBody({ pending }: { pending: Pending | null }) {
           </DialogDescription>
         </DialogBody>
       )}
+      {pending?.notice && (
+        // The frame's notice has a warning and an error colour so far: info and success take their own.
+        <DialogNotice tone={pending.notice.tone === "error" ? "error" : "warning"} data-tone={pending.notice.tone} className={noticeColour[pending.notice.tone]}>
+          {pending.notice.text}
+        </DialogNotice>
+      )}
       <DialogButtons
         start={
           pending?.alternateLabel && (
@@ -60,7 +76,7 @@ function ConfirmBody({ pending }: { pending: Pending | null }) {
       >
         <DialogButton
           onClick={() => {
-            answerConfirm(false);
+            answerConfirm(false, "cancel");
           }}
           data-testid="confirm-cancel"
         >
@@ -106,21 +122,36 @@ function ConfirmBody({ pending }: { pending: Pending | null }) {
  * No button has the keyboard: ⌘Enter or a click answers, Escape cancels. A guarded request (stores/confirm.ts)
  * takes no answer for a moment (DialogContent `guarded`), and where the theme would make it unreadable
  * it is drawn in the default theme (useReadableScope). Who asked is not named: the title says what is acted on.
- * A plugin's question (requestQuestion) has its own buttons after Cancel, the last the main one, and
- * a text in Markdown.
+ * A plugin's question (requestQuestion) has its own buttons after Cancel, the last the main one, a
+ * text in Markdown, and may have a line under its title, a notice above its buttons, and Escape or a
+ * click outside that does not close it (Cancel always does); its answer says how the user closed it.
  */
 export function ConfirmDialog() {
   const pending = useConfirmStore((s) => s.pending);
   const guarded = pending?.guarded === true;
   const { className: scopeClass, ...scope } = useReadableScope(guarded);
+  // How the user is closing it, for a plugin's question: what Radix closes it for, noted just before.
+  const how = useRef<QuestionCloseReason>("close");
+  const outside = (e: Event) => {
+    if (pending?.dismissOnOutsideClick === false) e.preventDefault();
+    else how.current = "outside";
+  };
   return (
     <Dialog
       open={pending !== null}
       onOpenChange={(open) => {
-        if (!open) answerConfirm(false);
+        if (open) return;
+        answerConfirm(false, how.current);
+        how.current = "close";
       }}
     >
       <DialogContent
+        onEscapeKeyDown={(e) => {
+          if (pending?.dismissOnEscape === false) e.preventDefault();
+          else how.current = "escape";
+        }}
+        onPointerDownOutside={outside}
+        onInteractOutside={outside}
         width={448}
         guarded={guarded}
         guardKey={pending?.seq}

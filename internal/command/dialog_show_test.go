@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -68,6 +69,16 @@ func (env questionEnv) askFrom(plugin string, gone <-chan struct{}, backend bool
 	return out
 }
 
+// invoke is a dialog.show with args from the caller of ctx as uctx, answered on the channel.
+func (env questionEnv) invoke(ctx context.Context, uctx command.Context, args map[string]string) chan questionAsked {
+	out := make(chan questionAsked, 1)
+	go func() {
+		res, err := env.reg.Invoke(ctx, uctx, "dialog.show", args)
+		out <- questionAsked{res, err}
+	}()
+	return out
+}
+
 func (env questionEnv) next(t *testing.T) shownView {
 	t.Helper()
 	select {
@@ -94,11 +105,11 @@ func (env questionEnv) answer(v shownView, window, answer, value string) error {
 	return err
 }
 
-func result(t *testing.T, c chan questionAsked) (pageapi.DialogShowResult, error) {
+func result(t *testing.T, c chan questionAsked) (pageapi.QuestionResult, error) {
 	t.Helper()
 	select {
 	case a := <-c:
-		var out pageapi.DialogShowResult
+		var out pageapi.QuestionResult
 		if a.err == nil {
 			js, err := a.res.EncodeJSON()
 			if err != nil || json.Unmarshal([]byte(js), &out) != nil {
@@ -108,8 +119,24 @@ func result(t *testing.T, c chan questionAsked) (pageapi.DialogShowResult, error
 		return out, a.err
 	case <-time.After(5 * time.Second):
 		t.Fatal("dialog.show did not end")
-		return pageapi.DialogShowResult{}, nil
+		return pageapi.QuestionResult{}, nil
 	}
+}
+
+// pressed is the button of a resolved result, "" for another.
+func pressed(r pageapi.QuestionResult) string {
+	if r.Status != pageapi.DialogResolved || r.Data == nil || r.Reason != "" {
+		return ""
+	}
+	return r.Data.Button
+}
+
+// cancelled is how the user closed the question of a cancelled result, "" for another.
+func cancelled(r pageapi.QuestionResult) pageapi.DialogCancelReason {
+	if r.Status != pageapi.DialogCancelled || r.Data != nil {
+		return ""
+	}
+	return r.Reason
 }
 
 func pending(t *testing.T, c chan questionAsked) {
@@ -121,16 +148,22 @@ func pending(t *testing.T, c chan questionAsked) {
 	}
 }
 
-// The answer is the id of the button the user pressed, or that they closed the question, which
-// is no error. Only the question's own ids, and only from the window that shows it.
+// The answer is resolved with the id of the button the user pressed, or cancelled with how they
+// closed the question, which is no error. Only the question's own ids, only the user's ways to close
+// it, and only from the window that shows it.
 func TestAQuestionAnswersWithTheButton(t *testing.T) {
 	for _, tc := range []struct {
 		name, answer, value string
-		want                pageapi.DialogShowResult
+		want                pageapi.QuestionResult
 	}{
-		{"pressed", "done", "save", pageapi.DialogShowResult{Button: "save"}},
-		{"destructive", "done", "discard", pageapi.DialogShowResult{Button: "discard"}},
-		{"closed", "declined", "", pageapi.DialogShowResult{Closed: true}},
+		{"pressed", "done", "save", pageapi.QuestionResult{Status: pageapi.DialogResolved, Data: &pageapi.QuestionChoice{Button: "save"}}},
+		{"destructive", "done", "discard", pageapi.QuestionResult{Status: pageapi.DialogResolved, Data: &pageapi.QuestionChoice{Button: "discard"}}},
+		{"cancel", "declined", "cancel", pageapi.QuestionResult{Status: pageapi.DialogCancelled, Reason: pageapi.CancelledByCancel}},
+		{"escape", "declined", "escape", pageapi.QuestionResult{Status: pageapi.DialogCancelled, Reason: pageapi.CancelledByEscape}},
+		{"outside", "declined", "outside", pageapi.QuestionResult{Status: pageapi.DialogCancelled, Reason: pageapi.CancelledOutside}},
+		{"close", "declined", "close", pageapi.QuestionResult{Status: pageapi.DialogCancelled, Reason: pageapi.CancelledByClose}},
+		// A window of the version before the reasons says none: its Cancel.
+		{"no reason", "declined", "", pageapi.QuestionResult{Status: pageapi.DialogCancelled, Reason: pageapi.CancelledByCancel}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := newQuestionEnv(t, "w1")
@@ -146,6 +179,12 @@ func TestAQuestionAnswersWithTheButton(t *testing.T) {
 			if err := env.answer(v, "w1", "done", "publish"); err == nil {
 				t.Fatal("an id the question does not have was taken")
 			}
+			// What the app closes a question for is the app's to say, not a window's.
+			for _, reason := range []string{"owner-gone", "aborted", "later"} {
+				if err := env.answer(v, "w1", "declined", reason); err == nil {
+					t.Fatalf("declined with %q was taken", reason)
+				}
+			}
 			if err := env.answer(v, "w2", tc.answer, tc.value); err == nil {
 				t.Fatal("another window's answer was taken")
 			}
@@ -154,11 +193,52 @@ func TestAQuestionAnswersWithTheButton(t *testing.T) {
 				t.Fatal(err)
 			}
 			got, err := result(t, c)
-			if err != nil || got != tc.want {
+			if err != nil || !reflect.DeepEqual(got, tc.want) {
 				t.Fatalf("got %+v, %v; want %+v", got, err, tc.want)
 			}
 			if err := env.answer(v, "w1", tc.answer, tc.value); err == nil {
 				t.Fatal("a second answer was taken")
+			}
+		})
+	}
+}
+
+// The window gets what the question shows, each part only when the caller gave it, and the ways to
+// close it that are off.
+func TestAQuestionShowsWhatItIsGiven(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args map[string]string
+		want map[string]string
+	}{
+		{"plain", map[string]string{}, map[string]string{}},
+		{"all", map[string]string{
+			"subtitle": " notes.md ", "notice-tone": "warning", "notice-text": " Not pushed. ", "cancel-label": "Keep",
+			"position": "center", "dismiss-on-outside-click": "false", "dismiss-on-escape": "false",
+		}, map[string]string{
+			"subtitle": "notes.md", "notice": `{"tone":"warning","text":"Not pushed."}`, "cancelLabel": "Keep",
+			"position": "center", "dismissOnOutsideClick": "false", "dismissOnEscape": "false",
+		}},
+		{"defaults", map[string]string{"position": "upper", "dismiss-on-outside-click": "true", "dismiss-on-escape": "true"}, map[string]string{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := newQuestionEnv(t, "w1")
+			args := map[string]string{"title": "Save?", "buttons": saveOrDiscard}
+			for k, v := range tc.args {
+				args[k] = v
+			}
+			c := env.invoke(command.PluginDialogCaller(context.Background(), "notes", "Notes", nil, false), pluginCall, args)
+			v := env.next(t)
+			for _, k := range []string{"subtitle", "notice", "cancelLabel", "position", "dismissOnOutsideClick", "dismissOnEscape", "child"} {
+				if got, want := v.params[k], tc.want[k]; got != want {
+					t.Errorf("%s: %q, want %q", k, got, want)
+				}
+			}
+			if err := env.answer(v, "w1", "done", "save"); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := result(t, c); err != nil || pressed(got) != "save" {
+				t.Fatalf("got %+v, %v", got, err)
 			}
 		})
 	}
@@ -178,7 +258,7 @@ func TestAQuestionWaitsForAWindow(t *testing.T) {
 	if err := env.answer(v, "w2", "done", "save"); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := result(t, c); err != nil || got.Button != "save" {
+	if got, err := result(t, c); err != nil || pressed(got) != "save" {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 }
@@ -197,7 +277,7 @@ func TestQuestionsGoOutOneAtATime(t *testing.T) {
 	if err := env.answer(v, "w1", "declined", ""); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := result(t, first); err != nil || !got.Closed {
+	if got, err := result(t, first); err != nil || cancelled(got) != pageapi.CancelledByCancel {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 	w := env.next(t)
@@ -208,7 +288,7 @@ func TestQuestionsGoOutOneAtATime(t *testing.T) {
 	if err := env.answer(w, "w1", "done", "save"); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := result(t, second); err != nil || got.Button != "save" {
+	if got, err := result(t, second); err != nil || pressed(got) != "save" {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 }
@@ -234,7 +314,7 @@ func TestAQuestionGoesBackInLineWithItsWindow(t *testing.T) {
 	if err := env.answer(w, "w2", "done", "save"); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := result(t, c); err != nil || got.Button != "save" {
+	if got, err := result(t, c); err != nil || pressed(got) != "save" {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 }
@@ -276,21 +356,37 @@ func TestAQuestionGoesWithItsPlugin(t *testing.T) {
 	env.none(t)
 }
 
-// Only a plugin asks, its backend or its own page: not an HTML page, a thread, or the CLI.
-func TestOnlyAPluginAsksAQuestion(t *testing.T) {
+// A plugin asks, its backend or its pages, and a page that the user trusts after their click in it:
+// not a page that is no document's, a thread, the CLI or the window.
+func TestWhoAsksAQuestion(t *testing.T) {
 	env := newQuestionEnv(t, "w1")
 	args := map[string]string{"title": "Save?", "buttons": saveOrDiscard}
-	for name, uctx := range map[string]command.Context{
-		"html page": pageClick,
-		"thread":    {Origin: command.OriginPlugin, Agent: true},
-		"cli":       ownTerminal,
-		"window":    theWindow,
+	notes := command.WithDialogCaller(context.Background(), command.DialogCaller{Page: "notes.html", Document: "d1"})
+	for _, tc := range []struct {
+		name string
+		ctx  context.Context
+		uctx command.Context
+		want pageapi.ErrorCode
+	}{
+		{"page no document", context.Background(), pageClick, pageapi.Unavailable},
+		{"page no click", notes, command.Context{Origin: command.OriginPage}, pageapi.Gesture},
+		{"thread", context.Background(), command.Context{Origin: command.OriginPlugin, Agent: true}, pageapi.Unavailable},
+		{"cli", context.Background(), ownTerminal, pageapi.Unavailable},
+		{"window", context.Background(), theWindow, pageapi.Unavailable},
 	} {
-		if _, err := env.reg.Invoke(context.Background(), uctx, "dialog.show", args); errCode(err) != pageapi.Unavailable {
-			t.Errorf("%s: %v", name, err)
+		if _, err := env.reg.Invoke(tc.ctx, tc.uctx, "dialog.show", args); errCode(err) != tc.want {
+			t.Errorf("%s: %v, want %s", tc.name, err, tc.want)
 		}
 	}
 	env.none(t)
+	c := env.invoke(notes, pageClick, args)
+	v := env.next(t)
+	if err := env.answer(v, "w1", "done", "save"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := result(t, c); err != nil || pressed(got) != "save" {
+		t.Fatalf("the trusted page's question: %+v, %v", got, err)
+	}
 }
 
 // What the question shows is held to what the user can read, like other callers' text.
@@ -313,6 +409,21 @@ func TestAQuestionsTextIsChecked(t *testing.T) {
 		"unknown member":  {"title": "Save?", "buttons": `[{"id":"a","label":"A","url":"x"}]`},
 		"not a list":      {"title": "Save?", "buttons": `{"id":"a","label":"A"}`},
 		"trailing member": {"title": "Save?", "buttons": `[{"id":"a","label":"A"}] []`},
+		"two-line sub":    {"title": "Save?", "subtitle": "a\nb", "buttons": saveOrDiscard},
+		"long subtitle":   {"title": "Save?", "subtitle": strings.Repeat("a", 121), "buttons": saveOrDiscard},
+		"bidi subtitle":   {"title": "Save?", "subtitle": "a\u202eb", "buttons": saveOrDiscard},
+		"empty cancel":    {"title": "Save?", "cancel-label": " ", "buttons": saveOrDiscard},
+		"long cancel":     {"title": "Save?", "cancel-label": strings.Repeat("a", 41), "buttons": saveOrDiscard},
+		"bidi cancel":     {"title": "Save?", "cancel-label": "Ke\u2066ep", "buttons": saveOrDiscard},
+		"notice tone":     {"title": "Save?", "notice-tone": "danger", "notice-text": "a", "buttons": saveOrDiscard},
+		"notice no tone":  {"title": "Save?", "notice-text": "a", "buttons": saveOrDiscard},
+		"notice no text":  {"title": "Save?", "notice-tone": "info", "notice-text": " ", "buttons": saveOrDiscard},
+		"notice only":     {"title": "Save?", "notice-tone": "info", "buttons": saveOrDiscard},
+		"long notice":     {"title": "Save?", "notice-tone": "info", "notice-text": strings.Repeat("a", 301), "buttons": saveOrDiscard},
+		"notice lines":    {"title": "Save?", "notice-tone": "info", "notice-text": "a\nb", "buttons": saveOrDiscard},
+		"bidi notice":     {"title": "Save?", "notice-tone": "info", "notice-text": "a\u202eb", "buttons": saveOrDiscard},
+		"position":        {"title": "Save?", "position": "lower", "buttons": saveOrDiscard},
+		"dismiss":         {"title": "Save?", "dismiss-on-escape": "no", "buttons": saveOrDiscard},
 	} {
 		if _, err := env.reg.Invoke(context.Background(), pluginCall, "dialog.show", args); err == nil {
 			t.Errorf("%s: taken", name)
@@ -331,10 +442,10 @@ func TestAClosedQuestionHoldsTheBackendBackAMinute(t *testing.T) {
 	command.SetQuestionsClock(env.questions, func() time.Time { return now })
 	closeIt := func(c chan questionAsked) {
 		t.Helper()
-		if err := env.answer(env.next(t), "w1", "declined", ""); err != nil {
+		if err := env.answer(env.next(t), "w1", "declined", "escape"); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := result(t, c); err != nil || !got.Closed {
+		if got, err := result(t, c); err != nil || cancelled(got) != pageapi.CancelledByEscape {
 			t.Fatalf("closed: %+v %v", got, err)
 		}
 	}
@@ -362,9 +473,90 @@ func TestAClosedQuestionHoldsTheBackendBackAMinute(t *testing.T) {
 	if err := env.answer(env.next(t), "w1", "done", "save"); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := result(t, c); err != nil || got.Button != "save" {
+	if got, err := result(t, c); err != nil || pressed(got) != "save" {
 		t.Fatalf("pressed: %+v %v", got, err)
 	}
 	// A button holds nothing back.
 	closeIt(env.askFrom("notes", nil, true))
+}
+
+// pageOver is the caller of a page of plugin in window, whose own dialog is on top there as the
+// window says.
+func pageOver(plugin, window string) context.Context {
+	ctx := command.WithDialogCaller(context.Background(), command.DialogCaller{Window: window, OverOwnDialog: true})
+	return command.PluginDialogCaller(ctx, plugin, strings.ToUpper(plugin[:1])+plugin[1:], nil, false)
+}
+
+// A page's question while its own dialog is on top opens over that dialog at once, in the page's
+// window, while another question waits in line or is out: the dialog that it waits for waits for it.
+func TestAChildQuestionOpensOverItsPagesDialog(t *testing.T) {
+	env := newQuestionEnv(t, "w1", "w2")
+	other := env.ask("releases", nil)
+	v := env.next(t)
+	waiting := env.ask("todos", nil)
+	args := map[string]string{"title": "Discard the draft?", "buttons": saveOrDiscard}
+	c := env.invoke(pageOver("notes", "w2"), pluginCall, args)
+	child := env.next(t)
+	if child.name != command.ViewDialogShow || child.params["window"] != "w2" || child.params["child"] != "true" || child.params["title"] != "Discard the draft?" {
+		t.Fatalf("shown %s %v", child.name, child.params)
+	}
+	// One question for each owner still, over a dialog or in line.
+	if _, err := result(t, env.ask("notes", nil)); errCode(err) != pageapi.TooMany {
+		t.Fatalf("the page's plugin asked in line as well: %v", err)
+	}
+	if _, err := result(t, env.invoke(pageOver("notes", "w2"), pluginCall, args)); errCode(err) != pageapi.TooMany {
+		t.Fatalf("a second child of the same page: %v", err)
+	}
+	if err := env.answer(child, "w1", "declined", "escape"); err == nil {
+		t.Fatal("another window's answer was taken")
+	}
+	if err := env.answer(child, "w2", "declined", "escape"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := result(t, c); err != nil || cancelled(got) != pageapi.CancelledByEscape {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	env.none(t)
+	pending(t, other)
+	pending(t, waiting)
+	if err := env.answer(v, "w1", "done", "save"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := result(t, other); err != nil || pressed(got) != "save" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if next := env.next(t); next.params["child"] != "" || next.params["window"] != "w1" {
+		t.Fatalf("the next in line: %v", next.params)
+	}
+}
+
+// A child is in the window that sent it, and ends with it: the dialog that it answers went too. A
+// backend has no dialog of its own, so what it says of one changes nothing.
+func TestAChildQuestionEndsWithItsWindow(t *testing.T) {
+	env := newQuestionEnv(t, "w1", "w2")
+	args := map[string]string{"title": "Discard the draft?", "buttons": saveOrDiscard}
+	if _, err := result(t, env.invoke(pageOver("notes", "w3"), pluginCall, args)); errCode(err) != pageapi.Unavailable {
+		t.Fatalf("over a dialog in no open window: %v", err)
+	}
+	c := env.invoke(pageOver("notes", "w2"), pluginCall, args)
+	child := env.next(t)
+	env.open("w1")
+	if gone := env.next(t); gone.name != command.ViewDialogClose || gone.params["id"] != child.params["id"] {
+		t.Fatalf("closed with %s %v", gone.name, gone.params)
+	}
+	if _, err := result(t, c); errCode(err) != pageapi.Unavailable {
+		t.Fatalf("its window went: %v", err)
+	}
+	env.none(t)
+
+	ctx := command.WithDialogCaller(context.Background(), command.DialogCaller{Window: "w1", OverOwnDialog: true})
+	backend := env.invoke(command.PluginDialogCaller(ctx, "notes", "Notes", nil, true), pluginCall, args)
+	if v := env.next(t); v.params["child"] != "" {
+		t.Fatalf("a backend's question went over a dialog: %v", v.params)
+	} else if err := env.answer(v, "w1", "done", "save"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := result(t, backend); err != nil || pressed(got) != "save" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
 }

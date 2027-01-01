@@ -30,6 +30,15 @@ describe("actPage", () => {
     expect(mocks.invoke).toHaveBeenLastCalledWith(expect.objectContaining({ settle: "s", gesture: true }), { signal });
   });
 
+  // The window's word that the page's own dialog is on top, which makes its question that dialog's child.
+  it("says over_page_dialog only when the window found the page's dialog on top", async () => {
+    mocks.invoke.mockResolvedValue({ message: "", resultJson: "{}", exitCode: 0 });
+    await actPage(page, "dialog.show", "{}", { threadId: "", yes: false, signal, overPageDialog: true });
+    expect(mocks.invoke).toHaveBeenLastCalledWith(expect.objectContaining({ name: "dialog.show", overPageDialog: true, gesture: true }), { signal });
+    await actPage(page, "dialog.show", "{}", { threadId: "", yes: false, signal });
+    expect(mocks.invoke.mock.lastCall?.[0]).not.toHaveProperty("overPageDialog");
+  });
+
   it("has no number from a daemon that sent none, as one before settle does", async () => {
     mocks.invoke.mockResolvedValueOnce({ message: "", resultJson: "{}", exitCode: 0 });
     const view = await actPage(page, "plugin.demo.add", "{}", { threadId: "", yes: false, signal, settle: "s" });

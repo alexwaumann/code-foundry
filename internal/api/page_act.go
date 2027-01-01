@@ -30,11 +30,25 @@ import (
 // thread is judged as a sandboxed one's. A plugin's page acts in its instance's context, in its
 // mount.
 
+// pageWindow is the window that sends a page's act, as it says it.
+type pageWindow struct {
+	// id is the window, which shows the act's question (InvokeCommandRequest.window).
+	id string
+	// overOwnDialog: the page's own dialog is on top there as it asks (InvokeCommandRequest.over_page_dialog).
+	overOwnDialog bool
+}
+
+// caller is c with the window where the page is on screen, and what that window says of it.
+func (w pageWindow) caller(c command.DialogCaller) command.DialogCaller {
+	c.Window, c.OverOwnDialog = w.id, w.overOwnDialog
+	return c
+}
+
 // actPage is the page's act of the operation called name. thread is the one that an HTML page acts
 // for, as the window names it. view is an HTML page's view that Open holds, "" for none. session is
 // the page's watches that the reply settles (InvokeCommandRequest.settle), "" for none. window is
-// the one that sends it, which shows its question (InvokeCommandRequest.window).
-func (h *Page) actPage(ctx context.Context, doc *page.ArtifactDocument, mounted *plugin.FrontendCall, view, name, args, thread string, up plugin.Upfront, session, window string) (*v1.InvokeCommandResponse, error) {
+// the one that sends it, which shows its question.
+func (h *Page) actPage(ctx context.Context, doc *page.ArtifactDocument, mounted *plugin.FrontendCall, view, name, args, thread string, up plugin.Upfront, session string, window pageWindow) (*v1.InvokeCommandResponse, error) {
 	if op, ok := pageapi.Lookup(name); ok && op.Kind == pageapi.Read {
 		// What the page reads needs no gesture, and takes nothing from one: it is the page's read.
 		data, err := h.readPage(ctx, doc, mounted, view, name, args, nil)
@@ -73,13 +87,15 @@ type htmlAct struct {
 	thread string
 	// gone end when the page is no longer there: its trust, and the view that its window holds.
 	gone []context.Context
+	// window is the one that sends it.
+	window pageWindow
 }
 
 // dialogCaller is the page of act for the app's dialog that its call with ask opens: it goes
 // with its trust or its view, and is the same at the user's answer while it is trusted, the
 // same document, and acts for the same thread, read then.
 func (h *Page) dialogCaller(act htmlAct) command.DialogCaller {
-	return command.DialogCaller{Page: filepath.Base(act.doc.Path), Gone: firstDone(act.gone), Still: func() error {
+	return act.window.caller(command.DialogCaller{Page: filepath.Base(act.doc.Path), Document: cmp.Or(act.doc.DocumentID, act.doc.Path), Gone: firstDone(act.gone), Still: func() error {
 		if err := h.store.CheckArtifactUse(act.active, act.doc); err != nil {
 			return err
 		}
@@ -87,7 +103,7 @@ func (h *Page) dialogCaller(act htmlAct) command.DialogCaller {
 			return errors.New("the thread that it acts for changed")
 		}
 		return nil
-	}}
+	}})
 }
 
 // firstDone ends with the first of ctxs to end.
@@ -100,7 +116,7 @@ func firstDone(ctxs []context.Context) <-chan struct{} {
 	return done
 }
 
-func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, name, args, named string, up plugin.Upfront, session, window string) (*v1.InvokeCommandResponse, error) {
+func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, name, args, named string, up plugin.Upfront, session string, window pageWindow) (*v1.InvokeCommandResponse, error) {
 	if !plugin.ArtifactAction(name) && !plugin.PluginCommand(name) {
 		return nil, pageCallError(fmt.Errorf("%w: %q is no action that a page has", plugin.ErrInvalidArgument, name))
 	}
@@ -112,7 +128,7 @@ func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, nam
 	if err != nil {
 		return nil, pageError(err)
 	}
-	act := htmlAct{doc: doc, active: active, name: name, args: args, named: named, up: up, thread: h.actingThread(active, doc, named)}
+	act := htmlAct{doc: doc, active: active, name: name, args: args, named: named, up: up, thread: h.actingThread(active, doc, named), window: window}
 	action, err := h.htmlAction(act)
 	if err != nil {
 		release()
@@ -139,7 +155,7 @@ func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, nam
 	// daemon sees: its question ends with its trust, an edit of a self-contained page, or the
 	// window that shows it.
 	file := filepath.Base(doc.Path)
-	from := askFrom{by: pageAsker{page: htmlAsker(doc), who: htmlWho(doc)}, window: window, gone: gone, name: file, said: func() string {
+	from := askFrom{by: pageAsker{page: htmlAsker(doc), who: htmlWho(doc)}, window: window.id, gone: gone, name: file, said: func() string {
 		if errors.Is(context.Cause(active), page.ErrRefused) {
 			return file + " is no longer trusted, so its question closed."
 		}
@@ -219,7 +235,7 @@ func (h *Page) htmlStep(ctx context.Context, act htmlAct, action *plugin.PageAct
 	return pageStep{result: res, ran: &actRun{name: act.name, began: began}}, nil
 }
 
-func (h *Page) actPlugin(ctx context.Context, mounted plugin.FrontendCall, name, args string, up plugin.Upfront, session, window string) (*v1.InvokeCommandResponse, error) {
+func (h *Page) actPlugin(ctx context.Context, mounted plugin.FrontendCall, name, args string, up plugin.Upfront, session string, window pageWindow) (*v1.InvokeCommandResponse, error) {
 	if err := h.needPlugins(); err != nil {
 		return nil, err
 	}
@@ -231,17 +247,17 @@ func (h *Page) actPlugin(ctx context.Context, mounted plugin.FrontendCall, name,
 	call.Command, call.ArgsJSON, call.Interactive, call.Yes, call.Ask, call.Pick, call.Reask = name, args, true, up.Yes, up.Ask, up.Pick, true
 	// The app's dialog that a call with ask opens goes with the mount, and checks it again at the
 	// user's answer: the same plugin, enabled, on the same page.
-	ctx = command.WithDialogCaller(ctx, command.DialogCaller{Gone: open.Done(), Still: func() error {
+	ctx = command.WithDialogCaller(ctx, window.caller(command.DialogCaller{Gone: open.Done(), Still: func() error {
 		_, err := h.plugins.surfaces.MountedPage(mounted)
 		return err
-	}})
+	}}))
 	step, err := h.pluginStep(ctx, call)
 	if err != nil {
 		return nil, err
 	}
 	// One open question for each mount: two windows on two pull requests of one view ask apart.
 	who := pluginWho(mounted)
-	from := askFrom{by: pageAsker{page: who, who: who, pressed: true}, window: window, gone: []context.Context{open}}
+	from := askFrom{by: pageAsker{page: who, who: who, pressed: true}, window: window.id, gone: []context.Context{open}}
 	if q := step.question; q != nil {
 		caller := q.Caller
 		from.name = caller

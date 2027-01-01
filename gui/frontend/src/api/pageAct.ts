@@ -65,9 +65,9 @@ function actView(res: InvokeCommandResponse): PageActView {
  * the session of the page's watches that the reply is to bring the number of (PageWatches.settleSession).
  * It names this window, whose going ends the question that the act asks.
  */
-export async function actPage(page: PageRefInit, name: string, argsJson: string, opts: { threadId: string; yes: boolean; ask?: boolean; pick?: boolean; signal: AbortSignal; settle?: string | undefined; timeoutMs?: number }): Promise<PageActView> {
+export async function actPage(page: PageRefInit, name: string, argsJson: string, opts: { threadId: string; yes: boolean; ask?: boolean; pick?: boolean; overPageDialog?: boolean; signal: AbortSignal; settle?: string | undefined; timeoutMs?: number }): Promise<PageActView> {
   const c = await daemon.client(CommandService);
-  const res = await c.invoke({ name, page, argsJson, gesture: true, yes: opts.yes, ...(opts.ask && { ask: true }), ...(opts.pick && { pick: true }), context: { activeThreadId: opts.threadId }, ...(opts.settle && { settle: opts.settle }), window: currentClientId() }, { signal: opts.signal, ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }) });
+  const res = await c.invoke({ name, page, argsJson, gesture: true, yes: opts.yes, ...(opts.ask && { ask: true }), ...(opts.pick && { pick: true }), ...(opts.overPageDialog && { overPageDialog: true }), context: { activeThreadId: opts.threadId }, ...(opts.settle && { settle: opts.settle }), window: currentClientId() }, { signal: opts.signal, ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }) });
   return actView(res);
 }
 

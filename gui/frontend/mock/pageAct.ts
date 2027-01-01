@@ -137,13 +137,13 @@ export function pageActs(world: World) {
     },
     /** A plugin's page's act, as the caller that the plugin store says it is: in its mount's context. A refusal is
      * a rejection, as the RPC's is. */
-    async actPlugin(caller: PageCaller, { instance, binding }: { instance: string; binding: string }, req: Pick<InvokeCommandRequest, "name" | "argsJson" | "yes" | "context"> & { ask?: boolean; pick?: boolean; settle?: string; window?: string }, signal: AbortSignal): Promise<Response> {
+    async actPlugin(caller: PageCaller, { instance, binding }: { instance: string; binding: string }, req: Pick<InvokeCommandRequest, "name" | "argsJson" | "yes" | "context"> & { ask?: boolean; pick?: boolean; settle?: string; window?: string; overPageDialog?: boolean }, signal: AbortSignal): Promise<Response> {
       if (req.context?.activeThreadId) throw new ConnectError("a plugin's page acts in its own context, which names its thread", Code.InvalidArgument);
       const plugin = caller.view.split("/")[0] ?? "";
       const args = checkedArgs(req.name, req.argsJson, caller.thread, plugin, req.ask ?? false);
       // The window's page act comes after the page's click (pageGesture).
       // The app's dialog that an ask opens goes with the mount, which is checked again at the answer.
-      const dialogCaller = { name: plugin, still: caller.check };
+      const dialogCaller = { name: plugin, plugin, still: caller.check, ...(req.window && { window: req.window }), ...(req.overPageDialog && { overOwnDialog: true }) };
       const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }), ...(caller.tab && { viewTab: caller.tab }), afterClick: true, dialogCaller }, upfront(req.name, req.ask ?? false, req.yes, req.pick ?? false));
       // One open question for each mount, and no wait after a no.
       const who = instance + "\0" + binding;
@@ -163,7 +163,7 @@ export function pageActs(world: World) {
       const caller = "Page " + JSON.stringify(basename(doc.path));
       // The app's dialog that an ask opens checks the page again at the answer: its trust, and the
       // thread that it acts for, read then.
-      const dialogCaller = { name: caller, page: basename(doc.path), still: () => {
+      const dialogCaller = { name: caller, page: basename(doc.path), document: doc.documentId || doc.path, ...(req.window && { window: req.window }), ...(req.overPageDialog && { overOwnDialog: true }), still: () => {
         check();
         if (actingThread(world, doc.path, req.context?.activeThreadId ?? "") !== thread) throw new Error("the thread that it acts for changed");
       } };

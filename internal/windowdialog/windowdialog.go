@@ -124,13 +124,29 @@ func (d *Dialogs[T]) Ask(ctx context.Context, show func(id, window string)) (Ans
 // hears ErrRunning: the window still shows the dialog, which the caller has left. Zero work waits
 // for as long as it takes.
 func (d *Dialogs[T]) AskFor(ctx context.Context, of string, work time.Duration, show func(id, window string)) (Answer[T], error) {
+	return d.ask(ctx, "", of, work, show)
+}
+
+// AskIn is AskFor in the window named, not the one in front: the window where the caller is, as a
+// page's question over the page's own dialog. ErrNoWindow when that window has no stream now.
+func (d *Dialogs[T]) AskIn(ctx context.Context, window, of string, work time.Duration, show func(id, window string)) (Answer[T], error) {
+	if window == "" {
+		return Answer[T]{}, d.words.Err(ErrNoWindow)
+	}
+	return d.ask(ctx, window, of, work, show)
+}
+
+// ask is AskFor in window, or with "" in the window in front.
+func (d *Dialogs[T]) ask(ctx context.Context, window, of string, work time.Duration, show func(id, window string)) (Answer[T], error) {
 	d.mu.Lock()
 	front := d.windows.Front()
-	if len(front) == 0 {
+	switch {
+	case window == "" && len(front) > 0:
+		window = front[0]
+	case window == "" || !slices.Contains(front, window):
 		d.mu.Unlock()
 		return Answer[T]{}, d.words.Err(ErrNoWindow)
 	}
-	window := front[0]
 	for _, a := range d.byID {
 		if a.window == window {
 			d.mu.Unlock()

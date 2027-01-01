@@ -67,7 +67,7 @@
       "result": "DaemonStopped"
     },
     "dialog.show": {
-      "result": "DialogShowResult"
+      "result": "QuestionResult"
     },
     "dictation.model.download": {
       "result": "DictationSummary"
@@ -2170,18 +2170,20 @@
         }
       ]
     },
-    "DialogShowResult": {
-      "fields": [
-        {
-          "name": "button",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "closed",
-          "type": "boolean",
-          "optional": true
-        }
+    "DialogCancelReason": {
+      "values": [
+        "cancel",
+        "close",
+        "escape",
+        "outside",
+        "owner-gone",
+        "aborted"
+      ]
+    },
+    "DialogStatus": {
+      "values": [
+        "resolved",
+        "cancelled"
       ]
     },
     "DictationDownload": {
@@ -7507,6 +7509,14 @@
         }
       ]
     },
+    "QuestionChoice": {
+      "fields": [
+        {
+          "name": "button",
+          "type": "string"
+        }
+      ]
+    },
     "QuestionOption": {
       "fields": [
         {
@@ -7516,6 +7526,25 @@
         {
           "name": "description",
           "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "QuestionResult": {
+      "fields": [
+        {
+          "name": "status",
+          "type": "DialogStatus"
+        },
+        {
+          "name": "data",
+          "type": "QuestionChoice",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "reason",
+          "type": "DialogCancelReason",
           "optional": true
         }
       ]

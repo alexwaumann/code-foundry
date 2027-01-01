@@ -6,6 +6,7 @@
  * it. In the order they opened: the last is on top.
  */
 import { create } from "zustand";
+import { topModal } from "@/lib/modalFocus";
 import { registerOwnDialog } from "./confirm";
 
 /** Why the app asks the page to close its dialog: the page may keep it open (unsaved text). */
@@ -50,6 +51,16 @@ export function updatePageDialog(id: string, change: Partial<Pick<PageDialog, "o
 
 export function removePageDialog(id: string): void {
   usePageDialogsStore.setState((s) => (s.list.some((d) => d.id === id) ? { list: s.list.filter((d) => d.id !== id) } : s));
+}
+
+/**
+ * Whether the dialog on top of the window is one of the page docId's, with nothing of the app's over
+ * it: a question that the page asks now is that dialog's child, which it waits for
+ * (InvokeCommandRequest.over_page_dialog). The window says so from where the call came, never the page.
+ */
+export function pageDialogOnTop(docId: string): boolean {
+  const last = usePageDialogsStore.getState().list.at(-1);
+  return last !== undefined && last.docId === docId && topModal()?.dataset.pluginDialog === last.id;
 }
 
 export function pageDialogsOf(docId: string): PageDialog[] {

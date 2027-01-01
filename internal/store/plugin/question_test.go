@@ -90,13 +90,13 @@ func TestABackendsQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := <-asked
-	if js, _ := r.EncodeJSON(); r.Message != "the user pressed publish" || js != `{"button":"publish"}` {
+	if js, _ := r.EncodeJSON(); r.Message != "the user pressed publish" || js != `{"status":"resolved","data":{"button":"publish"}}` {
 		t.Fatalf("answered %q %s", r.Message, js)
 	}
 
 	asked = askAs(byPlugin)
-	answer(seen.next(t), "declined", "")
-	if r := <-asked; r.Message != "the user closed the question" {
+	answer(seen.next(t), "declined", "outside")
+	if r := <-asked; r.Message != "the user closed the question (outside)" {
 		t.Fatalf("closed: %q", r.Message)
 	}
 	if r := <-askAs(byPlugin); !strings.HasPrefix(r.Message, fmt.Sprintf(`code %d {"code":"unavailable"}: `, pluginsdk.CodeUnavailable)) || !strings.Contains(r.Message, "closed Test hello's last question a moment ago") {
