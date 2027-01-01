@@ -513,8 +513,9 @@ export function resolveIds(command: string, specs: ArgDef[], declared: DeclaredC
     if (byRef) {
       // Only a value the caller gave: a context's is an id already.
       if (v === "" || !args.given.has(s.name)) continue;
-      // The resolver's own error, as the daemon returns it (no command name before it).
-      full = byRef(v);
+      // The resolver's words after the command's name, as Registry.prepare wraps them and the
+      // daemon's commandError keeps them (withWords): space.remove: no space "sp-1" (…).
+      full = named(() => byRef(v));
     } else {
       if (!needsResolve(kind, v)) continue;
       const ids = sources.list(kind);

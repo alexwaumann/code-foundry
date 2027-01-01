@@ -13,6 +13,7 @@ import {
 import { useDrawnValue } from "@/lib/dialogDrawn";
 import { lossFiles, lossLine, uncommittedCount } from "@/lib/leftovers";
 import type { DialogRenderProps } from "@/lib/openDialog";
+import { useClosesWhenGone, type AskedAnswer } from "@/stores/askedOpenDialog";
 import { openCheckoutDiff } from "@/stores/filePanel";
 import { findWorktree, useProjectsStore } from "@/stores/projects";
 import { useResource } from "@/stores/resource";
@@ -61,6 +62,8 @@ export interface RemoveWorktreeProps {
   deleteBranch?: boolean;
   /** A call's force: removed while something holds it. */
   force?: boolean;
+  /** The caller's ask that waits for it (worktree.delete with ask); none for a confirm. */
+  asked?: AskedAnswer | null;
 }
 
 /** The user's Remove, and whether the dialog showed uncommitted files then: that yes accepts their loss. */
@@ -89,6 +92,7 @@ export function RemoveWorktreeDialog({ props, resolve, cancel }: DialogRenderPro
     const w = findWorktree(s, projectId, path);
     return w ? uncommittedCount(w.status) : 0;
   });
+  useClosesWhenGone(useProjectsStore((s) => findWorktree(s, projectId, path) !== undefined), false, props.asked ?? null, "the worktree was removed while its dialog was open", cancel);
   const name = path.slice(path.lastIndexOf("/") + 1);
   const dirty = count > 0;
   return (

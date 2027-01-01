@@ -79,6 +79,27 @@ export function daemonStopped(error: string | null | undefined): boolean {
   return !!error?.includes("the daemon was stopped");
 }
 
+/**
+ * The hint for a terminal that a refusal may end with: a bracket that names a `code-foundry …`
+ * command to run (no space "sp-4" (`code-foundry layout get` lists them)).
+ */
+const CLI_HINT = /\s*\([^()]*\bcode-foundry [^()]*\)\s*$/;
+
+/**
+ * A command's refusal as the user's window says it: errorMessage without the parts that are the
+ * CLI's. The registry puts the command's name before what it refuses (Registry.prepare), and a
+ * refusal may end with a CLI_HINT. Only "<name>: " exactly at the start and a bracket at the very
+ * end go, so that a plugin's and GitHub's words stay as they are, and what is left starts with a
+ * capital. The daemon, the CLI and a page's or an agent's own call keep the whole text.
+ */
+export function commandRefusal(name: string, err: unknown): string {
+  const said = errorMessage(err);
+  if (err instanceof ConnectError && GITHUB_PREFIX.test(err.rawMessage.replace(SENTINEL_PREFIX, ""))) return said;
+  const bare = (said.startsWith(`${name}: `) ? said.slice(name.length + 2) : said).replace(CLI_HINT, "");
+  if (bare === said || bare === "") return said;
+  return bare.charAt(0).toUpperCase() + bare.slice(1);
+}
+
 export function errorMessage(err: unknown): string {
   if (isUnreachable(err)) return `${DAEMON_UNREACHABLE}.`;
   if (err instanceof ConnectError) {

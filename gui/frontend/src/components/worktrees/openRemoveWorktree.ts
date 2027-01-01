@@ -73,7 +73,7 @@ const isRemoveWorktree = (e: OpenedEntry) => e.open && e.definition === (RemoveW
  * answers the caller. Closing it declines; a caller that goes closes it.
  */
 async function showForCaller(props: RemoveWorktreeProps, answer: AskedAnswer | null): Promise<void> {
-  if (!answered(props.path, await showAsked(RemoveWorktree, props, answer))) return;
+  if (!answered(props.path, await showAsked(RemoveWorktree, { ...props, asked: answer }, answer))) return;
   const args = { worktree: props.path, ...(props.deleteBranch && { "delete-branch": "true" }), ...(props.force && { force: "true" }), ...answer?.args };
   try {
     // The dialog was the question, so the first invoke goes confirmed; uncommitted work asks again

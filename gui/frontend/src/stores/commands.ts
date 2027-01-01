@@ -5,7 +5,7 @@ import { callOf, confirmationOf, confirmButtonLabel, confirmWords, invokeCommand
 import type { KnownArgs } from "@/api/commandCall";
 import { invalidateOnTransportError } from "@/api/endpoint";
 import { isGitOpFailure, isGitOpResult } from "@/api/gitops";
-import { errorMessage, isAbort } from "@/api/stream";
+import { commandRefusal, errorMessage, isAbort } from "@/api/stream";
 import { beforeRestart, isRestart } from "./beforeRestart";
 import { guardCommand } from "./commandGuards";
 import { confirmPresenter, requestConfirm, secondStagePresenter, type ConfirmPresenter, type OwnConfirmPresenter } from "./confirm";
@@ -306,8 +306,9 @@ export async function runCommandForResult(name: string, args: Record<string, str
     if (!silent && res.message && !isGitOpResult(res.resultJson)) notify({ level: "success", ...commandSuccessNotice(title, res.message) });
     return result;
   } catch (err) {
-    opts.onError?.(errorMessage(err));
-    if (!isGitOpFailure(err) && !opts.expected?.(err)) notify({ level: "error", title: `${title} failed`, description: errorMessage(err) });
+    const refusal = commandRefusal(name, err);
+    opts.onError?.(refusal);
+    if (!isGitOpFailure(err) && !opts.expected?.(err)) notify({ level: "error", title: `${title} failed`, description: refusal });
     return null;
   } finally {
     void refreshCommands();
