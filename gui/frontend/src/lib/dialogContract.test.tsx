@@ -11,12 +11,13 @@ import * as AppHost from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { dialogSettings, newDialogCloser, type DialogOptions } from "@/lib/dialogFrame";
 import type { DialogHeight, DialogWidth } from "@/lib/dialogPolicy";
-import type { DialogCancelReason, DialogResult } from "@/lib/dialogResult";
+import { DialogError, type DialogCancelReason, type DialogResult } from "@/lib/dialogResult";
 import { DialogOutlet } from "@/lib/DialogOutlet";
 import { defineDialog, openDialog, useBeforeClose, type DialogDefinition, type DialogRenderProps } from "@/lib/openDialog";
 import type { DialogCancelReason as DaemonReason, DialogStatus, PickerChoice, PickerResult, QuestionChoice, QuestionResult, Tone } from "@/pagelib/operations";
 import { CONFIRM_ARM_MS } from "@/lib/useArmed";
 import * as PageHost from "@/pagelib/dialog";
+import * as PageLibrary from "@/pagelib/openDialog";
 
 type Parts = Pick<typeof PageHost, "DialogBody" | "DialogButton" | "DialogButtons" | "DialogClose" | "DialogHeader" | "DialogNotice" | "DialogStep" | "DialogTitle">;
 type RootProps = DialogOptions & { open?: boolean; onOpenChange?: (open: boolean, reason?: DialogCancelReason) => void; children: ReactNode };
@@ -505,8 +506,7 @@ describe.each([app, page])("$name", (host) => {
     expect(gone()).toBe(true);
   });
 
-  // A page opens one in an outlet of its own, which comes with the page's host.
-  describe.skipIf(host === page)("openDialog", () => {
+  describe("openDialog", () => {
     /** What its Edit dialog checks before it closes (useBeforeClose), as the render on screen has it. */
     interface EditProps { name: string; check?: (reason: DialogCancelReason, typed: string) => boolean | Promise<boolean> }
 
@@ -705,6 +705,62 @@ describe.each([app, page])("$name", (host) => {
       vi.spyOn(console, "error").mockImplementation(() => undefined);
       expect(() => render(<Loose />)).toThrow(/useBeforeClose: called outside a dialog/);
     });
+  });
+});
+
+describe("a page's openDialog (pagelib/openDialog.ts)", () => {
+  type Windows = { open: (on: { request: (reason: string) => void; gone: () => void }) => Promise<unknown>; drawn: () => void; close: () => void };
+  const Plain = defineDialog(({ resolve }: DialogRenderProps<void, boolean>) => (
+    <PageHost.DialogContent>
+      <PageHost.DialogHeader><PageHost.DialogTitle>Publish</PageHost.DialogTitle></PageHost.DialogHeader>
+      <PageHost.DialogButtons><PageHost.DialogButton main onClick={() => { resolve(true); }}>Publish</PageHost.DialogButton></PageHost.DialogButtons>
+    </PageHost.DialogContent>
+  ));
+  function windows(w: Windows | undefined) {
+    (window as unknown as { cfView?: { dialogWindows?: Windows } }).cfView = w && { dialogWindows: w };
+  }
+  afterEach(() => { windows(undefined); });
+
+  it("mounts its own outlet, and draws the dialog over the page", async () => {
+    let result!: Promise<DialogResult<boolean>>;
+    act(() => { result = PageLibrary.openDialog(Plain, undefined); });
+    await page.shown();
+    expect(document.querySelector("[data-dialog-outlet]")).not.toBeNull();
+    await armed();
+    fireEvent.click(button("Publish"));
+    await expect(result).resolves.toEqual({ status: "resolved", data: true });
+  });
+
+  it.each([
+    ["refused", "the page is not on screen"],
+    ["no-window", "the dialog's window did not open"],
+  ] as const)("rejects with %s, never cancelled, when its window does not open", async (code, error) => {
+    const warn = vi.spyOn(console, "warn");
+    windows({ open: () => Promise.resolve({ ok: false, code, error }), drawn: vi.fn(), close: vi.fn() });
+    let result!: Promise<DialogResult<boolean>>;
+    act(() => { result = PageLibrary.openDialog(Plain, undefined); });
+    const failed = await result.then(() => null, (e: unknown) => e);
+    expect(failed).toBeInstanceOf(DialogError);
+    expect(failed).toMatchObject({ code, message: error });
+    // Its caller hears why, so the page's console is told nothing.
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("rejects with no-window when its page goes before the dialog was ever drawn", async () => {
+    let gone: () => void = () => undefined;
+    windows({
+      open: (on) => {
+        gone = on.gone;
+        return new Promise(() => undefined);
+      },
+      drawn: vi.fn(),
+      close: vi.fn(),
+    });
+    let result!: Promise<DialogResult<boolean>>;
+    act(() => { result = PageLibrary.openDialog(Plain, undefined); });
+    await act(async () => { await Promise.resolve(); });
+    act(() => { gone(); });
+    await expect(result).rejects.toMatchObject({ code: "no-window" });
   });
 });
 

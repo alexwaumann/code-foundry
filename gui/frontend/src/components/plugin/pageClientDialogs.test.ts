@@ -4,7 +4,7 @@ import { testPageChannel } from "./testPageChannel";
 
 /** The windows of a plugin page's dialogs, as its client opens them (pageClient.js, pagelib/dialog.tsx). */
 
-type Opened = { ok: true; key: string; window: Window } | { ok: false; error: string };
+type Opened = { ok: true; key: string; window: Window } | { ok: false; code: "refused" | "no-window"; error: string };
 interface DialogWindows {
   open(on: { request: (reason: string) => void; gone: () => void }): Promise<Opened>;
   drawn(key: string): void;
@@ -75,7 +75,7 @@ describe("a plugin page's dialog windows", () => {
     const { api, win, said, answer } = page();
     const result = api.open(hooks());
     answer({ key: said()[0]?.key, op: "ready", ok: false, error: "the page is not on screen" });
-    await expect(result).resolves.toEqual({ ok: false, error: "the page is not on screen" });
+    await expect(result).resolves.toEqual({ ok: false, code: "refused", error: "the page is not on screen" });
     expect(win.open).not.toHaveBeenCalled();
   });
 

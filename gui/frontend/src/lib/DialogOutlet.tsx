@@ -25,6 +25,9 @@ function Opened({ entry, Dialog }: { entry: OpenedEntry; Dialog: HostDialog }) {
       element: (el) => {
         opened.element(key, el)
       },
+      failed: (error) => {
+        opened.failed(key, error)
+      },
     }),
     [key],
   )

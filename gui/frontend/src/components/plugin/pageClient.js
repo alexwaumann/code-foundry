@@ -832,13 +832,13 @@
   // page may open one, and tells the window to expect it (pageDialogHost.ts); the page then opens it
   // itself (pageview_darwin.m). In a browser there is none: WebKit keeps every sandboxed frame from
   // every other, its own children too, so the dialog is drawn in the page, over its pane.
-  /** @typedef {{ready?: (result: {ok: true, key: string, window: Window | null} | {ok: false, error: string}) => void, request: (reason: string) => void, gone: () => void}} DialogWindow */
+  /** @typedef {{ready?: (result: {ok: true, key: string, window: Window | null} | {ok: false, code: "refused" | "no-window", error: string}) => void, request: (reason: string) => void, gone: () => void}} DialogWindow */
   /** @type {Map<string, DialogWindow>} */
   const dialogWindows = new Map();
   let dialogSeq = 0;
   /** @param {{request: (reason: string) => void, gone: () => void}} on */
   function openDialogWindow(on) {
-    if (artifact || capture) return Promise.resolve({ ok: false, error: "this page opens no dialog over the app" });
+    if (artifact || capture) return Promise.resolve({ ok: false, code: "refused", error: "this page opens no dialog over the app" });
     const key = "d" + String(++dialogSeq) + "-" + Math.random().toString(36).slice(2, 10);
     return new Promise(resolve => {
       dialogWindows.set(key, { ...on, ready: resolve });
@@ -854,7 +854,7 @@
       at.ready = undefined;
       if (!msg.ok) {
         dialogWindows.delete(msg.key);
-        ready?.({ ok: false, error: msg.error || "refused" });
+        ready?.({ ok: false, code: "refused", error: msg.error || "refused" });
         return;
       }
       if (msg.inPane) {
@@ -865,7 +865,7 @@
       if (!opened) {
         dialogWindows.delete(msg.key);
         send("window", { op: "close", key: msg.key });
-        ready?.({ ok: false, error: "the dialog's window did not open" });
+        ready?.({ ok: false, code: "no-window", error: "the dialog's window did not open" });
         return;
       }
       ready?.({ ok: true, key: msg.key, window: opened });

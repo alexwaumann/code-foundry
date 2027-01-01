@@ -8,7 +8,7 @@
  */
 import * as React from "react"
 import { DIALOG_DEFAULTS, type DialogPosition } from "@/lib/dialogPolicy"
-import { userReason, type DialogCancelReason } from "@/lib/dialogResult"
+import { userReason, type DialogCancelReason, type DialogError } from "@/lib/dialogResult"
 
 /** The steps of a framed dialog that can go back (DialogStep `onBack`), for Escape. */
 export interface Frame {
@@ -131,10 +131,12 @@ export const DialogRootContext = React.createContext<DialogRoot | null>(null)
 
 /**
  * What the one who opened a dialog by a call (lib/openDialog.ts) hears from its host: the element it
- * is drawn in once it shows, and null once that has gone. A Dialog that no call opened has none.
+ * is drawn in once it shows, and null once that has gone; and why it could not show (a page's: the
+ * app refused it, or no window opened). A Dialog that no call opened has none.
  */
 export interface OpenedDialog {
   element: (el: HTMLElement | null) => void
+  failed: (error: DialogError) => void
 }
 export const OpenedDialogContext = React.createContext<OpenedDialog | null>(null)
 

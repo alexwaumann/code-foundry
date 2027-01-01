@@ -164,6 +164,9 @@ function DialogButton({ main = false, destructive = false, pending = false, pend
         buttonVariants({ variant: main ? "default" : "ghost", size: "sm" }),
         // In a narrow window the main button's long label is cut, and the others keep theirs: "Cancel" stays whole.
         main ? "min-w-0 shrink" : "shrink-0",
+        // What the base button fades, without its sizes: the width a pending button keeps (below) applies
+        // at once, where transition-all grew it back from the pending label's over a moment.
+        "transition-[color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,box-shadow,opacity]",
         main && destructive && "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         !main && destructive && "text-cf-error-text hover:text-cf-error-text",
         className
