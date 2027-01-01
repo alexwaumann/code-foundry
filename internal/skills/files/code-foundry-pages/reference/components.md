@@ -83,27 +83,88 @@ import { Archive } from "@cf/icons";
 
 A plugin's page's `Dialog` lies over the whole app, as the app's own do, drawn by the page's React with its state and calls at hand. It opens only while the page is on screen in front: behind another tab or over one of the app's own dialogs it does not, and `onOpenChange(false, "owner-gone")` says so. Once open it stays when a thread or the CLI brings another tab to the front: that happens behind the dialog, and what is typed and run in it is still the page's. It goes ("owner-gone") when its tab closes, its document reloads or its plugin is turned off. A page must not hold the app: a dialog it has not drawn within 5 s goes, and so does one whose page has not answered within 2 s when the app asks it to close, which the page does by itself once `onOpenChange` has run. Keep its handler short, and anything slow after it. In an HTML page it lies over the page. The other overlays draw inside the page's viewer: give the page room for a long menu with a root `min-h-112` (448px; sizes go in 4px steps, `min-h-96` is 384px). An arbitrary value (`min-h-[420px]`) does nothing without `/cf/v1/tailwind.js`.
 
+A dialog that a click opens and that answers it is made with `defineDialog` and opened with
+`openDialog`: the page holds no `open` state for it, and gets its answer or why there is none.
+
 ```tsx
-<Dialog open={open} onOpenChange={setOpen} onBeforeClose={() => !dirty}>
-  <DialogContent>
-    <DialogStep shown={!deleting}>
-      <DialogHeader><DialogTitle>Edit v0.30.0</DialogTitle></DialogHeader>
-      <DialogBody><Input value={notes} onChange={(e) => setNotes(e.target.value)} /></DialogBody>
-      <DialogButtons start={<DialogButton onClick={() => setDeleting(true)}>Delete release…</DialogButton>}>
-        <DialogClose asChild><DialogButton>Cancel</DialogButton></DialogClose>
-        <DialogButton main onClick={save}>Save</DialogButton>
-      </DialogButtons>
-    </DialogStep>
-    <DialogStep shown={deleting} onBack={() => setDeleting(false)}>
-      <DialogHeader><DialogTitle>Delete v0.30.0?</DialogTitle></DialogHeader>
-      <DialogBody><DialogDescription>Its tag stays. This cannot be undone.</DialogDescription></DialogBody>
+import { useState } from "react";
+import { DialogBody, DialogButton, DialogButtons, DialogContent, DialogError, DialogHeader, DialogNotice, DialogTitle, Input, defineDialog, openDialog, useBeforeClose, type DialogResult } from "@cf/ui";
+
+// Made once, at the module's top level: what it is given, and what it answers with.
+const Rename = defineDialog<{ name: string; save: (name: string) => Promise<string | null> }, string>(({ props, resolve, cancel }) => {
+  const [name, setName] = useState(props.name);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  // While the save runs it stays, whatever the user presses: its outcome shows here.
+  useBeforeClose(() => !saving);
+  async function save() {
+    setSaving(true);
+    const failed = await props.save(name.trim());
+    setSaving(false);
+    if (failed) setError(failed);
+    else resolve(name.trim());
+  }
+  return (
+    <DialogContent>
+      <DialogHeader><DialogTitle>Rename the board</DialogTitle></DialogHeader>
+      <DialogBody><Input aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} /></DialogBody>
+      {error && <DialogNotice tone="error">{error}</DialogNotice>}
       <DialogButtons>
-        <DialogButton onClick={() => setDeleting(false)}>Back</DialogButton>
-        <DialogButton main destructive onClick={remove}>Delete</DialogButton>
+        <DialogButton onClick={cancel}>Cancel</DialogButton>
+        <DialogButton main disabled={!name.trim()} pending={saving} pendingLabel="Renaming…" onClick={() => void save()}>Rename</DialogButton>
       </DialogButtons>
-    </DialogStep>
-  </DialogContent>
-</Dialog>
+    </DialogContent>
+  );
+});
+
+// From the click on Rename: the new name, or null.
+export async function renameBoard(name: string, save: (name: string) => Promise<string | null>): Promise<string | null> {
+  let r: DialogResult<string>;
+  try {
+    r = await openDialog(Rename, { name, save });
+  } catch (e) {
+    // It did not open, and the user saw nothing new: busy (it is open already, and has the keyboard), refused, no-window.
+    if (e instanceof DialogError) return null;
+    throw e;
+  }
+  // Cancelled is the user's no, with how they closed it (r.reason).
+  return r.status === "resolved" ? r.data : null;
+}
+```
+
+A dialog over the page's own state is a `Dialog` with `open`, the page's to keep. A second question in
+it is a step with Back:
+
+```tsx
+import { useState } from "react";
+import { Dialog, DialogBody, DialogButton, DialogButtons, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogStep, DialogTitle, Input } from "@cf/ui";
+
+export function EditRelease({ open, onOpenChange, save, remove }: { open: boolean; onOpenChange: (open: boolean) => void; save: (notes: string) => void; remove: () => void }) {
+  const [notes, setNotes] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogStep shown={!deleting}>
+          <DialogHeader><DialogTitle>Edit v0.30.0</DialogTitle></DialogHeader>
+          <DialogBody><Input aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></DialogBody>
+          <DialogButtons start={<DialogButton onClick={() => setDeleting(true)}>Delete release…</DialogButton>}>
+            <DialogClose asChild><DialogButton>Cancel</DialogButton></DialogClose>
+            <DialogButton main onClick={() => save(notes)}>Save</DialogButton>
+          </DialogButtons>
+        </DialogStep>
+        <DialogStep shown={deleting} onBack={() => setDeleting(false)}>
+          <DialogHeader><DialogTitle>Delete v0.30.0?</DialogTitle></DialogHeader>
+          <DialogBody><DialogDescription>Its tag stays. This cannot be undone.</DialogDescription></DialogBody>
+          <DialogButtons>
+            <DialogButton onClick={() => setDeleting(false)}>Back</DialogButton>
+            <DialogButton main destructive onClick={remove}>Delete</DialogButton>
+          </DialogButtons>
+        </DialogStep>
+      </DialogContent>
+    </Dialog>
+  );
+}
 ```
 
 - `Dialog`: `open` + `onOpenChange(open, reason)`, or a `DialogTrigger` inside it. `reason` is one of cancel (the row's Cancel), close (a ×), escape, outside (a press on the backdrop), owner-gone (the app took it away) or aborted. Every close goes one way: a step that shows with `onBack` takes Escape, then the options below, then `onBeforeClose`, then `onOpenChange(false, reason)`. Its options: `position` upper (the default, under the window's top) or center; `dismissOnOutsideClick` and `dismissOnEscape`, both on by default (with Escape off, a button must show the way out, else Escape closes all the same); `closeButton`, a × in the corner, off by default and never beside a button row; `onBeforeClose(reason)`, which may return a promise: false, or a throw, keeps it open, as while text is unsaved. It is not asked for owner-gone or aborted. ⌘W still closes the page's tab, with the question its unsaved text asks.

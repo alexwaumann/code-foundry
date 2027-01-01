@@ -254,13 +254,17 @@ first, and nothing at all while no plugin offers one. The app asks the user what
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, Button } from "@cf/ui"
 import { PluginsMenu } from "@cf/view"
 
-<DropdownMenu>
-  <DropdownMenuTrigger asChild><Button size="icon-xs" variant="ghost" aria-label="Actions">⋯</Button></DropdownMenuTrigger>
-  <DropdownMenuContent align="end">
-    {/* … your items … */}
-    <PluginsMenu target={{ repo, number }} onRun={(run) => void run().then((r) => show(r.ok ? r.message : r.error))} />
-  </DropdownMenuContent>
-</DropdownMenu>
+export function Actions({ repo, number, show }: { repo: string; number: number; show: (text: string) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><Button size="icon-xs" variant="ghost" aria-label="Actions">⋯</Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {/* … your items … */}
+        <PluginsMenu target={{ repo, number }} onRun={(run) => void run().then((r) => show(r.ok ? r.message ?? "" : r.error))} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
 ```
 
 `target` is `{ thread: id }` or `{ repo, number }`; `menu="context"` for a `ContextMenu`;
