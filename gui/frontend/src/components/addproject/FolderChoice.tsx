@@ -4,18 +4,8 @@ import { DialogBody, DialogButton, DialogButtons, DialogNotice, DialogSubtitle }
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { folderChoiceHeading, projectChoiceLine, workspaceChoiceLine } from "@/lib/folderChoice";
 import { homeDisplay, HOME_PREFIX } from "@/palette/paths";
-import {
-  addFolderAsWorkspace,
-  closeAddProject,
-  finishAddProject,
-  noticeAdded,
-  registerFolder,
-  selectAddedProject,
-  setFolderChoice,
-  showAddedWorkspace,
-  useAddProjectStore,
-  type FolderChoiceAsk,
-} from "@/stores/addProject";
+import { addFolderAsWorkspace, registerFolder, type FolderChoiceAsk } from "@/stores/addProject";
+import { useAddProjectSession } from "./session";
 
 type As = "workspace" | "project";
 
@@ -25,12 +15,13 @@ type As = "workspace" | "project";
  * as one plain project. Back (or Escape) returns to the path as it was typed.
  */
 export function FolderChoiceStep() {
-  const ask = useAddProjectStore((s) => s.folderChoice);
+  const ask = useAddProjectSession().folderChoice;
   // Mounted while it asks, so that each folder starts on the default.
   return ask ? <FolderChoice ask={ask} /> : null;
 }
 
 function FolderChoice({ ask }: { ask: FolderChoiceAsk }) {
+  const session = useAddProjectSession();
   const [as, setAs] = useState<As>("workspace");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,14 +35,10 @@ function FolderChoice({ ask }: { ask: FolderChoiceAsk }) {
     try {
       if (as === "workspace") {
         const w = await addFolderAsWorkspace(ask.typed);
-        noticeAdded({ title: `Added workspace ${w.name}` });
-        finishAddProject({ workspace: w.id });
-        showAddedWorkspace(w.id);
+        session.added({ workspace: w.id }, { title: `Added workspace ${w.name}` });
       } else {
         const project = await registerFolder(ask.typed);
-        noticeAdded({ title: `Added ${project.name}` });
-        finishAddProject({ project: project.id });
-        selectAddedProject(project.id);
+        session.added({ project: project.id }, { title: `Added ${project.name}` });
       }
     } catch (err) {
       setError(errorMessage(err));
@@ -109,7 +96,7 @@ function FolderChoice({ ask }: { ask: FolderChoiceAsk }) {
           <DialogButton
             disabled={busy}
             onClick={() => {
-              setFolderChoice(null);
+              session.setFolderChoice(null);
             }}
             data-testid="add-project-choice-back"
           >
@@ -117,7 +104,7 @@ function FolderChoice({ ask }: { ask: FolderChoiceAsk }) {
           </DialogButton>
         }
       >
-        <DialogButton disabled={busy} onClick={closeAddProject}>
+        <DialogButton disabled={busy} onClick={session.close}>
           Cancel
         </DialogButton>
         <DialogButton main pending={busy} pendingLabel="Adding…" onClick={() => void add()} data-testid="add-project-choice-add">

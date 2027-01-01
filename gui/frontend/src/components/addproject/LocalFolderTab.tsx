@@ -6,7 +6,8 @@ import { usePathCompletion } from "@/components/palette/usePathListing";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { DialogButton, DialogButtons, DialogNotice } from "@/components/ui/dialog";
 import { descendInto, entryPath, HOME_PREFIX, homeDisplay, homeRelative } from "@/palette/paths";
-import { closeAddProject, finishAddProject, folderOfRepos, noticeAdded, registerFolder, selectAddedProject, setFolderChoice, useAddProjectStore } from "@/stores/addProject";
+import { folderOfRepos, registerFolder } from "@/stores/addProject";
+import { useAddProjectSession } from "./session";
 
 /**
  * cmdk always highlights an item (the first, after each keystroke). This hidden one comes
@@ -32,7 +33,8 @@ export function LocalFolderTab({ active }: { active: boolean }) {
   const [path, setPath] = useState(HOME_PREFIX);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const choosing = useAddProjectStore((s) => s.folderChoice !== null);
+  const session = useAddProjectSession();
+  const choosing = session.folderChoice !== null;
   const rootRef = useRef<HTMLDivElement>(null);
 
   // Focus the path when the tab is shown (a click on the tab, or the dialog opening,
@@ -72,15 +74,13 @@ export function LocalFolderTab({ active }: { active: boolean }) {
     const folder = await folderOfRepos(p);
     if (folder) {
       setPath(p);
-      setFolderChoice({ typed: p, repos: folder.childRepos.length });
+      session.setFolderChoice({ typed: p, repos: folder.childRepos.length });
       setBusy(false);
       return;
     }
     try {
       const project = await registerFolder(p);
-      noticeAdded({ title: `Added ${project.name}` });
-      finishAddProject({ project: project.id });
-      selectAddedProject(project.id);
+      session.added({ project: project.id }, { title: `Added ${project.name}` });
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -175,7 +175,7 @@ export function LocalFolderTab({ active }: { active: boolean }) {
         </DialogNotice>
       )}
       <DialogButtons>
-        <DialogButton disabled={busy} onClick={closeAddProject} data-testid="add-project-local-cancel">
+        <DialogButton disabled={busy} onClick={session.close} data-testid="add-project-local-cancel">
           Cancel
         </DialogButton>
         <DialogButton main disabled={typed === ""} pending={busy} pendingLabel="Adding…" onClick={() => void submit(path)} data-testid="add-project-local-submit">

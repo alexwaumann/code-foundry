@@ -33,7 +33,8 @@ import {
 } from "@/lib/projects";
 import { cn } from "@/lib/utils";
 import { startCommandNamed } from "@/keys/bindings";
-import { openAddProject, type AddProjectTab } from "@/stores/addProject";
+import { openAddProject } from "@/components/addproject/openAddProject";
+import type { AddProjectTab } from "@/stores/addProject";
 import { branchKey, branchPullRequestsResource } from "@/stores/gh";
 import { pullRequestsAt, usePullRequestsStore } from "@/stores/pullRequests";
 import { addProject, initGitIn, publishProject } from "@/stores/projectActions";
@@ -41,7 +42,7 @@ import { useProjectsStore } from "@/stores/projects";
 import { endProjectRename, useProjectRenameStore } from "@/stores/projectRename";
 import { useThreadsStore } from "@/stores/threads";
 import { projectPage, useUiStore, workspacePage } from "@/stores/ui";
-import { openNewWorkspaceDialog } from "@/stores/workspaceActions";
+import { openNewWorkspaceDialog } from "@/components/workspaces/openNewWorkspace";
 import { useWorkspacesStore } from "@/stores/workspaces";
 import { endWorkspaceRename, useWorkspaceRenameStore } from "@/stores/workspaceRename";
 import { HeaderButton, KindIcon, Pill, SectionHeader, StatusDot, WorkspaceIcon } from "./bits";

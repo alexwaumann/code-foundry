@@ -10,9 +10,10 @@ const { ProjectsPage } = await import("./ProjectsPage");
 const { confirmFirst, daemon, invocationsOf, lastInvocation, resetDaemon } = await import("@/test/daemonFakes");
 const { addLeftovers, addThreads, addWorkspace, CF, fakeGitInit, MERGED, menuEntries, removeProject, removeWorkspace, seedWorld, texts, thread, updateProject, updateWorkspace } = await import("@/test/projectsWorld");
 const { useUiStore } = await import("@/stores/ui");
-const { useAddProjectStore } = await import("@/stores/addProject");
+const { AddProject } = await import("@/components/addproject/openAddProject");
+const { NewWorkspace } = await import("@/components/workspaces/openNewWorkspace");
+const { openedDialogs } = await import("@/lib/openDialog");
 const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
-const { useNewWorkspaceDialogStore } = await import("@/stores/workspaceActions");
 const { useWorkspaceAddProjectStore } = await import("@/stores/workspaceAddProject");
 
 /**
@@ -36,8 +37,18 @@ function renderIndex() {
     <>
       <ProjectsPage />
       <ConfirmDialog />
+      <AppDialogOutlet />
     </>,
   );
+}
+
+/** What the dialog of `definition` that shows was opened with (lib/openDialog.ts); undefined for none. */
+const shownWith = (definition: unknown) => openedDialogs.getState().find((e) => e.open && e.definition === definition)?.props;
+
+/** Escape in the dialog that shows. */
+async function closeDialog() {
+  fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+  await settle();
 }
 
 /** Lets the GitHub reads the rows watch land (and a picked menu item run). */
@@ -74,8 +85,6 @@ function workspaceThread(id: string, ws: { id: string; members: { projectId: str
 beforeEach(() => {
   resetDaemon();
   seedWorld();
-  useAddProjectStore.setState({ open: false });
-  useNewWorkspaceDialogStore.setState({ open: false });
   useWorkspaceAddProjectStore.setState({ addingTo: null });
 });
 afterEach(() => {
@@ -135,7 +144,6 @@ describe("the index's project rows", () => {
     fakeGitInit();
     renderIndex();
     await settle();
-    render(<AppDialogOutlet />);
     fireEvent.click(inRow(projectRow("repo-sk"), "index-publish") as HTMLElement);
     await settle();
     expect(screen.getByTestId("publish-dialog").dataset.project).toBe("repo-sk");
@@ -197,7 +205,8 @@ describe("the index's header, sections and empty state", () => {
     expect(add.textContent).toBe("Add project");
     fireEvent.click(add);
     await settle();
-    expect(useAddProjectStore.getState()).toMatchObject({ open: true, tab: "local" });
+    expect(shownWith(AddProject)).toMatchObject({ tab: "local" });
+    await closeDialog();
     // No workspaces yet: the hint names the button.
     const ws = screen.getByTestId("workspaces-section");
     expect(within(ws).getByTestId("workspaces-empty").textContent).toBe("None yet: Add workspace, or code-foundry workspace new.");
@@ -205,7 +214,7 @@ describe("the index's header, sections and empty state", () => {
     expect(addWs.textContent).toBe("Add workspace");
     fireEvent.click(addWs);
     await settle();
-    expect(useNewWorkspaceDialogStore.getState().open).toBe(true);
+    expect(shownWith(NewWorkspace)).toBeDefined();
   });
 
   it("an empty install: No projects yet with the three ways to add one", async () => {
@@ -220,10 +229,10 @@ describe("the index's header, sections and empty state", () => {
       ["projects-empty-new", "new"],
     ];
     for (const [testId, tab] of cases) {
-      useAddProjectStore.setState({ open: false });
       fireEvent.click(within(empty).getByTestId(testId));
       await settle();
-      expect(useAddProjectStore.getState()).toMatchObject({ open: true, tab });
+      expect(shownWith(AddProject)).toMatchObject({ tab });
+      await closeDialog();
     }
   });
 });
@@ -374,7 +383,8 @@ describe("the page picker", () => {
     expect(page().getAttribute("data-workspace")).toBe(ws.id);
     fireEvent.click(within(openDropdown(screen.getByTestId("page-picker"), "page-picker-menu")).getByTestId("page-picker-add-project"));
     await settle();
-    expect(useAddProjectStore.getState().open).toBe(true);
+    expect(shownWith(AddProject)).toBeDefined();
+    await closeDialog();
     // The crumb goes back to the index.
     fireEvent.click(screen.getByTestId("projects-crumb"));
     expect(page().getAttribute("data-page")).toBe("index");

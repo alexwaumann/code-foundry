@@ -6,11 +6,14 @@ vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>
 vi.mock("@/api/worktreeDetail", async (orig) => ({ ...(await orig<typeof import("@/api/worktreeDetail")>()), ...(await import("@/test/daemonFakes")).detailFakes }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 vi.mock("@/api/gitops", async (orig) => ({ ...(await orig<typeof import("@/api/gitops")>()), ...(await import("@/test/cardFakes")).cardGitopsFakes }));
+// This window's events stream, which a caller's ask names.
+vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 const notify = vi.hoisted(() => vi.fn<(n: { level: string; title: string }) => void>());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
 
 const { ConfirmDialog } = await import("@/components/confirm/ConfirmDialog");
-const { NewWorkspaceDialog } = await import("@/components/workspaces/NewWorkspaceDialog");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+const { openNewWorkspaceDialog, presentAskedNewWorkspace } = await import("@/components/workspaces/openNewWorkspace");
 const { ProjectsPage } = await import("./ProjectsPage");
 const { confirmFirst, daemon, invocationsOf, lastInvocation, needsConfirm, refuse, resetDaemon } = await import("@/test/daemonFakes");
 
@@ -19,7 +22,7 @@ const edits = (part: string) => invocationsOf("workspace.edit").filter((i) => pa
 const { addThreads, addWorkspace, addWorktrees, menuEntries, panelActive, removeProject, resetPanels, seedWorld, status, texts, thread, updateProject, updateWorkspace, worktree } = await import("@/test/projectsWorld");
 const { hoverTooltipText, tooltipText } = await import("@/test/tooltip");
 const { useUiStore, workspacePage } = await import("@/stores/ui");
-const { openNewWorkspaceDialog, resetInstructionsPresses, useNewWorkspaceDialogStore } = await import("@/stores/workspaceActions");
+const { resetInstructionsPresses } = await import("@/stores/workspaceActions");
 const { useWorkspaceAddProjectStore } = await import("@/stores/workspaceAddProject");
 const { useWorkspacesStore } = await import("@/stores/workspaces");
 const { useViewsStore } = await import("@/stores/views");
@@ -130,7 +133,6 @@ beforeEach(async () => {
   card.editors = [{ name: "VS Code", bundleId: "com.microsoft.VSCode", path: "/Applications/Visual Studio Code.app" }];
   editorAppsResource.store.setState({ entries: {} });
   useWorkspaceAddProjectStore.setState({ addingTo: null });
-  useNewWorkspaceDialogStore.setState({ open: false });
 });
 afterEach(() => {
   cleanup();
@@ -717,7 +719,7 @@ describe("the workspace's Instructions and skills", () => {
 
 describe("the New workspace dialog", () => {
   function openDialog() {
-    render(<NewWorkspaceDialog />);
+    render(<AppDialogOutlet />);
     act(() => {
       openNewWorkspaceDialog();
     });
@@ -737,10 +739,9 @@ describe("the New workspace dialog", () => {
       addWorkspace(inv.args.name ?? "", ids, { primary: ids[0] });
       return { message: "", resultJson: "" };
     });
-    render(<ProjectsPage />);
+    render(<><ProjectsPage /><AppDialogOutlet /></>);
     expect(screen.getByTestId("workspaces-empty")).toBeTruthy();
     fireEvent.click(screen.getByTestId("projects-new-workspace"));
-    render(<NewWorkspaceDialog />);
     await settle();
     await settle();
     expect(document.activeElement).toBe(nameInput());
@@ -789,9 +790,9 @@ describe("the New workspace dialog", () => {
       addWorkspace(inv.args.name ?? "", ["repo-cf"]);
       return { message: "", resultJson: "" };
     });
-    render(<NewWorkspaceDialog />);
+    render(<AppDialogOutlet />);
     act(() => {
-      openNewWorkspaceDialog({ name: "payments", projects: "repo-cf" }, { id: "d-1", window: "w1" });
+      presentAskedNewWorkspace({ id: "d-1", window: "w1", name: "payments", projects: "repo-cf" });
     });
     await settle();
     expect(nameInput().value).toBe("payments");
@@ -800,7 +801,6 @@ describe("the New workspace dialog", () => {
     expect(screen.queryByTestId("new-workspace-dialog")).toBeNull();
     expect(lastInvocation("workspace.new")?.args).toMatchObject({ name: "payments", dialog: "d-1", window: "w1" });
     expect(invocationsOf("dialog.answered")).toHaveLength(0);
-    expect(useNewWorkspaceDialogStore.getState().asked).toBeNull();
   });
 
   it("lists the projects by name", async () => {

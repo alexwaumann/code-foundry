@@ -1,19 +1,41 @@
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FolderOpen, FolderPlus } from "lucide-react";
 import { GithubMark } from "@/components/icons/GithubMark";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogStep, DialogTitle } from "@/components/ui/dialog";
+import { DialogContent, DialogDescription, DialogHeader, DialogStep, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { closeAddProject, setAddProjectTab, setFolderChoice, useAddProjectStore, type AddProjectTab } from "@/stores/addProject";
+import { DialogRootContext } from "@/lib/dialogFrame";
+import { notify } from "@/lib/notify";
+import { useBeforeClose, type DialogRenderProps } from "@/lib/openDialog";
+import type { AskedAnswer } from "@/stores/askedOpenDialog";
+import { selectAddedProject, type AddProjectTab, type FolderChoiceAsk } from "@/stores/addProject";
+import { showWorkspacePage } from "@/stores/projectsPage";
+import { deleteCreatedProject } from "@/stores/publish";
 import { FolderChoiceStep } from "./FolderChoice";
 import { GitHubTab } from "./GitHubTab";
 import { LocalFolderTab } from "./LocalFolderTab";
 import { NewTab } from "./NewTab";
 import { RefusedPublishStep } from "./RefusedPublishStep";
+import { AddProjectSessionContext, type AddProjectSession, type NewProjectStep } from "./session";
 
 const tabs: { id: AddProjectTab; label: string; icon: typeof FolderPlus }[] = [
   { id: "new", label: "New", icon: FolderPlus },
   { id: "local", label: "On this Mac", icon: FolderOpen },
   { id: "github", label: "GitHub", icon: GithubMark as typeof FolderPlus },
 ];
+
+export interface AddProjectProps {
+  /** The tab it opens on. */
+  tab: AddProjectTab;
+  /**
+   * Opened by project.add's intent (a page's click, a thread or the CLI): what it adds is not shown
+   * on the Projects page, so the window stays where it is, and a toast says what was added.
+   */
+  stay: boolean;
+  /** The repository the GitHub tab opens on, looked up. */
+  repo: string | null;
+  /** The caller's project.add with ask that waits for what the user adds (stores/askedOpenDialog.ts); null for none. */
+  asked: AskedAnswer | null;
+}
 
 /**
  * The Add Project dialog (project.add's presenter): New, On this Mac, GitHub, and the two
@@ -22,19 +44,97 @@ const tabs: { id: AddProjectTab; label: string; icon: typeof FolderPlus }[] = [
  * in flight and keeps a project the New tab made. It cannot close while the New tab creates,
  * publishes or deletes.
  */
-export function AddProjectDialog() {
-  const open = useAddProjectStore((s) => s.open);
-  const tab = useAddProjectStore((s) => s.tab);
-  const seq = useAddProjectStore((s) => s.seq);
-  const refused = useAddProjectStore((s) => s.refused !== null);
-  const choosing = useAddProjectStore((s) => s.folderChoice !== null);
+export function AddProjectDialog({ props, resolve, cancel }: DialogRenderProps<AddProjectProps, void>) {
+  const { stay, repo, asked } = props;
+  const [tab, setTab] = useState<AddProjectTab>(props.tab);
+  const [step, setStepState] = useState<NewProjectStep>({ created: null, busy: null, refused: null });
+  const [folderChoice, setFolderChoice] = useState<FolderChoiceAsk | null>(null);
+  // What a close reads at once, before the next render: Escape right after Create still finds it busy.
+  const now = useRef(step);
+  // Whether it still shows: false from the moment it has its result (closed by the user, taken
+  // back by the daemon), not only once its exit has been drawn and it has gone.
+  const open = useContext(DialogRootContext)?.open ?? false;
+  const shown = useRef(open);
+  useLayoutEffect(() => {
+    shown.current = open;
+  }, [open]);
+  useEffect(
+    () => () => {
+      shown.current = false;
+    },
+    [],
+  );
+
+  const setStep = (next: Partial<NewProjectStep>) => {
+    if (!shown.current) return;
+    now.current = { ...now.current, ...next };
+    setStepState(now.current);
+  };
+  // What On this Mac, its folder step and GitHub add is still shown once the dialog has gone (the
+  // user closed it while the daemon added): only the answer and the close are the dialog's.
+  const added: AddProjectSession["added"] = (what, notice) => {
+    if (stay) notify({ level: "success", ...notice });
+    if (shown.current) {
+      asked?.answer("done", "project" in what ? `project:${what.project}` : `workspace:${what.workspace}`);
+      resolve();
+    }
+    if (stay) return;
+    if ("project" in what) selectAddedProject(what.project);
+    // Its cursor on the new card, once the card is there.
+    else showWorkspacePage(what.workspace);
+  };
+  // The New tab cannot be closed while it creates: one that finishes after the dialog was taken
+  // back says nothing.
+  const finishNew: AddProjectSession["finishNew"] = (project, description) => {
+    if (!shown.current) return;
+    added({ project: project.id }, { title: `Created ${project.name}`, ...(description ? { description } : {}) });
+  };
+  const session: AddProjectSession = {
+    ...step,
+    repo,
+    folderChoice,
+    setStep,
+    setFolderChoice,
+    working: (on) => {
+      asked?.working(on);
+    },
+    added,
+    finishNew,
+    deleteCreated: async (project) => {
+      setStep({ busy: "delete" });
+      try {
+        await deleteCreatedProject(project.id);
+      } finally {
+        setStep({ busy: null });
+      }
+      if (shown.current) {
+        // Nothing was added: the caller hears that, and the close keeps nothing.
+        asked?.answer("declined");
+        resolve();
+      }
+      notify({ level: "info", title: `Deleted ${project.name}`, description: "Its folder is in the Trash." });
+    },
+    close: cancel,
+  };
+
+  // Escape, the overlay and Cancel all come here, on every step. A project the New tab made (its
+  // publish refused) stays on this Mac, as Keep it on this Mac does: closing never deletes it, so
+  // nothing has to ask, and the caller hears that it was added.
+  useBeforeClose(() => {
+    const { busy, created } = now.current;
+    if (busy !== null) return false;
+    if (created) {
+      finishNew(created);
+      // finishNew closed it, with what was made as its answer.
+      return false;
+    }
+    return true;
+  });
+
+  const refused = step.refused !== null;
+  const choosing = folderChoice !== null;
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) closeAddProject();
-      }}
-    >
+    <AddProjectSessionContext.Provider value={session}>
       <DialogContent width="md" data-testid="add-project-dialog" data-tab={tab} data-step={refused ? "refused" : choosing ? "folder" : "tabs"}>
         <DialogHeader>
           <DialogTitle>Add project</DialogTitle>
@@ -42,10 +142,9 @@ export function AddProjectDialog() {
         </DialogHeader>
         <DialogStep shown={!refused && !choosing}>
           <Tabs
-            key={seq}
             value={tab}
             onValueChange={(v) => {
-              setAddProjectTab(v as AddProjectTab);
+              setTab(v as AddProjectTab);
             }}
             className="mt-4 gap-4"
           >
@@ -59,19 +158,19 @@ export function AddProjectDialog() {
             </TabsList>
             {/* Kept mounted when hidden, so what was typed survives a tab switch; inert, so that ⌘Enter finds the main button that shows. */}
             <TabsContent value="new" forceMount inert={tab !== "new"} className="data-[state=inactive]:hidden">
-              <NewTab active={open && tab === "new"} />
+              <NewTab active={tab === "new"} />
             </TabsContent>
             <TabsContent value="local">
-              <LocalFolderTab active={open && tab === "local"} />
+              <LocalFolderTab active={tab === "local"} />
             </TabsContent>
             {/* Kept mounted when hidden, so switching tabs does not cancel a clone. */}
             <TabsContent value="github" forceMount inert={tab !== "github"} className="data-[state=inactive]:hidden">
-              <GitHubTab active={open && tab === "github"} />
+              <GitHubTab active={tab === "github"} />
             </TabsContent>
           </Tabs>
         </DialogStep>
         <DialogStep shown={refused} data-testid="add-project-refused-step">
-          <RefusedPublishStep key={seq} />
+          <RefusedPublishStep />
         </DialogStep>
         <DialogStep
           shown={choosing}
@@ -80,9 +179,9 @@ export function AddProjectDialog() {
           }}
           data-testid="add-project-choice-step"
         >
-          <FolderChoiceStep key={seq} />
+          <FolderChoiceStep />
         </DialogStep>
       </DialogContent>
-    </Dialog>
+    </AddProjectSessionContext.Provider>
   );
 }

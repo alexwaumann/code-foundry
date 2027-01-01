@@ -5,7 +5,7 @@
  */
 import { FINDER_BUNDLE_ID } from "@/api/gitops";
 import { startCommandNamed } from "@/keys/bindings";
-import { openAddProject } from "./addProject";
+import { openAddProject } from "@/components/addproject/openAddProject";
 import { newTerminalInContext } from "@/shell/terminalActions";
 import { toastCleanupResult } from "./cleanupWorktrees";
 import { runCommand, runCommandForResult, type CommandSource } from "./commands";

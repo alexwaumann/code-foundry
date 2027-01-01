@@ -8,9 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Tip } from "@/components/ui/tooltip";
 import { splitPathTail, tildify } from "@/lib/path";
 import { projectNameError, type PublishOwnerView } from "@/lib/publish";
-import { askedWork, deleteCreated, finishNewProject, setNewProjectStep, useAddProjectStore, type RefusedPublish } from "@/stores/addProject";
+import type { RefusedPublish } from "@/stores/addProject";
 import type { CreatedProject } from "@/stores/publish";
 import { publishProject } from "@/stores/publish";
+import { useAddProjectSession } from "./session";
 
 /**
  * The step after a publish that GitHub refused. The project is on this Mac: Publish tries again
@@ -19,8 +20,7 @@ import { publishProject } from "@/stores/publish";
  * made. The daemon checks that, and a folder with anything else in it stays.
  */
 export function RefusedPublishStep() {
-  const created = useAddProjectStore((s) => s.created);
-  const refused = useAddProjectStore((s) => s.refused);
+  const { created, refused } = useAddProjectSession();
   // Mounted once the publish was refused, so that the step starts with what was tried.
   return created && refused ? <Refused project={created} refused={refused} /> : null;
 }
@@ -42,8 +42,8 @@ function MiddlePath({ path, testId }: { path: string; testId: string }) {
 }
 
 function Refused({ project, refused }: { project: CreatedProject; refused: RefusedPublish }) {
-  const seq = useAddProjectStore((s) => s.seq);
-  const busy = useAddProjectStore((s) => s.busy);
+  const session = useAddProjectSession();
+  const { busy } = session;
   const [name, setName] = useState(refused.name);
   const nameId = useId();
   const [choice, setChoice] = useState<PublishChoice>({ owner: refused.owner, visibility: refused.visibility, picked: true });
@@ -59,23 +59,23 @@ function Refused({ project, refused }: { project: CreatedProject; refused: Refus
 
   const publish = async () => {
     if (!ready || !choice.visibility) return;
-    askedWork(true);
-    setNewProjectStep(seq, { busy: "publish" });
+    session.working(true);
+    session.setStep({ busy: "publish" });
     try {
       await publishProject({ projectId: project.id, owner: choice.owner, name, visibility: choice.visibility });
-      setNewProjectStep(seq, { busy: null });
-      finishNewProject(seq, project, `Published to ${choice.owner}/${name || project.name}.`);
+      session.setStep({ busy: null });
+      session.finishNew(project, `Published to ${choice.owner}/${name || project.name}.`);
     } catch (err) {
-      setNewProjectStep(seq, { busy: null });
+      session.setStep({ busy: null });
       setError({ text: errorMessage(err), of: "publish" });
-      askedWork(false);
+      session.working(false);
     }
   };
 
   const remove = async () => {
     if (busy !== null) return;
     try {
-      await deleteCreated(seq, project);
+      await session.deleteCreated(project);
     } catch (err) {
       setError({ text: errorMessage(err), of: "delete" });
     }
@@ -123,7 +123,7 @@ function Refused({ project, refused }: { project: CreatedProject; refused: Refus
         <DialogButton
           disabled={busy !== null}
           onClick={() => {
-            finishNewProject(seq, project);
+            session.finishNew(project);
           }}
           data-testid="add-project-keep-local"
         >

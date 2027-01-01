@@ -2,13 +2,18 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectView } from "@/api/project";
-import { useAddProjectStore } from "@/stores/addProject";
+import { AppDialogOutlet } from "@/components/dialog/AppDialogOutlet";
+import { AddProject } from "@/components/addproject/openAddProject";
+import { openedDialogs } from "@/lib/openDialog";
 import { useComposeStore } from "@/stores/compose";
 import { useProjectsStore } from "@/stores/projects";
 import { HOME, useUiStore } from "@/stores/ui";
 import { useWorkspacesStore } from "@/stores/workspaces";
 import { seedWorld } from "@/test/projectsWorld";
 import { ProjectPicker } from "./ProjectPicker";
+
+/** What the Add Project dialog that shows was opened with (lib/openDialog.ts); undefined for none. */
+const shownWith = () => openedDialogs.getState().find((e) => e.open && e.definition === (AddProject as unknown))?.props;
 
 const project = (id: string): ProjectView => ({ id, path: `/Users/dev/src/${id}`, name: id, defaultBranch: "main", githubSlug: "", remotes: [], git: true, worktrees: [] });
 
@@ -110,9 +115,8 @@ describe("ProjectPicker", () => {
   });
 
   it("pins Add a project… below the list: last by the arrow keys, and it closes the picker and opens the Add Project dialog", async () => {
-    useAddProjectStore.setState({ open: false });
     const close = vi.fn();
-    render(<ProjectPicker close={close} />);
+    render(<><ProjectPicker close={close} /><AppDialogOutlet /></>);
     const add = screen.getByTestId("picker-add-project");
     expect(screen.getByTestId("picker-rows").contains(add)).toBe(false);
     expect(add.textContent).toBe("Add a project…a folder on this Mac, or from GitHub");
@@ -125,20 +129,19 @@ describe("ProjectPicker", () => {
     key("Enter");
     expect(close).toHaveBeenCalledOnce();
     await vi.waitFor(() => {
-      expect(useAddProjectStore.getState().open).toBe(true);
+      expect(shownWith()).toBeDefined();
     });
   });
 
   it("a click on Add a project… closes the picker and opens the dialog on On this Mac", async () => {
-    useAddProjectStore.setState({ open: false });
     const close = vi.fn();
-    render(<ProjectPicker close={close} />);
+    render(<><ProjectPicker close={close} /><AppDialogOutlet /></>);
     const rows = items();
     expect(rows.at(-1)?.dataset.testid).toBe("picker-add-project");
     fireEvent.click(screen.getByTestId("picker-add-project"));
     expect(close).toHaveBeenCalledOnce();
     await vi.waitFor(() => {
-      expect(useAddProjectStore.getState()).toMatchObject({ open: true, tab: "local" });
+      expect(shownWith()).toMatchObject({ tab: "local" });
     });
   });
 

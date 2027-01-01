@@ -74,12 +74,15 @@ export const fakeDaemon = {
   cloned: new Set<string>(),
   /** Runs when project.add or Clone adds a project (the test puts it in the projects store, as its event would). */
   onAdded: noop,
+  /** While set, project.add waits for it before it adds: a test closes the dialog meanwhile. */
+  registerWaits: null as Promise<void> | null,
 };
 
 export function resetAddProjectFakes(): void {
   fakeDaemon.calls.length = 0;
   fakeDaemon.cloned.clear();
   fakeDaemon.onAdded = noop;
+  fakeDaemon.registerWaits = null;
   registered.clear();
   for (const [path, p] of INITIAL) registered.set(path, p);
 }
@@ -125,19 +128,25 @@ export const filesystemFakes = {
   },
 };
 
+/** project.add (registerProject) in the fake tree. */
+function register(path: string): Promise<AddedProjectView> {
+  const full = abs(path);
+  // A folder inside a project (or the project's own): that project.
+  for (const [r, added] of registered) if (full === r || full.startsWith(`${r}/`)) return Promise.resolve(added);
+  // A clone's destination exists on disk (mock/clone.ts).
+  const d = full.startsWith(`${PROJECTS}/`) ? { git: true } : node(full);
+  if (!d) return Promise.reject(new ConnectError(`stat ${full}: no such file or directory`, Code.InvalidArgument));
+  const p = view(full, d.git === true);
+  registered.set(full, { id: p.id, name: p.name });
+  fakeDaemon.onAdded(p);
+  return Promise.resolve({ id: p.id, name: p.name });
+}
+
 export const addProjectApiFakes = {
-  registerProject: (path: string): Promise<AddedProjectView> => {
+  registerProject: async (path: string): Promise<AddedProjectView> => {
     fakeDaemon.calls.push(`register ${path}`);
-    const full = abs(path);
-    // A folder inside a project (or the project's own): that project.
-    for (const [r, added] of registered) if (full === r || full.startsWith(`${r}/`)) return Promise.resolve(added);
-    // A clone's destination exists on disk (mock/clone.ts).
-    const d = full.startsWith(`${PROJECTS}/`) ? { git: true } : node(full);
-    if (!d) return Promise.reject(new ConnectError(`stat ${full}: no such file or directory`, Code.InvalidArgument));
-    const p = view(full, d.git === true);
-    registered.set(full, { id: p.id, name: p.name });
-    fakeDaemon.onAdded(p);
-    return Promise.resolve({ id: p.id, name: p.name });
+    if (fakeDaemon.registerWaits) await fakeDaemon.registerWaits;
+    return register(path);
   },
   inspectFolder: (path: string): Promise<FolderInfoView> => {
     fakeDaemon.calls.push(`inspect ${path}`);

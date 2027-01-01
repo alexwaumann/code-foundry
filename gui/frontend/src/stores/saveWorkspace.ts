@@ -12,8 +12,8 @@ import { setupUnfinished } from "@/lib/threadSetup";
 import { runCommand, runCommandForResult } from "./commands";
 import { THREAD_COMMANDS, threadContext } from "./threadActions";
 import { useThreadsStore } from "./threads";
-import { openNewWorkspaceDialog } from "./workspaceActions";
 import { useWorkspacesStore } from "./workspaces";
+import { openNewWorkspaceDialog } from "@/components/workspaces/openNewWorkspace";
 
 /** Whether "Save as workspace" applies to the thread (lib/projectSet canSaveAsWorkspace), as a narrow selector. */
 export function useCanSaveAsWorkspace(threadId: string): boolean {
@@ -65,7 +65,7 @@ export function followWorkspace(threadId: string, workspaceId: string): Promise<
 /** Opens the New workspace dialog on the thread's projects (deferred there, so the menu that picked it finishes closing first). */
 export function openSaveWorkspace(threadId: string): void {
   const ids = useThreadsStore.getState().byId[threadId]?.projectIds ?? [];
-  openNewWorkspaceDialog({ projects: ids.join(",") }, null, threadId);
+  openNewWorkspaceDialog({ projects: ids.join(",") }, threadId);
 }
 
 /** The workspace id in workspace.new's result JSON (the created Workspace), or "". */

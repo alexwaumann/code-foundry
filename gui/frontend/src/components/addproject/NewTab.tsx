@@ -8,9 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { tildify } from "@/lib/path";
 import { projectNameError, projectsDirFrom, type PublishOwnerView } from "@/lib/publish";
-import { askedWork, closeAddProject, finishNewProject, setNewProjectStep, useAddProjectStore } from "@/stores/addProject";
 import { createProject, publishProject } from "@/stores/publish";
 import { useSettingsStore } from "@/stores/settings";
+import { useAddProjectSession } from "./session";
 
 /**
  * New: a name (checked as it is typed, with the folder it becomes), Publish to GitHub with its
@@ -25,9 +25,8 @@ export function NewTab({ active }: { active: boolean }) {
   const nameId = useId();
   const publishId = useId();
   const [choice, setChoice] = useState<PublishChoice>({ owner: "", visibility: null });
-  const seq = useAddProjectStore((s) => s.seq);
-  const created = useAddProjectStore((s) => s.created);
-  const busy = useAddProjectStore((s) => s.busy);
+  const session = useAddProjectSession();
+  const { created, busy } = session;
   const [createError, setCreateError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const projectsDir = useSettingsStore((s) => projectsDirFrom(s.snapshot?.path));
@@ -57,33 +56,32 @@ export function NewTab({ active }: { active: boolean }) {
   const submit = async () => {
     setTouched(true);
     if (busy || (!created && nameError) || !canPublish) return;
-    askedWork(true);
-    // Written for this opening only: one that follows starts its own (setNewProjectStep).
+    session.working(true);
     let project = created;
     if (!project) {
-      setNewProjectStep(seq, { busy: "create" });
+      session.setStep({ busy: "create" });
       setCreateError(null);
       try {
         project = await createProject(name);
-        setNewProjectStep(seq, { created: project });
+        session.setStep({ created: project });
       } catch (err) {
         setCreateError(errorMessage(err));
-        setNewProjectStep(seq, { busy: null });
-        askedWork(false);
+        session.setStep({ busy: null });
+        session.working(false);
         return;
       }
     }
     if (!publish || !choice.visibility) {
-      finishNewProject(seq, project);
+      session.finishNew(project);
       return;
     }
-    setNewProjectStep(seq, { busy: "publish" });
+    session.setStep({ busy: "publish" });
     try {
       await publishProject({ projectId: project.id, owner: choice.owner, name: project.name, visibility: choice.visibility });
-      finishNewProject(seq, project, `Published to ${choice.owner}/${project.name}.`);
+      session.finishNew(project, `Published to ${choice.owner}/${project.name}.`);
     } catch (err) {
-      setNewProjectStep(seq, { busy: null, refused: { error: errorMessage(err), owner: choice.owner, visibility: choice.visibility, name: project.name } });
-      askedWork(false);
+      session.setStep({ busy: null, refused: { error: errorMessage(err), owner: choice.owner, visibility: choice.visibility, name: project.name } });
+      session.working(false);
     }
   };
 
@@ -137,7 +135,7 @@ export function NewTab({ active }: { active: boolean }) {
         </DialogNotice>
       )}
       <DialogButtons>
-        <DialogButton disabled={busy !== null} onClick={closeAddProject} data-testid="add-project-new-cancel">
+        <DialogButton disabled={busy !== null} onClick={session.close} data-testid="add-project-new-cancel">
           Cancel
         </DialogButton>
         <DialogButton main disabled={busy !== null || name === "" || !canPublish} onClick={() => void submit()} data-testid="add-project-create">

@@ -24,8 +24,6 @@ import { presentTerminalFind } from "@/stores/terminalFind";
 import { presentThreadFind } from "./threadFind";
 import { presentDictationHold, presentDictationToggle } from "./dictation";
 import { setAddingTerm } from "./dictationVocabulary";
-import { openAddProject, useAddProjectStore, type AddProjectTab } from "./addProject";
-import { openNewWorkspaceDialog, useNewWorkspaceDialogStore } from "./workspaceActions";
 import { openActionEditor, useActionDialogStore, type GivenAction } from "./actionDialog";
 import { closeAsked, openAsked } from "./askedDialog";
 import { showQuestion } from "./pluginQuestion";
@@ -36,6 +34,8 @@ import { openAskedRemoveWorktree, useRemoveWorktreeStore } from "./removeWorktre
 import { openAskedCleanup, useCleanupWorktreesStore } from "./cleanupWorktrees";
 import { presentAskedMerge } from "@/components/pr/openMergeDialog";
 import { presentAskedPublish } from "@/components/publish/openPublishDialog";
+import { presentAskedAddProject } from "@/components/addproject/openAddProject";
+import { presentAskedNewWorkspace } from "@/components/workspaces/openNewWorkspace";
 import { presentAskedRemoveSpace } from "@/components/shell/openRemoveSpace";
 import { presentAskedComment, presentAskedReview } from "@/components/pr/openPrTextDialogs";
 import { presentAskedRequestReview } from "@/components/pr/openRequestReview";
@@ -244,28 +244,18 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       }
       // pr.goto: the palette's Go to Pull Request page, whatever the window shows.
       return presentGotoPullRequest();
-    case "project.add": {
+    case "project.add":
       // project.add with ask: the Add Project dialog on the tab asked for (with a repository, the
-      // GitHub tab on it), which leaves the window where it is once the project is added. A
-      // caller that waits names the one window that shows it (stores/askedDialog).
-      const tab: AddProjectTab = params?.tab === "github" || params?.tab === "new" ? params.tab : "local";
-      const repo = tab === "github" ? params?.repo : undefined;
-      openAsked(params, () => useAddProjectStore.getState().open, (asked) => {
-        openAddProject(tab, { stay: true, ...(asked && { asked }), ...(repo && { repo }) });
-        return null;
-      });
+      // GitHub tab on it), which leaves the window where it is once the project is added.
+      presentAskedAddProject(params);
       return true;
-    }
     case "project.publish":
       // project.publish with ask: the publish dialog for its project, with what the call gave.
       presentAskedPublish(params);
       return true;
     case "workspace.new":
       // workspace.new with ask: the New Workspace dialog, with what the call gave.
-      openAsked(params, () => useNewWorkspaceDialogStore.getState().open, (asked) => {
-        openNewWorkspaceDialog({ name: params?.name, projects: params?.projects }, asked);
-        return null;
-      });
+      presentAskedNewWorkspace(params);
       return true;
     case "action.add":
     case "action.edit": {
