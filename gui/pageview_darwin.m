@@ -356,8 +356,9 @@ BOOL cfMayTakeKeyboard(NSView *view, BOOL blocked, NSView *(*back)(NSWindow *)) 
 // On screen and on top: it has the keyboard, and takes it again as it comes back on top.
 @property BOOL onTop;
 // Where the app draws over it (a toast), in its own coordinates (layoutDialog:): there it draws
-// nothing and hears nothing, and the app's view under it has the press.
-@property(nonatomic, retain) NSArray<NSValue *> *holes;
+// nothing and hears nothing, and the app's view under it has the press. Each is {rect: NSValue,
+// radius: NSNumber}, rounded as what floats there.
+@property(nonatomic, retain) NSArray<NSDictionary *> *holes;
 - (BOOL)holeAt:(NSPoint)point;
 @end
 
@@ -371,8 +372,9 @@ BOOL cfMayTakeKeyboard(NSView *view, BOOL blocked, NSView *(*back)(NSWindow *)) 
 // point in its superview's coordinates.
 - (BOOL)holeAt:(NSPoint)point {
     NSPoint local = [self convertPoint:point fromView:self.superview];
-    for (NSValue *hole in self.holes) {
-        if (NSPointInRect(local, hole.rectValue)) return YES;
+    // A rounded hole takes its corners' presses too: they are the floating thing's margin.
+    for (NSDictionary *hole in self.holes) {
+        if (NSPointInRect(local, [hole[@"rect"] rectValue])) return YES;
     }
     return NO;
 }
@@ -385,24 +387,33 @@ BOOL cfMayTakeKeyboard(NSView *view, BOOL blocked, NSView *(*back)(NSWindow *)) 
 }
 
 // Its document draws nothing in a hole: a mask of its bounds less the holes lets the app's view show
-// through there, above the dialog's backdrop.
+// through there, above the dialog's backdrop. The holes are taken away as one union: toasts stack
+// over each other, and where two holes overlap an even-odd path would draw the dialog again. The
+// corners are rounded as the toast's, as nothing under it draws the dim.
 - (void)cutHoles {
     if (!self.holes.count) {
         self.layer.mask = nil;
         return;
     }
-    CGMutablePathRef path = CGPathCreateMutable();
-    CGPathAddRect(path, NULL, self.layer.bounds);
-    for (NSValue *hole in self.holes) CGPathAddRect(path, NULL, [self convertRectToLayer:hole.rectValue]);
+    CGMutablePathRef cut = CGPathCreateMutable();
+    for (NSDictionary *hole in self.holes) {
+        CGRect rect = [self convertRectToLayer:[hole[@"rect"] rectValue]];
+        CGFloat radius = MAX(0, MIN([hole[@"radius"] doubleValue], MIN(CGRectGetWidth(rect), CGRectGetHeight(rect)) / 2));
+        CGPathAddRoundedRect(cut, NULL, rect, radius, radius);
+    }
+    CGPathRef bounds = CGPathCreateWithRect(self.layer.bounds, NULL);
+    // Non-zero winding over the holes, all drawn the same way round, is their union.
+    CGPathRef path = CGPathCreateCopyBySubtractingPath(bounds, cut, false);
+    CGPathRelease(bounds);
+    CGPathRelease(cut);
     CAShapeLayer *mask = [CAShapeLayer layer];
     mask.frame = self.layer.bounds;
-    mask.fillRule = kCAFillRuleEvenOdd;
     mask.path = path;
     CGPathRelease(path);
     self.layer.mask = mask;
 }
 
-- (void)setHoles:(NSArray<NSValue *> *)holes {
+- (void)setHoles:(NSArray<NSDictionary *> *)holes {
     if ([holes isEqual:_holes] || (!holes.count && !_holes.count)) return;
     [_holes release];
     _holes = [holes copy];
@@ -1266,14 +1277,18 @@ static BOOL mayOpenDialog(CFPageView *page) {
     }
     // What the app draws over it (components/plugin/PageDialogs.tsx): as a page's exclusions, in the
     // shell's CSS pixels.
-    NSMutableArray<NSValue *> *holes = [NSMutableArray array];
+    NSMutableArray<NSDictionary *> *holes = [NSMutableArray array];
     NSArray *exclude = [packet[@"exclude"] isKindOfClass:NSArray.class] ? packet[@"exclude"] : @[];
     for (NSDictionary *at in exclude) {
         if (![at isKindOfClass:NSDictionary.class]) continue;
         NSRect hole = boundsOf(at, zoom);
         if (NSIsEmptyRect(hole)) continue;
         if (!self.shell.isFlipped) hole.origin.y = NSHeight(self.shell.bounds) - NSMaxY(hole);
-        [holes addObject:[NSValue valueWithRect:[self.shell convertRect:hole toView:dialog]]];
+        NSNumber *radius = [at[@"r"] isKindOfClass:NSNumber.class] ? at[@"r"] : @0;
+        [holes addObject:@{
+            @"rect" : [NSValue valueWithRect:[self.shell convertRect:hole toView:dialog]],
+            @"radius" : @(radius.doubleValue * zoom),
+        }];
     }
     dialog.holes = holes;
     // Drawing, but out of sight: a hidden view would not draw its document at its size.

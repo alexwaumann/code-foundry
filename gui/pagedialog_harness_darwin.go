@@ -275,7 +275,8 @@ static int cfHarnessDraws(void *window, double x, double y) {
 	if (!mask) return 1;
 	if (![mask isKindOfClass:CAShapeLayer.class]) return 0;
 	CGPoint inMask = [mask convertPoint:[dialog convertPointToLayer:local] fromLayer:dialog.layer];
-	return CGPathContainsPoint(((CAShapeLayer *)mask).path, NULL, inMask, true) ? 1 : 0;
+	CAShapeLayer *shape = (CAShapeLayer *)mask;
+	return CGPathContainsPoint(shape.path, NULL, inMask, [shape.fillRule isEqual:kCAFillRuleEvenOdd]) ? 1 : 0;
 }
 
 

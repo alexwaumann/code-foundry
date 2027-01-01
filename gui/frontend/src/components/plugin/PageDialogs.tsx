@@ -21,9 +21,14 @@ import { topModal } from "@/lib/modalFocus";
 import { cn } from "@/lib/utils";
 import { usePageDialogsStore, type PageDialog } from "@/stores/pageDialogs";
 
+// Where el floats over a page's dialog, with its corner radius: the window cuts the hole rounded, as
+// no dim is drawn under it (the dialog's document draws the dim) and its corners would show the app
+// undimmed. A toast's corners are alike, so the top left one stands for them.
 function rect(el: Element) {
   const { x, y, width: w, height: h } = el.getBoundingClientRect();
-  return { x, y, w, h };
+  const corner = getComputedStyle(el).borderTopLeftRadius;
+  const r = corner.endsWith("%") ? (parseFloat(corner) / 100) * Math.min(w, h) : parseFloat(corner) || 0;
+  return { x, y, w, h, r };
 }
 
 export function PageDialogs() {

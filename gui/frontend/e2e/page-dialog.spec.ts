@@ -142,6 +142,9 @@ test("offers the way out when the page keeps its dialog open against three Escap
   await expect(said(page)).toHaveText("close:escape;close:escape;close:escape");
   const toast = page.locator("[data-sonner-toast]", { hasText: "Releases keeps its dialog open." });
   await expect(toast).toBeVisible();
+  // Its corners are what the window rounds its hole by (PageDialogs.tsx): a length, not a class jsdom
+  // cannot resolve.
+  expect(await toast.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toMatch(/^[1-9][\d.]*px$/);
   await toast.getByRole("button", { name: "Close it" }).click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(said(page)).toHaveText("close:escape;close:escape;close:escape;close:owner-gone");

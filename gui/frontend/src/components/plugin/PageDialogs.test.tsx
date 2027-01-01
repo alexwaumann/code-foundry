@@ -50,16 +50,17 @@ describe("PageDialogs", () => {
     expect(layouts().at(-1)).toMatchObject({ top: true, shown: true });
   });
 
-  it("has the window cut a hole where a toast floats over it, and the dialog whole again once it went", async () => {
+  it("has the window cut a hole where a toast floats over it, rounded as its corners, and the dialog whole again once it went", async () => {
     render(<PageDialogs />);
     const { layouts } = dialog({ drawn: true });
     expect(layouts().at(-1)).toMatchObject({ exclude: [] });
     const toast = document.createElement("li");
     toast.dataset.sonnerToast = "";
+    toast.style.borderTopLeftRadius = "8px";
     toast.getBoundingClientRect = () => ({ x: 900, y: 700, width: 356, height: 64 }) as DOMRect;
     act(() => { document.body.append(toast); });
     await act(async () => { await new Promise((done) => { requestAnimationFrame(done); }); });
-    expect(layouts().at(-1)).toMatchObject({ exclude: [{ x: 900, y: 700, w: 356, h: 64 }] });
+    expect(layouts().at(-1)).toMatchObject({ exclude: [{ x: 900, y: 700, w: 356, h: 64, r: 8 }] });
     act(() => { toast.remove(); });
     await act(async () => { await new Promise((done) => { requestAnimationFrame(done); }); });
     expect(layouts().at(-1)).toMatchObject({ exclude: [] });

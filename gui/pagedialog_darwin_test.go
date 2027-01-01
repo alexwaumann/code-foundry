@@ -359,7 +359,7 @@ func TestPageDialogKeyboardGoesToTheShellBehindAnotherTab(t *testing.T) {
 }
 
 // Where the app draws over a page's dialog (a toast: components/plugin/PageDialogs.tsx sends its
-// rectangles), the dialog's view has a hole: it draws nothing there, a press there reaches the app's
+// rectangles and corner radii), the dialog's view has a hole: it draws nothing there, a press there reaches the app's
 // view under it, and the page hears neither the press nor the pointer moving there.
 func TestPageDialogHoleIsTheApps(t *testing.T) { runOnMainThread(t, "page-dialog-hole") }
 
@@ -418,6 +418,35 @@ func init() {
 		h.move(710, 630)
 		if p := h.eval("page", "pointers.splice(0)"); strings.Contains(p, "move") {
 			return fmt.Errorf("the pointer over the hole: the page heard %s, want nothing", p)
+		}
+		// Toasts stack: where two holes overlap, the dialog draws nothing either.
+		if err := layout([]map[string]any{{"x": 660, "y": 600, "w": 220, "h": 64}, {"x": 670, "y": 590, "w": 220, "h": 64}}); err != nil {
+			return err
+		}
+		h.turn(0.1)
+		for _, at := range [][2]float64{{700, 620}, {665, 620}, {700, 592}, {885, 620}} {
+			if got, d := h.hit(at[0], at[1]), h.draws(at[0], at[1]); got != "shell" || d != 0 {
+				return fmt.Errorf("two holes, at %v: a press reaches the %s and the dialog draws %d, want the shell and 0", at, got, d)
+			}
+		}
+		// A toast's rounded corner: nothing under it draws the dim, so the dialog draws outside the
+		// curve (centred at 672,612, radius 12) and not inside it. A press there is still the app's.
+		if err := layout([]map[string]any{{"x": 660, "y": 600, "w": 220, "h": 64, "r": 12}}); err != nil {
+			return err
+		}
+		h.turn(0.1)
+		for _, tc := range []struct {
+			name  string
+			x, y  float64
+			draws int
+		}{
+			{"outside the corner's curve", 661, 601, 1},
+			{"just inside it", 666, 606, 0},
+			{"in the middle", 700, 620, 0},
+		} {
+			if got, d := h.hit(tc.x, tc.y), h.draws(tc.x, tc.y); got != "shell" || d != tc.draws {
+				return fmt.Errorf("a rounded hole, %s: a press reaches the %s and the dialog draws %d, want the shell and %d", tc.name, got, d, tc.draws)
+			}
 		}
 		// The toast goes: the dialog is whole again.
 		if err := layout(nil); err != nil {
