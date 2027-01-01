@@ -6,7 +6,7 @@
  * answered (askedArgs). A window that could not show it declines with why, as unavailable.
  */
 import { openDialog, openedDialogs, type DialogDefinition, type OpenDialogOptions } from "@/lib/openDialog";
-import { DialogError } from "@/lib/dialogResult";
+import { DialogError, type DialogResult } from "@/lib/dialogResult";
 import { answerAsked, askedArgs, couldNotShow, onAskedClose, openAsked, type AskedDialog } from "./askedDialog";
 
 /** The caller's ask, as a dialog sees it: how its run answers, and what a close says. */
@@ -99,8 +99,13 @@ export function openAskedDialog<P, R>(
   });
 }
 
-/** Shows it, and tells the caller what became of it. The daemon closing it takes it back (aborted): the caller is gone. */
-export async function showAsked<P, R>(definition: DialogDefinition<P, R>, props: P, answer: AskedAnswer | null, options: OpenDialogOptions = {}): Promise<void> {
+/**
+ * Shows it, and tells the caller what became of it. The daemon closing it takes it back (aborted):
+ * the caller is gone. Gives the result, or null when openDialog turned the call down (busy, or it
+ * could not show), which the caller has heard. A resolved result answers nothing: the caller's ask
+ * stays open, so that the opener's own run with it (AskedAnswer.args) is its answer.
+ */
+export async function showAsked<P, R>(definition: DialogDefinition<P, R>, props: P, answer: AskedAnswer | null, options: OpenDialogOptions = {}): Promise<DialogResult<R> | null> {
   const taken = new AbortController();
   const stop = onAskedClose(answer?.asked ?? null, () => {
     taken.abort();
@@ -108,10 +113,12 @@ export async function showAsked<P, R>(definition: DialogDefinition<P, R>, props:
   try {
     const result = await openDialog(definition, props, { ...options, signal: taken.signal });
     if (result.status === "cancelled" && result.reason !== "aborted") answer?.closed();
+    return result;
   } catch (err) {
     if (!(err instanceof DialogError)) throw err;
     if (err.code === "busy") answer?.answer("busy");
     else answer?.unavailable(err.message);
+    return null;
   } finally {
     stop();
   }
