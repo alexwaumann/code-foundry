@@ -105,6 +105,9 @@ export function AddProjectDialog({ props, resolve, cancel }: DialogRenderProps<A
       asked?.working(on);
     },
     adding,
+    refusalGone: () => {
+      asked?.showing(null);
+    },
     finishNew,
     deleteCreated: async (project) => {
       setStep({ busy: "delete" });

@@ -102,11 +102,17 @@ function ActionForm({ target, asked, onSaved, onCancel }: ActionEditorProps & { 
   const nameError = error !== null && /\bname/i.test(error);
   const commandError = error !== null && !nameError && /\bcommand/i.test(error);
 
+  // The line goes, and a caller's close no longer answers with the save's refusal (runAsked sets it).
+  const clearError = () => {
+    setError(null);
+    asked?.showing(null);
+  };
+
   // An edit makes the last refusal stale (it was about the draft as it was): the line and
   // the field's red state go until the next Save.
   const set = <K extends keyof ActionDraft>(k: K, v: ActionDraft[K]) => {
     setDraft((d) => ({ ...d, [k]: v }));
-    setError(null);
+    clearError();
   };
 
   const save = async () => {
@@ -126,7 +132,7 @@ function ActionForm({ target, asked, onSaved, onCancel }: ActionEditorProps & { 
     if (target.mode !== "edit" || busy) return;
     setBusy(true);
     setRemoving(true);
-    setError(null);
+    clearError();
     const err = await deleteAction(target.actionId, target.projectId);
     setBusy(false);
     // Deleted, it has nothing to give a caller that waits for a save: it closes as Cancel does (declined).
@@ -241,7 +247,7 @@ function ActionForm({ target, asked, onSaved, onCancel }: ActionEditorProps & { 
                 disabled={busy}
                 data-testid="action-delete"
                 onClick={() => {
-                  setError(null);
+                  clearError();
                   setDeleting(true);
                 }}
               >

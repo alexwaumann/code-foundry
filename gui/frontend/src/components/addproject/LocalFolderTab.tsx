@@ -49,9 +49,15 @@ export function LocalFolderTab({ active }: { active: boolean }) {
     };
   }, [active]);
 
+  // Whatever the line said goes: a refusal of the last Add too, which a caller's close then no longer answers with.
+  const clearError = () => {
+    setError(null);
+    session.refusalGone();
+  };
+
   const change = (v: string) => {
     setPath(homeRelative(v));
-    setError(null);
+    clearError();
   };
   const { paths, host, handleKey, chooseFolder } = usePathCompletion({
     query: path,
@@ -59,18 +65,21 @@ export function LocalFolderTab({ active }: { active: boolean }) {
     rootRef,
     replace: (from, next) => {
       setPath((cur) => (cur === from ? homeRelative(next) : cur));
-      setError(null);
+      clearError();
     },
   });
 
   const submit = async (value: string) => {
     const p = homeRelative(value.trim());
     if (homeDisplay(p) === "" || busy) {
-      if (homeDisplay(p) === "") setError("Type a folder path, or pick one.");
+      if (homeDisplay(p) === "") {
+        clearError();
+        setError("Type a folder path, or pick one.");
+      }
       return;
     }
     setBusy(true);
-    setError(null);
+    clearError();
     const folder = await folderOfRepos(p);
     if (folder) {
       setPath(p);
@@ -94,7 +103,7 @@ export function LocalFolderTab({ active }: { active: boolean }) {
 
   const open = (name: string) => {
     setPath(homeRelative(descendInto(path, name)));
-    setError(null);
+    clearError();
     focusInput();
   };
 
@@ -103,6 +112,7 @@ export function LocalFolderTab({ active }: { active: boolean }) {
       const picked = await chooseFolder();
       if (picked) change(picked);
     } catch (err) {
+      clearError();
       setError(errorMessage(err));
     }
     focusInput();

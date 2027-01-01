@@ -377,19 +377,35 @@ describe("the editor for a caller's ask", () => {
     });
   });
 
-  it("refused while it shows: the refusal stays in it, and the caller waits on what the user does next", async () => {
-    daemon.handlers.set("action.add", () => {
-      throw refuse('this project already has an action named "Lint"');
+  describe("refused while it shows", () => {
+    async function refusedSave() {
+      daemon.handlers.set("action.add", () => {
+        throw refuse('this project already has an action named "Lint"');
+      });
+      ask("action.add", { name: "Lint", command: "make lint" });
+      await settle();
+      fireEvent.click(field("action-save"));
+      await settle();
+      expect(field("action-error").textContent).toBe('this project already has an action named "Lint"');
+      // The refusal stays in it, and the caller waits on what the user does next.
+      expect(answers()).toEqual([]);
+    }
+
+    it("then closed: the caller hears the refusal that it showed", async () => {
+      await refusedSave();
+      fireEvent.click(field("action-cancel"));
+      await settle();
+      expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: 'this project already has an action named "Lint"' }]);
     });
-    ask("action.add", { name: "Lint", command: "make lint" });
-    await settle();
-    fireEvent.click(field("action-save"));
-    await settle();
-    expect(field("action-error").textContent).toBe('this project already has an action named "Lint"');
-    expect(answers()).toEqual([]);
-    fireEvent.click(field("action-cancel"));
-    await settle();
-    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+
+    it("then edited, which takes the refusal away, then closed: the user's no", async () => {
+      await refusedSave();
+      fireEvent.change(field("action-name"), { target: { value: "Lint all" } });
+      expect(screen.queryByTestId("action-error")).toBeNull();
+      fireEvent.click(field("action-cancel"));
+      await settle();
+      expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+    });
   });
 
   it("an edit saved as it was still answers, with the action as it is", async () => {

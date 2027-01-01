@@ -193,6 +193,22 @@ describe("SnoozeDialog for a caller's ask", () => {
     expect(answers()).toEqual([]);
   });
 
+  it("a refused snooze, then closed: the caller hears the refusal that it showed", async () => {
+    daemon.handlers.set("thread.snooze", () => {
+      throw refuse("no thread s-1");
+    });
+    openAsked();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("snooze-submit"));
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId("snooze-error").textContent).toBe("no thread s-1");
+    expect(answers()).toEqual([]);
+    await escape();
+    expect(shows()).toBe(false);
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: "no thread s-1" }]);
+  });
+
   /** Snooze pressed with thread.snooze held until the returned release; `end` ends it (a throw: the daemon's refusal). */
   async function snoozeHeld(end: () => unknown = () => ({ message: "", resultJson: "" })) {
     let release!: () => void;

@@ -851,6 +851,26 @@ describe("the New workspace dialog", () => {
     });
   });
 
+  it("a caller's workspace.new refused while it shows, then closed: the caller hears the refusal that it showed", async () => {
+    daemon.handlers.set("workspace.new", () => {
+      throw refuse("a workspace named payments exists in the config");
+    });
+    render(<AppDialogOutlet />);
+    act(() => {
+      presentAskedNewWorkspace({ id: "d-1", window: "w1", name: "payments", projects: "repo-cf" });
+    });
+    await settle();
+    fireEvent.click(submit());
+    await settle();
+    expect(within(dialog()).getByTestId("new-workspace-error").textContent).toBe("a workspace named payments exists in the config");
+    expect(invocationsOf("dialog.answered")).toHaveLength(0);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await settle();
+    expect(invocationsOf("dialog.answered").map((i) => i.args)).toEqual([
+      { dialog: "d-1", window: "w1", answer: "refused", value: "a workspace named payments exists in the config" },
+    ]);
+  });
+
   it("lists the projects by name", async () => {
     updateProject("repo-cf", (p) => ({ ...p, name: "Zebra" }));
     openDialog();

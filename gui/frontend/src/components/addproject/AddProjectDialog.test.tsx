@@ -964,6 +964,35 @@ describe("what it shows once something is added, and what a caller that waits he
     expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: why }]);
   });
 
+  describe("On this Mac refused while it shows", () => {
+    const why = "stat /Users/dev/src/nope: no such file or directory";
+    async function refusedAdd() {
+      await asked({});
+      await typePath("src/nope");
+      cmdEnter(localInput());
+      await settle();
+      expect(screen.getByTestId("add-project-local-message").textContent).toBe(why);
+      expect(answers()).toEqual([]);
+    }
+
+    it("then closed: the caller hears the refusal that it showed", async () => {
+      await refusedAdd();
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+      await settle();
+      expect(screen.queryByTestId("add-project-dialog")).toBeNull();
+      expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: why }]);
+    });
+
+    it("then the path edited, which takes the refusal away, then closed: the user's no", async () => {
+      await refusedAdd();
+      fireEvent.change(localInput(), { target: { value: "src/nope2" } });
+      expect(screen.queryByTestId("add-project-local-message")).toBeNull();
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+      await settle();
+      expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+    });
+  });
+
   it("a folder of repositories added as a workspace: the caller hears the workspace", async () => {
     await asked({});
     await typePath("product");
@@ -1081,7 +1110,7 @@ describe("the Publish to GitHub dialog", () => {
     expect(within(document.querySelector('[data-nav-key="p:repo-sk"]') as HTMLElement).queryByTestId("index-publish")).toBeNull();
   });
 
-  it("for a caller's ask: what it gave filled in; its publish answers, a refusal and then a close declines", async () => {
+  it("for a caller's ask: what it gave filled in; its publish answers, a refusal and then a close answers with that refusal", async () => {
     const answers = () => invocationsOf("dialog.answered").map((i) => i.args);
     render(<AppDialogOutlet />);
     act(() => { presentAskedPublish({ id: "d1", window: "w1", project: "repo-sk", owner: "dev", name: "taken", visibility: "private" }); });
@@ -1094,7 +1123,7 @@ describe("the Publish to GitHub dialog", () => {
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
     await settle();
     expect(screen.queryByTestId("publish-dialog")).toBeNull();
-    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: GH_NAME_TAKEN }]);
 
     act(() => { presentAskedPublish({ id: "d2", window: "w1", project: "repo-sk" }); });
     await settle();
