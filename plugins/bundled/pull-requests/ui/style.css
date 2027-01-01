@@ -153,8 +153,6 @@ select { max-width: 38%; text-overflow: ellipsis }
 @media (max-width: 380px) { .diff .changes { display: none } }
 .menu-trigger { color: var(--cf-text-muted) }
 .pr-actions { width: 20rem; max-width: calc(var(--radix-popper-available-width) - 8px) }
-.merge { color: var(--cf-success-foreground); background-color: var(--cf-success); border-color: transparent }
-.merge:hover { filter: brightness(.93) }
 .detail-nav { position: sticky; top: 0; z-index: 2; background: var(--cf-surface); padding: 8px 16px; border-bottom: 1px solid var(--cf-divider); gap: 6px }
 .requirement .control {
   border-color: color-mix(in srgb,var(--cf-text) 4%,transparent); background-color: var(--cf-control);

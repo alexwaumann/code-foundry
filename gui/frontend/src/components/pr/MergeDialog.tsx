@@ -199,12 +199,6 @@ export function MergeDialog({
   );
 }
 
-/**
- * The window's merge dialog (stores/mergeDialog.ts), for the pull request it was opened for: it
- * watches that pull request's detail while it shows, so that it follows a push, a check or a
- * review as it comes (the daemon reads GitHub again every 15 s while GitHub is still working out
- * whether it can merge), and says what changed.
- */
 /** Whether tab is ref's own page: Open pull request would open what the user is looking at. */
 function isPageOf(tab: TabEntry | null, ref: PrRef): boolean {
   if (tab?.kind !== PULL_REQUEST_KIND) return false;
@@ -212,6 +206,12 @@ function isPageOf(tab: TabEntry | null, ref: PrRef): boolean {
   return shown !== null && shown.number === ref.number && shown.slug.toLowerCase() === ref.slug.toLowerCase();
 }
 
+/**
+ * The window's merge dialog (stores/mergeDialog.ts), for the pull request it was opened for: it
+ * watches that pull request's detail while it shows, so that it follows a push, a check or a
+ * review as it comes (the daemon reads GitHub again every 15 s while GitHub is still working out
+ * whether it can merge), and says what changed.
+ */
 export function MergeDialogHost() {
   const open = useMergeDialogStore((s) => s.open);
   const shown = useMergeDialogStore((s) => s.shown);

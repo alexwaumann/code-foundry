@@ -10,7 +10,7 @@ import { openLayout, PR_PANE, prTab, SLUG, tabIn } from "./shell-pages";
  * its Pull Requests page, against the mock daemon's fixtures
  * (mock/prDetail.ts): #145 open with failing checks, threads, labels and reviewers; #138 merged and
  * revertable; #131 closed; #140 read-only; #142 mergeable; #139 a teammate's, awaiting the viewer's
- * review; #160-#164 the readiness's other states. What only a browser shows: the readiness, the
+ * review; #160-#165 the readiness's other states. What only a browser shows: the readiness, the
  * texts and the actions' arguments are the plugin's own tests (plugins/bundled/pull-requests/test).
  */
 
@@ -105,7 +105,7 @@ for (const width of [1000, 760, 560, 420, 320]) {
     // Wide enough for a 1000px pane beside the page's 480px minimum and the sidebar.
     await page.setViewportSize({ width: 1900, height: 900 });
     await openPrPageBeside(page, 145, width);
-    for (const n of [145, 160, 161, 162, 163, 164, 142, 139, 140, 131, 138]) {
+    for (const n of [145, 160, 161, 162, 163, 164, 165, 142, 139, 140, 131, 138]) {
       const frame = await showPr(page, n);
       expect(await problems(frame), `#${String(n)}`).toEqual([]);
     }
@@ -476,6 +476,16 @@ test("#142 merges from its page after one question, and the dashboard moves it t
   await expect(board.locator(".queue-row", { hasText: "#142" })).toHaveCount(0);
   // The page's call, which leaves the merge to the dialog (ask), and the dialog's own, which merges once.
   expect((await invocations()).filter((i) => i.name === "pr.merge").map((i) => [!!i.ask, i.args.method])).toEqual([[true, undefined], [false, "squash"]]);
+});
+
+test("the header fills one button: Merge… in the theme's primary colour, or Review when the user's review is asked", async ({ page }) => {
+  const header = (await openPrPageBeside(page, 142)).locator(".review-header");
+  await expect(header.getByRole("button", { name: "Merge…" })).toHaveAttribute("data-variant", "default");
+  await expect(header.getByRole("button", { name: "Review" })).toHaveAttribute("data-variant", "outline");
+  // #165 can merge, and the user's review is asked.
+  const asked = (await showPr(page, 165)).locator(".review-header");
+  await expect(asked.getByRole("button", { name: "Review" })).toHaveAttribute("data-variant", "default");
+  await expect(asked.getByRole("button", { name: "Merge…" })).toHaveAttribute("data-variant", "outline");
 });
 
 test("Review on #139 opens the app's dialog with its box focused; Enter is a newline and cmd+Enter submits", async ({ page }) => {
