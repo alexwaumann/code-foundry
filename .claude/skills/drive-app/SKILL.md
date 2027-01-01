@@ -48,6 +48,10 @@ $P cli eval '() => window.__cfModule("/src/stores/ui.ts").then((m) => m.useUiSto
   the window: the drive's URL has `pages` (`src/components/page/browserPageViews.ts`). Reach one
   with `$P cli run-code "async page => page.frameLocator('[data-testid=native-page]').…"`. A page
   acts only after real input in it, as in the window: click in the frame, do not script it.
+- A toast with a button closes 8 s after it comes up unless the pointer or the keyboard is on it
+  (`src/lib/notify.ts`), sooner than a screenshot, a look and a click take as separate commands: find
+  its button and click it in one `run-code` (a locator click waits for the slide to end). A toast
+  behind another shows only its card until the pointer opens the stack: hover the toasts first.
 - `window.__cfModule(path)` gives `src/stores/*.ts` and `src/api/*.ts` (dev builds only).
 - Mock mode: script state through the mock's `/__mock/*` endpoints (see `mock/server.ts`),
   e.g. `curl -X POST "http://127.0.0.1:$DRIVE_DAEMON_PORT/__mock/thread/status?id=s-1&status=attention"`
@@ -124,7 +128,8 @@ $G call window_control '{"action":"set_zoom","zoom":1.25}'      # native zoom (W
 - `click`, `move`, `scroll`, `type` and `press` are the app's own AppKit events (`gui/drive_darwin.go`):
   they take the way of a user's, through the menus, the page router and the native text system,
   and under real focus bring the window to the front. They reach no other app. `cmd+c` writes the user's clipboard, and
-  `cmd+q` quits the window.
+  `cmd+q` quits the window. Under simulated focus `move` reaches no web view (WebKit follows the real
+  cursor): no hover, and nothing held by the pointer, such as a toast's time.
 - **The drive starts with simulated focus**: the window, behind the user's or a locked screen, says
   that it is the key window of an active app, WebKit draws it unseen, and `shot` puts WebKit's own
   pictures together (no title bar, sheet or native menu in them). Neither the launch nor a
