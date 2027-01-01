@@ -240,48 +240,6 @@
     --sidebar-ring: var(--cf-focus);
 }
 
-/*
- * A plugin's compose and thread dialogs (components/plugin), asked by something other than the
- * user. What asked may be able to change the theme and the question has to stay readable, so its
- * colours are plain values: no slot reaches them, and being unlayered they beat every utility on
- * its elements. A dialog in the frame does it the frame's way instead (lib/dialogReadable.ts: the
- * theme's colours, the default theme only where those would not read); this goes once these two
- * are in the frame.
- */
-.cf-guarded {
-    background-color: #1f2328;
-    border-color: #57606a;
-}
-.cf-guarded,
-.cf-guarded * {
-    color: #f0f3f6;
-}
-.cf-guarded svg,
-.cf-guarded svg * {
-    color: #ff9d96;
-}
-.cf-guarded button:hover,
-.cf-guarded button:active {
-    background-color: #32383f;
-}
-.cf-guarded [data-confirm-answer],
-.cf-guarded [data-confirm-answer]:hover,
-.cf-guarded [data-confirm-answer]:active {
-    background-color: #b62324;
-    color: #ffffff;
-}
-/* The success tone (a merge someone else asked for): the same fixed values, in green. */
-.cf-guarded[data-tone="success"] svg,
-.cf-guarded[data-tone="success"] svg * {
-    color: #3fb950;
-}
-.cf-guarded[data-tone="success"] [data-confirm-answer],
-.cf-guarded[data-tone="success"] [data-confirm-answer]:hover,
-.cf-guarded[data-tone="success"] [data-confirm-answer]:active {
-    background-color: #1f883d;
-    color: #ffffff;
-}
-
 /* Type roles. One class bundles size, line-height, weight, tracking and default colour; a
  * colour or weight utility still wins over it (`text-caption text-cf-text`, `text-body
  * font-medium`): Tailwind orders utilities by their first property, and

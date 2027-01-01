@@ -286,7 +286,7 @@ describe("ConfirmDialog", () => {
         void requestConfirm({ title: "Merge Pull Request", message: "Merge #142 into main?", confirmLabel: "Merge Pull Request", tone: "success", guarded: true, caller: "a page" });
       });
       const dialog = screen.getByTestId("confirm-dialog");
-      expect(dialog.dataset.tone).toBe("success");
+      expect(screen.getByTestId("confirm-ok").hasAttribute("data-destructive")).toBe(false);
       expect(dialog.dataset.guarded).toBe("true");
       expect(document.activeElement).toBe(dialog);
       expect(screen.getByTestId("confirm-ok").getAttribute("aria-disabled")).toBe("true");
@@ -302,14 +302,15 @@ describe("ConfirmDialog", () => {
     }
   });
 
-  it("runCommand passes the daemon's tone to the dialog", async () => {
+  it("runCommand passes the daemon's tone to the dialog: a merge goes ahead in the primary colour", async () => {
     invokeCommand.mockRejectedValueOnce(new NeedsConfirm({ command: "pr.merge", title: "Merge Pull Request", message: "Merge #142 into main?", tone: "success" }));
     render(<ConfirmDialog />);
     let done!: Promise<boolean>;
     act(() => {
       done = runCommand("pr.merge", { repo: "o/r", number: "142", method: "squash" }, ctx);
     });
-    expect((await screen.findByTestId("confirm-dialog")).dataset.tone).toBe("success");
+    await screen.findByTestId("confirm-dialog");
+    expect(screen.getByTestId("confirm-ok").hasAttribute("data-destructive")).toBe(false);
     fireEvent.click(screen.getByTestId("confirm-cancel"));
     expect(await done).toBe(false);
   });
