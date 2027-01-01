@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CONFIRM_ARM_MS } from "@/lib/useArmed";
 import {
   Dialog,
@@ -272,6 +273,38 @@ describe("Dialog (pagelib/dialog.tsx)", () => {
     act(() => { on[0]?.gone(); });
     expect(onClose).toHaveBeenCalledExactlyOnceWith("owner-gone");
     expect(document.querySelector("[data-dialog-root]")).toBeNull();
+  });
+
+  // Radix hands the keyboard to a menu's trigger once the menu has gone, a task after its pick opened
+  // this dialog: the dialog keeps no trap to take it back (shell/menuReturn.ts).
+  it("opened from the page's own menu, keeps the keyboard in its field as the menu goes, and gives it back to the menu's trigger", async () => {
+    vi.spyOn(Element.prototype, "getClientRects").mockReturnValue({ length: 1 } as DOMRectList);
+    fakeWindows({ inPane: true });
+    function FromMenu() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button>More</Button></DropdownMenuTrigger>
+            <DropdownMenuContent><DropdownMenuItem onSelect={() => { setOpen(true); }}>Edit release…</DropdownMenuItem></DropdownMenuContent>
+          </DropdownMenu>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent><DialogHeader><DialogTitle>Edit v0.30.0</DialogTitle></DialogHeader><DialogBody><input aria-label="Notes" /></DialogBody></DialogContent>
+          </Dialog>
+        </>
+      );
+    }
+    render(<FromMenu />);
+    const trigger = screen.getByRole("button", { name: "More" });
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit release…" }));
+    await drawn(() => document);
+    await waitFor(() => { expect(document.querySelector('[role="menu"]')).toBeNull(); });
+    await act(async () => { await new Promise((done) => { setTimeout(done, 20); }); });
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Notes");
+    key(document, { key: "Escape" });
+    expect(document.querySelector("[data-dialog-root]")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it("lies over the page itself in a page with no windows of its own, an HTML page or an artifact", async () => {

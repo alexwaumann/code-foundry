@@ -63,7 +63,7 @@ export function setShellFrame(frame: Frame | null): void {
   useShellViewStore.setState({ frame });
 }
 
-/** Asks a pane to move the keyboard into its active tab. */
+/** Asks a pane to move the keyboard into its active tab; "" asks a space with no pane (its composer, EmptySpace). */
 export function requestPaneFocus(paneId: string): void {
   useShellViewStore.setState((s) => ({ focusRequest: { paneId, seq: s.focusRequest.seq + 1 } }));
 }

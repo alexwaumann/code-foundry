@@ -4,7 +4,7 @@ import { CheckIcon, ChevronRightIcon, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { itemLeaveWhileClosing, itemMoveWhileClosing } from "@/components/ui/menuItemLeave"
 import { usePortalContainer } from "@/lib/portalContainer"
-import { closeFocusWhileAway } from "@/components/ui/menuCloseFocus"
+import { closeFocusWhileAway, openFocusNoted } from "@/components/ui/menuCloseFocus"
 
 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
@@ -18,7 +18,7 @@ function DropdownMenuTrigger({ ...props }: React.ComponentProps<typeof DropdownM
  * `container`: where the menu is portalled (default the body). An element in full screen
  * passes itself, since nothing outside the full-screen element is drawn.
  */
-function DropdownMenuContent({ className, sideOffset = 4, alignOffset, collisionPadding, container, onCloseAutoFocus, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & { container?: HTMLElement | null }) {
+function DropdownMenuContent({ className, sideOffset = 4, alignOffset, collisionPadding, container, onFocusCapture, onCloseAutoFocus, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & { container?: HTMLElement | null }) {
   // In a page's dialog over the whole app: that dialog's document (lib/portalContainer.ts).
   const portal = usePortalContainer()
   return (
@@ -28,6 +28,7 @@ function DropdownMenuContent({ className, sideOffset = 4, alignOffset, collision
         sideOffset={sideOffset}
         alignOffset={alignOffset}
         collisionPadding={collisionPadding}
+        onFocusCapture={openFocusNoted(onFocusCapture)}
         onCloseAutoFocus={closeFocusWhileAway(onCloseAutoFocus)}
         className={cn(
           "z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg cf-menu-fade",

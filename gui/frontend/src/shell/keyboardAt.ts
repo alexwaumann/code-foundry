@@ -11,7 +11,11 @@
 let place: HTMLElement | null = null;
 
 export function keyboardAt(): Element | null {
-  const at = document.activeElement;
+  return keyboardFrom(document.activeElement);
+}
+
+/** What has the keyboard when `at` had it last (a focus event's relatedTarget): the page's place stands for nothing there too. */
+export function keyboardFrom(at: Element | null): Element | null {
   return place?.isConnected && (at === null || at === document.body) ? place : at;
 }
 

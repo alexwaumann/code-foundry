@@ -99,7 +99,7 @@ declare module "@cf/ui" {
   export function CommandShortcut({ className, ...props }: React.ComponentProps<"span">): React.JSX.Element;
   export function ContextMenu({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Root>): React.JSX.Element;
   export function ContextMenuTrigger({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Trigger>): React.JSX.Element;
-  export function ContextMenuContent({ className, alignOffset, collisionPadding, onCloseAutoFocus, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Content>): React.JSX.Element;
+  export function ContextMenuContent({ className, alignOffset, collisionPadding, onFocusCapture, onCloseAutoFocus, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Content>): React.JSX.Element;
   export function ContextMenuItem({ className, variant, onPointerLeave, onPointerMove, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Item> & {
       variant?: "default" | "destructive";
   }): React.JSX.Element;
@@ -138,7 +138,7 @@ declare module "@cf/ui" {
    * `container`: where the menu is portalled (default the body). An element in full screen
    * passes itself, since nothing outside the full-screen element is drawn.
    */
-  export function DropdownMenuContent({ className, sideOffset, alignOffset, collisionPadding, container, onCloseAutoFocus, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & {
+  export function DropdownMenuContent({ className, sideOffset, alignOffset, collisionPadding, container, onFocusCapture, onCloseAutoFocus, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & {
       container?: HTMLElement | null;
   }): React.JSX.Element;
   export function DropdownMenuItem({ className, variant, onPointerLeave, onPointerMove, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {

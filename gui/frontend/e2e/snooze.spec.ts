@@ -51,14 +51,15 @@ test("Snoozed section: stacked between Working and Archived; quiet rows at the l
 // Pick a date and time: the dialog for the row's thread and the local time it sends, unit-tested in
 // src/components/snooze/SnoozeDialog.test.tsx and src/components/thread/ThreadMenuItems.test.tsx.
 
-// The menu hands the keyboard back to its trigger a moment after its item opened the dialog. WebKit
-// sends no focusin when the dialog's time field takes the keyboard, so Radix's trap did not know the
-// keyboard was inside and left it on the trigger, behind the dialog (lib/dialogFrame.ts).
+// Radix hands a menu's keyboard back to its trigger a task after the menu has gone, which is after its
+// item opened the dialog: the menu leaves it where the pick put it (shell/menuReturn.ts). WebKit sends
+// no focusin when the dialog's time field takes the keyboard, so Radix's trap would not know it was
+// inside, and would leave it on the trigger behind the dialog (lib/dialogFrame.ts).
 test("Pick a date and time from the pill's snooze menu: the dialog keeps the keyboard once the menu has gone, and ⌘Enter snoozes", async ({ page }) => {
   await openApp(page);
   await page.getByTestId("snoozed-header").click();
   await row(page, "s:s-9").click();
-  // Marks the menu's hand-back to its trigger: the keyboard leaving for it.
+  // Marks a hand-back to the menu's trigger: the keyboard leaving for it.
   await page.evaluate(() => {
     document.addEventListener("focusout", (e) => {
       if (e.relatedTarget instanceof Element && e.relatedTarget.closest('[data-testid="pill-snooze"]')) document.body.dataset.handedBack = "";
@@ -67,8 +68,9 @@ test("Pick a date and time from the pill's snooze menu: the dialog keeps the key
   await page.getByTestId("pill-snooze").click();
   await page.getByRole("menuitem", { name: "Pick a date and time" }).click();
   const time = page.getByTestId("snooze-dialog").getByTestId("snooze-time");
-  await expect(page.locator("body")).toHaveAttribute("data-handed-back");
+  await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(time).toBeFocused();
+  await expect(page.locator("body")).not.toHaveAttribute("data-handed-back");
   await page.keyboard.press("Meta+Enter");
   await expect(page.getByTestId("snooze-dialog")).toBeHidden();
   const call = await invoked("thread.snooze");

@@ -4,7 +4,7 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { itemLeaveWhileClosing, itemMoveWhileClosing } from "@/components/ui/menuItemLeave"
 import { usePortalContainer } from "@/lib/portalContainer"
-import { closeFocusWhileAway } from "@/components/ui/menuCloseFocus"
+import { closeFocusWhileAway, openFocusNoted } from "@/components/ui/menuCloseFocus"
 
 const contentClass =
   "z-50 max-h-[var(--radix-context-menu-content-available-height)] min-w-[10rem] overflow-x-hidden overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg cf-menu-fade"
@@ -20,12 +20,12 @@ function ContextMenuTrigger({ ...props }: React.ComponentProps<typeof ContextMen
   return <ContextMenuPrimitive.Trigger data-slot="context-menu-trigger" {...props} />
 }
 
-function ContextMenuContent({ className, alignOffset, collisionPadding, onCloseAutoFocus, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
+function ContextMenuContent({ className, alignOffset, collisionPadding, onFocusCapture, onCloseAutoFocus, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
   // In a page's dialog over the whole app: that dialog's document (lib/portalContainer.ts).
   const portal = usePortalContainer()
   return (
     <ContextMenuPrimitive.Portal container={portal}>
-      <ContextMenuPrimitive.Content data-slot="context-menu-content" className={cn(contentClass, className)} alignOffset={alignOffset} collisionPadding={collisionPadding} onCloseAutoFocus={closeFocusWhileAway(onCloseAutoFocus)} {...props} />
+      <ContextMenuPrimitive.Content data-slot="context-menu-content" className={cn(contentClass, className)} alignOffset={alignOffset} collisionPadding={collisionPadding} onFocusCapture={openFocusNoted(onFocusCapture)} onCloseAutoFocus={closeFocusWhileAway(onCloseAutoFocus)} {...props} />
     </ContextMenuPrimitive.Portal>
   )
 }
