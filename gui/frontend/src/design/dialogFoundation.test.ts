@@ -74,6 +74,18 @@ const OWN_DIALOGS: Record<string, string> = {
 /** Where registerOwnDialog (stores/confirm.ts) is called: openDialog's outlet and plugins' page dialogs. */
 const REGISTER_OWN_DIALOG = ["src/stores/confirm.ts", "src/components/dialog/AppDialogOutlet.tsx", "src/stores/pageDialogs.ts"];
 
+/**
+ * The runs that hold a caller's ask by hand (AskedAnswer.hold or done), each with why. Any other run
+ * that answers a dialog's caller goes through runAsked (stores/askedOpenDialog.ts). The worktree
+ * dialogs close before their run starts, so nothing holds their caller.
+ */
+const HELD_BY_HAND: Record<string, string> = {
+  "src/stores/requestReviewDialog.ts": "Request a Review asks each reviewer in turn, a loop of runs whose end answers the caller with those asked",
+};
+
+/** A call that holds or answers a caller's ask by hand. */
+const holdsByHand = (source: string) => /\b(asked|answer)\??\.(hold|done)\(/.test(source);
+
 /** A Dialog root mounted in JSX, not one of its parts. */
 const mountsDialog = (source: string) => /<Dialog(?=[\s>])/.test(source);
 
@@ -113,6 +125,8 @@ function foundationProblems(files: Record<string, string>): string[] {
       problems.push(`${FRONTEND}${file}  mounts a Dialog of its own. A yes or a no is a question: ask or requestConfirm (stores/confirm.ts). A dialog that a call opens is defined with defineDialog and opened with openDialog (lib/openDialog.ts), which gives the caller a result and holds a page's question while it shows. Only if its open state truly is its own, add it to OWN_DIALOGS in src/design/dialogFoundation.test.ts with the reason.`);
     if (source.includes("registerOwnDialog") && !REGISTER_OWN_DIALOG.includes(file))
       problems.push(`${FRONTEND}${file}  registers a dialog of its own with registerOwnDialog. A dialog that a call opens goes through openDialog (lib/openDialog.ts), whose outlet counts every one it shows as the app's: define it with defineDialog, and the caller gets its result rather than a store to watch.`);
+    if (holdsByHand(source) && file !== "src/stores/askedOpenDialog.ts" && !(file in HELD_BY_HAND))
+      problems.push(`${FRONTEND}${file}  holds a caller's ask by hand (AskedAnswer.hold or done). A dialog's run that answers its caller goes through runAsked (stores/askedOpenDialog.ts), usually with commandRun: it holds the ask while the run goes, answers with how the run ended also once the user closed the dialog, and toasts a refusal that no dialog shows any more. If the run truly cannot, add it to HELD_BY_HAND in src/design/dialogFoundation.test.ts with the reason.`);
     const tags = contentTags(source);
     const unframed = tags.filter((t) => unframedTag(t.tag));
     if (unframed.length > 0 && !(file in UNFRAMED))
@@ -128,6 +142,9 @@ function foundationProblems(files: Record<string, string>): string[] {
   for (const file of Object.keys(OWN_DIALOGS))
     if (!mountsDialog(files[file] ?? ""))
       problems.push(`${FRONTEND}${file}  stands in OWN_DIALOGS but mounts no Dialog. Take it out of the list in src/design/dialogFoundation.test.ts.`);
+  for (const file of Object.keys(HELD_BY_HAND))
+    if (!holdsByHand(files[file] ?? ""))
+      problems.push(`${FRONTEND}${file}  stands in HELD_BY_HAND but holds no caller's ask by hand. Take it out of the list in src/design/dialogFoundation.test.ts.`);
   for (const file of HOSTS) {
     const source = files[file] ?? "";
     if (!source.includes('from "@/lib/dialogPolicy"'))
@@ -159,6 +176,8 @@ describe("dialog foundation guard", () => {
     ["a host with its own width", host(`import { DIALOG_BOX } from "@/lib/dialogPolicy"\nconst c = "max-w-lg"`), /animation of its own/],
     ["a yes or no in a Dialog of its own", { ...files, "src/x.tsx": `<Dialog open onOpenChange={setOpen}><DialogContent>…</DialogContent></Dialog>` }, /mounts a Dialog of its own/],
     ["a listed own dialog that mounts none now", { ...files, "src/ember/settings/EmberResetSection.tsx": `export const x = 1` }, /stands in OWN_DIALOGS but mounts no Dialog/],
+    ["a dialog's run holding its caller by hand", { ...files, "src/x.tsx": `asked?.hold(true); await run(); asked?.hold(false); asked?.done();` }, /holds a caller's ask by hand/],
+    ["a listed hand-held run that holds nothing now", { ...files, "src/stores/requestReviewDialog.ts": `export const x = 1` }, /stands in HELD_BY_HAND but holds no/],
     ["a store registering a dialog of its own", { ...files, "src/stores/x.ts": `registerOwnDialog(useXStore, (s) => s.open)` }, /registers a dialog of its own/],
   ])("finds %s", (_name, given, message) => {
     expect(foundationProblems(given).some((p) => message.test(p))).toBe(true);
