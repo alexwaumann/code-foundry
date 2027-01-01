@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONFIRM_ARM_MS } from "@/lib/useArmed";
 import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogHeader, DialogNotice, DialogStep, DialogTitle, DialogTrigger } from "./dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./dropdown-menu";
 import { RadioGroup, RadioGroupChoice } from "./radio-group";
 
 // jsdom runs no animations: with a name for the closed content's, Radix keeps it until it ends.
@@ -323,6 +324,63 @@ describe("the keyboard when it closes", () => {
     rerender(view(true, false));
     rerender(view(false, false));
     expect(document.activeElement).toBe(document.getElementById("menu-trigger"));
+  });
+
+  it("with a field that takes the keyboard as it mounts (autoFocus), goes back to what had it before", () => {
+    // Radix gives such a dialog no onOpenAutoFocus: the keyboard is in it already.
+    const view = (open: boolean) => (
+      <>
+        <div role="listbox" tabIndex={0} aria-label="threads" data-testid="threads" />
+        <Dialog open={open}>
+          <DialogContent width={448} data-testid="picker" aria-describedby={undefined}>
+            <DialogTitle>Snooze until</DialogTitle>
+            <input aria-label="Find an event" autoFocus />
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+    const { rerender } = render(view(false));
+    screen.getByTestId("threads").focus();
+    rerender(view(true));
+    expect(document.activeElement).toBe(field("Find an event"));
+    rerender(view(false));
+    expect(document.activeElement).toBe(screen.getByTestId("threads"));
+  });
+
+  it("opened from a menu that took its close over (its pick runs once the menu has gone), goes to the menu's trigger", async () => {
+    // A row's ⋯ as components/menus/OverflowMenu.tsx draws it, where no focus root takes the keyboard.
+    function Row() {
+      const [open, setOpen] = useState(false);
+      const picked = useRef<(() => void) | null>(null);
+      return (
+        <>
+          <DropdownMenu>
+            <DropdownMenuTrigger>More</DropdownMenuTrigger>
+            <DropdownMenuContent
+              data-testid="menu"
+              onCloseAutoFocus={(e) => {
+                e.preventDefault();
+                const run = picked.current;
+                picked.current = null;
+                run?.();
+              }}
+            >
+              <DropdownMenuItem onSelect={() => { picked.current = () => { setOpen(true); }; }}>Logs</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent width={448} data-testid="logs" aria-describedby={undefined}><DialogTitle>Logs</DialogTitle><input aria-label="logs field" /></DialogContent>
+          </Dialog>
+        </>
+      );
+    }
+    render(<Row />);
+    fireEvent.pointerDown(screen.getByText("More"), { button: 0, ctrlKey: false, pointerType: "mouse" });
+    fireEvent.click(await screen.findByText("Logs"));
+    await gone("menu");
+    expect(document.activeElement).toBe(field("logs field"));
+    fireEvent.keyDown(field("logs field"), { key: "Escape" });
+    expect(document.activeElement).toBe(screen.getByText("More"));
   });
 
   it("opened from the palette's row, goes where the palette would have gone back to", async () => {

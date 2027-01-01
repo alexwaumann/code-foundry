@@ -35,10 +35,11 @@ const HOSTS = ["src/components/ui/dialog.tsx", "src/pagelib/dialog.tsx"];
 
 /**
  * What the foundation may import: React and Radix, other parts of lib and components/ui, and the
- * shell's keyboard return, which the app's host hands the keyboard back through. No feature: a dialog
- * of a feature is built on the foundation, never the other way.
+ * shell's keyboard return, which the app's host hands the keyboard back through, with its menus' half
+ * (menuReturn), which a page's host goes back through. No feature: a dialog of a feature is built on
+ * the foundation, never the other way.
  */
-const FOUNDATION_MAY_IMPORT = [/^react(-dom(\/client)?)?$/, /^radix-ui$/, /^lucide-react$/, /^@\/lib\//, /^@\/components\/ui\//, /^@\/shell\/keyboardReturn$/];
+const FOUNDATION_MAY_IMPORT = [/^react(-dom(\/client)?)?$/, /^radix-ui$/, /^lucide-react$/, /^@\/lib\//, /^@\/components\/ui\//, /^@\/shell\/(keyboardReturn|menuReturn)$/];
 
 /**
  * The dialogs that are not in the frame (`frame={false}` or `size="sheet"` on DialogContent), each

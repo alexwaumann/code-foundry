@@ -131,7 +131,10 @@ describe("a failed worktree-create run", () => {
     await settle();
     expect(screen.queryByTestId("action-run-dialog")).toBeNull();
     expect(invocationsOf("action.run").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ action: ACTION_IDS.install, mode: "terminal" }, "s-1"]]);
-    expect(useShellViewStore.getState().focusRequest).toEqual({ paneId: "p-2", seq: seq + 1 });
+    // The keyboard goes into the run's tab: the last request is its pane's. The dialog closed before the
+    // tab was there, and asked for the space's composer first (shell/keyboardReturn.ts).
+    expect(useShellViewStore.getState().focusRequest.paneId).toBe("p-2");
+    expect(useShellViewStore.getState().focusRequest.seq).toBeGreaterThan(seq);
   });
 
   function seedBuildRun() {

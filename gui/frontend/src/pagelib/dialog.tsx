@@ -35,6 +35,8 @@ import { DismissableDialogLayer } from "@/components/ui/dialog-layer";
 import { DialogX } from "@/lib/DialogX";
 import { ArmedContext, DialogRootContext, focusFirstField, FrameContext, frameKeys, frameTakes, newDialogFrame, OpenedDialogContext, useContentDismiss, useShownTitle } from "@/lib/dialogFrame";
 import { DialogError } from "@/lib/dialogResult";
+import { lastInputWasKeyboard } from "@/lib/inputModality";
+import { hand, menuWayBack } from "@/shell/menuReturn";
 import { DIALOG_BACKDROP, DIALOG_BOUNDS, DIALOG_BOX, DIALOG_FRAME, DIALOG_POSITIONS, dialogBox, dialogWidthPx, type DialogHeight, type DialogWidth } from "@/lib/dialogPolicy";
 import { PortalContainerContext } from "@/lib/portalContainer";
 import { useArmed } from "@/lib/useArmed";
@@ -116,8 +118,11 @@ export function DialogContent({ width = "sm", height = "auto", className, childr
   useEffect(() => {
     if (!open) return;
     const api = dialogWindows() ?? NO_WINDOWS;
-    // Where the page's keyboard was, to give it back there as the dialog closes.
-    const before = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    // Where the page's keyboard was, to give it back there as the dialog closes, else what stands for
+    // it once gone (a menu's item: its trigger): shown as focused only for one who came by keyboard, as
+    // the app gives its own back (shell/keyboardReturn.ts).
+    const before = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? menuWayBack(document.activeElement) : [];
+    const shown = lastInputWasKeyboard();
     let ended = false;
     let opened: Target | null = null;
     void api.open({
@@ -169,7 +174,7 @@ export function DialogContent({ width = "sm", height = "auto", className, childr
       setTarget(null);
       // Its window has no exit to wait for: the caller hears at once that it has gone.
       heard.current?.element(null);
-      if (before?.isConnected) before.focus({ preventScroll: true });
+      for (const to of before) if (hand(to, shown)) break;
     };
   }, [open]);
 

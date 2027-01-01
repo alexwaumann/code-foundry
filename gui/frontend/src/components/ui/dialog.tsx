@@ -165,6 +165,7 @@ function DialogContent(live: DialogContentProps) {
     onInteractOutside,
     onFocusOutside,
     onKeyDown,
+    onFocusCapture,
     ref,
     ...props
   } = useDrawnWhileClosing(live)
@@ -204,10 +205,13 @@ function DialogContent(live: DialogContentProps) {
   }, [children, open])
   const way = React.useRef<WayBack | null>(null)
   const trigger = React.useRef<Element | null>(null)
+  /** The content the way back was noted for: each opening notes once. */
+  const noted = React.useRef<Element | null>(null)
   /** As it opens: where the keyboard goes back to, and the trigger that Radix gives it to instead. */
-  const note = (el: Element) => {
-    way.current = noteWayBack(el)
+  const note = (el: Element, from?: Element | null) => {
+    way.current = noteWayBack(el, from)
     trigger.current = triggerOf(el)
+    noted.current = el
   }
   React.useLayoutEffect(() => {
     const el = content.current
@@ -264,6 +268,12 @@ function DialogContent(live: DialogContentProps) {
           if (!framed || e.defaultPrevented || !(e.currentTarget instanceof HTMLElement)) return
           e.preventDefault()
           focusFirstField(e.currentTarget)
+        }}
+        onFocusCapture={(e) => {
+          // A field that took the keyboard as the dialog mounted (autoFocus: the palette's, a picker's
+          // filter) keeps Radix from onOpenAutoFocus: the way back starts where the keyboard came from.
+          if (open && noted.current !== e.currentTarget) note(e.currentTarget, e.relatedTarget instanceof Element ? e.relatedTarget : null)
+          onFocusCapture?.(e)
         }}
         onCloseAutoFocus={(e) => {
           onCloseAutoFocus?.(e)

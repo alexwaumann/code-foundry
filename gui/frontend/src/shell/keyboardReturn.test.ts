@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { giveWayBack, noteWayBack, triggerOf, type WayBack } from "./keyboardReturn";
 import { resetLayout } from "@/stores/layout";
 import { resetShellView, useShellViewStore } from "@/stores/shellView";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
+
+/** The user's last input (lib/inputModality.ts): a key or the pointer. */
+const input = vi.hoisted(() => ({ keyboard: false }));
+vi.mock("@/lib/inputModality", () => ({ lastInputWasKeyboard: () => input.keyboard }));
 
 /** Elements made for a case; removed after it. */
 const made: Element[] = [];
@@ -27,13 +31,24 @@ beforeEach(async () => {
 afterEach(() => {
   for (const e of made.splice(0)) e.remove();
   resetLayout();
+  input.keyboard = false;
+  vi.restoreAllMocks();
 });
 
 /** A way back to `to`, as a dialog notes it. */
-const wayTo = (...to: Element[]): WayBack => ({ to, given: false });
+const wayTo = (...to: Element[]): WayBack => ({ to, keyboard: false, given: false });
+
+/** The options of the last focus() on each element, read as `optionsOf(el)`. */
+function focusCalls(): (el: Element) => FocusOptions | undefined {
+  const spy = vi.spyOn(HTMLElement.prototype, "focus");
+  return (el) => {
+    const i = spy.mock.contexts.lastIndexOf(el);
+    return i < 0 ? undefined : spy.mock.calls[i]?.[0];
+  };
+}
 
 describe("giveWayBack", () => {
-  type Case = { name: string; to: () => Element[]; setup?: () => void; want: "to" | "pane" | "none" | "kept" };
+  type Case = { name: string; to: () => Element[]; setup?: () => void; want: "to" | "pane" | "other" | "kept" };
   const cases: Case[] = [
     { name: "a connected element takes it back", to: () => [el("<input data-k='to' />")], want: "to" },
     { name: "a disconnected element: the focused pane", to: () => [document.createElement("input")], want: "pane" },
@@ -57,12 +72,12 @@ describe("giveWayBack", () => {
       want: "to",
     },
     {
-      name: "another modal opened over the closing one: not taken from it",
+      name: "nothing of it left while another modal is open: into that modal, not the pane under it",
       to: () => [el("<input />")],
       setup: () => {
-        el('<div role="dialog" data-state="open"></div>');
+        el('<div role="dialog" data-state="open" data-k="other" tabindex="-1"></div>');
       },
-      want: "none",
+      want: "other",
     },
   ];
   it.each(cases)("$name", ({ to: makeTo, setup, want }) => {
@@ -74,7 +89,25 @@ describe("giveWayBack", () => {
     if (want === "to") expect(document.activeElement).toBe(to.at(-1));
     if (want === "pane") expect(request()).toEqual({ paneId: "p-1", seq: 1 });
     else expect(seq).toBe(0);
-    if (want === "none" || want === "kept") expect(document.activeElement).toBe(before);
+    if (want === "other") expect((document.activeElement as HTMLElement).dataset.k).toBe("other");
+    if (want === "kept") expect(document.activeElement).toBe(before);
+  });
+
+  it("in a space with no pane: into the composer it draws as one (a request for pane \"\")", async () => {
+    await seedLayout(layoutOf([space(null, "")]));
+    giveWayBack(wayTo(), null);
+    expect(request()).toEqual({ paneId: "", seq: 1 });
+  });
+
+  it.each([
+    { came: "by keyboard", keyboard: true },
+    { came: "with the pointer", keyboard: false },
+  ])("a ring where it goes back only for one who came by keyboard: $came", ({ keyboard }) => {
+    const optionsOf = focusCalls();
+    const to = el("<input />");
+    giveWayBack({ to: [to], keyboard, given: false }, null);
+    expect(document.activeElement).toBe(to);
+    expect(optionsOf(to)?.focusVisible).toBe(keyboard);
   });
 
   it("the keyboard still inside the closing dialog is in no real place", () => {
@@ -114,6 +147,21 @@ describe("noteWayBack", () => {
 
   it("nothing when nothing has it", () => {
     expect(noteWayBack(content()).to).toEqual([]);
+  });
+
+  it("from what had the keyboard before a field in the dialog took it as it mounted (the focus event's relatedTarget)", () => {
+    const list = el('<div tabindex="0" data-k="list"></div>');
+    const dialog = content();
+    el("<input />", dialog).focus();
+    expect(noteWayBack(dialog, list).to).toEqual([list]);
+    expect(noteWayBack(content(), null).to).toEqual([]);
+  });
+
+  it("how the user came: by keyboard or with the pointer", () => {
+    el("<input />").focus();
+    expect(noteWayBack(content()).keyboard).toBe(false);
+    input.keyboard = true;
+    expect(noteWayBack(content()).keyboard).toBe(true);
   });
 
   it("a menu item: then the menu's trigger, and from a submenu on to the trigger of the menu above", () => {

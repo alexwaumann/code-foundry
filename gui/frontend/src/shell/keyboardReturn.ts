@@ -4,22 +4,23 @@
  * from a store, a chord or a command (Help, Settings, Remove space, a confirmation) has none, so the
  * keyboard fell to <body> and the pane's keys stopped working until a click. As it opens, a dialog
  * notes what had the keyboard and what stands for it once that is gone (noteWayBack); closing, it
- * hands the keyboard to the first of those still there (giveWayBack).
+ * hands the keyboard to the first of those still there (giveWayBack), with a ring only for one who
+ * came by keyboard. A menu that took its close over hands it back first (shell/menuReturn.ts), so
+ * that the dialog its pick opens notes where the user was.
  */
-import { keyboardAt } from "@/shell/keyboardAt";
+import { lastInputWasKeyboard } from "@/lib/inputModality";
+import { keyboardAt, keyboardFrom } from "@/shell/keyboardAt";
+import { hand, menuTrigger, takes } from "@/shell/menuReturn";
 import { useLayoutStore } from "@/stores/layout";
 import { requestPaneFocus } from "@/stores/shellView";
 
 const MODAL = '[role="dialog"], [role="alertdialog"]';
 const OPEN_MODAL = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
-/** A dialog or menu on its way out: what is in it takes the keyboard no more. */
-const GOING = '[role="dialog"][data-state="closed"], [role="alertdialog"][data-state="closed"], [role="menu"][data-state="closed"]';
 
-/** The keyboard goes into the current space's focused pane. */
+/** The keyboard goes into the current space's focused pane; in a space with none, into the composer it draws as one (EmptySpace). */
 export function keyboardIntoFocusedPane(): void {
   const s = useLayoutStore.getState();
-  const pane = s.spaces[s.currentSpaceId]?.focus ?? "";
-  if (pane) requestPaneFocus(pane);
+  requestPaneFocus(s.spaces[s.currentSpaceId]?.focus ?? "");
 }
 
 /** An open modal other than `closing` (and not inside it); null when there is none. */
@@ -33,6 +34,8 @@ function otherOpenModal(closing: Element | null): Element | null {
 /** A dialog's way back: what had the keyboard as it opened, then what stands for it once that is gone, in order. */
 export interface WayBack {
   readonly to: readonly Element[];
+  /** The user came by keyboard: where it goes back shows a ring. */
+  readonly keyboard: boolean;
   /** Handed back: a second close (the frame's, then Radix's) does nothing. */
   given: boolean;
 }
@@ -55,21 +58,24 @@ let orphan: WayBack | null = null;
  */
 function behind(el: Element, depth = 0): Element[] {
   if (depth > 8) return [];
-  const menu = el.closest('[role="menu"][aria-labelledby]');
-  if (menu) {
-    const trigger = document.getElementById(menu.getAttribute("aria-labelledby") ?? "");
-    return trigger && !menu.contains(trigger) ? [trigger, ...behind(trigger, depth + 1)] : [];
+  if (el.closest('[role="menu"][aria-labelledby]')) {
+    const trigger = menuTrigger(el);
+    return trigger ? [trigger, ...behind(trigger, depth + 1)] : [];
   }
   const dialog = el.closest(MODAL);
   if (dialog) return [dialog, ...(dialogs.get(dialog)?.to ?? [])];
   return [];
 }
 
-/** As the dialog whose content is `content` opens (before it takes the keyboard): its way back. */
-export function noteWayBack(content: Element): WayBack {
-  const at = keyboardAt();
+/**
+ * As the dialog whose content is `content` opens (before it takes the keyboard): its way back.
+ * `from`: what had the keyboard before a field in the dialog took it as it mounted (the focus
+ * event's relatedTarget), which Radix then gives no onOpenAutoFocus.
+ */
+export function noteWayBack(content: Element, from?: Element | null): WayBack {
+  const at = from === undefined ? keyboardAt() : keyboardFrom(from);
   const none = at === null || at === document.body;
-  const way = none && orphan ? orphan : { to: none ? [] : [at, ...behind(at)], given: false };
+  const way = none && orphan ? orphan : { to: none ? [] : [at, ...behind(at)], keyboard: lastInputWasKeyboard(), given: false };
   orphan = null;
   dialogs.set(content, way);
   return way;
@@ -86,7 +92,7 @@ export function leaveWayBack(way: WayBack): void {
 
 /**
  * Hands the keyboard back along `way`: to the first that is still there and takes it, else into
- * the focused pane. Leaves it alone when it has already moved somewhere real (a command the dialog
+ * the modal below, else into the focused pane: never to nothing. Leaves it alone when it has already moved somewhere real (a command the dialog
  * ran focused something), and while another modal is open hands it back only into that one (Help
  * closed by opening Settings keeps Settings' keyboard; Help opened over Settings returns into
  * Settings). `closing` is the dialog's content: the keyboard still in it is in no real place.
@@ -97,13 +103,12 @@ export function giveWayBack(way: WayBack, closing: Element | null): void {
   if (active !== null && active !== document.body && !(closing?.contains(active) ?? false)) return;
   const other = otherOpenModal(closing);
   for (const to of way.to) {
-    if (!(to instanceof HTMLElement) || to === document.body || !to.isConnected || to.closest(GOING) || to.closest("[inert]")) continue;
     if (other !== null && !other.contains(to)) continue;
-    to.focus({ preventScroll: true });
-    if (document.activeElement === to) {
+    if (hand(to, way.keyboard)) {
       way.given = true;
       return;
     }
+    if (!takes(to)) continue;
     // A pane's body takes the keyboard only while it has it: its pane puts the keyboard back into its tab.
     const pane = to.closest<HTMLElement>('[data-testid="shell-pane"]')?.dataset.paneId;
     if (pane) {
@@ -112,9 +117,13 @@ export function giveWayBack(way: WayBack, closing: Element | null): void {
       return;
     }
   }
-  if (other !== null) return;
-  keyboardIntoFocusedPane();
   way.given = true;
+  // Nothing left of the way: into the modal below, which Radix lets take it (its content is focusable).
+  if (other !== null) {
+    if (other instanceof HTMLElement) other.focus({ preventScroll: true, focusVisible: false });
+    return;
+  }
+  keyboardIntoFocusedPane();
 }
 
 /**

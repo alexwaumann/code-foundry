@@ -7,6 +7,11 @@
  * dist/ui-exports.json).
  */
 import "./ui.css";
+import { installInputModality } from "@/lib/inputModality";
+
+// The page's last input, as the app tracks its own (App.tsx): where the keyboard goes back after one
+// of these menus or dialogs shows a ring only for one who came by keyboard (shell/keyboardReturn.ts).
+if (typeof window !== "undefined") installInputModality();
 
 export * from "@/components/ui/badge";
 export * from "@/components/ui/button";
