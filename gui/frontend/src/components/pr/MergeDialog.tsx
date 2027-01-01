@@ -88,7 +88,7 @@ export function MergeDialog({
   const offers = state.offerRetry || state.offerOpen;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent width={448} guarded guardKey={guardKey} data-testid="pr-merge-dialog">
+      <DialogContent guarded guardKey={guardKey} data-testid="pr-merge-dialog">
         <PrDialogHeading heading="Merge pull request" slug={prRef.slug} number={prRef.number} prTitle={pr?.title ?? ""} testId="pr-merge-dialog" />
         {detail && pr && (
           <DialogBody>
@@ -185,7 +185,8 @@ export function MergeDialog({
           </DialogButton>
           <DialogButton
             main
-            disabled={state.confirm === null || running !== null}
+            disabled={state.confirm === null && running === null}
+            pending={running !== null}
             onClick={() => {
               onConfirm();
             }}

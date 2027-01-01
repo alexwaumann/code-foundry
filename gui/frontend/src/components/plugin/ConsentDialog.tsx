@@ -20,8 +20,8 @@ export function ConsentDialog() {
   return (
     <Dialog open onOpenChange={open => { if (!open) answerConsent(false); }}>
       {/* A thread or a page can ask it, timed to land under a press meant for something else. */}
-      <DialogContent width={448} guarded={pending.caller !== undefined} guardKey={pending} data-testid="consent-dialog"
-        className="max-h-[80vh] overflow-y-auto [overflow-wrap:anywhere]">
+      <DialogContent guarded={pending.caller !== undefined} guardKey={pending} data-testid="consent-dialog"
+        className="[overflow-wrap:anywhere]">
         {pending.consent ? <Parts consent={pending.consent} /> : <Whole text={pending.text} />}
         <DialogButtons>
           <DialogButton onClick={() => { answerConsent(false); }} data-testid="consent-cancel">Cancel</DialogButton>

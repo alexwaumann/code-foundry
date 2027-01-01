@@ -74,11 +74,8 @@ export interface ConfirmRequest {
   child?: boolean;
 }
 
-/** How the user closed a question without a button: what dialog.answered says with declined. */
-export type QuestionCloseReason = Extract<DialogCancelReason, "cancel" | "close" | "escape" | "outside">;
-
 /** A plugin's question's answer: the button that the user pressed, or how they closed it. */
-export type QuestionReply = { button: string } | { reason: QuestionCloseReason };
+export type QuestionReply = { button: string } | { reason: DialogCancelReason };
 
 /** A button of a plugin's question (pageapi.DialogButton). */
 export interface QuestionButton {
@@ -142,7 +139,7 @@ export function secondStagePresenter(command: string): ConfirmPresenter | undefi
 }
 
 /** Takes the answer of a request: yes or no, and for a no how the user closed the dialog ("close" when the app did). */
-type Resolve = (yes: boolean, how?: QuestionCloseReason) => void;
+type Resolve = (yes: boolean, how?: DialogCancelReason) => void;
 
 interface ConfirmState {
   pending: (ConfirmRequest & { resolve: Resolve; alternate?: () => void; press?: (id: string) => void; seq?: number; asked?: ConfirmRequest }) | null;
@@ -282,7 +279,7 @@ export function answerAlternate(): void {
 }
 
 /** Answers the open prompt; a no says how the user closed it, for a plugin's question. */
-export function answerConfirm(yes: boolean, how?: QuestionCloseReason): void {
+export function answerConfirm(yes: boolean, how?: DialogCancelReason): void {
   const p = useConfirmStore.getState().pending;
   if (!p) return;
   useConfirmStore.setState({ pending: null });

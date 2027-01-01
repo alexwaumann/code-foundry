@@ -266,8 +266,7 @@ export function EmberResetSection({ section }: { section: SettingSectionView }) 
         }}>
           {state && (
             <DialogContent
-              width={448}
-              className="max-h-[calc(86vh-1rem)] overflow-y-auto motion-reduce:animate-none!"
+              className="motion-reduce:animate-none!"
               overlayClassName="motion-reduce:animate-none!"
               data-testid="ember-reset-dialog"
               data-step={state.step}

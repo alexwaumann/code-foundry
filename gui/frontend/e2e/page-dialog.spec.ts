@@ -34,7 +34,7 @@ const PAGE = `<!doctype html><html><head><link rel="stylesheet" href="cf-sdk://v
       h(Dialog, { open, onOpenChange: (next, reason) => {
         say("close:" + reason);
         // Unsaved notes keep it open, unless it went.
-        if (!next && notes && reason !== "gone") return;
+        if (!next && notes && reason !== "owner-gone") return;
         if (!next) close();
       } },
         h(DialogContent, null,
@@ -115,7 +115,7 @@ test("keeps unsaved text on Escape, and asks a second question in the same dialo
   });
   expect(Math.abs(text - field)).toBeLessThanOrEqual(1);
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
-  await expect(said(page)).toHaveText("close:escape;close:close");
+  await expect(said(page)).toHaveText("close:escape;close:cancel");
 });
 
 // A question that the page asks from its own dialog is that dialog's child, which the dialog waits

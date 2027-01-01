@@ -5,18 +5,37 @@
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 import { buttonVariants } from "@/components/ui/button"
-import { ArmedContext, FrameContext, focusFirstField } from "@/lib/dialogFrame"
+import { ArmedContext, DialogRootContext, FrameContext, focusFirstField } from "@/lib/dialogFrame"
 import { cn } from "@/lib/utils"
+
+/** Inside a DialogButtons row: a DialogClose there is its Cancel. */
+const RowContext = React.createContext(false)
 
 function DialogTrigger({ ...props }: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
   return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
 }
 
 
-function DialogClose({ ...props }: React.ComponentProps<typeof DialogPrimitive.Close>) {
-  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
+/**
+ * Closes it, through the dialog's one close path (lib/dialogFrame.ts): in the button row its Cancel
+ * (reason `cancel`), anywhere else `close`.
+ */
+function DialogClose({ onClick, ...props }: React.ComponentProps<typeof DialogPrimitive.Close>) {
+  const root = React.useContext(DialogRootContext)
+  const inRow = React.useContext(RowContext)
+  return (
+    <DialogPrimitive.Close
+      data-slot="dialog-close"
+      onClick={(e) => {
+        onClick?.(e)
+        if (e.defaultPrevented || !root) return
+        e.preventDefault()
+        root.request(inRow ? "cancel" : "close")
+      }}
+      {...props}
+    />
+  )
 }
-
 
 /** The title and the muted lines under it (DialogTitle, then DialogSubtitle), stacked. */
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
@@ -37,17 +56,28 @@ function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="dialog-body" className={cn("mt-4 grid min-w-0 gap-3.5 text-body-sm", className)} {...props} />
 }
 
+/** A notice's tone: its text in the theme's colour of that name. */
+type DialogNoticeTone = "info" | "success" | "warning" | "error"
+
+const noticeText = {
+  info: "text-cf-info-text",
+  success: "text-cf-success-text",
+  warning: "text-cf-warning-text",
+  error: "text-cf-error-text",
+} as const satisfies Record<DialogNoticeTone, string>
+
 /**
- * A line above the buttons in the theme's warning or error colour, with no icon: what keeps the main
- * button from going ahead, what will be lost, why it was refused.
+ * A line above the buttons in the theme's colour for its tone, with no icon and no box: what keeps the
+ * main button from going ahead, what will be lost, why it was refused, what went well. An error is
+ * announced at once, the others politely.
  */
-function DialogNotice({ tone = "warning", className, ...props }: React.ComponentProps<"p"> & { tone?: "warning" | "error" }) {
+function DialogNotice({ tone = "warning", className, ...props }: React.ComponentProps<"p"> & { tone?: DialogNoticeTone }) {
   return (
     <p
       data-slot="dialog-notice"
       data-tone={tone}
       role={tone === "error" ? "alert" : "status"}
-      className={cn("mt-4 text-caption break-words", tone === "error" ? "text-cf-error-text" : "text-cf-warning-text", className)}
+      className={cn("mt-4 text-caption break-words", noticeText[tone], className)}
       {...props}
     />
   )
@@ -57,25 +87,28 @@ function DialogNotice({ tone = "warning", className, ...props }: React.Component
  * The buttons' row, at the end: the main button at the right, the others to its left, and at the left
  * `start`, a group of buttons (Show diff, Open pull request, a step's way to delete), or `note`, a
  * muted line of text (when a snooze ends, "Saved as you change it"). Only DialogButtons in it, and
- * text alone in the note (design/dialogs.test.ts).
+ * text alone in the note (design/dialogs.test.ts). In a narrow window a long label is cut rather
+ * than push a button out of the dialog.
  */
 function DialogButtons({ start, note, className, children, ...props }: React.ComponentProps<"div"> & { start?: React.ReactNode; note?: React.ReactNode }) {
   return (
-    <div data-slot="dialog-buttons" className={cn("mt-5 flex items-center gap-2", className)} {...props}>
-      {Boolean(start) && (
-        // Its first button's text lines up with the dialog's text, as the sketch has it.
-        <div data-slot="dialog-buttons-start" className="-ml-3 mr-auto flex min-w-0 items-center gap-1">
-          {start}
-        </div>
-      )}
-      {Boolean(note) && (
-        // Its digits keep their width as it changes (a time picked in the snooze dialog).
-        <p data-slot="dialog-buttons-note" className="mr-auto min-w-0 truncate text-caption text-cf-text-muted tabular-nums">
-          {note}
-        </p>
-      )}
-      <div className="ml-auto flex shrink-0 items-center gap-2">{children}</div>
-    </div>
+    <RowContext.Provider value>
+      <div data-slot="dialog-buttons" className={cn("mt-5 flex items-center gap-2", className)} {...props}>
+        {Boolean(start) && (
+          // Its first button's text lines up with the dialog's text, as the sketch has it.
+          <div data-slot="dialog-buttons-start" className="-ml-3 mr-auto flex min-w-0 items-center gap-1">
+            {start}
+          </div>
+        )}
+        {Boolean(note) && (
+          // Its digits keep their width as it changes (a time picked in the snooze dialog).
+          <p data-slot="dialog-buttons-note" className="mr-auto min-w-0 truncate text-caption text-cf-text-muted tabular-nums">
+            {note}
+          </p>
+        )}
+        <div className="ml-auto flex min-w-0 items-center gap-2">{children}</div>
+      </div>
+    </RowContext.Provider>
   )
 }
 
@@ -86,6 +119,13 @@ type DialogButtonProps = Omit<React.ComponentProps<"button">, "children" | "auto
   main?: boolean
   /** It destroys: as the main button filled in the theme's destructive colour, otherwise its text in the error colour. */
   destructive?: boolean
+  /**
+   * What it started is running: it takes no press (click, ⌘Enter, Enter on it), says so to assistive
+   * technology, keeps the keyboard if it had it, and neither dims nor narrows.
+   */
+  pending?: boolean
+  /** Its words while pending ("Merging…"); left out, it keeps its own. */
+  pendingLabel?: string
 }
 
 /**
@@ -93,33 +133,53 @@ type DialogButtonProps = Omit<React.ComponentProps<"button">, "children" | "auto
  * opens (no autoFocus). In a guarded dialog the main and destructive ones take no press until it is
  * armed, and look as they will then: nothing dims.
  */
-function DialogButton({ main = false, destructive = false, className, onClick, ...props }: DialogButtonProps) {
+function DialogButton({ main = false, destructive = false, pending = false, pendingLabel, className, onClick, children, style, ...props }: DialogButtonProps) {
   const armed = React.useContext(ArmedContext)
   const answer = main || destructive
   const waits = answer && !armed
+  const ref = React.useRef<HTMLButtonElement>(null)
+  /** Its width while not pending: it keeps that while a shorter pending label shows. */
+  const wide = React.useRef(0)
+  React.useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (!pending) {
+      el.style.minWidth = ""
+      wide.current = el.getBoundingClientRect().width
+    } else if (wide.current > 0) {
+      el.style.minWidth = `${String(wide.current)}px`
+    }
+  })
   return (
     <button
+      ref={ref}
       type="button"
       data-slot="dialog-button"
       data-dialog-main={main || undefined}
       data-destructive={destructive || undefined}
       data-confirm-answer={answer || undefined}
       aria-disabled={waits || undefined}
+      aria-busy={pending || undefined}
       className={cn(
         buttonVariants({ variant: main ? "default" : "ghost", size: "sm" }),
+        // In a narrow window the main button's long label is cut, and the others keep theirs: "Cancel" stays whole.
+        main ? "min-w-0 shrink" : "shrink-0",
         main && destructive && "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         !main && destructive && "text-cf-error-text hover:text-cf-error-text",
         className
       )}
+      style={style}
       onClick={(e) => {
-        if (waits) {
+        if (waits || pending) {
           e.preventDefault()
           return
         }
         onClick?.(e)
       }}
       {...props}
-    />
+    >
+      <span className="truncate">{pending && pendingLabel ? pendingLabel : children}</span>
+    </button>
   )
 }
 
@@ -222,8 +282,10 @@ function DialogStep({ shown, onBack, className, children, onFocus, ...props }: D
 }
 
 
-function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title data-slot="dialog-title" className={cn("text-heading", className)} {...props} />
+/** The dialog's name. Each has an id of its own: the dialog is named by the one of the step that shows (useShownTitle). */
+function DialogTitle({ className, id, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
+  const own = React.useId()
+  return <DialogPrimitive.Title data-slot="dialog-title" id={id ?? own} className={cn("text-heading", className)} {...props} />
 }
 
 /** Muted text: under the title of a dialog that is not in the frame, a question's text in its body (DialogBody). */
@@ -237,6 +299,8 @@ function DialogDescription({ className, ...props }: React.ComponentProps<typeof 
   )
 }
 
+
+export type { DialogNoticeTone }
 
 export {
   DialogTrigger,

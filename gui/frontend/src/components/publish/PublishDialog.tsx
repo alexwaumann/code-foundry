@@ -101,8 +101,8 @@ function PublishBody({ projectId, seq }: { projectId: string; seq: number }) {
         <DialogButton disabled={busy} onClick={closePublishDialog}>
           Cancel
         </DialogButton>
-        <DialogButton main disabled={!ready} onClick={() => void submit()} data-testid="publish-submit">
-          {busy ? "Publishing…" : "Publish"}
+        <DialogButton main disabled={!ready && !busy} pending={busy} pendingLabel="Publishing…" onClick={() => void submit()} data-testid="publish-submit">
+          Publish
         </DialogButton>
       </DialogButtons>
     </>
@@ -121,7 +121,7 @@ export function PublishDialog() {
         if (!o) closePublishDialog();
       }}
     >
-      <DialogContent width={448} data-testid="publish-dialog" data-project={projectId}>
+      <DialogContent data-testid="publish-dialog" data-project={projectId}>
         {open && <PublishBody key={seq} projectId={projectId} seq={seq} />}
       </DialogContent>
     </Dialog>

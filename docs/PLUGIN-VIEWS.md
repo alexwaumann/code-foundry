@@ -337,7 +337,7 @@ React content in it and the page's state at hand. Inside are the parts of the ap
 a plugin's dialog is written as the app's are. The page draws all of it, backdrop and frame, into a window that it opens for it: in
 the app a web view over the whole window (pageview_darwin.m), shown only once it is drawn at its size, so that it comes on screen
 whole; in a browser in the page itself, over its pane, with the rest dimmed. It has Escape, a click outside, ⌘Enter for the main
-button, and the keyboard's way in and back; no asker is named. The plugin has everything inside, the width (448, 560 or its
+button, and the keyboard's way in and back; no asker is named. The plugin has everything inside, the width (sm, md, lg or its
 own) and height (left out, it follows the content, and never passes the window's), and may refuse a close while there is unsaved
 text. Only a plugin's page on screen in the front window opens one, never one behind a tab or kept in the cache, and never over
 one of the app's own dialogs: the call is refused, not kept for later. One of the app's questions about an action always lies over it, and so
@@ -398,8 +398,8 @@ command in the manifest with a list of rows and no code, so that a plugin withou
 - Typed text does not go without a question.
 - An error is shown in place, and may bring other buttons.
 
-**How they look (settled).** One frame, `width` on `DialogContent` (components/ui/dialog.tsx), 448 or 560 wide: a title that
-names the thing and the action, muted lines under it, what it shows or asks for, a line in the theme's warning or error colour
+**How they look (settled).** One frame, the default of `DialogContent` (components/ui/dialog.tsx), sm 448, md 560 or lg 720 wide: a title that
+names the thing and the action, muted lines under it, what it shows or asks for, a line in the theme's colour of its tone (info, success, warning or error)
 above the buttons, and the button row. The row has one filled main button at the right, in the theme's primary colour, or its
 destructive colour where it destroys; the others are text buttons, with an optional group at the left. No icons in the buttons
 or beside the title, no key hints in the text, and no × where there is a button row. A second question comes in the same dialog,
@@ -407,6 +407,13 @@ with Back (`DialogStep`). The colours are the user's theme's; a question that so
 only where the theme in effect would make it unreadable. Nobody is named as the one who asks. The app's own dialogs use the frame
 first. The `confirm` and `compose` dialogs that `cfView.dialogs` drew are gone: a question is `dialog.show`, a form a dialog of the
 plugin's own.
+
+**One foundation.** The app's dialogs and a plugin's are drawn by two hosts (components/ui/dialog.tsx, pagelib/dialog.tsx) that
+take the same things from one place: backdrop, places, widths and bounds from lib/dialogPolicy.ts, and from lib/dialogFrame.ts the
+close path every close takes, with one set of reasons (cancel, close, escape, outside, owner-gone, aborted) and the options on
+`Dialog` (`position`, `dismissOnOutsideClick`, `dismissOnEscape`, `closeButton`, `onBeforeClose`). src/lib/dialogContract.test.tsx
+runs the contract against both hosts, and src/design/dialogFoundation.test.ts keeps the few dialogs out of the frame listed with
+their reasons.
 
 ## 8. Artifacts and names
 

@@ -67,7 +67,7 @@ export function CleanupWorktreesDialog() {
         if (!open) answerCleanupWorktrees(false);
       }}
     >
-      <DialogContent width={448} data-testid="cleanup-dialog">
+      <DialogContent data-testid="cleanup-dialog">
         <DialogHeader>
           <DialogTitle data-testid="cleanup-title">Clean up worktrees</DialogTitle>
           <DialogSubtitle>

@@ -260,6 +260,7 @@ export function UpdateDialog() {
       }}
     >
       <DialogContent
+        frame={false}
         // A column no taller than the window below its 14vh top: the busy list shrinks first, then it scrolls.
         className="flex max-h-[calc(86vh-16px)] max-w-[400px] flex-col overflow-y-auto border-cf-divider px-6 pt-[26px] pb-[18px] text-center text-body-sm"
         data-testid="update-dialog"

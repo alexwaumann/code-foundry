@@ -154,7 +154,7 @@ describe("the merge dialog", () => {
     await settle();
     // Busy in the method's words; a second press sends nothing.
     expect(confirm().textContent).toBe("Squashing and merging…");
-    expect(confirm()).toHaveProperty("disabled", true);
+    expect(confirm().getAttribute("aria-busy")).toBe("true");
     fireEvent.click(confirm());
     release();
     await settle();
@@ -299,7 +299,7 @@ describe("a merge that still runs", () => {
     await settle();
     await open(142);
     expect(confirm().textContent).toBe("Squashing and merging…");
-    expect(confirm()).toHaveProperty("disabled", true);
+    expect(confirm().getAttribute("aria-busy")).toBe("true");
     fireEvent.click(confirm());
     release();
     await settle();

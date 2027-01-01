@@ -35,7 +35,7 @@ export function AddProjectDialog() {
         if (!o) closeAddProject();
       }}
     >
-      <DialogContent width={560} data-testid="add-project-dialog" data-tab={tab} data-step={refused ? "refused" : choosing ? "folder" : "tabs"}>
+      <DialogContent width="md" data-testid="add-project-dialog" data-tab={tab} data-step={refused ? "refused" : choosing ? "folder" : "tabs"}>
         <DialogHeader>
           <DialogTitle>Add project</DialogTitle>
           <DialogDescription className="sr-only">Start a new project, add a folder on this Mac, or clone a repository from GitHub.</DialogDescription>

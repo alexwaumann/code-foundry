@@ -128,7 +128,7 @@ export function ActionRunDialog() {
         if (!o) closeActionRunOutput();
       }}
     >
-      <DialogContent width={560} data-testid="action-run-dialog">
+      <DialogContent width="md" data-testid="action-run-dialog">
         {runId !== null && <RunOutput key={seq} runId={runId} name={name} />}
       </DialogContent>
     </Dialog>

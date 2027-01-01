@@ -122,7 +122,6 @@ export function PrTextDialog(p: PrTextDialogProps) {
     >
       <DialogContent
         ref={rootRef}
-        width={448}
         guarded={open.asked !== null}
         data-testid={testId}
         {...p.data}

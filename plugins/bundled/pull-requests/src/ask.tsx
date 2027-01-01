@@ -33,8 +33,9 @@ export function AskDialog({ open, onOpenChange, target, title, actions }: {
       return true;
     });
   }
-  return <Dialog open={open} onOpenChange={next => { if (next || !starting) onOpenChange(next); }}>
-    <DialogContent width={448}>
+  // While the thread starts, it stays: a close then would leave the question's fate unseen.
+  return <Dialog open={open} onOpenChange={onOpenChange} onBeforeClose={() => !starting}>
+    <DialogContent>
       <DialogHeader>
         <DialogTitle>Ask about this pull request</DialogTitle>
         <DialogSubtitle>
@@ -50,7 +51,7 @@ export function AskDialog({ open, onOpenChange, target, title, actions }: {
       {failed && <DialogNotice tone="error">{"Couldn’t start the thread: " + failed}</DialogNotice>}
       <DialogButtons>
         <DialogClose asChild><DialogButton disabled={starting}>Cancel</DialogButton></DialogClose>
-        <DialogButton main disabled={!text || !!actions.busy} onClick={ask}>{starting ? "Starting…" : "Ask in new thread"}</DialogButton>
+        <DialogButton main disabled={!starting && (!text || !!actions.busy)} pending={starting} pendingLabel="Starting…" onClick={ask}>Ask in new thread</DialogButton>
       </DialogButtons>
     </DialogContent>
   </Dialog>;

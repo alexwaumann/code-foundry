@@ -1,89 +1,110 @@
 import * as React from "react"
-import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
-import { buttonVariants } from "@/components/ui/button"
+import { DialogX } from "@/lib/DialogX"
 import { DialogOpenContext } from "@/lib/dialogDrawn"
-import { ArmedContext, dialogStepBack, focusFirstField, FrameContext, frameKeys, frameTakes, newDialogFrame } from "@/lib/dialogFrame"
+import {
+  ArmedContext,
+  dialogDismiss,
+  DialogRootContext,
+  focusFirstField,
+  FrameContext,
+  frameKeys,
+  frameTakes,
+  layerOpen,
+  shownTitleId,
+  newDialogFrame,
+  useDialogRoot,
+  type DialogOptions,
+} from "@/lib/dialogFrame"
+import {
+  DIALOG_ANIMATION,
+  DIALOG_BACKDROP,
+  DIALOG_BOUNDS,
+  DIALOG_BOX,
+  DIALOG_FRAME,
+  DIALOG_POSITIONS,
+  DIALOG_SHEET,
+  DIALOG_UNFRAMED_WIDTH,
+  dialogBox,
+  dialogWidthPx,
+  type DialogHeight,
+  type DialogWidth,
+} from "@/lib/dialogPolicy"
+import type { DialogCancelReason } from "@/lib/dialogResult"
 import { useArmed } from "@/lib/useArmed"
 import { cn } from "@/lib/utils"
 import { giveWayBack, leaveWayBack, noteWayBack, triggerOf, type WayBack } from "@/shell/keyboardReturn"
 
-function Dialog({ open, defaultOpen, ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
+type DialogProps = Omit<React.ComponentProps<typeof DialogPrimitive.Root>, "onOpenChange"> &
+  DialogOptions & {
+    /** Opened by its DialogTrigger, or closed through its one close path, saying why. */
+    onOpenChange?: (open: boolean, reason?: DialogCancelReason) => void
+  }
+
+/**
+ * One of the app's dialogs: `open` and `onOpenChange`, or uncontrolled. Every close goes one way
+ * (lib/dialogFrame.ts newDialogCloser): a request with its reason, a step's way back for Escape, the
+ * option for that reason, onBeforeClose, and then onOpenChange(false, reason).
+ */
+function Dialog({ open, defaultOpen, onOpenChange, position, dismissOnOutsideClick, dismissOnEscape, closeButton, onBeforeClose, ...props }: DialogProps) {
   // Uncontrolled, it keeps its own open state, so that its content knows it too.
   const [own, setOwn] = React.useState(defaultOpen ?? false)
   const shown = open ?? own
+  const root = useDialogRoot(shown, { position, dismissOnOutsideClick, dismissOnEscape, closeButton, onBeforeClose }, (reason) => {
+    setOwn(false)
+    onOpenChange?.(false, reason)
+  })
   return (
     <DialogOpenContext.Provider value={shown}>
-      <DialogPrimitive.Root
-        data-slot="dialog"
-        {...props}
-        open={shown}
-        onOpenChange={(next) => {
-          setOwn(next)
-          props.onOpenChange?.(next)
-        }}
-      />
+      <DialogRootContext.Provider value={root}>
+        <DialogPrimitive.Root
+          data-slot="dialog"
+          {...props}
+          open={shown}
+          onOpenChange={(next) => {
+            if (!next) {
+              root.request("close")
+              return
+            }
+            setOwn(true)
+            onOpenChange?.(true)
+          }}
+        />
+      </DialogRootContext.Provider>
     </DialogOpenContext.Provider>
   )
 }
-
 
 function DialogPortal({ ...props }: React.ComponentProps<typeof DialogPrimitive.Portal>) {
   return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
 }
 
-/**
- * Every modal's backdrop: the theme's scrim slot (a 50% dim on dark themes, 30% on light) over a
- * 1px blur, so the window under a dialog, the palette or help reads as behind it. Only the opacity
- * animates: the blur radius stays fixed, since animating backdrop-filter over the terminal canvas
- * and page frames stutters in WebKit. A dialog may pass a darker scrim (overlayClassName, the
- * attachment lightbox).
- */
+/** Every modal's backdrop (lib/dialogPolicy.ts). A dialog may pass a darker scrim (overlayClassName, the attachment lightbox). */
 function DialogOverlay({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
-  return (
-    <DialogPrimitive.Overlay
-      data-slot="dialog-overlay"
-      className={cn(
-        "fixed inset-0 z-50 bg-cf-scrim backdrop-blur-[1px] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <DialogPrimitive.Overlay data-slot="dialog-overlay" className={cn(DIALOG_BACKDROP, DIALOG_ANIMATION.backdrop, className)} {...props} />
 }
-
-/**
- * The sizes a dialog comes in. "default": the dialog's own width (its className, or `width`), its
- * top 14% down the window. "sheet": an app-level page in a modal (Settings, Themes, Usage),
- * centred, at most 1280 by 1280 and never closer than 48px to a window edge, so it
- * shrinks with the window. The sheet is a flex column that clips: its body lays out its
- * own scrolling regions.
- */
-const dialogSizes = {
-  default: "top-[14vh] w-full max-w-[calc(100%-2rem)]",
-  sheet:
-    "top-1/2 flex h-[min(1280px,calc(100vh-96px))] w-[min(1280px,calc(100vw-96px))] max-w-none -translate-y-1/2 flex-col overflow-hidden",
-} as const
-
-/** The frame's two widths: 448 for a question or a short form, 560 for a form with more in it. */
-const frameWidths = {
-  448: "max-w-[min(448px,calc(100%-2rem))]",
-  560: "max-w-[min(560px,calc(100%-2rem))]",
-} as const
 
 type DialogContentProps = React.ComponentProps<typeof DialogPrimitive.Content> & {
   overlayClassName?: string
-  size?: keyof typeof dialogSizes
   /**
-   * Draws it in the frame that every dialog of the app has (DialogHeader, DialogBody, DialogNotice,
-   * DialogButtons, DialogStep inside it): its padding, and its keys. ⌘Enter presses the main button
-   * (DialogButton `main`); plain Enter presses nothing, also not from a field, so that a form is never
-   * sent by a key meant for its text; a button that the user reached with Tab still takes Enter and
-   * Space. No button has the keyboard when it opens: its first field has it, otherwise the dialog itself.
+   * "sheet": an app-level page in a modal (Settings, Themes, Usage), centred, at most 1280 by 1280 and
+   * never closer than 48px to a window edge, so it shrinks with the window; a flex column that clips,
+   * whose body lays out its own scrolling regions. It is not framed.
    */
-  width?: keyof typeof frameWidths
-  /** The × in its corner. Only for a dialog with no button row: one with buttons is closed by them, or Escape. */
-  closeButton?: boolean
+  size?: "default" | "sheet"
+  /**
+   * In the frame that every dialog of the app has (the default; DialogHeader, DialogBody, DialogNotice,
+   * DialogButtons, DialogStep inside it): its padding, its bounds and its keys. ⌘Enter presses the main
+   * button (DialogButton `main`); plain Enter presses nothing, also not from a field, so that a form is
+   * never sent by a key meant for its text; a button that the user reached with Tab still takes Enter
+   * and Space. No button has the keyboard when it opens: its first field has it, otherwise the dialog
+   * itself. `false` for one that lays itself out (design/dialogs.test.ts lists them, with why).
+   */
+  frame?: boolean
+  /** "sm" 448 (the default), "md" 560, "lg" 720, or its own in CSS pixels: never wider than the window. */
+  width?: DialogWidth
+  /** As tall as its content (the default), or its own in CSS pixels: never taller than the window, past which it scrolls. */
+  height?: DialogHeight
   /**
    * Asked by something that is not the user (a page, a plugin, a thread), which can time it to land under
    * a press meant for something else: its main and destructive buttons take no press, click or ⌘Enter, for
@@ -128,31 +149,65 @@ function DialogContent(live: DialogContentProps) {
     className,
     overlayClassName,
     size = "default",
+    frame: framedProp,
     width,
-    closeButton = false,
+    height,
     guarded = false,
     guardKey,
     children,
+    style,
     onOpenAutoFocus,
     onCloseAutoFocus,
     onEscapeKeyDown,
+    onInteractOutside,
+    onFocusOutside,
     onKeyDown,
     ref,
     ...props
   } = useDrawnWhileClosing(live)
   const open = React.useContext(DialogOpenContext) !== false
+  const root = React.useContext(DialogRootContext)
+  // Where it sits and its ×, as it drew them last while open: a caller may change them as it closes.
+  const now = { position: root?.settings.position ?? "upper", closeButton: root?.settings.closeButton ?? false }
+  const [drawnAs, setDrawnAs] = React.useState(now)
+  if (open && (drawnAs.position !== now.position || drawnAs.closeButton !== now.closeButton)) setDrawnAs(now)
+  const { position, closeButton } = open ? now : drawnAs
   const armed = useArmed(guarded && open, guardKey)
   const [frame] = React.useState(newDialogFrame)
-  const framed = width !== undefined
+  const framed = framedProp ?? size !== "sheet"
   const content = React.useRef<HTMLDivElement | null>(null)
+  const [namedBy, setNamedBy] = React.useState<string | undefined>(undefined)
   const kept = React.useRef<HTMLDivElement | null>(null)
   const setContent = React.useCallback(
     (node: HTMLDivElement | null) => {
       content.current = node
+      // Its portal draws it a render after DialogContent's, so it is named here as well.
+      if (node) setNamedBy(shownTitleId(node))
       passRef(ref, node)
     },
     [ref]
   )
+  // Whether a layer of it (a popover) was open as a press began: Radix tells of the press at its
+  // click, by when the popover it closed has gone, and the press was only that popover's.
+  const layerAtPress = React.useRef(false)
+  React.useEffect(() => {
+    if (!open) return
+    const press = () => {
+      layerAtPress.current = content.current !== null && layerOpen(content.current)
+    }
+    document.addEventListener("pointerdown", press, true)
+    return () => {
+      document.removeEventListener("pointerdown", press, true)
+    }
+  }, [open])
+  // Made as a handler calls it: it reads the content, which is not there while rendering.
+  const dismiss = () => dialogDismiss((reason, at) => root?.request(reason, at), () => ({ frame, content: content.current }), () => layerAtPress.current)
+  /** Focus going out: Radix calls onInteractOutside for it too, and it closes nothing (modal keeps it in). */
+  const [focusOut] = React.useState(() => new WeakSet<Event>())
+  // Named by the title of the step that shows, not Radix's one id for every title.
+  React.useLayoutEffect(() => {
+    if (content.current) setNamedBy(shownTitleId(content.current))
+  }, [children, open])
   const way = React.useRef<WayBack | null>(null)
   const trigger = React.useRef<Element | null>(null)
   /** As it opens: where the keyboard goes back to, and the trigger that Radix gives it to instead. */
@@ -186,21 +241,28 @@ function DialogContent(live: DialogContentProps) {
     },
     []
   )
+  const sized = framed || width !== undefined || height !== undefined
   return (
     <DialogPortal>
       <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         data-size={size}
-        data-width={width}
+        data-framed={framed || undefined}
+        data-position={size === "sheet" ? "center" : position}
+        // The width it is bounded to, in pixels, for a test or a check to read.
+        data-width={sized ? dialogWidthPx(width) : undefined}
         data-guarded={guarded || undefined}
+        aria-labelledby={namedBy}
         className={cn(
-          "fixed left-1/2 z-50 -translate-x-1/2 rounded-pane border bg-popover shadow-2xl outline-none data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
-          dialogSizes[size],
-          framed && cn("p-5 text-popover-foreground", frameWidths[width]),
+          DIALOG_BOX,
+          DIALOG_ANIMATION.box,
+          size === "sheet" ? cn(DIALOG_POSITIONS.center, DIALOG_SHEET) : DIALOG_POSITIONS[position],
+          framed ? cn(DIALOG_FRAME, size !== "sheet" && DIALOG_BOUNDS[position]) : size !== "sheet" && DIALOG_UNFRAMED_WIDTH,
           closeButton && "[&_[data-slot=dialog-header]]:pr-8",
           className
         )}
+        style={sized ? { ...dialogBox(width, height), ...style } : style}
         onOpenAutoFocus={(e) => {
           // Before anything moves the keyboard in: what has it now is where it goes back.
           if (e.currentTarget instanceof Element) note(e.currentTarget)
@@ -217,8 +279,19 @@ function DialogContent(live: DialogContentProps) {
         }}
         onEscapeKeyDown={(e) => {
           onEscapeKeyDown?.(e)
+          // The one close path decides: a step's way back, then the option, then onBeforeClose.
+          if (!e.defaultPrevented) dismiss().escape(e)
+        }}
+        onFocusOutside={(e) => {
+          focusOut.add(e)
+          onFocusOutside?.(e)
+        }}
+        onInteractOutside={(e) => {
+          // The caller's first: it may keep a press on a toast's button from closing it.
+          onInteractOutside?.(e)
           if (e.defaultPrevented) return
-          if (dialogStepBack(frame)) e.preventDefault()
+          if (focusOut.has(e)) e.preventDefault()
+          else dismiss().outside(e)
         }}
         onKeyDown={(e) => {
           onKeyDown?.(e)
@@ -230,22 +303,14 @@ function DialogContent(live: DialogContentProps) {
         <FrameContext.Provider value={frame}>
           <ArmedContext.Provider value={armed}>{children}</ArmedContext.Provider>
         </FrameContext.Provider>
-        {closeButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-x"
-            aria-label="Close"
-            className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "absolute top-3.5 right-3.5 text-muted-foreground")}
-          >
-            <XIcon aria-hidden />
-          </DialogPrimitive.Close>
-        )}
+        {closeButton && <DialogX />}
       </DialogPrimitive.Content>
     </DialogPortal>
   )
 }
 
 
-/** The buttons' row of a dialog that is not in the frame (no `width`); the frame's is DialogButtons. */
+/** The buttons' row of a dialog that is not in the frame (`frame={false}`); the frame's is DialogButtons. */
 function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="dialog-footer" className={cn("flex justify-end gap-2", className)} {...props} />
 }

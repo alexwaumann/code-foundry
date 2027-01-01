@@ -283,7 +283,7 @@ export function ActionDialog() {
         if (!o) closeActionEditor();
       }}
     >
-      <DialogContent width={560} data-testid="action-dialog" data-mode={target?.mode}>
+      <DialogContent width="md" data-testid="action-dialog" data-mode={target?.mode}>
         {target !== null && <ActionForm key={seq} target={target} />}
       </DialogContent>
     </Dialog>

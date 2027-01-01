@@ -1,16 +1,10 @@
-import { useRef } from "react";
 import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogNotice, DialogSubtitle, DialogTitle } from "@/components/ui/dialog";
 import { useReadableScope } from "@/lib/dialogReadable";
-import { cn } from "@/lib/utils";
 import { openExternal } from "@/api/app";
 import { MarkdownText } from "@/pagelib/MarkdownText";
-import type { Tone } from "@/pagelib/operations";
-import { answerAlternate, answerButton, answerConfirm, textBlocks, useConfirmStore, type QuestionCloseReason } from "@/stores/confirm";
+import { answerAlternate, answerButton, answerConfirm, textBlocks, useConfirmStore } from "@/stores/confirm";
 
 type Pending = NonNullable<ReturnType<typeof useConfirmStore.getState>["pending"]>;
-
-/** The colour of a notice of each tone: the frame's own for warning and error. */
-const noticeColour: Record<Tone, string | undefined> = { info: "text-cf-info-text", success: "text-cf-success-text", warning: undefined, error: undefined };
 
 /** The dialog's content, one per request: a new request starts over with its focus. */
 function ConfirmBody({ pending }: { pending: Pending | null }) {
@@ -60,10 +54,7 @@ function ConfirmBody({ pending }: { pending: Pending | null }) {
         </DialogBody>
       )}
       {pending?.notice && (
-        // The frame's notice has a warning and an error colour so far: info and success take their own.
-        <DialogNotice tone={pending.notice.tone === "error" ? "error" : "warning"} data-tone={pending.notice.tone} className={noticeColour[pending.notice.tone]}>
-          {pending.notice.text}
-        </DialogNotice>
+<DialogNotice tone={pending.notice.tone}>{pending.notice.text}</DialogNotice>
       )}
       <DialogButtons
         start={
@@ -130,32 +121,21 @@ export function ConfirmDialog() {
   const pending = useConfirmStore((s) => s.pending);
   const guarded = pending?.guarded === true;
   const { className: scopeClass, ...scope } = useReadableScope(guarded);
-  // How the user is closing it, for a plugin's question: what Radix closes it for, noted just before.
-  const how = useRef<QuestionCloseReason>("close");
-  const outside = (e: Event) => {
-    if (pending?.dismissOnOutsideClick === false) e.preventDefault();
-    else how.current = "outside";
-  };
   return (
     <Dialog
       open={pending !== null}
-      onOpenChange={(open) => {
-        if (open) return;
-        answerConfirm(false, how.current);
-        how.current = "close";
+      position={pending?.centered ? "center" : "upper"}
+      dismissOnEscape={pending?.dismissOnEscape !== false}
+      dismissOnOutsideClick={pending?.dismissOnOutsideClick !== false}
+      // The reason goes to a plugin's question as it is: one of the six words it knows.
+      onOpenChange={(open, reason) => {
+        if (!open) answerConfirm(false, reason);
       }}
     >
       <DialogContent
-        onEscapeKeyDown={(e) => {
-          if (pending?.dismissOnEscape === false) e.preventDefault();
-          else how.current = "escape";
-        }}
-        onPointerDownOutside={outside}
-        onInteractOutside={outside}
-        width={448}
         guarded={guarded}
         guardKey={pending?.seq}
-        className={cn(pending?.centered && "top-1/2 -translate-y-1/2", scopeClass)}
+        className={scopeClass}
         data-tone={pending?.tone}
         data-testid="confirm-dialog"
         {...scope}

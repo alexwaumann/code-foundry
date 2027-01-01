@@ -178,8 +178,8 @@ export function LocalFolderTab({ active }: { active: boolean }) {
         <DialogButton disabled={busy} onClick={closeAddProject} data-testid="add-project-local-cancel">
           Cancel
         </DialogButton>
-        <DialogButton main disabled={busy || typed === ""} onClick={() => void submit(path)} data-testid="add-project-local-submit">
-          {busy ? "Adding…" : "Add project"}
+        <DialogButton main disabled={typed === ""} pending={busy} pendingLabel="Adding…" onClick={() => void submit(path)} data-testid="add-project-local-submit">
+          Add project
         </DialogButton>
       </DialogButtons>
     </div>

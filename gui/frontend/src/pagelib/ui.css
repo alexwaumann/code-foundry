@@ -18,6 +18,8 @@
 @source "./code/DiffFileRow.tsx";
 @source "./code/DiffBody.tsx";
 @source "./dialog.tsx";
+@source "../lib/dialogPolicy.ts";
+@source "../lib/DialogX.tsx";
 /* cf:safelist */
 
 /* cf:app-theme */

@@ -198,7 +198,7 @@ export function SnoozeDialog() {
         if (!o) closeSnoozeDialog();
       }}
     >
-      <DialogContent width={448} data-testid="snooze-dialog" data-thread={threadId}>
+      <DialogContent data-testid="snooze-dialog" data-thread={threadId}>
         <DialogHeader>
           <DialogTitle>Snooze until</DialogTitle>
           <DialogSubtitle>

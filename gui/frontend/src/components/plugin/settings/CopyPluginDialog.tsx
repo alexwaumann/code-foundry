@@ -72,7 +72,7 @@ export function CopyPluginDialog({ name, onClose, onCreated }: { name: string; o
         if (!open && !saving) onClose();
       }}
     >
-      <DialogContent width={448} className="max-h-[80vh] overflow-y-auto" data-testid="plugin-copy-dialog">
+      <DialogContent data-testid="plugin-copy-dialog">
         <DialogHeader>
           <DialogTitle>Make an editable copy</DialogTitle>
           <DialogSubtitle>
@@ -145,8 +145,8 @@ export function CopyPluginDialog({ name, onClose, onCreated }: { name: string; o
         {error && <DialogNotice tone="error">{error}</DialogNotice>}
         <DialogButtons>
           <DialogButton onClick={onClose} disabled={saving}>Cancel</DialogButton>
-          <DialogButton main disabled={!canCreate} onClick={() => void createCopy()} data-testid="plugin-copy-create">
-            {saving ? "Making copy…" : "Make copy"}
+          <DialogButton main disabled={!canCreate && !saving} pending={saving} pendingLabel="Making copy…" onClick={() => void createCopy()} data-testid="plugin-copy-create">
+            Make copy
           </DialogButton>
         </DialogButtons>
       </DialogContent>

@@ -139,8 +139,8 @@ function NewWorkspaceBody() {
         <DialogButton disabled={busy} onClick={closeNewWorkspaceDialog}>
           Cancel
         </DialogButton>
-        <DialogButton main disabled={!ready} data-testid="new-workspace-submit" onClick={() => void submit()}>
-          {busy ? "Creating…" : "Create workspace"}
+        <DialogButton main disabled={!ready && !busy} pending={busy} pendingLabel="Creating…" data-testid="new-workspace-submit" onClick={() => void submit()}>
+          Create workspace
         </DialogButton>
       </DialogButtons>
     </>
@@ -161,7 +161,7 @@ export function NewWorkspaceDialog() {
         if (!o) closeNewWorkspaceDialog();
       }}
     >
-      <DialogContent width={448} data-testid="new-workspace-dialog">
+      <DialogContent data-testid="new-workspace-dialog">
         {open && <NewWorkspaceBody key={seq} />}
       </DialogContent>
     </Dialog>

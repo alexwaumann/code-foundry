@@ -40,7 +40,7 @@ export function UninstallDialog({ name, onClose }: { name: string; onClose: () =
         if (!open) onClose();
       }}
     >
-      <DialogContent width={448} data-testid="uninstall-dialog">
+      <DialogContent data-testid="uninstall-dialog">
         <DialogHeader>
           <DialogTitle className="break-words">Uninstall {displayName}?</DialogTitle>
         </DialogHeader>

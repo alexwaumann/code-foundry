@@ -86,7 +86,7 @@ export function RemoveWorktreeDialog() {
         if (!open) answerRemoveWorktree(false);
       }}
     >
-      <DialogContent width={448} data-testid="remove-worktree-dialog" data-dirty={dirty || undefined}>
+      <DialogContent data-testid="remove-worktree-dialog" data-dirty={dirty || undefined}>
         <DialogHeader>
           <DialogTitle data-testid="remove-worktree-title">Remove this worktree?</DialogTitle>
           <DialogSubtitle>

@@ -328,7 +328,7 @@ function MoveDialog({ threadId, onFocus, onBlur }: { threadId: string; onFocus: 
   const rows = (ids: readonly string[], names: readonly string[]) => ids.map((id, i) => ({ id, name: names[i] ?? id }));
   const target = picked ?? firstTarget(query, rows(workspaces, workspaceNames), rows(projects, projectNames));
   return (
-    <DialogContent width={448} className="max-h-[85vh] overflow-y-auto" data-testid="move-picker" onFocus={onFocus} onBlur={onBlur}>
+    <DialogContent data-testid="move-picker" onFocus={onFocus} onBlur={onBlur}>
       <DialogHeader>
         <DialogTitle>Move to another project</DialogTitle>
         <DialogSubtitle>

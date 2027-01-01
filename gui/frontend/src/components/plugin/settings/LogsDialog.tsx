@@ -71,7 +71,7 @@ export function LogsDialog({ plugin, displayName, onClose }: { plugin: string; d
         if (!open) onClose();
       }}
     >
-      <DialogContent width={560} className="flex max-h-[80vh] flex-col" data-testid="plugin-logs">
+      <DialogContent width="md" className="flex flex-col" data-testid="plugin-logs">
         <DialogHeader>
           <DialogTitle className="break-words">Log of {displayName}</DialogTitle>
           <DialogSubtitle>

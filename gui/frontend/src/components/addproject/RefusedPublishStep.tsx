@@ -115,8 +115,8 @@ function Refused({ project, refused }: { project: CreatedProject; refused: Refus
       </DialogNotice>
       <DialogButtons
         start={
-          <DialogButton destructive disabled={busy !== null} onClick={() => void remove()} data-testid="add-project-delete-folder">
-            {busy === "delete" ? "Deleting…" : "Delete folder"}
+          <DialogButton destructive disabled={busy === "publish"} pending={busy === "delete"} pendingLabel="Deleting…" onClick={() => void remove()} data-testid="add-project-delete-folder">
+            Delete folder
           </DialogButton>
         }
       >
@@ -129,8 +129,8 @@ function Refused({ project, refused }: { project: CreatedProject; refused: Refus
         >
           Keep it on this Mac
         </DialogButton>
-        <DialogButton main disabled={!ready} onClick={() => void publish()} data-testid="add-project-republish">
-          {busy === "publish" ? "Publishing…" : "Publish"}
+        <DialogButton main disabled={!ready && busy !== "publish"} pending={busy === "publish"} pendingLabel="Publishing…" onClick={() => void publish()} data-testid="add-project-republish">
+          Publish
         </DialogButton>
       </DialogButtons>
     </div>

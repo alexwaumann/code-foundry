@@ -118,10 +118,10 @@ declare module "@cf/ui" {
   export function ContextMenuSeparator({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Separator>): React.JSX.Element;
   export function ContextMenuShortcut({ className, ...props }: React.ComponentProps<"span">): React.JSX.Element;
   export function DialogContent({ width, height, className, children }: {
-      /** 448 (a question, a short form), 560 (a form with more in it), or the plugin's own in CSS pixels, never wider than the window. */
-      width?: number;
-      /** Left out, it follows the content, never taller than the window; past that it scrolls. */
-      height?: number;
+      /** "sm" 448 (a question, a short form; the default), "md" 560 (a form with more in it), "lg" 720, or the plugin's own in CSS pixels: never wider than the window. */
+      width?: DialogWidth;
+      /** "auto" follows the content, or the plugin's own in CSS pixels: never taller than the window, past which it scrolls. */
+      height?: DialogHeight;
       className?: string;
       children: ReactNode;
   }): import("react").ReactPortal | null;
@@ -384,16 +384,95 @@ declare module "@cf/ui" {
    */
   export const cn: ReturnType<typeof createCn>;
   /**
-   * `Dialog` of @cf/ui, a plugin page's: `open` and `onOpenChange`, or uncontrolled with a DialogTrigger
-   * inside. Every close the user asks for goes through onOpenChange(false, reason), and a page that keeps
-   * `open` refuses it. Its content is the page's own, over the whole app (pagelib/dialog.tsx); Radix's
-   * root under it is for the frame's DialogTrigger, DialogClose and DialogTitle. The app's own dialogs
-   * use components/ui/dialog.tsx.
+   * What every dialog agrees on, as data: the app's own (components/ui/dialog.tsx) and a plugin page's,
+   * drawn in a window of its own over the app (pagelib/dialog.tsx). Both hosts take their defaults,
+   * positions, widths, bounds and the classes of backdrop, frame and animation from here, so that a
+   * dialog looks and sits the same whoever draws it. No React, no feature.
    */
-  export function Dialog({ open, defaultOpen, onOpenChange, children }: {
+  /** Where it sits: its top 14% down the window, or in the middle. Centred sideways either way. */
+  export type DialogPosition = "upper" | "center";
+  /** Its width: 448 (a question, a short form), 560 (a form with more in it), 720, or the caller's own in CSS pixels. */
+  export type DialogWidth = "sm" | "md" | "lg" | number;
+  /** Its height: as tall as its content, or the caller's own in CSS pixels. */
+  export type DialogHeight = "auto" | number;
+  /** What a `Dialog` does unless it says otherwise. */
+  const DIALOG_DEFAULTS: {
+      readonly position: "upper";
+      readonly dismissOnOutsideClick: true;
+      readonly dismissOnEscape: true;
+      readonly closeButton: false;
+  };
+  /** The named widths in CSS pixels. */
+  const DIALOG_WIDTHS: {
+      readonly sm: 448;
+      readonly md: 560;
+      readonly lg: 720;
+  };
+  /** Its width in CSS pixels. */
+  function dialogWidthPx(width?: DialogWidth): number;
+  /** Its place in each position. */
+  const DIALOG_POSITIONS: {
+      readonly upper: "top-[14vh] left-1/2 -translate-x-1/2";
+      readonly center: "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2";
+  };
+  /**
+   * A framed dialog's bounds in each position: never taller than the window less its margins, and past
+   * that its content scrolls. The upper one keeps its 14% top and ends 2rem above the window's bottom.
+   */
+  const DIALOG_BOUNDS: {
+      readonly upper: "max-h-[calc(86vh-2rem)] overflow-y-auto overscroll-contain";
+      readonly center: "max-h-[calc(100vh-4rem)] overflow-y-auto overscroll-contain";
+  };
+  /** The inline size a width and a height give, each bounded by the window. */
+  function dialogBox(width?: DialogWidth, height?: DialogHeight): {
+      maxWidth: string;
+      height?: string;
+  };
+  /**
+   * Every modal's backdrop: the theme's scrim slot (a 50% dim on dark themes, 30% on light) over a 1px
+   * blur, so the window under a dialog reads as behind it.
+   */
+  const DIALOG_BACKDROP = "fixed inset-0 z-50 bg-cf-scrim backdrop-blur-[1px]";
+  /** The box of every dialog: fixed over the window, its corners, border, surface and shadow. */
+  const DIALOG_BOX = "fixed z-50 w-full rounded-pane border bg-cf-surface-overlay shadow-2xl outline-none";
+  /**
+   * The frame inside the box: its padding and text colour. Its button row stays in sight at the bottom
+   * while the rest scrolls under it in a window too short for all of it (sticky), on the box's surface.
+   * Its shadow, in that surface, covers the box's bottom padding below it, where the scrolled text would
+   * show; the box clips what passes its edge. So the row keeps its own margins and padding: where nothing
+   * scrolls it lies where it did, whatever padding the content has (p-0 and a row of its own too).
+   */
+  const DIALOG_FRAME = "p-5 text-cf-text [&_[data-slot=dialog-buttons]]:sticky [&_[data-slot=dialog-buttons]]:bottom-0 [&_[data-slot=dialog-buttons]]:bg-cf-surface-overlay [&_[data-slot=dialog-buttons]]:shadow-[0_2rem_0_0_var(--cf-surface-overlay)]";
+  /**
+   * An app-level page in a modal (Settings, Themes, Usage), in the middle: at most 1280 by 1280 and never
+   * closer than 48px to a window edge, so it shrinks with the window. A flex column that clips: its body
+   * lays out its own scrolling regions.
+   */
+  const DIALOG_SHEET = "flex h-[min(1280px,calc(100vh-96px))] w-[min(1280px,calc(100vw-96px))] max-w-none flex-col overflow-hidden";
+  /** An unframed dialog's width when its caller gives none: the window's less its margins. */
+  const DIALOG_UNFRAMED_WIDTH = "max-w-[calc(100%-2rem)]";
+  /**
+   * How it comes and goes, where the host animates it (the app's, by Radix's data-state): only the
+   * opacity, as animating a backdrop's blur over the terminal and page frames stutters in WebKit. A page's
+   * window comes on screen whole once its dialog is drawn (pagelib/dialog.tsx), and takes none.
+   */
+  const DIALOG_ANIMATION: {
+      readonly backdrop: "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0";
+      readonly box: "data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0";
+  };
+  /**
+   * `Dialog` of @cf/ui, a plugin page's: `open` and `onOpenChange`, or uncontrolled with a DialogTrigger
+   * inside. Every close goes one way, as the app's own dialogs' do (lib/dialogFrame.ts newDialogCloser):
+   * a request with its reason, a step's way back for Escape, the option for that reason, onBeforeClose,
+   * then onOpenChange(false, reason). A page that keeps `open` refuses it. Its content is the page's own,
+   * over the whole app (pagelib/dialog.tsx); Radix's root under it is for the frame's DialogTrigger,
+   * DialogClose and DialogTitle. The app's own dialogs use components/ui/dialog.tsx.
+   */
+  export function Dialog({ open, defaultOpen, onOpenChange, children, ...options }: DialogOptions & {
       open?: boolean;
       defaultOpen?: boolean;
-      onOpenChange?: (open: boolean, reason?: DialogCloseReason) => void;
+      /** Opened by its DialogTrigger, or closed, saying why: cancel, close, escape, outside, owner-gone (its page left the screen) or aborted. */
+      onOpenChange?: (open: boolean, reason?: DialogCancelReason) => void;
       children: React.ReactNode;
   }): React.JSX.Element;
   /** The steps of a framed dialog that can go back (DialogStep `onBack`), for Escape. */
@@ -411,7 +490,7 @@ declare module "@cf/ui" {
   const ArmedContext: React.Context<boolean>;
   /** Focuses the first field in `root` that shows, otherwise the dialog itself: never a button. */
   function focusFirstField(root: HTMLElement): void;
-  /** The frame's keys (DialogContent `width`): ⌘Enter presses the main button that shows, plain Enter nothing. */
+  /** The frame's keys: ⌘Enter presses the main button that shows, plain Enter nothing. */
   function frameKeys(e: React.KeyboardEvent<HTMLElement>): void;
   /**
    * Whether a key is the frame's to handle: one nothing inside took, and also ⌘Enter on a radio (an
@@ -419,16 +498,148 @@ declare module "@cf/ui" {
    * nothing there, so the frame would not see the main button's chord: it is the frame's all the same.
    */
   function frameTakes(e: React.KeyboardEvent<HTMLElement>): boolean;
-  /** Why a page's dialog closes: the user's Escape, a press outside, its Close; or it went (its page left the screen). */
-  export type DialogCloseReason = "escape" | "outside" | "close" | "gone";
-  /** A page's dialog (components/ui/page-dialog.tsx) to its content (pagelib/dialog.tsx): whether it is open, and the way to ask. */
+  /** What a `Dialog` says about itself, for every host (lib/dialogPolicy.ts has the defaults). */
+  export interface DialogOptions {
+      /** Its top 14% down the window ("upper"), or in the middle ("center"). */
+      position?: DialogPosition;
+      /** A press outside it closes it. */
+      dismissOnOutsideClick?: boolean;
+      /** Escape closes it. Off, it needs a way out that shows: an enabled button in it. */
+      dismissOnEscape?: boolean;
+      /** The × in its corner. Only for a dialog with no button row: one with buttons is closed by them, or Escape. */
+      closeButton?: boolean;
+      /**
+       * Asked before it closes for a reason of the user's: true closes it, false or a throw keeps it open. It may take its
+       * time; meanwhile another request to close does nothing. Not asked when its owner went or who opened
+       * it took it back.
+       */
+      onBeforeClose?: (reason: DialogCancelReason) => boolean | Promise<boolean>;
+  }
+  /** The options with their defaults filled in. */
+  type DialogSettings = Required<Omit<DialogOptions, "onBeforeClose">>;
+  function dialogSettings(options: DialogOptions): DialogSettings;
+  /** Where a request to close comes from inside: the frame whose step may go back, and the element that shows. */
+  interface CloseAt {
+      frame?: Frame;
+      content?: HTMLElement | null;
+  }
+  /** What a dialog's root (the app's Dialog, a page's) gives its content and its parts. */
   interface DialogRoot {
       open: boolean;
-      change: (open: boolean, reason?: DialogCloseReason) => void;
+      settings: DialogSettings;
+      /** The one way to close it (newDialogCloser). */
+      request: (reason: DialogCancelReason, at?: CloseAt) => void;
   }
   const DialogRootContext: React.Context<DialogRoot | null>;
+  /** What the closer reads at the moment of a request: the root's current options and how it closes. */
+  interface CloserLive {
+      settings: DialogSettings;
+      onBeforeClose?: DialogOptions["onBeforeClose"];
+      /** Closes it: `onOpenChange(false, reason)`, or a result settled. */
+      commit: (reason: DialogCancelReason) => void;
+  }
+  interface DialogCloser {
+      /** A request to close, read against the root's options and close as they are when it asks (live). */
+      request: (live: () => CloserLive, reason: DialogCancelReason, at?: CloseAt) => void;
+      /** It opened (again): what a request asked before is over. */
+      opened: () => void;
+      /** Its root went: an answer still to come closes nothing. */
+      ended: () => void;
+  }
+  /**
+   * The one path every close takes, for every host: a request with its reason, then a step that shows
+   * with a way back takes Escape, then the option for that reason, then onBeforeClose, and only then the
+   * root closes. What is not the user's (owner-gone, aborted) closes at once.
+   */
+  function newDialogCloser(): DialogCloser;
+  /**
+   * A root's closer, kept across renders with its current options, and told when it opens: what both
+   * hosts' `Dialog` run.
+   */
+  function useDialogRoot(open: boolean, options: DialogOptions, commit: (reason: DialogCancelReason) => void): DialogRoot;
+  /** Whether a layer of the dialog is open over it (LAYERS), in the dialog's own document. */
+  function layerOpen(content: Element): boolean;
+  /** The events a host's dismissable layer hands over: only what the close path reads of them. */
+  interface EscapeEvent {
+      preventDefault(): void;
+      isComposing?: boolean;
+      keyCode?: number;
+  }
+  interface OutsideEvent {
+      preventDefault(): void;
+  }
+  /**
+   * The two ways the user dismisses a dialog without a button, as both hosts hand them over: the app's
+   * from Radix's Content (onEscapeKeyDown, a press outside), the page's from its own listeners. Each
+   * takes the event's default, so that nothing but the close path closes it, and asks it with the
+   * reason, which Radix's own onOpenChange(false) does not say.
+   */
+  interface DialogDismiss {
+      escape: (e: EscapeEvent) => void;
+      outside: (e: OutsideEvent) => void;
+  }
+  /**
+   * `layerAtPress` says whether a layer was open as the press began, for a host that hears of the press
+   * only at its click (Radix), by when the popover it closed has gone. Without it, the layers are
+   * looked at now.
+   */
+  function dialogDismiss(request: DialogRoot["request"], at: () => CloseAt, layerAtPress?: () => boolean): DialogDismiss;
+  /**
+   * Names the dialog by the title of the step that shows: each DialogTitle has an id of its own, and the
+   * others are in an inert step.
+   */
+  function shownTitleId(content: HTMLElement): string | undefined;
+  /** shownTitleId, written on it: for a host that draws the element itself (the page's). */
+  function nameByShownTitle(content: HTMLElement): void;
+  /** nameByShownTitle after every render of the dialog's content. A caller's own aria-labelledby stays. */
+  function useShownTitle(content: React.RefObject<HTMLElement | null>, given?: string): void;
+  /**
+   * How a dialog ends, for every host and use: the app's own, a question, a plugin page's. One
+   * vocabulary of reasons, in `onOpenChange(false, reason)`, `onBeforeClose(reason)` and a result.
+   */
+  /**
+   * Why a dialog closed without an answer: its row's Cancel (`cancel`); its × or a DialogClose elsewhere
+   * (`close`); the user's Escape or a press outside; the one it belongs to went (`owner-gone`: its page
+   * left the screen, its tab closed); or who opened it took it back (`aborted`). The same six words as the
+   * reason of a question's answer (dialog.show).
+   */
+  export type DialogCancelReason = "cancel" | "close" | "escape" | "outside" | "owner-gone" | "aborted";
+  /** The reasons the user gives. The others are not theirs, and no `onBeforeClose` is asked about them. */
+  function userReason(reason: DialogCancelReason): boolean;
+  /** What a dialog gave: its answer, or why there is none. Settled exactly once. */
+  export type DialogResult<T> = {
+      status: "resolved";
+      data: T;
+  } | {
+      status: "cancelled";
+      reason: DialogCancelReason;
+  };
+  /**
+   * What kept a dialog from asking at all, which is never the user's answer: no window to show it in,
+   * another of it open, refused by the app, no answer from its page, or arguments it cannot show.
+   */
+  type DialogErrorCode = "no-window" | "busy" | "refused" | "hung" | "invalid";
+  class DialogError extends Error {
+      readonly code: DialogErrorCode;
+      constructor(code: DialogErrorCode, message: string);
+  }
+  /** A result that settles once, whatever comes first: an answer, a cancel, or an error. */
+  interface DialogSettler<T> {
+      readonly result: Promise<DialogResult<T>>;
+      /** Whether it has settled. */
+      readonly settled: boolean;
+      /** False when it had settled already. */
+      resolve: (data: T) => boolean;
+      cancel: (reason: DialogCancelReason) => boolean;
+      fail: (error: DialogError) => boolean;
+  }
+  function dialogSettler<T>(): DialogSettler<T>;
   export function DialogTrigger({ ...props }: React.ComponentProps<typeof DialogPrimitive.Trigger>): React.JSX.Element;
-  export function DialogClose({ ...props }: React.ComponentProps<typeof DialogPrimitive.Close>): React.JSX.Element;
+  /**
+   * Closes it, through the dialog's one close path (lib/dialogFrame.ts): in the button row its Cancel
+   * (reason `cancel`), anywhere else `close`.
+   */
+  export function DialogClose({ onClick, ...props }: React.ComponentProps<typeof DialogPrimitive.Close>): React.JSX.Element;
   /** The title and the muted lines under it (DialogTitle, then DialogSubtitle), stacked. */
   export function DialogHeader({ className, ...props }: React.ComponentProps<"div">): React.JSX.Element;
   /**
@@ -439,18 +650,22 @@ declare module "@cf/ui" {
   export function DialogSubtitle({ className, ...props }: React.ComponentProps<"div">): React.JSX.Element;
   /** What the dialog shows or asks for, under its header: fields, a list, its text (DialogDescription, muted). */
   export function DialogBody({ className, ...props }: React.ComponentProps<"div">): React.JSX.Element;
+  /** A notice's tone: its text in the theme's colour of that name. */
+  export type DialogNoticeTone = "info" | "success" | "warning" | "error";
   /**
-   * A line above the buttons in the theme's warning or error colour, with no icon: what keeps the main
-   * button from going ahead, what will be lost, why it was refused.
+   * A line above the buttons in the theme's colour for its tone, with no icon and no box: what keeps the
+   * main button from going ahead, what will be lost, why it was refused, what went well. An error is
+   * announced at once, the others politely.
    */
   export function DialogNotice({ tone, className, ...props }: React.ComponentProps<"p"> & {
-      tone?: "warning" | "error";
+      tone?: DialogNoticeTone;
   }): React.JSX.Element;
   /**
    * The buttons' row, at the end: the main button at the right, the others to its left, and at the left
    * `start`, a group of buttons (Show diff, Open pull request, a step's way to delete), or `note`, a
    * muted line of text (when a snooze ends, "Saved as you change it"). Only DialogButtons in it, and
-   * text alone in the note (design/dialogs.test.ts).
+   * text alone in the note (design/dialogs.test.ts). In a narrow window a long label is cut rather
+   * than push a button out of the dialog.
    */
   export function DialogButtons({ start, note, className, children, ...props }: React.ComponentProps<"div"> & {
       start?: React.ReactNode;
@@ -463,13 +678,20 @@ declare module "@cf/ui" {
       main?: boolean;
       /** It destroys: as the main button filled in the theme's destructive colour, otherwise its text in the error colour. */
       destructive?: boolean;
+      /**
+       * What it started is running: it takes no press (click, ⌘Enter, Enter on it), says so to assistive
+       * technology, keeps the keyboard if it had it, and neither dims nor narrows.
+       */
+      pending?: boolean;
+      /** Its words while pending ("Merging…"); left out, it keeps its own. */
+      pendingLabel?: string;
   };
   /**
    * A button of a dialog's row: a text button, or the main one. None takes the keyboard when the dialog
    * opens (no autoFocus). In a guarded dialog the main and destructive ones take no press until it is
    * armed, and look as they will then: nothing dims.
    */
-  export function DialogButton({ main, destructive, className, onClick, ...props }: DialogButtonProps): React.JSX.Element;
+  export function DialogButton({ main, destructive, pending, pendingLabel, className, onClick, children, style, ...props }: DialogButtonProps): React.JSX.Element;
   type DialogStepProps = React.ComponentProps<"div"> & {
       /** Whether this step is the one on screen. The others stay as they were: their fields, scroll and cursor. */
       shown: boolean;
@@ -483,7 +705,8 @@ declare module "@cf/ui" {
    * they were; the step that shows gets the keyboard on its first field, or the dialog, never a button.
    */
   export function DialogStep({ shown, onBack, className, children, onFocus, ...props }: DialogStepProps): React.JSX.Element;
-  export function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>): React.JSX.Element;
+  /** The dialog's name. Each has an id of its own: the dialog is named by the one of the step that shows (useShownTitle). */
+  export function DialogTitle({ className, id, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>): React.JSX.Element;
   /** Muted text: under the title of a dialog that is not in the frame, a question's text in its body (DialogBody). */
   export function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>): React.JSX.Element;
   export { toast };
