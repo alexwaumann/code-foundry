@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { GotoList, GotoRow } from "@/components/palette/GotoList";
-import { Dialog, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogSubtitle, DialogTitle } from "@/components/ui/dialog";
-import { eventRowMatches, moreEventRows, type EventRow } from "@/lib/snoozeEvents";
-import { closeSnoozeEventPicker, snoozeEventPickerOpen, snoozeThreadUntilEvent, useSnoozeEventPickerStore, useSnoozeEvents } from "@/stores/snoozeEvents";
+import { DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogSubtitle, DialogTitle } from "@/components/ui/dialog";
+import type { DialogRenderProps } from "@/lib/openDialog";
+import { eventRowMatches, moreEventRows, type EventRow, type SnoozeEventPick } from "@/lib/snoozeEvents";
+import { useSnoozeEvents } from "@/stores/snoozeEvents";
 import { useThreadsStore } from "@/stores/threads";
 import { SnoozeEventIcon } from "./SnoozeEventIcon";
 
@@ -23,9 +24,9 @@ const renderRow = (r: EventRow) => (
  * The list, on the palette's go-to parts (components/palette/GotoList.tsx): every event the
  * thread can wait on now (lib/snoozeEvents.ts moreEventRows), grouped by pull request then
  * Plugins, checked in Settings or not. Typing filters on the words of each row ("812 merged",
- * "deploy"); Enter or a click snoozes until it (thread.snooze).
+ * "deploy"); Enter or a click picks it.
  */
-function EventList({ threadId, inView }: { threadId: string; inView: boolean }) {
+function EventList({ threadId, onPick, onCancel }: { threadId: string; onPick: (pick: SnoozeEventPick) => void; onCancel: () => void }) {
   const evs = useSnoozeEvents(threadId);
   const rows = useMemo(() => (evs ? moreEventRows(evs) : []), [evs]);
   const [query, setQuery] = useState("");
@@ -36,10 +37,7 @@ function EventList({ threadId, inView }: { threadId: string; inView: boolean }) 
       keyOf={keyOf}
       renderItem={renderRow}
       onOpen={(r) => {
-        // The list is still drawn while the dialog fades out: a second Enter there picks nothing.
-        if (!snoozeEventPickerOpen()) return;
-        closeSnoozeEventPicker();
-        void snoozeThreadUntilEvent(threadId, r.pick, { inView });
+        onPick(r.pick);
       }}
       query={query}
       onQueryChange={setQuery}
@@ -51,7 +49,7 @@ function EventList({ threadId, inView }: { threadId: string; inView: boolean }) 
       fit
       footer={
         <DialogButtons className="mt-0 border-t px-5 py-3">
-          <DialogButton onClick={closeSnoozeEventPicker} data-testid="snooze-event-cancel">
+          <DialogButton onClick={onCancel} data-testid="snooze-event-cancel">
             Cancel
           </DialogButton>
         </DialogButtons>
@@ -60,35 +58,30 @@ function EventList({ threadId, inView }: { threadId: string; inView: boolean }) 
   );
 }
 
+/** What More events is opened with (./openSnoozeEventPicker.ts): the thread it snoozes. */
+export interface SnoozeEventPickerProps {
+  threadId: string;
+}
+
 /**
- * More events… from the Until event menu (stores/snoozeEvents.ts): a picker like ⌘K's in the dialog
- * frame, the thread's name under its title. The field and the list run edge to edge, so the frame's
- * padding is the header's and the footer's own.
+ * More events… from the Until event menu (./openSnoozeEventPicker.ts): a picker like ⌘K's in the
+ * dialog frame, the thread's name under its title. It answers with the event picked, which its opener
+ * snoozes until (thread.snooze): a second Enter while it fades out answers nothing. The field and the
+ * list run edge to edge, so the frame's padding is the header's and the footer's own.
  */
-export function SnoozeEventPicker() {
-  const open = useSnoozeEventPickerStore((s) => s.open);
-  const threadId = useSnoozeEventPickerStore((s) => s.threadId);
-  const inView = useSnoozeEventPickerStore((s) => s.inView);
-  const seq = useSnoozeEventPickerStore((s) => s.seq);
+export function SnoozeEventPickerDialog({ props: { threadId }, resolve, cancel }: DialogRenderProps<SnoozeEventPickerProps, SnoozeEventPick>) {
   const name = useThreadsStore((s) => s.byId[threadId]?.name ?? "");
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) closeSnoozeEventPicker();
-      }}
-    >
-      <DialogContent className="overflow-hidden p-0" data-testid="snooze-event-dialog" data-thread={threadId}>
-        <DialogHeader className="min-w-0 border-b px-5 pt-5 pb-3">
-          <DialogTitle>Snooze until</DialogTitle>
-          <DialogSubtitle>
-            <DialogDescription className="truncate" data-testid="snooze-event-thread">
-              {name || threadId}
-            </DialogDescription>
-          </DialogSubtitle>
-        </DialogHeader>
-        {open && <EventList key={seq} threadId={threadId} inView={inView} />}
-      </DialogContent>
-    </Dialog>
+    <DialogContent className="overflow-hidden p-0" data-testid="snooze-event-dialog" data-thread={threadId}>
+      <DialogHeader className="min-w-0 border-b px-5 pt-5 pb-3">
+        <DialogTitle>Snooze until</DialogTitle>
+        <DialogSubtitle>
+          <DialogDescription className="truncate" data-testid="snooze-event-thread">
+            {name || threadId}
+          </DialogDescription>
+        </DialogSubtitle>
+      </DialogHeader>
+      <EventList threadId={threadId} onPick={resolve} onCancel={cancel} />
+    </DialogContent>
   );
 }
