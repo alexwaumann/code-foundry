@@ -35,7 +35,8 @@ var cliPresenters = map[string]cliPresenter{
 
 // presents says whether the presenter of name shows this call: search.start --wait=false
 // answers with the running search at once, as Invoke does, and project.add clones only with a
-// repository alone (with a folder too the daemon refuses it).
+// repository alone (with a folder too the daemon refuses it). A call with ask or pick is never
+// presented here (runRegistry): project.add --ask --repo opens the dialog on that repository.
 func presents(name string, vals map[string]string) bool {
 	switch name {
 	case "search.start":

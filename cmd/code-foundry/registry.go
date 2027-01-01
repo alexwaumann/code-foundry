@@ -450,14 +450,18 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 		vals[f.spec.GetName()] = v
 	}
 
-	if cmd.GetWatch() && vals["watch"] == "true" {
+	// With ask or pick the daemon opens the dialog or the picker, and the user answers there: what
+	// the CLI shows its own way below does the work here, which such a call must not start.
+	in := opens{ask: *ask, pick: *pick}
+	forUser := in.ask || in.pick
+	if !forUser && cmd.GetWatch() && vals["watch"] == "true" {
 		c, err := cl.daemon(ctx)
 		if err != nil {
 			return err
 		}
 		return presentCommandWatch(ctx, cl, c, cmd.GetName(), uctx, vals, cl.asJSON)
 	}
-	if present, ok := cliPresenters[cmd.GetName()]; ok && presents(cmd.GetName(), vals) {
+	if present, ok := cliPresenters[cmd.GetName()]; ok && !forUser && presents(cmd.GetName(), vals) {
 		c, err := cl.daemon(ctx)
 		if err != nil {
 			return err
@@ -465,7 +469,7 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 		return present(ctx, cl, c, uctx, vals, cl.asJSON)
 	}
 	start := time.Now()
-	res, err := cl.invoke(ctx, cmd, uctx, vals, *yes, opens{ask: *ask, pick: *pick})
+	res, err := cl.invoke(ctx, cmd, uctx, vals, *yes, in)
 	if errors.Is(err, errConnLost) {
 		res, err = cl.rewait(ctx, cmd, uctx, vals, start, err)
 	}
