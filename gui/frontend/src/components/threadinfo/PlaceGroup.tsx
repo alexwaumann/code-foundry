@@ -33,7 +33,7 @@ import {
   type ActionChoice,
 } from "@/lib/threadInfo";
 import { cn } from "@/lib/utils";
-import { openActionEditor } from "@/stores/actionDialog";
+import { openActionEditor } from "@/components/actions/openActionDialog";
 import { useAction, useActionsStore } from "@/stores/actions";
 import { newTerminalInContext } from "@/shell/terminalActions";
 import { isUnplaced } from "@/lib/threadSetup";

@@ -1,11 +1,11 @@
 import { cleanup, render } from "@testing-library/react";
 import { createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ActionEditor } from "@/components/actions/openActionDialog";
 import { AppDialogOutlet } from "@/components/dialog/AppDialogOutlet";
 import { AddProject } from "@/components/addproject/openAddProject";
 import { NewWorkspace } from "@/components/workspaces/openNewWorkspace";
 import { openedDialogs, type DialogDefinition } from "@/lib/openDialog";
-import { useActionDialogStore } from "./actionDialog";
 import { useUiStore } from "./ui";
 import { closeUsage, setSettingsPage, showView, startViewSync, toggleView, useViewsStore } from "./views";
 import { requestPaneFocus, requestPaneFocusOverSheets } from "./shellView";
@@ -99,23 +99,26 @@ describe("showView", () => {
     cleanup();
   });
 
-  it("\"workspace.new\" and \"action.add\" and \"action.edit\" open their dialogs", async () => {
+  it("\"workspace.new\" opens its dialog", async () => {
     render(createElement(AppDialogOutlet));
-    useActionDialogStore.setState({ editor: null });
     expect(showView("workspace.new", { name: "shop" })).toBe(true);
     await vi.waitFor(() => {
       expect(shownWith(NewWorkspace)).toMatchObject({ name: "shop", asked: null });
     });
     cleanup();
-    expect(showView("action.add", { project: "r1", name: "Lint", icon: "lint", "on-worktree-create": "true" })).toBe(true);
+  });
+
+  it.each([
+    ["action.add", { project: "r1", name: "Lint", icon: "lint", "on-worktree-create": "true" }, { mode: "new", projectId: "r1", from: "projects", given: { name: "Lint", icon: "lint", onWorktreeCreate: true } }],
+    ["action.edit", { action: "a-1", project: "r1" }, { mode: "edit", actionId: "a-1", projectId: "r1", from: "projects", given: {} }],
+  ] as const)("\"%s\" opens the action editor on what the call gave", async (name, params, target) => {
+    // The app's outlet: its going at the end takes down what it drew (owner-gone).
+    render(createElement(AppDialogOutlet));
+    expect(showView(name, params)).toBe(true);
     await vi.waitFor(() => {
-      expect(useActionDialogStore.getState().editor).toEqual({ mode: "new", projectId: "r1", from: "projects", given: { name: "Lint", icon: "lint", onWorktreeCreate: true } });
+      expect(openedDialogs.getState().find((e) => e.open && e.definition === (ActionEditor as unknown))?.props).toEqual({ target, asked: null });
     });
-    useActionDialogStore.setState({ editor: null });
-    expect(showView("action.edit", { action: "a-1", project: "r1" })).toBe(true);
-    await vi.waitFor(() => {
-      expect(useActionDialogStore.getState().editor).toEqual({ mode: "edit", actionId: "a-1", projectId: "r1", from: "projects", given: {} });
-    });
+    cleanup();
   });
 
   // A dialog that the window cannot show for a caller's ask says why, which the daemon tells the
@@ -132,7 +135,6 @@ describe("showView", () => {
     ["pr.review", { number: "7" }, "the call named no pull request"],
   ] as const)("%s that cannot show answers why", async (name, params, why) => {
     resetDaemon();
-    useActionDialogStore.setState({ editor: null });
     expect(showView(name, { ...params, id: "d1", window: "w1" })).toBe(true);
     await vi.waitFor(() => {
       expect(invocationsOf("dialog.answered").map((i) => i.args)).toEqual([{ dialog: "d1", window: "w1", answer: "declined", value: why }]);

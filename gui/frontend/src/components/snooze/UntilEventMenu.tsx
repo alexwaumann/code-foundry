@@ -2,7 +2,8 @@ import { Fragment } from "react";
 import type { MenuKit } from "@/components/thread/menuKit";
 import { SnoozeEventIcon } from "./SnoozeEventIcon";
 import { hasSnoozeEvents, parseSnoozeEventsSetting, SNOOZE_EVENTS_KEY, untilEventMenu } from "@/lib/snoozeEvents";
-import { openSnoozeEventPicker, snoozeThreadUntilEvent, useSnoozeEvents } from "@/stores/snoozeEvents";
+import { snoozeThreadUntilEvent, useSnoozeEvents } from "@/stores/snoozeEvents";
+import { openSnoozeEventPicker } from "./openSnoozeEventPicker";
 import { openSnoozeEventsSettings } from "@/stores/snoozeEventsSettings";
 import { useSettingValue } from "@/stores/settings";
 

@@ -12,7 +12,7 @@ import { useNameProvisional } from "@/shell/useThreadName";
 import { useLayoutStore } from "@/stores/layout";
 import { useThreadsStore } from "@/stores/threads";
 import { dropdownMenuKit, focusPromptAfterMenu, keepFocusAfterMenu } from "./menuKit";
-import { MovePicker } from "./MovePicker";
+import { MoveCrumb } from "./MoveCrumb";
 import { ThreadMenuBody } from "./ThreadMenu";
 import { TranscriptDeletedChip } from "./TranscriptDeleted";
 import { useCanMove } from "./useNoProject";
@@ -49,7 +49,7 @@ export function PlaceChip({ threadId }: { threadId: string }) {
     );
     return movable ? (
       <span className="flex min-w-0 text-label text-cf-text-muted" data-testid="thread-header-place">
-        <MovePicker threadId={threadId}>{content}</MovePicker>
+        <MoveCrumb threadId={threadId}>{content}</MoveCrumb>
       </span>
     ) : (
       <span className={CHIP} data-testid="thread-header-place">

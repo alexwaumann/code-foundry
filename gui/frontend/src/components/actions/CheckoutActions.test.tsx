@@ -7,23 +7,26 @@ import { dropToasterTimers } from "@/test/toaster";
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>()), ...(await import("@/test/daemonFakes")).ghFakes }));
 vi.mock("@/api/worktreeDetail", async (orig) => ({ ...(await orig<typeof import("@/api/worktreeDetail")>()), ...(await import("@/test/daemonFakes")).detailFakes }));
+// This window's events stream, which a caller's ask names.
+vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 
-const { ActionDialog } = await import("./ActionDialog");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+const { presentAskedActionEditor } = await import("./openActionDialog");
 const { ProjectsPage } = await import("@/components/projects/ProjectsPage");
 const { Toaster } = await import("@/components/ui/sonner");
 const { daemon, invocationsOf, lastInvocation, refuse, resetDaemon } = await import("@/test/daemonFakes");
 const { layoutOf, pane, row: split, seedLayout, space, tab } = await import("@/test/shellLayout");
 const { ACTION_IDS, ACTION_NAMES, action, fakeActionCommands, seedActions } = await import("@/test/actionsWorld");
 const { CF, GP, seedWorld } = await import("@/test/projectsWorld");
-const { useActionDialogStore } = await import("@/stores/actionDialog");
 const { useActionsStore } = await import("@/stores/actions");
+const { closeAsked } = await import("@/stores/askedDialog");
 const { resetLayout } = await import("@/stores/layout");
 const { useShellViewStore } = await import("@/stores/shellView");
 const { projectPage, useUiStore } = await import("@/stores/ui");
 
 /**
  * Actions on the Projects page: a checkout row's Run action submenu (its right-click menu), the
- * editor it opens (ActionDialog) saving through action.add / action.edit / action.remove, a run
+ * editor it opens (ActionDialog, in the app's outlet) saving through action.add / action.edit / action.remove, a run
  * (the keyboard into its tab), and Details' Add an action. The daemon's answers change the
  * actions store the way its events would. e2e/actions.spec.ts keeps the gear's split hover in a
  * real browser.
@@ -68,7 +71,7 @@ function renderPage(projectId: string) {
   return render(
     <>
       <ProjectsPage />
-      <ActionDialog />
+      <AppDialogOutlet />
       <Toaster />
     </>,
   );
@@ -121,7 +124,6 @@ beforeEach(() => {
   resetLayout();
   seedWorld();
   seedActions();
-  useActionDialogStore.setState({ editor: null, runId: null, seq: 0 });
   fakeEditor();
 });
 
@@ -299,5 +301,86 @@ describe("add, then edit (gear by pointer and by keyboard), then delete an actio
     expect(invocationsOf("action.remove").map((i) => i.args)).toEqual([{ action: lint?.id, project: "repo-cf" }]);
     openMenu();
     expect(items().map((e) => e.textContent)).toEqual(ACTION_NAMES);
+  });
+});
+
+// action.add or action.edit with ask (presentAskedActionEditor): the editor starts on what the call
+// gave, its own Save answers the caller, and closing it without one is the user's no.
+describe("the editor for a caller's ask", () => {
+  const answers = () => invocationsOf("dialog.answered").map((i) => i.args);
+  const ask = (name: "action.add" | "action.edit", params: Record<string, string>) => {
+    act(() => {
+      presentAskedActionEditor(name, { project: "repo-cf", id: "d1", window: "w1", ...params });
+    });
+  };
+
+  beforeEach(() => {
+    render(<AppDialogOutlet />);
+  });
+
+  it("starts on what the call gave, and its Save is the answer, with the mode the call gave", async () => {
+    ask("action.add", { name: "Lint", command: "make lint", icon: "lint", mode: "background" });
+    await settle();
+    expect(dialog()?.dataset.mode).toBe("new");
+    expect(field("action-name").value).toBe("Lint");
+    expect(field("action-command").value).toBe("make lint");
+    fireEvent.click(field("action-save"));
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(invocationsOf("action.add").map((i) => i.args)).toEqual([
+      { name: "Lint", command: "make lint", icon: "lint", mode: "background", "on-worktree-create": "false", project: "repo-cf", dialog: "d1", window: "w1" },
+    ]);
+    // The run answered: closing said nothing more.
+    expect(answers()).toEqual([]);
+  });
+
+  it("an edit saved as it was still answers, with the action as it is", async () => {
+    ask("action.edit", { action: ACTION_IDS.build });
+    await settle();
+    fireEvent.click(field("action-save"));
+    await settle();
+    expect(invocationsOf("action.edit").map((i) => i.args)).toEqual([{ action: ACTION_IDS.build, name: "Build", project: "repo-cf", dialog: "d1", window: "w1" }]);
+    expect(answers()).toEqual([]);
+  });
+
+  it("Cancel is the user's no, and so is a Delete, which saves nothing", async () => {
+    ask("action.edit", { action: ACTION_IDS.build });
+    await settle();
+    fireEvent.click(field("action-cancel"));
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+    ask("action.edit", { action: ACTION_IDS.build, id: "d2" });
+    await settle();
+    fireEvent.click(field("action-delete"));
+    fireEvent.click(field("action-delete-yes"));
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(answers()).toEqual([
+      { dialog: "d1", window: "w1", answer: "declined" },
+      { dialog: "d2", window: "w1", answer: "declined" },
+    ]);
+  });
+
+  it("a second ask while it is open is busy, and the open one stays as the user left it", async () => {
+    ask("action.add", { name: "Lint" });
+    await settle();
+    fireEvent.change(field("action-command"), { target: { value: "make lint" } });
+    ask("action.edit", { action: ACTION_IDS.build, id: "d2" });
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d2", window: "w1", answer: "busy" }]);
+    expect(dialog()?.dataset.mode).toBe("new");
+    expect(field("action-command").value).toBe("make lint");
+  });
+
+  it("its caller going closes it, and nothing is answered", async () => {
+    ask("action.add", { name: "Lint" });
+    await settle();
+    act(() => {
+      closeAsked({ id: "d1", window: "w1" });
+    });
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(answers()).toEqual([]);
   });
 });

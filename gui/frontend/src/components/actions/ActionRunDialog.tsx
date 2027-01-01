@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Loader2 } from "lucide-react";
 import { getActionRun, type ActionRunOutputView } from "@/api/actions";
 import { errorMessage } from "@/api/stream";
-import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogNotice, DialogSubtitle, DialogTitle } from "@/components/ui/dialog";
+import { DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogNotice, DialogSubtitle, DialogTitle } from "@/components/ui/dialog";
 import { Tip } from "@/components/ui/tooltip";
 import { exitLine } from "@/lib/actions";
+import type { DialogRenderProps } from "@/lib/openDialog";
+import type { ShownRun } from "./openActionDialog";
 import { tildify } from "@/lib/path";
 import { runAction } from "@/stores/actionActions";
-import { closeActionRunOutput, useActionDialogStore } from "@/stores/actionDialog";
 import { findWorktree, useProjectsStore } from "@/stores/projects";
 
 type Load = { phase: "loading" } | { phase: "loaded"; data: ActionRunOutputView } | { phase: "error"; message: string };
@@ -25,7 +26,13 @@ function Title({ name }: { name: string }) {
   return <DialogTitle className="break-words">“{name}” failed</DialogTitle>;
 }
 
-function Loaded({ name, data }: { name: string; data: ActionRunOutputView }) {
+/** How the dialog closes: Close, and Run in terminal as it starts the run again. */
+interface Closes {
+  onClose: () => void;
+  onRunAgain: () => void;
+}
+
+function Loaded({ name, data, onClose, onRunAgain }: { name: string; data: ActionRunOutputView } & Closes) {
   const { run, output, truncated } = data;
   const place = useRunPlace(run.projectId, run.worktreePath);
   const owner = run.threadId ? ({ kind: "thread", threadId: run.threadId } as const) : ({ kind: "worktree", projectId: run.projectId, path: run.worktreePath } as const);
@@ -57,12 +64,12 @@ function Loaded({ name, data }: { name: string; data: ActionRunOutputView }) {
         </pre>
       </DialogBody>
       <DialogButtons>
-        <DialogButton onClick={closeActionRunOutput}>Close</DialogButton>
+        <DialogButton onClick={onClose}>Close</DialogButton>
         <DialogButton
           main
           data-testid="action-run-again"
           onClick={() => {
-            closeActionRunOutput();
+            onRunAgain();
             void runAction(run.actionId, owner);
           }}
         >
@@ -79,7 +86,7 @@ function Loaded({ name, data }: { name: string; data: ActionRunOutputView }) {
  * there is no tab to show. Under the title where it ran, then how it ended in the error colour,
  * the command and its output. "Run in terminal" runs the action again for the thread, as a tab.
  */
-function RunOutput({ runId, name }: { runId: string; name: string }) {
+function RunOutput({ runId, name, onClose, onRunAgain }: { runId: string; name: string } & Closes) {
   const [load, setLoad] = useState<Load>({ phase: "loading" });
   useEffect(() => {
     const ac = new AbortController();
@@ -96,7 +103,7 @@ function RunOutput({ runId, name }: { runId: string; name: string }) {
     };
   }, [runId]);
 
-  if (load.phase === "loaded") return <Loaded name={name} data={load.data} />;
+  if (load.phase === "loaded") return <Loaded name={name} data={load.data} onClose={onClose} onRunAgain={onRunAgain} />;
   return (
     <>
       <DialogHeader>
@@ -110,27 +117,34 @@ function RunOutput({ runId, name }: { runId: string; name: string }) {
         <DialogNotice tone="error">{load.message}</DialogNotice>
       )}
       <DialogButtons>
-        <DialogButton onClick={closeActionRunOutput}>Close</DialogButton>
+        <DialogButton onClick={onClose}>Close</DialogButton>
       </DialogButtons>
     </>
   );
 }
 
-/** The failed setup run's output (stores/actionDialog.ts runId). */
-export function ActionRunDialog() {
-  const runId = useActionDialogStore((s) => s.runId);
-  const seq = useActionDialogStore((s) => s.seq);
-  const name = useActionDialogStore((s) => s.runName);
+/** What the run's output is opened with (./openActionDialog.ts): the run it shows, which another can take the place of. */
+export interface ActionRunOutputProps {
+  run: ShownRun;
+}
+
+/**
+ * The failed setup run's output (ActionRunOutput, ./openActionDialog.ts). Another run shown in it
+ * is drawn afresh, as a new dialog would be: loading, scrolled to the top, and the first run's
+ * answer dropped if it comes late.
+ */
+export function ActionRunOutputDialog({ props, resolve, cancel }: DialogRenderProps<ActionRunOutputProps, void>) {
+  const run = useSyncExternalStore(props.run.subscribe, props.run.current);
   return (
-    <Dialog
-      open={runId !== null}
-      onOpenChange={(o) => {
-        if (!o) closeActionRunOutput();
+    <DialogContent
+      width="md"
+      data-testid="action-run-dialog"
+      onInteractOutside={(e) => {
+        // A toast's button is not the backdrop: another failed run's Open shows that run here.
+        if (e.target instanceof Element && e.target.closest("[data-sonner-toaster]")) e.preventDefault();
       }}
     >
-      <DialogContent width="md" data-testid="action-run-dialog">
-        {runId !== null && <RunOutput key={seq} runId={runId} name={name} />}
-      </DialogContent>
-    </Dialog>
+      <RunOutput key={run.seq} runId={run.runId} name={run.name} onClose={cancel} onRunAgain={resolve} />
+    </DialogContent>
   );
 }

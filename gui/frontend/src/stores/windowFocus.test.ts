@@ -8,7 +8,7 @@ vi.mock("@/api/endpoint", () => ({ daemon: { resolveEndpoint: () => Promise.reso
 const { WINDOW_ID, isActingWindow, markWindowFocused, startWindowFocus } = await import("./windowFocus");
 const { followWindowKey } = await import("@/api/windowKey");
 const { showView } = await import("./views");
-const movePicker = await import("./movePicker");
+const movePicker = await import("@/components/thread/openMovePicker");
 
 const KEY = "cf.window.lastFocused http://127.0.0.1:7001";
 let focused = false;

@@ -117,7 +117,7 @@ describe("Run in", () => {
 describe("Run In for a caller's ask", () => {
   const asked = { id: "d1", window: "w1" };
   beforeEach(() => {
-    useMovePickerStore.setState({ open: null, sending: {}, query: "", asked: null, askedThread: "", runIn: false });
+    useMovePickerStore.setState({ sending: {}, runIn: null });
   });
   async function openAsked(): Promise<void> {
     expect(openRunInPicker("s-drv", { query: "code", asked })).toBe(true);
@@ -156,7 +156,7 @@ describe("Run In for a caller's ask", () => {
     await openAsked();
     pick("repo-cf");
     await vi.waitFor(() => {
-      expect(useMovePickerStore.getState()).toMatchObject({ asked, askedThread: "s-drv", runIn: true });
+      expect(useMovePickerStore.getState().runIn).toMatchObject({ threadId: "s-drv", asked });
     });
     expect(useUiStore.getState().palette).toMatchObject({ open: true, page: "runin", threadId: "s-drv" });
     expect(invocationsOf("dialog.answered")).toHaveLength(0);

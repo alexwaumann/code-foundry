@@ -6,9 +6,11 @@ import { dropToasterTimers } from "@/test/toaster";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 const runs = vi.hoisted(() => new Map<string, ActionRunOutputView>());
-vi.mock("@/api/actions", async (orig) => ({ ...(await orig<typeof import("@/api/actions")>()), getActionRun: (runId: string) => Promise.resolve(runs.get(runId) ?? null) }));
+// A run here answers only when its test says so.
+const held = vi.hoisted(() => new Map<string, Promise<ActionRunOutputView | null>>());
+vi.mock("@/api/actions", async (orig) => ({ ...(await orig<typeof import("@/api/actions")>()), getActionRun: (runId: string) => held.get(runId) ?? Promise.resolve(runs.get(runId) ?? null) }));
 
-const { ActionRunDialog } = await import("./ActionRunDialog");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 const { exitLine } = await import("@/lib/actions");
 const { Toaster } = await import("@/components/ui/sonner");
 const { daemon, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
@@ -16,7 +18,7 @@ const { layoutOf, pane, row: split, seedLayout, space, tab } = await import("@/t
 const { ACTION_IDS, actionRun, fakeActionCommands, seedActions } = await import("@/test/actionsWorld");
 const { CF, GP, seedWorld } = await import("@/test/projectsWorld");
 const { dispatchEvent } = await import("@/stores/events");
-const { useActionDialogStore } = await import("@/stores/actionDialog");
+const { openFailedRun } = await import("@/stores/actionActions");
 const { useActionsStore } = await import("@/stores/actions");
 const { resetLayout } = await import("@/stores/layout");
 const { useShellViewStore } = await import("@/stores/shellView");
@@ -24,7 +26,7 @@ const { useUiStore } = await import("@/stores/ui");
 
 /**
  * A failed worktree-create run: its toast from the action source's run_finished (stores/events.ts),
- * Open selecting the thread and showing the run's captured output (ActionRunDialog), and Run in
+ * Open selecting the thread and showing the run's captured output (ActionRunDialog, in the app's outlet), and Run in
  * terminal running it again (the keyboard into its tab). e2e/actions.spec.ts keeps the dialog's lines
  * and buttons in a 360px window.
  */
@@ -56,9 +58,9 @@ beforeEach(() => {
   resetDaemon();
   resetLayout();
   runs.clear();
+  held.clear();
   seedWorld();
   seedActions();
-  useActionDialogStore.setState({ editor: null, runId: null, seq: 0 });
   const install = useActionsStore.getState().byId[ACTION_IDS.install];
   if (!install) throw new Error("no Install deps");
   const owner = { threadId: "s-1", projectId: "repo-cf", worktree: CF };
@@ -72,7 +74,7 @@ beforeEach(() => {
   });
   render(
     <>
-      <ActionRunDialog />
+      <AppDialogOutlet />
       <Toaster />
     </>,
   );
@@ -130,6 +132,80 @@ describe("a failed worktree-create run", () => {
     expect(screen.queryByTestId("action-run-dialog")).toBeNull();
     expect(invocationsOf("action.run").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ action: ACTION_IDS.install, mode: "terminal" }, "s-1"]]);
     expect(useShellViewStore.getState().focusRequest).toEqual({ paneId: "p-2", seq: seq + 1 });
+  });
+
+  function seedBuildRun() {
+    const build = useActionsStore.getState().byId[ACTION_IDS.build];
+    if (!build) throw new Error("no Build");
+    const view: ActionRunOutputView = {
+      run: actionRun("r-build", build, { threadId: "s-1", projectId: "repo-cf", worktree: CF }, "", { mode: "background", trigger: "worktree-create", running: false, exitCode: 2, startedAtMs: 1_000, finishedAtMs: 1_500 }),
+      output: "make: *** [build] Error 2\n",
+      truncated: false,
+    };
+    runs.set("r-build", view);
+    return view;
+  }
+
+  it("a second failed run's Open while the first's output shows: the second's output takes its place", async () => {
+    seedBuildRun();
+    runFinished(finished({}));
+    runFinished(finished({ runId: "r-build", actionId: ACTION_IDS.build, actionName: "Build", exitCode: 2 }));
+    await waitFor(() => {
+      expect(toastOf("Build exited with code 2.")).toBeDefined();
+    });
+    fireEvent.click(within(toastOf("Install deps exited with code 1.") as HTMLElement).getByRole("button", { name: "Open" }));
+    await settle();
+    const out = screen.getByTestId("action-run-dialog");
+    expect(within(out).getByRole("heading").textContent).toBe("“Install deps” failed");
+    // Pressed as a pointer does: a press outside the dialog, which a toast's button is not.
+    const open = within(toastOf("Build exited with code 2.") as HTMLElement).getByRole("button", { name: "Open" });
+    // Sonner captures the pointer for a swipe, which jsdom has not.
+    Object.assign(open, { setPointerCapture: () => undefined, releasePointerCapture: () => undefined, hasPointerCapture: () => false });
+    fireEvent.pointerDown(open, { button: 0 });
+    fireEvent.pointerUp(open, { button: 0 });
+    fireEvent.click(open);
+    await settle();
+    // In the same dialog, which stayed open.
+    expect(screen.getByTestId("action-run-dialog")).toBe(out);
+    expect(within(out).getByRole("heading").textContent).toBe("“Build” failed");
+    expect(within(out).getByTestId("action-run-output").textContent).toContain("make: *** [build] Error 2");
+    // The same run again: the one open stays.
+    act(() => {
+      openFailedRun({ runId: "r-build", threadId: "s-1", terminalId: "", actionName: "Build" });
+    });
+    await settle();
+    expect(screen.getByTestId("action-run-dialog")).toBe(out);
+  });
+
+  it("the run that takes the place starts afresh: loading, and the first run's late answer is dropped", async () => {
+    const build = seedBuildRun();
+    let answerSetup: (v: ActionRunOutputView | null) => void = () => undefined;
+    held.set("r-setup", new Promise((r) => (answerSetup = r)));
+    act(() => {
+      openFailedRun({ runId: "r-setup", threadId: "s-1", terminalId: "", actionName: "Install deps" });
+    });
+    await settle();
+    const out = screen.getByTestId("action-run-dialog");
+    expect(out.textContent).toContain("Loading the output…");
+    let answerBuild: (v: ActionRunOutputView | null) => void = () => undefined;
+    held.set("r-build", new Promise((r) => (answerBuild = r)));
+    act(() => {
+      openFailedRun({ runId: "r-build", threadId: "s-1", terminalId: "", actionName: "Build" });
+    });
+    await settle();
+    expect(within(out).getByRole("heading").textContent).toBe("“Build” failed");
+    expect(out.textContent).toContain("Loading the output…");
+    await act(async () => {
+      answerSetup(runs.get("r-setup") ?? null);
+      await Promise.resolve();
+    });
+    expect(within(out).getByRole("heading").textContent).toBe("“Build” failed");
+    expect(out.textContent).not.toContain("npm ERR!");
+    await act(async () => {
+      answerBuild(build);
+      await Promise.resolve();
+    });
+    expect(within(out).getByTestId("action-run-output").textContent).toContain("make: *** [build] Error 2");
   });
 
   it("a passing setup run stays quiet; a failure's toast stays until its × closes it", async () => {

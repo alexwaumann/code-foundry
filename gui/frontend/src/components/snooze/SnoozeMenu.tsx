@@ -3,7 +3,7 @@ import { SNOOZE_DEFAULT } from "@/api/rowCalls";
 import { snoozePresets } from "@/lib/snooze";
 import { saveThreadForLater, snoozeThread } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
-import { openSnoozeDialog, openSnoozeDialogFor } from "@/stores/snoozeDialog";
+import { openSnoozeDialog, openSnoozeDialogFor } from "./openSnoozeDialog";
 import { saveThreadsForLater, snoozeThreads } from "@/stores/bulkThreadActions";
 import { useDefaultSnooze } from "@/stores/snoozeDefault";
 import { useCommandChord } from "@/stores/commands";

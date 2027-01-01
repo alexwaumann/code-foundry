@@ -13,7 +13,7 @@ vi.mock("@/stores/threadActions", async (orig) => ({ ...(await orig<typeof impor
 const runCommand = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommand }));
 const openSnoozeDialog = vi.hoisted(() => vi.fn());
-vi.mock("@/stores/snoozeDialog", async (orig) => ({ ...(await orig<typeof import("@/stores/snoozeDialog")>()), openSnoozeDialog }));
+vi.mock("@/components/snooze/openSnoozeDialog", async (orig) => ({ ...(await orig<typeof import("@/components/snooze/openSnoozeDialog")>()), openSnoozeDialog }));
 const openSaveWorkspace = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/saveWorkspace", async (orig) => ({ ...(await orig<typeof import("@/stores/saveWorkspace")>()), openSaveWorkspace }));
 
@@ -29,6 +29,9 @@ const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
 const { useWorkspacesStore } = await import("@/stores/workspaces");
 const { useMovePickerStore } = await import("@/stores/movePicker");
+const { MoveToProject } = await import("./openMovePicker");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+const { openedDialogs } = await import("@/lib/openDialog");
 
 const cmd = (name: string): CommandView => ({ name, title: name, description: "", category: "", args: [], keybindings: [], available: true });
 const thread = (o: Partial<ThreadView>) =>
@@ -66,7 +69,7 @@ beforeEach(async () => {
   useProjectsStore.setState({ byId: { web: PROJECT("web"), api: PROJECT("api") } as never, order: ["web", "api"] });
   useWorkspacesStore.setState({ byId: {}, order: [] });
   useUiStore.setState({ selection: { kind: "thread", id: "s-1" } });
-  useMovePickerStore.setState({ open: null, sending: {} });
+  useMovePickerStore.setState({ sending: {}, runIn: null });
 });
 
 afterEach(() => {
@@ -181,11 +184,14 @@ describe("ThreadMenuItems: one list for the sidebar row and the thread header's 
   it("Move to project… from the sidebar row opens the thread and its move picker", async () => {
     setThread({ projectId: "", projectIds: [], worktreePath: "/Users/me" });
     useUiStore.setState({ selection: { kind: "view", name: "pullrequests" } });
+    // The picker's list (cmdk) scrolls its row into view, which jsdom lacks.
+    if (typeof Element.prototype.scrollIntoView !== "function") Element.prototype.scrollIntoView = () => undefined;
+    render(<AppDialogOutlet />);
     const menu = openRowMenu();
     fireEvent.click(within(menu).getByText("Move to project…"));
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-1" });
     await waitFor(() => {
-      expect(useMovePickerStore.getState().open).toBe("s-1");
+      expect(openedDialogs.getState().find((e) => e.open && e.definition === (MoveToProject as unknown))?.props).toEqual({ threadId: "s-1", query: "", asked: null });
     });
   });
 

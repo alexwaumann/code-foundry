@@ -6,24 +6,36 @@ const deleteAction = vi.hoisted(() => vi.fn<(id: string, projectId: string) => P
 const saveAction = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
 vi.mock("@/stores/actionActions", async (orig) => ({ ...(await orig<typeof import("@/stores/actionActions")>()), deleteAction, saveAction }));
 
-const { ActionDialog } = await import("./ActionDialog");
-const { useActionDialogStore } = await import("@/stores/actionDialog");
+const { openActionEditor } = await import("./openActionDialog");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+const { dialogShows, openedDialogs } = await import("@/lib/openDialog");
 const { useActionsStore } = await import("@/stores/actions");
+type Target = Parameters<typeof openActionEditor>[0];
 
 const testAction: ActionView = { id: "a-1", projectId: "web", name: "Test", command: "go test", icon: "test", inTerminal: true, onWorktreeCreate: false, position: 0 };
 
+/** The editor as the app opens it (./openActionDialog.ts), in the app's outlet: by default on a-1. */
+async function openEditor(target: Target = { mode: "edit", actionId: "a-1", projectId: "web", from: "thread" }): Promise<void> {
+  await act(async () => {
+    openActionEditor(target);
+    await Promise.resolve();
+  });
+}
+
+const editorOpen = () => dialogShows(openedDialogs.getState());
+
 beforeEach(() => {
   useActionsStore.setState({ byId: { "a-1": testAction }, byProject: { web: ["a-1"] }, runs: {} });
-  useActionDialogStore.setState({ editor: { mode: "edit", actionId: "a-1", projectId: "web", from: "thread" }, seq: 1 });
+  // The app's outlet: its going at the end of a test takes down what it drew (owner-gone).
+  render(<AppDialogOutlet />);
 });
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
-  useActionDialogStore.setState({ editor: null });
 });
 
-describe("ActionDialog", () => {
+describe("the action editor", () => {
   it("a Delete whose removal event comes before action.remove answers does not read as deleted meanwhile", async () => {
     let answer: (v: string | null) => void = () => undefined;
     deleteAction.mockImplementation(
@@ -34,7 +46,7 @@ describe("ActionDialog", () => {
           answer = resolve;
         }),
     );
-    render(<ActionDialog />);
+    await openEditor();
     fireEvent.click(screen.getByTestId("action-delete"));
     await act(async () => {
       fireEvent.click(screen.getByTestId("action-delete-yes"));
@@ -46,11 +58,11 @@ describe("ActionDialog", () => {
       answer(null);
       await Promise.resolve();
     });
-    expect(useActionDialogStore.getState().editor).toBeNull();
+    expect(editorOpen()).toBe(false);
   });
 
-  it("Delete… asks in a step of the same dialog; Back and Escape go back to the form as it was", () => {
-    render(<ActionDialog />);
+  it("Delete… asks in a step of the same dialog; Back and Escape go back to the form as it was", async () => {
+    await openEditor();
     const form = screen.getByTestId("action-form");
     const step = screen.getByTestId("action-delete-confirm");
     fireEvent.change(screen.getByTestId("action-name"), { target: { value: "Test all" } });
@@ -66,12 +78,12 @@ describe("ActionDialog", () => {
     fireEvent.click(screen.getByTestId("action-delete"));
     fireEvent.keyDown(screen.getByTestId("action-dialog"), { key: "Escape" });
     expect(form.dataset.shown).toBe("true");
-    expect(useActionDialogStore.getState().editor).not.toBeNull();
+    expect(editorOpen()).toBe(true);
   });
 
-  it("the delete step says that an action run on a new worktree no longer runs", () => {
+  it("the delete step says that an action run on a new worktree no longer runs", async () => {
     useActionsStore.setState({ byId: { "a-1": { ...testAction, onWorktreeCreate: true } }, byProject: { web: ["a-1"] }, runs: {} });
-    render(<ActionDialog />);
+    await openEditor();
     fireEvent.click(screen.getByTestId("action-delete"));
     expect(screen.getByTestId("action-delete-confirm").textContent).toContain("It is gone for every thread in web, and no longer runs when a worktree is created.");
   });
@@ -84,17 +96,17 @@ describe("ActionDialog", () => {
     ["the switch", () => screen.getByTestId("action-on-create")],
     ["the Name field", () => screen.getByTestId("action-name")],
   ])("Cmd+Enter saves from %s", async (_n, el) => {
-    render(<ActionDialog />);
+    await openEditor();
     await act(async () => {
       fireEvent.keyDown(el(), { key: "Enter", metaKey: true });
       await Promise.resolve();
     });
     expect(saveAction).toHaveBeenCalledTimes(1);
-    expect(saveAction).toHaveBeenCalledWith({ projectId: "web", actionId: "a-1" }, { name: "Test", command: "go test", icon: "test", onWorktreeCreate: false });
+    expect(saveAction).toHaveBeenCalledWith({ projectId: "web", actionId: "a-1" }, { name: "Test", command: "go test", icon: "test", onWorktreeCreate: false }, null, undefined);
   });
 
   it("the icon tiles are one radio group: one tab stop, arrow keys move the choice", async () => {
-    render(<ActionDialog />);
+    await openEditor();
     const tiles = screen.getAllByTestId("action-icon");
     const group = screen.getByRole("radiogroup", { name: "Icon" });
     expect(group).toBe(screen.getByTestId("action-icons"));
@@ -117,13 +129,12 @@ describe("ActionDialog", () => {
       fireEvent.keyDown(tiles[2] as HTMLElement, { key: "Enter", metaKey: true });
       await Promise.resolve();
     });
-    expect(saveAction).toHaveBeenCalledWith({ projectId: "web", actionId: "a-1" }, { name: "Test", command: "go test", icon: "lint", onWorktreeCreate: false });
+    expect(saveAction).toHaveBeenCalledWith({ projectId: "web", actionId: "a-1" }, { name: "Test", command: "go test", icon: "lint", onWorktreeCreate: false }, null, undefined);
   });
 
   // e2e/actions.spec.ts's icon tiles test, whose dialog opened from the Projects page.
   it("a new action's icon starts on Play; arrows wrap at the ends, End goes to the last, a click picks", async () => {
-    useActionDialogStore.setState({ editor: { mode: "new", projectId: "web", from: "projects" }, seq: 3 });
-    render(<ActionDialog />);
+    await openEditor({ mode: "new", projectId: "web", from: "projects" });
     const tile = (icon: string) => document.querySelector<HTMLElement>(`[data-testid="action-icon"][data-icon="${icon}"]`) as HTMLElement;
     const checked = () => document.querySelector('[data-testid="action-icon"][aria-checked="true"]')?.getAttribute("data-icon");
     const press = async (key: string) => {
@@ -157,7 +168,7 @@ describe("ActionDialog", () => {
 
   it("Cmd+Enter on the delete step presses its Delete, not Save", async () => {
     deleteAction.mockResolvedValue(null);
-    render(<ActionDialog />);
+    await openEditor();
     fireEvent.click(screen.getByTestId("action-delete"));
     await act(async () => {
       fireEvent.keyDown(screen.getByTestId("action-dialog"), { key: "Enter", metaKey: true });
@@ -168,9 +179,8 @@ describe("ActionDialog", () => {
   });
 
   it("a refusal goes, with the Name field's red state, once the user edits the name", async () => {
-    useActionDialogStore.setState({ editor: { mode: "new", projectId: "web", from: "thread" }, seq: 2 });
     saveAction.mockImplementationOnce(() => Promise.resolve('this project already has an action named "Test"' as never));
-    render(<ActionDialog />);
+    await openEditor({ mode: "new", projectId: "web", from: "thread" });
     const name = screen.getByTestId<HTMLInputElement>("action-name");
     fireEvent.change(name, { target: { value: "test" } });
     fireEvent.change(screen.getByTestId("action-command"), { target: { value: "true" } });
@@ -185,8 +195,8 @@ describe("ActionDialog", () => {
     expect(name.hasAttribute("aria-invalid")).toBe(false);
   });
 
-  it("an action deleted elsewhere while the editor is open says so and cannot be saved", () => {
-    render(<ActionDialog />);
+  it("an action deleted elsewhere while the editor is open says so and cannot be saved", async () => {
+    await openEditor();
     act(() => {
       useActionsStore.setState({ byId: {}, byProject: {} });
     });

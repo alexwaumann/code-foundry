@@ -8,14 +8,16 @@ vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/
 const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 const { DialogButton, DialogButtons, DialogContent, DialogTitle } = await import("@/components/ui/dialog");
 const { defineDialog } = await import("@/lib/openDialog");
-const { closeAsked } = await import("./askedDialog");
-const { AskedAnswer, openAskedDialog } = await import("./askedOpenDialog");
-const { invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
+const { closeAsked, openAsked } = await import("./askedDialog");
+const { AskedAnswer, openAskedDialog, showAsked } = await import("./askedOpenDialog");
+const { runCommandForResult } = await import("./commands");
+const { daemon, invocationsOf, refuse, resetDaemon } = await import("@/test/daemonFakes");
 
 /**
  * A caller's ask answered by a dialog that openDialog shows (stores/askedOpenDialog.ts): what the
  * daemon hears for each way it ends. A dialog's own run as the answer, a refusal it shows and a run
- * that outlives it are the merge dialog's (components/pr/MergeDialog.test.tsx).
+ * that outlives it are the merge dialog's (components/pr/MergeDialog.test.tsx); an opener's run of
+ * what the dialog answered is the move picker's (components/thread/MovePicker.test.tsx).
  */
 const Publish = defineDialog(() => (
   <DialogContent aria-describedby={undefined}>
@@ -129,6 +131,47 @@ describe("a caller's ask answered by an openDialog", () => {
       { dialog: "d1", window: "w1", answer: "refused", value: "GitHub said no" },
       { dialog: "d2", window: "w1", answer: "done", value: "kim" },
     ]);
+  });
+
+  it("resolved, it answers nothing: the opener's own run is the answer, and a refused one opens it again for the same ask", async () => {
+    const Pick = defineDialog<undefined, string>(({ resolve }) => (
+      <DialogContent aria-describedby={undefined}>
+        <DialogTitle>Pick</DialogTitle>
+        <DialogButtons>
+          <DialogButton main onClick={() => { resolve("web"); }}>Pick</DialogButton>
+        </DialogButtons>
+      </DialogContent>
+    ));
+    // The opener runs what was picked with the caller's ask; a refused run answers nobody, so it asks again.
+    const pickAndRun = async (answer: InstanceType<typeof AskedAnswer>): Promise<void> => {
+      const r = await showAsked(Pick, undefined, answer);
+      if (r?.status !== "resolved") return;
+      const res = await runCommandForResult("thread.move", { project: r.data, ...answer.args }, { quiet: true });
+      if (res === null) void pickAndRun(answer);
+    };
+    daemon.handlers.set("thread.move", () => {
+      throw refuse("thread s-1 is already moving");
+    });
+    act(() => {
+      openAsked({ id: "d1", window: "w1" }, () => false, (asked) => {
+        if (asked) void pickAndRun(new AskedAnswer(asked));
+        return null;
+      });
+    });
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Pick" }));
+    await settle();
+    await settle();
+    expect(shown()).not.toBeNull();
+    daemon.handlers.delete("thread.move");
+    fireEvent.click(screen.getByRole("button", { name: "Pick" }));
+    await settle();
+    expect(shown()).toBeNull();
+    expect(invocationsOf("thread.move").map((i) => i.args)).toEqual([
+      { project: "web", dialog: "d1", window: "w1" },
+      { project: "web", dialog: "d1", window: "w1" },
+    ]);
+    expect(answers()).toEqual([]);
   });
 
   it("another window's: not shown here", async () => {

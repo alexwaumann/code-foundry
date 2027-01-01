@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Check, ChevronDown, Layers } from "lucide-react";
+import { Check, Layers } from "lucide-react";
 import { CollisionTip } from "@/components/compose/CollisionBanner";
 import { ComposerPicker } from "@/components/compose/ComposerPicker";
 import { placementCheckouts, usePlacement, usePlacementPickers, usePrimaryPicker } from "@/components/compose/placement";
@@ -9,23 +9,15 @@ import { useCollisions } from "@/components/compose/useCollisions";
 import { useProjectRows } from "@/components/compose/useProjectRows";
 import { NoGitBadge } from "@/components/icons/NoGitBadge";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import {
-  Dialog,
-  DialogBody,
-  DialogButton,
-  DialogButtons,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogSubtitle,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogSubtitle, DialogTitle } from "@/components/ui/dialog";
 import type { HintProject } from "@/lib/collisionHints";
 import type { WorktreeChoice } from "@/lib/compose";
 import { firstTarget, moveArgs, moveLine, moveTargetKey, type MoveTarget } from "@/lib/move";
+import type { DialogRenderProps } from "@/lib/openDialog";
 import { resolveSet, type ResolvedSet } from "@/lib/projectSet";
 import { cn } from "@/lib/utils";
-import { closeMovePicker, focusDropped, focusMovedThreadPrompt, holdMovePicker, moveThread, useMovePickerStore } from "@/stores/movePicker";
+import type { AskedAnswer } from "@/stores/askedOpenDialog";
+import { closeWithHeader, focusMovedThreadPrompt } from "@/stores/movePicker";
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
 import { useWorkspacesStore } from "@/stores/workspaces";
@@ -98,10 +90,10 @@ function ProjectItem({ id, picked, onPick }: { id: string; picked: boolean; onPi
  * Where to: a filter, the workspaces, then the projects (cmd+N's order). ↑↓ and Enter pick a
  * row, which takes the check; ⌘Enter is Move's, not the list's.
  */
-function TargetList({ target, onPick }: { target: MoveTarget | null; onPick: (t: MoveTarget) => void }) {
+function TargetList({ query, target, onPick }: { query: string; target: MoveTarget | null; onPick: (t: MoveTarget) => void }) {
   const { workspaces, projects } = useProjectRows();
   // A call of thread.move with ask may give the project, which the filter starts with.
-  const [search, setSearch] = useState(() => useMovePickerStore.getState().query);
+  const [search, setSearch] = useState(query);
   const key = target ? moveTargetKey(target) : "";
   return (
     <Command
@@ -171,7 +163,7 @@ function useTargetSet(target: MoveTarget, primaryChoice: string | null): { set: 
  * defaults, a line saying what the choice does, and the buttons, Move with what they show.
  * Mounted again for each target, so a choice made for one does not carry to the next.
  */
-function Placement({ threadId, target }: { threadId: string; target: MoveTarget }) {
+function Placement({ threadId, target, onMove, onCancel }: { threadId: string; target: MoveTarget; onMove: (move: MoveChoice) => void; onCancel: () => void }) {
   const [choice, setChoice] = useState<WorktreeChoice | null>(null);
   const [base, setBase] = useState<string | null>(null);
   const [primaryChoice, setPrimaryChoice] = useState<string | null>(null);
@@ -185,8 +177,7 @@ function Placement({ threadId, target }: { threadId: string; target: MoveTarget 
   const found = useCollisions(mine);
   const collisionTip = useMemo(() => (found.length > 0 ? <CollisionTip list={found} /> : null), [found]);
   const move = () => {
-    const args = moveArgs(threadId, target, { worktree: placement.worktree, base: pickers.base.show ? (base ?? "") : "", primary: set.primary, mainPath });
-    void moveThread(threadId, args, name);
+    onMove({ args: moveArgs(threadId, target, { worktree: placement.worktree, base: pickers.base.show ? (base ?? "") : "", primary: set.primary, mainPath }), name });
   };
   const noGit = placement.noGitPath !== undefined;
   return (
@@ -251,84 +242,65 @@ function Placement({ threadId, target }: { threadId: string; target: MoveTarget 
         </p>
       </div>
       <DialogButtons>
-        <DialogButton onClick={() => { closeMovePicker(threadId); }} data-testid="move-cancel">Cancel</DialogButton>
+        <DialogButton onClick={onCancel} data-testid="move-cancel">Cancel</DialogButton>
         <DialogButton main onClick={move} data-testid="move-submit">Move</DialogButton>
       </DialogButtons>
     </>
   );
 }
 
-/**
- * The header crumb's place for a No project thread as the move dialog's trigger: a chevron
- * after "No project". The dialog lists the workspaces and projects with the check on the one
- * it moves to, shows where it works there, and Move invokes thread.move (stores/movePicker.ts).
- * Escape and Cancel close it.
- */
-export function MovePicker({ threadId, children }: { threadId: string; children: ReactNode }) {
-  const open = useMovePickerStore((s) => s.open === threadId);
-  // Leaving the thread (its header unmounts) closes it, so coming back does not reopen it.
-  // A header that mounts again at once (its tab drawn as it opens, React's effect replay)
-  // is not leaving: the dialog a menu asked for while the thread's tab opened stays open.
-  // The thread moving (from here or the CLI) unmounts the trigger with the dialog: when
-  // the keyboard was in either, it falls to the body, so the thread's prompt takes it. Only
-  // then: a header remounting while the keyboard is nowhere of its own (the menu that asked
-  // for the dialog just went) must not leave a request the prompt serves once the dialog
-  // has the keyboard, which would close it.
-  const hadKeyboard = useRef(false);
-  const onFocus = () => {
-    hadKeyboard.current = true;
-  };
-  const onBlur = () => {
-    hadKeyboard.current = false;
-  };
-  useEffect(() => {
-    const done = holdMovePicker(threadId);
-    return () => {
-      done();
-      if (hadKeyboard.current && focusDropped()) focusMovedThreadPrompt(threadId);
-    };
-  }, [threadId]);
-  return (
-    <>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-sm px-1 outline-none [--wails-draggable:no-drag] hover:bg-cf-control-hover hover:text-cf-text focus-visible:ring-1 focus-visible:ring-cf-focus aria-expanded:bg-cf-control-hover aria-expanded:text-cf-text"
-        data-testid="thread-crumb-move"
-        onClick={() => {
-          useMovePickerStore.setState({ open: threadId });
-        }}
-        onFocus={onFocus}
-        onBlur={onBlur}
-      >
-        {children}
-        <ChevronDown className="size-3.5 shrink-0 opacity-70" aria-hidden />
-      </button>
-      <Dialog
-        open={open}
-        onOpenChange={(o) => {
-          if (!o) closeMovePicker(threadId);
-        }}
-      >
-        <MoveDialog threadId={threadId} onFocus={onFocus} onBlur={onBlur} />
-      </Dialog>
-    </>
-  );
+/** What the move picker is opened with (./openMovePicker.ts). */
+export interface MoveToProjectProps {
+  threadId: string;
+  /** The filter it starts with: the project a call of thread.move with ask gave; "" for none. */
+  query: string;
+  /** The caller's ask that waits for the move picked (stores/askedOpenDialog.ts); null for none. */
+  asked: AskedAnswer | null;
 }
 
-/** The dialog's content, mounted with each opening (it unmounts on close): the check starts on firstTarget. */
-function MoveDialog({ threadId, onFocus, onBlur }: { threadId: string; onFocus: () => void; onBlur: () => void }) {
+/** What Move answers with: thread.move's arguments (lib/move moveArgs), and where it goes by name. */
+export interface MoveChoice {
+  args: Record<string, string>;
+  name: string;
+}
+
+/**
+ * The move picker of a No project thread (./openMovePicker.ts: its header crumb, the menus, the
+ * palette, a caller's thread.move with ask): "Move to another project" over the thread's name, the
+ * workspaces and projects with the check on the one it moves to (firstTarget of the filter to
+ * start with), where it works there, and Move, which answers with the move that its opener runs
+ * (thread.move). Escape and Cancel close it. Its thread's header going closes it (holdMovePicker),
+ * as Cancel does: when the thread moved (from elsewhere) while it had the keyboard, the thread's
+ * prompt takes it.
+ */
+export function MoveToProjectDialog({ props: { threadId, query }, resolve, cancel }: DialogRenderProps<MoveToProjectProps, MoveChoice>) {
   const name = useThreadsStore((s) => s.byId[threadId]?.name ?? "");
   const [picked, setPicked] = useState<MoveTarget | null>(null);
   const { workspaces, projects } = useProjectRows();
   const workspaceNames = useWorkspacesStore(useShallow((s) => workspaces.map((id) => s.byId[id]?.name ?? id)));
   const projectNames = useProjectsStore(useShallow((s) => projects.map((id) => s.byId[id]?.name ?? id)));
-  const [query] = useState(() => useMovePickerStore.getState().query);
   const rows = (ids: readonly string[], names: readonly string[]) => ids.map((id, i) => ({ id, name: names[i] ?? id }));
   const target = picked ?? firstTarget(query, rows(workspaces, workspaceNames), rows(projects, projectNames));
+  const hasKeyboard = useRef(false);
+  useEffect(
+    () =>
+      closeWithHeader(threadId, () => {
+        const had = hasKeyboard.current;
+        cancel();
+        if (had) focusMovedThreadPrompt(threadId);
+      }),
+    [threadId, cancel],
+  );
   return (
-    <DialogContent data-testid="move-picker" onFocus={onFocus} onBlur={onBlur}>
+    <DialogContent
+      data-testid="move-picker"
+      onFocus={() => {
+        hasKeyboard.current = true;
+      }}
+      onBlur={() => {
+        hasKeyboard.current = false;
+      }}
+    >
       <DialogHeader>
         <DialogTitle>Move to another project</DialogTitle>
         <DialogSubtitle>
@@ -336,13 +308,13 @@ function MoveDialog({ threadId, onFocus, onBlur }: { threadId: string; onFocus: 
         </DialogSubtitle>
       </DialogHeader>
       <DialogBody>
-        <TargetList target={target} onPick={setPicked} />
+        <TargetList query={query} target={target} onPick={setPicked} />
       </DialogBody>
       {target ? (
-        <Placement key={moveTargetKey(target)} threadId={threadId} target={target} />
+        <Placement key={moveTargetKey(target)} threadId={threadId} target={target} onMove={resolve} onCancel={cancel} />
       ) : (
         <DialogButtons>
-          <DialogButton onClick={() => { closeMovePicker(threadId); }} data-testid="move-cancel">Cancel</DialogButton>
+          <DialogButton onClick={cancel} data-testid="move-cancel">Cancel</DialogButton>
           <DialogButton main disabled data-testid="move-submit">Move</DialogButton>
         </DialogButtons>
       )}

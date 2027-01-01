@@ -1,11 +1,9 @@
 /**
  * Snoozing a thread until an event: reading what the thread can wait on
- * (thread.snooze-options), snoozing until one (thread.snooze --repo --number / --plugin),
- * and which thread's More events picker is open. No user action of its own: every pick is
- * thread.snooze.
+ * (thread.snooze-options), and snoozing until one (thread.snooze --repo --number / --plugin).
+ * No user action of its own: every pick is thread.snooze.
  */
 import { useEffect, useState } from "react";
-import { create } from "zustand";
 import { parseSnoozeEvents, type SnoozeEventsView } from "@/api/snoozeEvents";
 import { snoozeEventArgs, type SnoozeEventPick } from "@/lib/snoozeEvents";
 import { runCommand, runCommandForResult, type CommandSource } from "./commands";
@@ -38,37 +36,4 @@ export function useSnoozeEvents(id: string): SnoozeEventsView | null | undefined
 /** thread.snooze until the event picked; the row leaves for Snoozed, so a success toast only when it is not in view, as the time presets. */
 export function snoozeThreadUntilEvent(id: string, pick: SnoozeEventPick, source: CommandSource = {}): Promise<boolean> {
   return runCommand(THREAD_COMMANDS.snooze, snoozeEventArgs(pick), threadContext(id), source);
-}
-
-interface SnoozeEventPickerState {
-  open: boolean;
-  threadId: string;
-  /** Whether the thread's row is on screen (the menu's inView): no success toast then. */
-  inView: boolean;
-  /** Incremented on every open, so the picker's body starts fresh. */
-  seq: number;
-}
-
-export const useSnoozeEventPickerStore = create<SnoozeEventPickerState>()(() => ({ open: false, threadId: "", inView: true, seq: 0 }));
-
-/**
- * Opens More events for a thread. Deferred two frames, as the move picker is, so the menu that
- * picked it finishes closing and handing focus back before the dialog's filter takes it (a
- * menu's focus return landing after would leave the filter without the keyboard).
- */
-export function openSnoozeEventPicker(threadId: string, inView = true): void {
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      useSnoozeEventPickerStore.setState((s) => ({ open: true, threadId, inView, seq: s.seq + 1 }));
-    });
-  });
-}
-
-/** Whether More events is open, for its own handlers: it is still drawn while it fades out. */
-export function snoozeEventPickerOpen(): boolean {
-  return useSnoozeEventPickerStore.getState().open;
-}
-
-export function closeSnoozeEventPicker(): void {
-  useSnoozeEventPickerStore.setState({ open: false });
 }

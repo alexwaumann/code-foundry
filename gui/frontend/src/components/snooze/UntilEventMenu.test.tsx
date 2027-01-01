@@ -5,11 +5,12 @@ import type { ThreadView } from "@/api/threads";
 import type { MenuKit } from "@/components/thread/menuKit";
 import { listSetting } from "@/lib/settingList";
 import { useSettingsStore } from "@/stores/settings";
-import { useSnoozeEventPickerStore } from "@/stores/snoozeEvents";
 import { useThreadsStore } from "@/stores/threads";
 import { useViewsStore } from "@/stores/views";
 import { SnoozePresetItems } from "./SnoozeMenu";
-import { SnoozeEventPicker } from "./SnoozeEventPicker";
+import { AppDialogOutlet } from "@/components/dialog/AppDialogOutlet";
+import { openedDialogs } from "@/lib/openDialog";
+import { SnoozeEventPicker, openSnoozeEventPicker } from "./openSnoozeEventPicker";
 
 // More events lists its rows on the palette's virtualized list: jsdom lays nothing out, so every row is drawn.
 vi.mock("@tanstack/react-virtual", () => ({
@@ -160,26 +161,35 @@ describe("Until event", () => {
 
   it("opens More events, and Settings at its section", async () => {
     setEvents({ pullRequests: [pr(812, "Fix login")] });
+    render(<AppDialogOutlet />);
     render(<SnoozePresetItems id="s-1" Item={Item} Separator={() => <hr />} kit={kit} />);
     fireEvent.click(await screen.findByTestId("snooze-more-events"));
     await waitFor(() => {
-      expect(useSnoozeEventPickerStore.getState()).toMatchObject({ open: true, threadId: "s-1" });
+      expect(picker()).toEqual({ threadId: "s-1" });
     });
     fireEvent.click(screen.getByTestId("snooze-choose-events"));
     expect(useViewsStore.getState()).toMatchObject({ settingsOpen: true, settingsPage: "general" });
   });
 });
 
+/** What More events was opened with, while it shows (in the app's outlet); undefined when it does not. */
+const picker = () => openedDialogs.getState().find((e) => e.open && e.definition === (SnoozeEventPicker as unknown))?.props;
+
 describe("More events", () => {
   const keys = () => screen.getAllByTestId("goto-row").map((r) => r.dataset.key);
+  /** More events for s-1, as the Until event menu opens it (two frames after its pick). */
+  async function openPicker(): Promise<void> {
+    render(<AppDialogOutlet />);
+    openSnoozeEventPicker("s-1");
+    await screen.findByTestId("snooze-event-dialog");
+  }
 
   it("lists every event; typing filters; Enter snoozes until the one under the cursor", async () => {
     setEvents({
       pullRequests: [pr(812, "Fix login", ["checks-done", "merged", "comment"]), pr(790, "Docs", ["merged"])],
       plugins: [{ target: on("doc-preview", "deploy"), title: "Preview deployed", pluginName: "Doc Preview" }],
     });
-    useSnoozeEventPickerStore.setState({ open: true, threadId: "s-1", inView: true, seq: 1 });
-    render(<SnoozeEventPicker />);
+    await openPicker();
     await waitFor(() => {
       expect(screen.getAllByTestId("goto-row")).toHaveLength(5);
     });
@@ -193,15 +203,18 @@ describe("More events", () => {
       expect(keys()).toEqual(["plugin:doc-preview/deploy"]);
     });
     fireEvent.keyDown(filter, { key: "Enter" });
-    expect(runs.at(-1)).toEqual({ name: "thread.snooze", args: { plugin: "doc-preview/deploy" }, thread: "s-1" });
-    expect(useSnoozeEventPickerStore.getState().open).toBe(false);
+    // A second Enter while it fades out picks nothing.
+    fireEvent.keyDown(filter, { key: "Enter" });
+    await waitFor(() => {
+      expect(runs.filter((r) => r.name === "thread.snooze")).toEqual([{ name: "thread.snooze", args: { plugin: "doc-preview/deploy" }, thread: "s-1" }]);
+    });
+    expect(picker()).toBeUndefined();
   });
 
   it("says the thread's name under its title, no keys as text, and Cancel snoozes nothing", async () => {
     setEvents({ pullRequests: [pr(812, "Fix login", ["merged"])], plugins: [] });
-    useSnoozeEventPickerStore.setState({ open: true, threadId: "s-1", inView: true, seq: 1 });
-    render(<SnoozeEventPicker />);
-    const dialog = await screen.findByTestId("snooze-event-dialog");
+    await openPicker();
+    const dialog = screen.getByTestId("snooze-event-dialog");
     expect(within(dialog).getByRole("heading").textContent).toBe("Snooze until");
     expect(screen.getByTestId("snooze-event-thread").textContent).toBe("Fix login");
     expect(screen.queryByTestId("goto-hints")).toBeNull();
@@ -210,7 +223,8 @@ describe("More events", () => {
     });
     const before = runs.length;
     fireEvent.click(screen.getByTestId("snooze-event-cancel"));
-    expect(useSnoozeEventPickerStore.getState().open).toBe(false);
+    expect(picker()).toBeUndefined();
+    await Promise.resolve();
     expect(runs.slice(before).filter((r) => r.name === "thread.snooze")).toEqual([]);
   });
 });
