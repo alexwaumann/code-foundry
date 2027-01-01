@@ -2,9 +2,10 @@ package main
 
 /*
 #cgo CFLAGS: -x objective-c
-#cgo LDFLAGS: -framework Cocoa -framework WebKit
+#cgo LDFLAGS: -framework Cocoa -framework WebKit -framework QuartzCore
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
+#import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -87,6 +88,10 @@ static char *cfHarnessEval(void *window, const char *which, const char *js) {
 	}
 }
 
+static BOOL cfHarnessFirstMouse(id self, SEL sel, NSEvent *event) { return YES; }
+
+
+
 // cfHarnessOpen makes the window and its shell, whose document posts to the router (post) and
 // keeps what the router tells it (said). The router is installed by the caller (installPageRouter).
 static void *cfHarnessOpen(void) {
@@ -94,6 +99,12 @@ static void *cfHarnessOpen(void) {
 		[NSApplication sharedApplication];
 		[NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
 		[NSApp finishLaunching];
+		// AppKit knows that the window is not really in front, and gives a click only to a view that
+		// takes the one that brings a window forward (drive_darwin.m's firstClick, for the same reason).
+		Method first = class_getInstanceMethod(WKWebView.class, @selector(acceptsFirstMouse:));
+		if (!class_addMethod(WKWebView.class, @selector(acceptsFirstMouse:), (IMP)cfHarnessFirstMouse, method_getTypeEncoding(first)))
+			method_setImplementation(first, (IMP)cfHarnessFirstMouse);
+
 		NSWindow *win = [[CFHarnessWindow alloc] initWithContentRect:NSMakeRect(0, 0, 900, 700) styleMask:NSWindowStyleMaskBorderless
 		                                                    backing:NSBackingStoreBuffered defer:NO];
 		win.releasedWhenClosed = NO;
@@ -105,7 +116,8 @@ static void *cfHarnessOpen(void) {
 		cfIgnoreOcclusion(shell);
 		[win.contentView addSubview:shell];
 		[shell loadHTMLString:@"<!doctype html><html><body><input id=shellfield><script>"
-			"window.said = []; window.shellKeys = [];"
+			"window.said = []; window.shellKeys = []; window.shellPresses = [];"
+			"addEventListener('pointerdown', (e) => { shellPresses.push([Math.round(e.clientX), Math.round(e.clientY)]) }, true);"
 			"addEventListener('keydown', (e) => { shellKeys.push((e.metaKey ? 'cmd+' : '') + e.key) }, true);"
 			"addEventListener('cf-page-view', (e) => { said.push(e.detail.packet) });"
 			"window.post = (p) => { webkit.messageHandlers.pageViews.postMessage(p); return true };"
@@ -184,6 +196,67 @@ static char *cfHarnessHit(void *window, double x, double y) {
 
 static void cfHarnessTurnFor(double seconds) { cfHarnessTurn(seconds); }
 
+// The window's point for (x, y) in the shell's CSS pixels from its top left.
+static NSPoint cfHarnessPoint(NSWindow *win, double x, double y) {
+	NSView *content = win.contentView;
+	NSPoint at = NSMakePoint(x, content.isFlipped ? y : NSHeight(content.bounds) - y);
+	return [content convertPoint:at toView:nil];
+}
+
+// cfHarnessMouse moves the pointer to (x, y), or presses and lets go there (press). AppKit routes no
+// press in a window that is not on screen, so the harness does what NSWindow does with one, after
+// NSApp has had it (its monitors): the view that the window's hitTest: finds there takes the
+// keyboard and the press. A move goes to the owners of the top dialog's view's
+// tracking areas, as AppKit hands it to them wherever the pointer is over the view.
+static void cfHarnessMouse(void *window, double x, double y, bool press) {
+	@autoreleasepool {
+		NSWindow *win = (__bridge NSWindow *)window;
+		NSPoint at = cfHarnessPoint(win, x, y);
+		NSEventType types[] = {NSEventTypeLeftMouseDown, NSEventTypeLeftMouseUp};
+		NSView *to = press ? [win.contentView hitTest:[win.contentView convertPoint:at fromView:nil]] : cfHarnessView(win, "dialog");
+		int n = press ? 2 : 1;
+		for (int i = 0; i < n; i++) {
+			NSEvent *event = [NSEvent mouseEventWithType:press ? types[i] : NSEventTypeMouseMoved location:at modifierFlags:0
+			                                   timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:win.windowNumber
+			                                     context:nil eventNumber:0 clickCount:press ? 1 : 0 pressure:press && i == 0 ? 1 : 0];
+			// NSApp first, where the router's monitor sees it (the window drops it, off screen).
+			if (press) [NSApp sendEvent:event];
+			if (!press) {
+				for (NSTrackingArea *area in to.trackingAreas) {
+					if ((area.options & NSTrackingMouseMoved) && [area.owner respondsToSelector:@selector(mouseMoved:)]) [area.owner mouseMoved:event];
+				}
+			}
+			else if (i == 0) {
+				// As NSWindow: the view pressed takes the keyboard, then has the press.
+				if (to.acceptsFirstResponder) [win makeFirstResponder:to];
+				[to mouseDown:event];
+			}
+			else [to mouseUp:event];
+			cfHarnessTurn(0.05);
+		}
+		cfHarnessTurn(0.1);
+		const char *views[] = {"shell", "page", "dialog"};
+		for (int i = 0; i < 3; i++) {
+			if (cfHarnessView(win, views[i])) free(cfHarnessEval(window, views[i], "0"));
+		}
+	}
+}
+
+// cfHarnessDraws says whether the top dialog's view draws at (x, y): in its bounds, and not cut out
+// of its layer by a mask (CFDialogView's holes). -1 if there is no dialog.
+static int cfHarnessDraws(void *window, double x, double y) {
+	NSWindow *win = (__bridge NSWindow *)window;
+	NSView *dialog = cfHarnessView(win, "dialog");
+	if (!dialog) return -1;
+	NSPoint local = [dialog convertPoint:cfHarnessPoint(win, x, y) fromView:nil];
+	if (!NSPointInRect(local, dialog.bounds)) return 0;
+	CALayer *mask = dialog.layer.mask;
+	if (!mask) return 1;
+	if (![mask isKindOfClass:CAShapeLayer.class]) return 0;
+	CGPoint inMask = [mask convertPoint:[dialog convertPointToLayer:local] fromLayer:dialog.layer];
+	return CGPathContainsPoint(((CAShapeLayer *)mask).path, NULL, inMask, true) ? 1 : 0;
+}
+
 
 static void cfHarnessClose(void *window) {
 	NSWindow *win = (__bridge NSWindow *)window;
@@ -248,6 +321,15 @@ func (h *dialogHarness) hit(x, y float64) string {
 }
 
 func (h *dialogHarness) turn(seconds float64) { C.cfHarnessTurnFor(C.double(seconds)) }
+
+// move puts the pointer at (x, y) in the shell's CSS pixels; press presses and lets go there.
+func (h *dialogHarness) move(x, y float64)  { C.cfHarnessMouse(h.win, C.double(x), C.double(y), false) }
+func (h *dialogHarness) press(x, y float64) { C.cfHarnessMouse(h.win, C.double(x), C.double(y), true) }
+
+// draws: 1 the top dialog's view draws at (x, y), 0 it does not, -1 there is none.
+func (h *dialogHarness) draws(x, y float64) int {
+	return int(C.cfHarnessDraws(h.win, C.double(x), C.double(y)))
+}
 
 func (h *dialogHarness) close() { C.cfHarnessClose(h.win) }
 

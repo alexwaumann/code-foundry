@@ -39,6 +39,9 @@ window.openDialog = () => {
     // As a page may: take the key itself, so that WebKit does not give it back to the app.
     if (window.prevent) e.preventDefault();
   });
+  window.pointers = [];
+  d.addEventListener("pointerdown", (e) => { pointers.push("down"); });
+  d.addEventListener("pointermove", (e) => { pointers.push("move"); });
   let last = null;
   d.addEventListener("focusin", (e) => { if (e.target !== d.body) last = e.target; });
   w.addEventListener("focus", () => { if ((!d.activeElement || d.activeElement === d.body) && last) last.focus(); });
@@ -347,4 +350,77 @@ func init() {
 
 func TestPageDialogKeyboardGoesToTheShellBehindAnotherTab(t *testing.T) {
 	runOnMainThread(t, "page-dialog-return-behind")
+}
+
+// Where the app draws over a page's dialog (a toast: components/plugin/PageDialogs.tsx sends its
+// rectangles), the dialog's view has a hole: it draws nothing there, a press there reaches the app's
+// view under it, and the page hears neither the press nor the pointer moving there.
+func TestPageDialogHoleIsTheApps(t *testing.T) { runOnMainThread(t, "page-dialog-hole") }
+
+func init() {
+	onMainThread["page-dialog-hole"] = func() error {
+		h, err := openHarnessDialog()
+		if err != nil {
+			return err
+		}
+		defer h.close()
+		layout := func(exclude []map[string]any) error {
+			return shellPost(h, map[string]any{"type": "dialog-layout", "id": harnessPageID, "key": "k1", "x": 0, "y": 0, "w": 900, "h": 700,
+				"shown": true, "top": true, "exclude": exclude})
+		}
+		if err := layout([]map[string]any{{"x": 660, "y": 600, "w": 220, "h": 64}}); err != nil {
+			return err
+		}
+		h.turn(0.1)
+		for _, tc := range []struct {
+			name  string
+			x, y  float64
+			hit   string
+			draws int
+		}{
+			{"in the hole", 700, 620, "shell", 0},
+			{"just left of it", 655, 620, "dialog", 1},
+			{"just above it", 700, 595, "dialog", 1},
+			{"elsewhere", 100, 100, "dialog", 1},
+		} {
+			if got := h.hit(tc.x, tc.y); got != tc.hit {
+				return fmt.Errorf("%s: a press reaches the %s, want the %s", tc.name, got, tc.hit)
+			}
+			if got := h.draws(tc.x, tc.y); got != tc.draws {
+				return fmt.Errorf("%s: the dialog draws %d, want %d", tc.name, got, tc.draws)
+			}
+		}
+		// A press: in the dialog the page's, in the hole the app's.
+		h.press(100, 100)
+		if p, s := h.eval("page", "pointers.splice(0)"), h.eval("shell", "shellPresses.splice(0)"); !strings.Contains(p, "down") || s != "[]" {
+			return fmt.Errorf("a press in the dialog: the page heard %s, the shell %s; want the page alone", p, s)
+		}
+		h.press(700, 620)
+		if p, s := h.eval("page", "pointers.splice(0)"), h.eval("shell", "shellPresses.splice(0)"); strings.Contains(p, "down") || s != "[[700,620]]" {
+			return fmt.Errorf("a press in the hole: the page heard %s, the shell %s; want the shell alone", p, s)
+		}
+		// The dialog is modal: the keyboard is back in it once the app had the press.
+		if r := h.responder(); r != "dialog" {
+			return fmt.Errorf("a press in the hole: the keyboard is with the %s, want the dialog", r)
+		}
+		// The pointer moving: over the dialog the page hears it, over the hole not.
+		h.move(120, 120)
+		if p := h.eval("page", "pointers.splice(0)"); !strings.Contains(p, "move") {
+			return fmt.Errorf("the pointer over the dialog: the page heard %s, want a move", p)
+		}
+		h.move(700, 620)
+		h.move(710, 630)
+		if p := h.eval("page", "pointers.splice(0)"); strings.Contains(p, "move") {
+			return fmt.Errorf("the pointer over the hole: the page heard %s, want nothing", p)
+		}
+		// The toast goes: the dialog is whole again.
+		if err := layout(nil); err != nil {
+			return err
+		}
+		h.turn(0.1)
+		if got, d := h.hit(700, 620), h.draws(700, 620); got != "dialog" || d != 1 {
+			return fmt.Errorf("without holes: a press reaches the %s and the dialog draws %d there, want the dialog and 1", got, d)
+		}
+		return nil
+	}
 }

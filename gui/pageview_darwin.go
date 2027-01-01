@@ -1,7 +1,7 @@
 package main
 
 /*
-#cgo LDFLAGS: -framework Cocoa -framework WebKit
+#cgo LDFLAGS: -framework Cocoa -framework WebKit -framework QuartzCore
 #include <stdlib.h>
 #include <stdbool.h>
 extern int cfInstallPages(void *window, const char *document, const char *direct, const char *fullscreenExit, bool capture);

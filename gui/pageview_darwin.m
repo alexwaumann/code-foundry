@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 #import <objc/message.h>
+#import <QuartzCore/QuartzCore.h>
 
 // Both views of the offscreen window need animation frames for a shot.
 BOOL cfIgnoreOcclusion(WKWebView *view) {
@@ -354,17 +355,63 @@ BOOL cfMayTakeKeyboard(NSView *view, BOOL blocked, NSView *(*back)(NSWindow *)) 
 @property(assign) CFPageView *owner;
 // On screen and on top: it has the keyboard, and takes it again as it comes back on top.
 @property BOOL onTop;
+// Where the app draws over it (a toast), in its own coordinates (layoutDialog:): there it draws
+// nothing and hears nothing, and the app's view under it has the press.
+@property(nonatomic, retain) NSArray<NSValue *> *holes;
+- (BOOL)holeAt:(NSPoint)point;
 @end
 
 @implementation CFDialogView
 - (void)dealloc {
     [_key release];
+    [_holes release];
     [super dealloc];
 }
 
-// Out of sight, it takes no press: what is under it (the app's dialog over it) does.
+// point in its superview's coordinates.
+- (BOOL)holeAt:(NSPoint)point {
+    NSPoint local = [self convertPoint:point fromView:self.superview];
+    for (NSValue *hole in self.holes) {
+        if (NSPointInRect(local, hole.rectValue)) return YES;
+    }
+    return NO;
+}
+
+// Out of sight, it takes no press: what is under it (the app's dialog over it) does. Nor in a hole,
+// where the press goes to the app's view under it; and WebKit hands its document no pointer move
+// where its view is not what the window hits (measured: pagedialog_darwin_test.go).
 - (NSView *)hitTest:(NSPoint)point {
-    return self.hidden || self.alphaValue < 0.01 ? nil : [super hitTest:point];
+    return self.hidden || self.alphaValue < 0.01 || [self holeAt:point] ? nil : [super hitTest:point];
+}
+
+// Its document draws nothing in a hole: a mask of its bounds less the holes lets the app's view show
+// through there, above the dialog's backdrop.
+- (void)cutHoles {
+    if (!self.holes.count) {
+        self.layer.mask = nil;
+        return;
+    }
+    CGMutablePathRef path = CGPathCreateMutable();
+    CGPathAddRect(path, NULL, self.layer.bounds);
+    for (NSValue *hole in self.holes) CGPathAddRect(path, NULL, [self convertRectToLayer:hole.rectValue]);
+    CAShapeLayer *mask = [CAShapeLayer layer];
+    mask.frame = self.layer.bounds;
+    mask.fillRule = kCAFillRuleEvenOdd;
+    mask.path = path;
+    CGPathRelease(path);
+    self.layer.mask = mask;
+}
+
+- (void)setHoles:(NSArray<NSValue *> *)holes {
+    if ([holes isEqual:_holes] || (!holes.count && !_holes.count)) return;
+    [_holes release];
+    _holes = [holes copy];
+    [self cutHoles];
+}
+
+- (void)setFrameSize:(NSSize)size {
+    [super setFrameSize:size];
+    [self cutHoles];
 }
 
 - (NSArray *)accessibilityChildren {
@@ -621,6 +668,16 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             if (dialog) {
                 for (CFPageView *page in router.pages.allValues) page.entered = page == dialog.owner;
                 dialog.owner.lastInput = event.timestamp;
+                return event;
+            }
+            // A press in a hole of the dialog on top is the app's (a toast's button), and the window gives
+            // the app's view the keyboard for it. The dialog is modal: it has the keyboard back once the
+            // press is over, unless it went.
+            CFDialogView *top = [router topDialog];
+            if (top && NSPointInRect(point, top.frame) && [top holeAt:point]) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (top.onTop && top.window && !hasKeyboard(top)) [top.window makeFirstResponder:top];
+                });
                 return event;
             }
             CFPageView *hit = [router pageAt:point];
@@ -1062,7 +1119,7 @@ static BOOL mayOpenDialog(CFPageView *page) {
     CFDialogView *found = nil;
     for (CFPageView *page in self.pages.allValues) {
         for (CFDialogView *dialog in page.dialogs) {
-            if (dialog.onTop && NSPointInRect(point, dialog.frame)) found = dialog;
+            if (dialog.onTop && NSPointInRect(point, dialog.frame) && ![dialog holeAt:point]) found = dialog;
         }
     }
     return found;
@@ -1207,6 +1264,18 @@ static BOOL mayOpenDialog(CFPageView *page) {
         dialog.frame = [self.shell convertRect:box toView:self.superview];
         if (dialog.pageZoom != zoom) dialog.pageZoom = zoom;
     }
+    // What the app draws over it (components/plugin/PageDialogs.tsx): as a page's exclusions, in the
+    // shell's CSS pixels.
+    NSMutableArray<NSValue *> *holes = [NSMutableArray array];
+    NSArray *exclude = [packet[@"exclude"] isKindOfClass:NSArray.class] ? packet[@"exclude"] : @[];
+    for (NSDictionary *at in exclude) {
+        if (![at isKindOfClass:NSDictionary.class]) continue;
+        NSRect hole = boundsOf(at, zoom);
+        if (NSIsEmptyRect(hole)) continue;
+        if (!self.shell.isFlipped) hole.origin.y = NSHeight(self.shell.bounds) - NSMaxY(hole);
+        [holes addObject:[NSValue valueWithRect:[self.shell convertRect:hole toView:dialog]]];
+    }
+    dialog.holes = holes;
     // Drawing, but out of sight: a hidden view would not draw its document at its size.
     dialog.hidden = NSIsEmptyRect(box);
     dialog.alphaValue = seen ? 1 : 0;
