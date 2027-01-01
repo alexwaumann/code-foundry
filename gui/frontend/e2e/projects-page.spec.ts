@@ -25,6 +25,8 @@ const FIX_RESIZE = `${CF}.worktrees/fix-resize`;
 // POST /__mock/leftovers: three leftovers (SPIKE, COPY, exp/shaders).
 const SPIKE = "/Users/dev/.code-foundry/worktrees/alexwaumann/code-foundry/cf-perf-spike";
 const COPY = "/Users/dev/.code-foundry/worktrees/alexwaumann/code-foundry/cf-old-copy";
+// With clean=1, one more that the cleanup removes.
+const USAGE = "/Users/dev/.code-foundry/worktrees/alexwaumann/code-foundry/cf-usage-polish";
 
 /** The header cells of the table under section heading `heading`. */
 const heads = (frame: FrameLocator, heading: string): Locator =>
@@ -253,6 +255,31 @@ test("the narrowest pane: Clean up… stays inside it, and nothing scrolls the p
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect.poll(sideways).toEqual({ over: 0, left: 0 });
+});
+
+test("a leftover's Remove worktree and Clean up… are the app's own dialogs; the keyboard comes back to the list", async ({ page }) => {
+  await mockPost("leftovers?project=repo-cf&clean=1");
+  const frame = await openProjectsPage(page, { project: "repo-cf" });
+  // By keyboard: the cursor to cf/perf-spike (the last but one row), its menu, the menu's last item
+  // (Remove worktree), then Escape.
+  await navRow(frame, `pw:${SPIKE}`).click();
+  await expect(pageList(frame)).toBeFocused();
+  for (const key of ["End", "ArrowUp", "ArrowUp", "Shift+F10"]) await page.keyboard.press(key);
+  await expect(frame.locator('.menu[role="menu"]')).toBeVisible();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("remove-worktree-dialog")).toContainText("code-foundry @ cf/perf-spike");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("remove-worktree-dialog")).toHaveCount(0);
+  await expect(pageList(frame)).toBeFocused();
+  expect(await pageList(frame).evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+  // Clean up… picks in the app's dialog; the row going says what went, so no toast says it too.
+  const merged = navRow(frame, `pw:${USAGE}`);
+  await expect(merged).toBeVisible();
+  await frame.getByRole("button", { name: "Clean up…" }).click();
+  await page.getByTestId("cleanup-dialog").getByTestId("cleanup-ok").click();
+  await expect(merged).toHaveCount(0);
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Removed" })).toHaveCount(0);
 });
 
 test("Worktrees without threads: at the width Show diff leaves, the reason truncates and the icons stay; the menu opens the archived thread", async ({ page }) => {

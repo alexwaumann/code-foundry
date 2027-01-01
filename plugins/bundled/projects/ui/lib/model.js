@@ -562,3 +562,13 @@ export function typedPattern(text) {
 export function fileCount(n, capped = false) {
     return `${n.toLocaleString("en-US")}${capped ? "+" : ""} ${n === 1 && !capped ? "file" : "files"}`;
 }
+/**
+ * A refusal as the app's window says it: without the command's name before it and a closing
+ * bracket that names a `code-foundry …` command, which are the CLI's (the app's commandRefusal).
+ */
+export function refusal(error) {
+    const bare = error.replace(/^[a-z][a-z-]*(\.[a-z][a-z-]*)+: /, "").replace(/\s*\([^()]*\bcode-foundry [^()]*\)\s*$/, "");
+    if (bare === error || bare === "")
+        return error;
+    return bare.charAt(0).toUpperCase() + bare.slice(1);
+}

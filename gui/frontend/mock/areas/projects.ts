@@ -598,7 +598,8 @@ function projectCommands(world: World): CommandEntry[] {
           const main = project.worktrees.find((w) => w.isMain)?.path ?? project.path;
           gitOpResult(await fetchOp(world, main));
         }
-        let res = world.cleanupWorktreesMsg(a.project ?? "", "", false);
+        // With picks, those alone go, each judged again after the fetch (commands_worktree_cleanup.go).
+        let res = picked.length > 0 ? { projectId: dry.projectId, removed: [] } : world.cleanupWorktreesMsg(a.project ?? "", "", false);
         const kept: string[] = [];
         if (picked.length > 0) {
           // Each picked one again, as the rule has it after the fetch: one that it keeps now stays.

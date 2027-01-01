@@ -5,6 +5,8 @@ import { useProjectsStore } from "@/stores/projects";
 
 const invokeCommand = vi.hoisted(() => vi.fn());
 const previewCleanup = vi.hoisted(() => vi.fn());
+const notify = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/notify", async (orig) => ({ ...(await orig<typeof import("@/lib/notify")>()), notify }));
 // This window's events stream, which an asked dialog answers from.
 vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), invokeCommand }));
@@ -42,6 +44,7 @@ describe("worktree.cleanup with ask", () => {
   beforeEach(() => {
     invokeCommand.mockReset();
     invokeCommand.mockResolvedValue({ message: "", resultJson: "" });
+    notify.mockReset();
     previewCleanup.mockReset();
     previewCleanup.mockResolvedValue([{ path: A, branch: "cf/a", kind: "squash-merged", baseRef: "origin/main" }]);
     seed();
@@ -70,6 +73,20 @@ describe("worktree.cleanup with ask", () => {
     await settle();
     expect(invokeCommand).toHaveBeenCalledWith("worktree.cleanup", expect.anything(), { project: "p1", worktree: `${A}\n${B}`, dialog: "d1", window: "w1" }, undefined, { confirmed: true });
     expect(answers()).toEqual([]);
+  });
+
+  it("what went is the caller's to say when it waits, and the window's when nobody does", async () => {
+    invokeCommand.mockResolvedValue({ message: "", resultJson: JSON.stringify({ projectId: "p1", removed: [{ path: A, branch: "cf/a" }] }) });
+    ask(A);
+    fireEvent.click(within(dialog() as HTMLElement).getByTestId("cleanup-ok"));
+    await settle();
+    expect(notify).not.toHaveBeenCalled();
+    act(() => {
+      presentAskedCleanup({ id: "d2", window: "w1", project: "p1", worktree: A, ack: "true" });
+    });
+    fireEvent.click(within(dialog() as HTMLElement).getByTestId("cleanup-ok"));
+    await settle();
+    expect(notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: "Removed 1 worktree" }));
   });
 
   it("Cancel declines; picks the window does not have open nothing", async () => {

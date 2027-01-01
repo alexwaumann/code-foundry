@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { VirtualList, view } from "@cf/view";
 import { Button, Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, Popover, PopoverContent, PopoverTrigger, Tip, cn } from "@cf/ui";
 import { Check, ChevronDown, ChevronRight, FileText, Folder, FolderPlus, Layers, MapPin, Sparkles, Unlink } from "@cf/icons";
-import { copyWithToast, openThread, run } from "./actions.js";
+import { copyWithToast, openThread, removeMember, run } from "./actions.js";
 import { CopyPath, DetailButton, DetailRow, KindIcon, MetaDot, NameEditor, Pill, RowAction, SectionHeader, StatusDot, TitleBlock, WorkspaceIcon } from "./bits.js";
 import { useProjects, useThreadList, useWorkspaces, useWorktrees } from "./data.js";
 import { checkoutOpenIn, workspaceMenu, workspaceOpenIn } from "./entries.js";
@@ -51,7 +51,7 @@ function FolderRow({ ws }) {
 /** One member: kind, name, "starts here" on the default, its caption; hover Start here and Remove. It opens nothing. */
 function MemberRow({ ws, id, p, first }) {
     const isDefault = ws.defaultPrimary === id;
-    return (_jsx(NavRow, { navKey: memberKey(ws.id, id), className: cn(ROW, "h-11", !first && "border-t"), children: _jsxs("span", { className: "flex h-full min-w-0 flex-1 items-center gap-2.5", children: [_jsx(KindIcon, { kind: p ? projectKind(p).kind : "git" }), _jsx("span", { className: "min-w-0 shrink truncate font-medium", children: p?.name ?? id }), isDefault && _jsx(StartsHere, {}), p ? _jsx("span", { className: "min-w-0 truncate text-caption text-cf-text-muted", children: memberCaption(p) }) : _jsx("span", { className: "shrink-0 text-caption text-cf-warning-text", children: "not registered" }), _jsxs(RowActions, { children: [!isDefault && _jsx(HoverAction, { label: "Start here", icon: _jsx(MapPin, {}), onClick: () => setPrimary(ws.id, id) }), _jsx(HoverAction, { label: "Remove", icon: _jsx(Unlink, {}), destructive: true, onClick: () => void run(view.invoke("workspace.edit", { workspace: ws.id, removeProject: id })) })] })] }) }));
+    return (_jsx(NavRow, { navKey: memberKey(ws.id, id), className: cn(ROW, "h-11", !first && "border-t"), children: _jsxs("span", { className: "flex h-full min-w-0 flex-1 items-center gap-2.5", children: [_jsx(KindIcon, { kind: p ? projectKind(p).kind : "git" }), _jsx("span", { className: "min-w-0 shrink truncate font-medium", children: p?.name ?? id }), isDefault && _jsx(StartsHere, {}), p ? _jsx("span", { className: "min-w-0 truncate text-caption text-cf-text-muted", children: memberCaption(p) }) : _jsx("span", { className: "shrink-0 text-caption text-cf-warning-text", children: "not registered" }), _jsxs(RowActions, { children: [!isDefault && _jsx(HoverAction, { label: "Start here", icon: _jsx(MapPin, {}), onClick: () => setPrimary(ws.id, id) }), _jsx(HoverAction, { label: "Remove", icon: _jsx(Unlink, {}), destructive: true, onClick: () => void removeMember(ws, id, p?.name ?? id) })] })] }) }));
 }
 /**
  * Add project: the projects that are not members yet, filtered as typed. Its list is open while the

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { VirtualList, view } from "@cf/view";
 import { Button, Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, Popover, PopoverContent, PopoverTrigger, Tip, cn } from "@cf/ui";
 import { Check, ChevronDown, ChevronRight, FileText, Folder, FolderPlus, Layers, MapPin, Sparkles, Unlink } from "@cf/icons";
-import { copyWithToast, openThread, run } from "./actions.js";
+import { copyWithToast, openThread, removeMember, run } from "./actions.js";
 import { CopyPath, DetailButton, DetailRow, KindIcon, MetaDot, NameEditor, Pill, RowAction, SectionHeader, StatusDot, TitleBlock, WorkspaceIcon } from "./bits.js";
 import { useProjects, useThreadList, useWorkspaces, useWorktrees } from "./data.js";
 import { checkoutOpenIn, workspaceMenu, workspaceOpenIn } from "./entries.js";
@@ -111,7 +111,7 @@ function MemberRow({ ws, id, p, first }: { ws: Workspace; id: string; p: Project
         {p ? <span className="min-w-0 truncate text-caption text-cf-text-muted">{memberCaption(p)}</span> : <span className="shrink-0 text-caption text-cf-warning-text">not registered</span>}
         <RowActions>
           {!isDefault && <HoverAction label="Start here" icon={<MapPin />} onClick={() => setPrimary(ws.id, id)} />}
-          <HoverAction label="Remove" icon={<Unlink />} destructive onClick={() => void run(view.invoke("workspace.edit", { workspace: ws.id, removeProject: id }))} />
+          <HoverAction label="Remove" icon={<Unlink />} destructive onClick={() => void removeMember(ws, id, p?.name ?? id)} />
         </RowActions>
       </span>
     </NavRow>
