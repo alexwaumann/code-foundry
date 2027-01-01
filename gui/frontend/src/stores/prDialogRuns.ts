@@ -60,8 +60,9 @@ export interface PrDialogRuns<W> {
   /**
    * The dialog's confirm: the command with the ask's args. The dialog asked, so the daemon does not
    * ask again. A second one while one runs for that pull request sends nothing, also from the
-   * dialog opened again for it. A caller's ask hears the result from the daemon; a refusal that its
-   * opening no longer shows is told to it here (refused).
+   * dialog opened again for it, and so does one whose dialog has closed since. A caller's ask hears
+   * the result from the daemon; a refusal that its opening no longer shows is told to it here
+   * (refused).
    */
   run: (from: PrDialogOpening, run: PrDialogRun<W>) => Promise<void>;
 }
@@ -78,10 +79,13 @@ export function createPrDialogRuns<W>(): PrDialogRuns<W> {
     });
   }
 
+  const shows = (opening: number): boolean => showing?.opening === opening;
+
   async function run(from: PrDialogOpening, r: PrDialogRun<W>): Promise<void> {
     const { pr, asked } = from;
     const key = pullRequestKey(pr.slug, pr.number);
-    if (useStore.getState().running[key]) return;
+    // Closed while its confirm waited (for dictation's last phrase): the user's no, nothing is sent.
+    if (!shows(from.opening) || useStore.getState().running[key]) return;
     setRunning(key, { what: r.what, opening: from.opening });
     // Its end answers the caller, also once the dialog has closed.
     asked?.hold(true);
@@ -121,10 +125,10 @@ export function createPrDialogRuns<W>(): PrDialogRuns<W> {
   return {
     useStore,
     running: (s, pr) => s.running[pullRequestKey(pr.slug, pr.number)]?.what ?? null,
-    show: (shows) => {
-      showing = shows;
+    show: (next) => {
+      showing = next;
       return () => {
-        if (showing === shows) showing = null;
+        if (showing === next) showing = null;
       };
     },
     run,

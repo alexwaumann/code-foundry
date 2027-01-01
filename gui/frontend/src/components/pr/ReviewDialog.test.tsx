@@ -16,7 +16,7 @@ const { dialogShows, openedDialogs } = await import("@/lib/openDialog");
 const { openReviewDialog, presentAskedReview, presentReview, ReviewPullRequest } = await import("./openPrTextDialogs");
 const { daemon, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 const { PR_COMMANDS, seedPrWorld, SLUG, VIEWER } = await import("@/test/prWorld");
-const { setReviewDraft, useReviewDraftsStore, useReviewRunsStore } = await import("@/stores/reviewDialog");
+const { reviewDraft, setReviewDraft, useReviewDraftsStore, useReviewRunsStore } = await import("@/stores/reviewDialog");
 const { pullRequestDetailResource, pullRequestKey } = await import("@/stores/gh");
 const { answerConfirm, requestConfirm, useConfirmStore } = await import("@/stores/confirm");
 const { resetLayout } = await import("@/stores/layout");
@@ -587,5 +587,28 @@ describe("the review dialog's mic", () => {
     await vi.waitFor(() => {
       expect(reviews()).toEqual([[{ repo: SLUG, number: "139", verdict: "comment", head: HEAD_139, body: "Ask Kowalczyk." }, true]]);
     });
+  });
+
+  it("cancelled while its send waits for the last phrase, it sends nothing and keeps the text", async () => {
+    fakeDictation.publish(dictationSnap());
+    await show();
+    fireEvent.click(await screen.findByTestId("dictation-mic"));
+    await screen.findByTestId("dictation-pill");
+    act(() => {
+      fakeDictation.phrase("Not yet.");
+    });
+    await vi.waitFor(() => {
+      expect(input().value).toBe("Not yet.");
+    });
+    fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
+    fireEvent.click(byTestId("pr-review-dialog-cancel"));
+    await vi.waitFor(() => {
+      expect(dialog()).toBeNull();
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(reviews()).toEqual([]);
+    expect(reviewDraft(useReviewDraftsStore.getState(), { slug: SLUG, number: 139 }).text).toBe("Not yet.");
   });
 });
