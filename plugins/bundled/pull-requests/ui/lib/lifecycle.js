@@ -86,7 +86,9 @@ export function Lifecycle(props) {
         const label = labels[key];
         if (secondary)
             return _jsx(DropdownMenuItem, { variant: key === "close" ? "destructive" : "default", disabled: !writable || busy || waiting, onSelect: () => change(key), children: _jsx(DropdownMenuItemContent, { title: label }) }, key);
-        return _jsxs(Button, { size: "sm", variant: "outline", className: merge ? "merge" : "", disabled: !writable || busy || waiting, title: waiting ? "Refresh to check the current state" : undefined, onClick: e => { if (e.detail < 2)
+        // Merge… is the header's main button, in the theme's primary colour as in the merge dialog it
+        // opens, unless Review is: one filled button at a time.
+        return _jsxs(Button, { size: "sm", variant: merge && !props.reviewAsked ? "default" : "outline", disabled: !writable || busy || waiting, title: waiting ? "Refresh to check the current state" : undefined, onClick: e => { if (e.detail < 2)
                 change(key); }, children: [merge ? _jsx(GitMerge, {}) : key === "auto" ? _jsx(Zap, {}) : key === "revert" ? _jsx(RotateCcw, {}) : null, actions.busy === key ? "Working…" : label] }, key);
     }
     // What the last action said, until the pull request is no longer as that left it.

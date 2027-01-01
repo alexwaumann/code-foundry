@@ -25,12 +25,14 @@
  *   #162 open, approved, checks passing, behind main (merge state BEHIND)
  *   #163 open, approved, three checks running and four passed, blocked: Auto-merge
  *   #164 #163's twin with auto-merge on (squash): Cancel auto-merge
+ *   #165 teammate-ana's, approved by teammate-kim and mergeable, the viewer's review asked:
+ *        Review is the header's filled button and Merge… beside it is not
  *
  * The readiness box's states are #145 (draft with blockers), #160, #161, #162, #163,
- * #164, #142 (ready), #139 (your review), #140 (read access, a workflow awaiting
+ * #164, #165, #142 (ready), #139 (your review), #140 (read access, a workflow awaiting
  * approval), #131 (closed) and #138 (merged).
  *
- * #131, #140, #146 and #160-#164 are on no dashboard: open them by number. Every other pull request the
+ * #131, #140, #146 and #160-#165 are on no dashboard: open them by number. Every other pull request the
  * dashboards or branches list gets a minimal detail built from its summary, so any row
  * the GUI shows can open the panel.
  *
@@ -671,9 +673,9 @@ export class PrDetailWorld {
   }
 
   /**
-   * #160-#164: the readiness box's other states, each the viewer's open pull request on
-   * no dashboard with seven checks, an approval (or changes requested) and a description
-   * long enough to fold.
+   * #160-#165: the readiness box's other states, each an open pull request on no dashboard
+   * with seven checks, an approval (or changes requested) and a description long enough to
+   * fold; the viewer's own but #165, whose review the viewer is asked for.
    */
   private states(): DetailInit[] {
     const run = (n: number, j: number) => `https://github.com/${CF}/actions/runs/${String(n)}/job/${String(j)}`;
@@ -765,6 +767,13 @@ export class PrDetailWorld {
         "cf/sidebar-new-row",
         { checks: runningRollup, ageMs: 2 * MIN },
         { reviewers: approved(10 * MIN), checks: running(164), autoMergeEnabled: true, autoMergeMethod: PullRequestMergeMethod.SQUASH },
+      ),
+      make(
+        165,
+        "fix(terminal): keep the cursor where it was after a resize",
+        "ana/cursor-resize",
+        { author: "teammate-ana", reviewRequests: [this.h.viewer], mergeStateStatus: MergeStateStatus.CLEAN, ageMs: 50 * MIN },
+        { reviewers: [...approved(30 * MIN), { login: this.h.viewer, requested: true, avatarUrl: avatar(this.h.viewer) }] },
       ),
     ];
   }

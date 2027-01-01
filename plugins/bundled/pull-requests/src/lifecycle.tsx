@@ -23,7 +23,11 @@ const off: Partial<Record<keyof typeof commands, { draft: false } | { closed: fa
 interface Outcome { text: string; revert?: number; pending?: boolean; warning?: boolean; toasted?: boolean }
 type Recorded = Outcome & { operation: Change | Operation; fetchedAt?: string };
 
-export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hosted: boolean; menu: (secondary: ReactNode, close: () => void) => ReactNode; menuClosed?: () => void; review: ReactNode }) {
+export function Lifecycle(props: Omit<EditorProps, "close"> & {
+  now: number; hosted: boolean; menu: (secondary: ReactNode, close: () => void) => ReactNode; menuClosed?: () => void; review: ReactNode;
+  /** Review is the header's filled button: the user's review is asked. */
+  reviewAsked: boolean;
+}) {
   const { target, detail, login, writable, actions, now, hosted } = props;
   const snapshot = useView();
   const grants = snapshot?.commands;
@@ -87,7 +91,9 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
     const label = labels[key];
     if (secondary) return <DropdownMenuItem key={key} variant={key === "close" ? "destructive" : "default"}
       disabled={!writable || busy || waiting} onSelect={() => change(key)}><DropdownMenuItemContent title={label} /></DropdownMenuItem>;
-    return <Button key={key} size="sm" variant="outline" className={merge ? "merge" : ""}
+    // Merge… is the header's main button, in the theme's primary colour as in the merge dialog it
+    // opens, unless Review is: one filled button at a time.
+    return <Button key={key} size="sm" variant={merge && !props.reviewAsked ? "default" : "outline"}
       disabled={!writable || busy || waiting} title={waiting ? "Refresh to check the current state" : undefined}
       onClick={e => { if (e.detail < 2) change(key); }}>
       {merge ? <GitMerge /> : key === "auto" ? <Zap /> : key === "revert" ? <RotateCcw /> : null}

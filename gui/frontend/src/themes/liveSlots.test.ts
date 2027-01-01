@@ -7,8 +7,7 @@ import { COMPONENT_ALIASES, SLOT_NAMES } from "./slots";
  * docs/THEMES.md's "Live slots" (what an override editor and a model are told has effect in
  * the app) against the code: the two lists partition the --cf-* slots, every live slot is
  * read somewhere under src outside the theme engine and index.css's defining blocks, or by a
- * built-in view (plugins/bundled: the Merge button of the pull request view), and no
- * pages-only slot is.
+ * built-in view (plugins/bundled), and no pages-only slot is.
  */
 
 const section = themesMd.slice(themesMd.indexOf("### Live slots"), themesMd.indexOf("## Checking a theme"));

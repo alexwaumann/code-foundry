@@ -234,7 +234,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
         <Button className="retry" variant="outline" size="sm" disabled={!!busy || refreshing} onClick={refresh}>{refreshLabel}</Button>
       </Empty> : <Loading /> : <>
       <Lifecycle detail={d} target={prTarget} actions={actions} login={login} writable={writable} now={now} hosted={hosted}
-        menu={menu} review={reviewButton} menuClosed={() => { if (askNext.current) { askNext.current = false; setAsking(true); } }} />
+        menu={menu} review={reviewButton} reviewAsked={!!reviewButton && !!access?.requested} menuClosed={() => { if (askNext.current) { askNext.current = false; setAsking(true); } }} />
       <AskDialog open={asking} onOpenChange={setAsking} target={prTarget} title={pr.title || "#" + pr.number} actions={actions} />
       <div className="detail-nav">
         <SegmentedTabs<typeof tab> {...tabs} />
