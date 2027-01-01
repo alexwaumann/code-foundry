@@ -33,7 +33,8 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNod
 import { createPortal } from "react-dom";
 import { DismissableDialogLayer } from "@/components/ui/dialog-layer";
 import { DialogX } from "@/lib/DialogX";
-import { ArmedContext, DialogRootContext, focusFirstField, FrameContext, frameKeys, frameTakes, newDialogFrame, useContentDismiss, useShownTitle } from "@/lib/dialogFrame";
+import { ArmedContext, DialogRootContext, focusFirstField, FrameContext, frameKeys, frameTakes, newDialogFrame, OpenedDialogContext, useContentDismiss, useShownTitle } from "@/lib/dialogFrame";
+import { DialogError } from "@/lib/dialogResult";
 import { DIALOG_BACKDROP, DIALOG_BOUNDS, DIALOG_BOX, DIALOG_FRAME, DIALOG_POSITIONS, dialogBox, dialogWidthPx, type DialogHeight, type DialogWidth } from "@/lib/dialogPolicy";
 import { PortalContainerContext } from "@/lib/portalContainer";
 import { useArmed } from "@/lib/useArmed";
@@ -58,8 +59,8 @@ export {
   DialogStep,
 } from "@/components/ui/dialog-frame";
 
-/** `window` null: drawn in the page itself, over its pane (a browser). */
-type Opened = { ok: true; key: string; window: Window | null } | { ok: false; error: string };
+/** `window` null: drawn in the page itself, over its pane (a browser). `code`: the app refused it, or no window opened. */
+type Opened = { ok: true; key: string; window: Window | null } | { ok: false; code: "refused" | "no-window"; error: string };
 interface DialogWindows {
   open(on: { request: (reason: string) => void; gone: () => void }): Promise<Opened>;
   drawn(key: string): void;
@@ -95,8 +96,12 @@ export function DialogContent({ width = "sm", height = "auto", className, childr
   const [typedIn, setTypedIn] = useState<Target | null>(null);
   const armed = useArmed(open, drawnIn) || (target !== null && typedIn === target);
   const request = useRef(state?.request);
+  // Opened by a call (lib/openDialog.ts): it hears that the dialog shows, or why no window opened.
+  const caller = useContext(OpenedDialogContext);
+  const heard = useRef(caller);
   useLayoutEffect(() => {
     request.current = state?.request;
+    heard.current = caller;
   });
   const frameEl = useRef<HTMLDivElement>(null);
   const [frame] = useState(newDialogFrame);
@@ -123,12 +128,14 @@ export function DialogContent({ width = "sm", height = "auto", className, childr
         opened?.stop();
         opened = null;
         setTarget(null);
+        heard.current?.element(null);
         if (!ended) request.current?.("owner-gone");
       },
     }).then((result) => {
       if (!result.ok) {
         if (!ended) {
-          console.warn("Dialog:", result.error);
+          if (heard.current) heard.current.failed(new DialogError(result.code, result.error));
+          else console.warn("Dialog:", result.error);
           request.current?.("owner-gone");
         }
         return;
@@ -157,6 +164,8 @@ export function DialogContent({ width = "sm", height = "auto", className, childr
       }
       opened = null;
       setTarget(null);
+      // Its window has no exit to wait for: the caller hears at once that it has gone.
+      heard.current?.element(null);
       if (before?.isConnected) before.focus({ preventScroll: true });
     };
   }, [open]);
@@ -180,6 +189,7 @@ export function DialogContent({ width = "sm", height = "auto", className, childr
         raf = win.requestAnimationFrame(() => {
           el.setAttribute("data-drawn", "");
           setDrawnIn(target);
+          heard.current?.element(el);
           if (target.key) dialogWindows()?.drawn(target.key);
         });
       });
