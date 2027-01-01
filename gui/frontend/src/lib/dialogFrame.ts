@@ -412,12 +412,14 @@ export interface ContentDismiss {
  * runs. A caller's own handlers (`own`) come first and may prevent it. `doc` is the document the content
  * is in while it is open (a page's dialog is in a window of its own), null while it is not: Radix tells
  * of a press outside at its click, by when a popover that the press closed has gone, so whether one was
- * open is noted as the press begins.
+ * open is noted as the press begins. `toaster` is where the host's toasts are in that document (a
+ * selector), or null when none can be there: a press on a toast is not one on the backdrop (pressedIn).
  */
 export function useContentDismiss(
   request: DialogRoot["request"] | undefined,
   at: () => CloseAt,
   doc: Document | null,
+  toaster: string | null,
   own: Partial<ContentDismiss> = {},
 ): ContentDismiss {
   const latest = React.useRef({ request, at })
@@ -457,13 +459,22 @@ export function useContentDismiss(
       own.onFocusOutside?.(e)
     },
     onInteractOutside: (e) => {
-      // The caller's first: it may keep a press on a toast's button from closing it.
+      // The caller's first: it may keep a press from closing it.
       own.onInteractOutside?.(e)
       if (e.defaultPrevented) return
-      if (focusOut.has(e) || !mainPress(e.detail.originalEvent)) e.preventDefault()
+      if (focusOut.has(e) || !mainPress(e.detail.originalEvent) || pressedIn(e.target, toaster)) e.preventDefault()
       else dismiss().outside(e)
     },
   }
+}
+
+/**
+ * Whether a press outside was on a toast (`toaster`, the host's), which floats over the dialog and is
+ * no part of its backdrop: the press was meant for the toast. Its × or its button leaves the dialog
+ * open, with what was typed in it.
+ */
+function pressedIn(target: EventTarget | null, toaster: string | null): boolean {
+  return toaster !== null && target instanceof Element && target.closest(toaster) !== null
 }
 
 /**

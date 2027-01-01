@@ -642,9 +642,10 @@ declare module "@cf/ui" {
    * runs. A caller's own handlers (`own`) come first and may prevent it. `doc` is the document the content
    * is in while it is open (a page's dialog is in a window of its own), null while it is not: Radix tells
    * of a press outside at its click, by when a popover that the press closed has gone, so whether one was
-   * open is noted as the press begins.
+   * open is noted as the press begins. `toaster` is where the host's toasts are in that document (a
+   * selector), or null when none can be there: a press on a toast is not one on the backdrop (pressedIn).
    */
-  function useContentDismiss(request: DialogRoot["request"] | undefined, at: () => CloseAt, doc: Document | null, own?: Partial<ContentDismiss>): ContentDismiss;
+  function useContentDismiss(request: DialogRoot["request"] | undefined, at: () => CloseAt, doc: Document | null, toaster: string | null, own?: Partial<ContentDismiss>): ContentDismiss;
   /**
    * Whether a press outside is one that closes: the main button's, without Control. The right button and
    * Control with the main one are the secondary click, and the middle button is no click on the dialog's

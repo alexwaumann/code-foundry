@@ -9,6 +9,7 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import * as AppHost from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Toaster, toast } from "@/components/ui/sonner";
 import { dialogSettings, newDialogCloser, type DialogOptions } from "@/lib/dialogFrame";
 import type { DialogHeight, DialogWidth } from "@/lib/dialogPolicy";
 import { DialogError, type DialogCancelReason, type DialogResult } from "@/lib/dialogResult";
@@ -18,6 +19,7 @@ import type { DialogCancelReason as DaemonReason, DialogStatus, PickerChoice, Pi
 import { CONFIRM_ARM_MS } from "@/lib/useArmed";
 import * as PageHost from "@/pagelib/dialog";
 import * as PageLibrary from "@/pagelib/openDialog";
+import { dropToasterTimers } from "@/test/toaster";
 
 type Parts = Pick<typeof PageHost, "DialogBody" | "DialogButton" | "DialogButtons" | "DialogClose" | "DialogHeader" | "DialogNotice" | "DialogStep" | "DialogTitle">;
 type RootProps = DialogOptions & { open?: boolean; onOpenChange?: (open: boolean, reason?: DialogCancelReason) => void; children: ReactNode };
@@ -286,6 +288,43 @@ describe.each([app, page])("$name", (host) => {
       await host.pressBackdrop();
       await waitFor(() => { expect(gone()).toBe(true); });
       expect(onClose).toHaveBeenCalledExactlyOnceWith("outside");
+    });
+
+    describe("on a toast", () => {
+      dropToasterTimers();
+
+      // The Toaster is the app's, and a page's own (@cf/ui's), in the dialog's document.
+      it("is none: its × and its button leave the dialog open, with what was typed and the keyboard in it", async () => {
+        const onClose = vi.fn();
+        const undo = vi.fn();
+        render(<><Form onClose={onClose} /><Toaster /></>);
+        await host.shown();
+        const name = document.querySelector<HTMLInputElement>('input[aria-label="Name"]');
+        if (!name) throw new Error("no field");
+        await waitFor(() => { expect(document.activeElement).toBe(name); });
+        fireEvent.change(name, { target: { value: "shop" } });
+        act(() => {
+          toast("Theme applied", { closeButton: true });
+          toast("Thread moved", { action: { label: "Undo", onClick: undo } });
+        });
+        // Radix listens for a press outside from the moment after it opened.
+        await act(async () => { await new Promise((done) => { setTimeout(done, 0); }); });
+        for (const label of ["Close toast", "Undo"]) {
+          const on = await waitFor(() => button(label));
+          // Sonner captures the pointer for a swipe, which jsdom has not.
+          Object.assign(on, { setPointerCapture: () => undefined, releasePointerCapture: () => undefined, hasPointerCapture: () => false });
+          press(on);
+          await act(async () => { await new Promise((done) => { setTimeout(done, 0); }); });
+          expect(gone(), label).toBe(false);
+          expect(name.value, label).toBe("shop");
+          expect(document.activeElement, label).toBe(name);
+        }
+        expect(undo).toHaveBeenCalledOnce();
+        expect(onClose).not.toHaveBeenCalled();
+        await host.pressBackdrop();
+        await waitFor(() => { expect(gone()).toBe(true); });
+        expect(onClose).toHaveBeenCalledExactlyOnceWith("outside");
+      });
     });
   });
 
