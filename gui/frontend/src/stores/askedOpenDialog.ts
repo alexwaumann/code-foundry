@@ -13,6 +13,7 @@ import { answerAsked, askedArgs, couldNotShow, onAskedClose, openAsked, type Ask
 export class AskedAnswer {
   readonly asked: AskedDialog;
   #refusal: string | null = null;
+  #did: string | null = null;
   #held = false;
   #done = false;
 
@@ -28,6 +29,11 @@ export class AskedAnswer {
   /** The refusal that the dialog shows now, which a close answers with (refused); null when none shows. */
   showing(refusal: string | null): void {
     this.#refusal = refusal;
+  }
+
+  /** What the dialog has done for the caller so far, which a close answers with (done, it as the value) ahead of a refusal; null for nothing yet. */
+  did(value: string | null): void {
+    this.#did = value;
   }
 
   /** While a run of the dialog's own is under way, that run answers as it ends, and a close says nothing. */
@@ -54,10 +60,11 @@ export class AskedAnswer {
     couldNotShow(this.asked, why);
   }
 
-  /** The user closed it: refused with the refusal that it shows, else declined; nothing while its run answers. */
+  /** The user closed it: done with what it did, else refused with the refusal that it shows, else declined; nothing while its run answers. */
   closed(): void {
     if (this.#held) return;
-    this.answer(this.#refusal === null ? "declined" : "refused", this.#refusal ?? undefined);
+    if (this.#did !== null) this.answer("done", this.#did);
+    else this.answer(this.#refusal === null ? "declined" : "refused", this.#refusal ?? undefined);
   }
 
   /**

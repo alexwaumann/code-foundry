@@ -37,8 +37,7 @@ const { useUiStore } = await import("@/stores/ui");
 const { useThreadsStore } = await import("@/stores/threads");
 const { openedDialogs } = await import("@/lib/openDialog");
 const { MergePullRequest } = await import("@/components/pr/openMergeDialog");
-const { useReviewDialogStore } = await import("@/stores/reviewDialog");
-const { useCommentDialogStore } = await import("@/stores/commentDialog");
+const { CommentOnPullRequest, ReviewPullRequest } = await import("@/components/pr/openPrTextDialogs");
 
 /**
  * The palette's Merge Pull Request…, Review Pull Request… and Comment on Pull Request…
@@ -157,7 +156,8 @@ describe("Review Pull Request…", () => {
     await open(pickToReview);
     fireEvent.click(row(`${CF}#139`));
     expect(useUiStore.getState().palette.open).toBe(false);
-    expect(useReviewDialogStore.getState().open).toMatchObject({ pr: { slug: CF, number: 139 }, asked: null });
+    const review = openedDialogs.getState().find((e) => e.open && e.definition === (ReviewPullRequest as unknown));
+    expect(review?.props).toMatchObject({ pr: { slug: CF, number: 139 }, asked: null });
   });
 });
 
@@ -176,6 +176,7 @@ describe("Comment on Pull Request…", () => {
     await open(pickToComment);
     fireEvent.click(row(`${CF}#138`));
     expect(useUiStore.getState().palette.open).toBe(false);
-    expect(useCommentDialogStore.getState().open).toMatchObject({ pr: { slug: CF, number: 138 }, asked: null });
+    const comment = openedDialogs.getState().find((e) => e.open && e.definition === (CommentOnPullRequest as unknown));
+    expect(comment?.props).toMatchObject({ pr: { slug: CF, number: 138 }, asked: null });
   });
 });

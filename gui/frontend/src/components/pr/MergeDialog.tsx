@@ -1,14 +1,11 @@
-import { useContext, useEffect, useId, useLayoutEffect, useState } from "react";
+import { useId, useState } from "react";
 import type { MergeMethodView, PullRequestDetailView } from "@/api/gh";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogBody, DialogButton, DialogButtons, DialogContent, DialogNotice } from "@/components/ui/dialog";
-import { DialogRootContext } from "@/lib/dialogFrame";
 import type { DialogRenderProps } from "@/lib/openDialog";
 import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
 import { branchDelete, defaultMergeMethod, MERGE_BUSY_LABELS, MERGE_BUTTON_LABELS, MERGE_SHORT_LABELS, mergeDialogState, mergeFacts, mergeMethodsOf, mergeOutcome, type MergeDialogState } from "@/lib/pr/merge";
-import { runCommandForResult } from "@/stores/commands";
 import type { AskedAnswer } from "@/stores/askedOpenDialog";
-import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail } from "@/stores/gh";
 import { setMergeMethodDefault, useMergeMethodDefault } from "@/stores/mergeDefaults";
 import { confirmMerge, mergeRunning, showMerge, useMergeRunsStore } from "@/stores/mergeDialog";
 import { useLayoutStore, type TabEntry } from "@/stores/layout";
@@ -16,6 +13,7 @@ import { openPullRequestInPanel } from "@/stores/prPanel";
 import { focusedTab } from "@/stores/selectionBridge";
 import { PULL_REQUEST_KIND, prRefOfTab, type PrRef } from "@/surfaces/pullrequestTarget";
 import { PrDialogHeading } from "./PrDialogHeading";
+import { usePrDialog } from "./usePrDialog";
 
 /** One labelled row of the summary. */
 function Row({ label, children, testId }: { label: string; children: React.ReactNode; testId: string }) {
@@ -217,34 +215,22 @@ export interface MergeDialogProps {
   asked: AskedAnswer | null;
 }
 
-/** Each opening's own number: a merge that runs belongs to the opening that started it (stores/mergeDialog.ts). */
-let openings = 0;
-
 /**
  * The window's merge dialog (MergePullRequest, ./openMergeDialog.ts), for the pull request it was
- * opened for: it watches that pull
- * request's detail while it shows, so that it follows a push, a check or a review as it comes
- * (the daemon reads GitHub again every 15 s while GitHub is still working out whether it can
- * merge), and says what changed. It runs pr.merge itself, as the question pr.merge would ask, and
- * a refusal stays in it until the next try or until the pull request changes (mergeFacts): a
- * refresh that brings the same pull request leaves it. Closed while its merge runs, the merge runs
+ * opened for, which it watches while it shows (usePrDialog; the daemon reads GitHub again every
+ * 15 s while GitHub is still working out whether it can merge), and says what changed. It runs
+ * pr.merge itself, as the question pr.merge would ask, and a refusal stays in it until the next
+ * try or until the pull request changes (mergeFacts). Closed while its merge runs, the merge runs
  * on (stores/mergeDialog.ts). A caller's ask hears the run's result, else the refusal it showed
  * (refused), else declined.
  */
 export function OpenMergeDialog({ props: open, resolve, cancel }: DialogRenderProps<MergeDialogProps, void>) {
   const { pr: ref, asked } = open;
-  const [opening] = useState(() => ++openings);
-  const key = pullRequestKey(ref.slug, ref.number);
-  const shown = useContext(DialogRootContext)?.open ?? false;
-  useEffect(() => (shown ? pullRequestDetailResource.watch(key) : undefined), [key, shown]);
-  const detail = usePullRequestDetail(key);
-  const loadError = pullRequestDetailResource.store((s) => s.entries[key]?.error ?? null);
+  const { detail, loadError, facts, refusal, from, retry, clearRefusal } = usePrDialog(showMerge, ref, asked, mergeFacts, resolve);
   const running = useMergeRunsStore((s) => mergeRunning(s, ref));
   const picked = useMergeMethodDefault(ref.slug);
   const [chosen, setChosen] = useState(open.method);
   const [deleteBranch, setDeleteBranch] = useState(open.deleteBranch);
-  /** Its last try's refusal, and the facts of the pull request it was about (mergeFacts). */
-  const [refusal, setRefusal] = useState<{ message: string; facts: string } | null>(null);
   // The head it opened at: the caller's, else the first that it reads.
   const [first, setFirst] = useState(open.head);
   const head = detail?.pullRequest.headSha ?? "";
@@ -257,7 +243,6 @@ export function OpenMergeDialog({ props: open, resolve, cancel }: DialogRenderPr
   const state = onItsPage && said.offerOpen ? { ...said, offerOpen: false } : said;
   const methods = detail ? mergeMethodsOf(detail) : [];
   const method = chosen && methods.includes(chosen) ? chosen : defaultMergeMethod(methods, picked);
-  const facts = mergeFacts(detail);
   const deletable = detail ? branchDelete(detail).deletable : false;
   const loaded = detail !== null;
   // A push starts the guard's wait again, and so does a change of what the main button does (a
@@ -265,26 +250,6 @@ export function OpenMergeDialog({ props: open, resolve, cancel }: DialogRenderPr
   // it was does not do the new thing.
   const guardKey = `${String(loaded)}|${moved?.to ?? ""}|${state.confirm ?? ""}`;
 
-  // What it says of its last try: a caller's ask that the user closes it on hears it.
-  const shownRefusal = refusal && refusal.facts === facts ? refusal.message : null;
-  useLayoutEffect(() => {
-    asked?.showing(shownRefusal);
-  }, [asked, shownRefusal]);
-  // While it shows, the outcome of a run for its pull request lands here, its own or an earlier opening's.
-  useLayoutEffect(() => {
-    if (!shown) return undefined;
-    return showMerge({
-      key,
-      opening,
-      merged: (overtaken) => {
-        if (overtaken !== null) asked?.unavailable(overtaken);
-        resolve();
-      },
-      refused: (message, about) => {
-        setRefusal(message === null ? null : { message, facts: about });
-      },
-    });
-  }, [shown, key, opening, asked, resolve]);
   return (
     <MergeDialog
       prRef={ref}
@@ -301,22 +266,19 @@ export function OpenMergeDialog({ props: open, resolve, cancel }: DialogRenderPr
       deleteBranch={deleteBranch}
       onDeleteBranch={setDeleteBranch}
       moved={moved}
-      refusal={shownRefusal}
+      refusal={refusal}
       running={running}
       guardKey={guardKey}
       onOpenPullRequest={() => {
         cancel();
         openPullRequestInPanel(ref);
       }}
-      onRetry={() => {
-        if (detail === null) pullRequestDetailResource.invalidate(key);
-        else void runCommandForResult("pr.get", { repo: ref.slug, number: String(ref.number), fresh: "true", select: "pullRequest.number" }, { quiet: true, expected: () => true });
-      }}
+      onRetry={retry}
       onConfirm={() => {
         if (state.confirm === null || running !== null) return;
-        setRefusal(null);
+        clearRefusal();
         // Only a branch it offered to delete: a fork's is not the repository's to delete.
-        void confirmMerge({ opening, pr: ref, asked }, method, deletable && deleteBranch, state.confirm === "auto", head, facts);
+        void confirmMerge(from, method, deletable && deleteBranch, state.confirm === "auto", head, facts);
       }}
     />
   );

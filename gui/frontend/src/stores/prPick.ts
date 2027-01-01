@@ -8,12 +8,11 @@
  */
 import { prKey } from "@/lib/knownPrs";
 import { commentGroups, mergeGroups, mergeReason, reviewGroups, reviewReason } from "@/lib/pr/palettePick";
-import { openCommentDialog } from "./commentDialog";
+import { openCommentDialog, openReviewDialog } from "@/components/pr/openPrTextDialogs";
 import { getUiContext } from "./context";
 import { pickPullRequest } from "./gotoPick";
 import { openMergeDialog } from "@/components/pr/openMergeDialog";
-import { openRequestReviewDialog } from "./requestReviewDialog";
-import { openReviewDialog } from "./reviewDialog";
+import { openRequestReviewDialog } from "@/components/pr/openRequestReview";
 import { useThreadsStore } from "./threads";
 
 /** The keys (prKey) of the pull requests that the thread in front links; none outside a thread. */
