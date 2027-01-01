@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfirmationView } from "@/api/command";
 import { answerConfirm, useConfirmStore } from "./confirm";
@@ -145,14 +147,16 @@ describe("invokeConfirmed bind args", () => {
   });
 
   it("asks through the command's own presenter and sends the bind args with the yes", async () => {
-    const { useConsentStore, answerConsent } = await import("./pluginConsent");
+    await import("@/components/plugin/openConsent");
+    const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+    const view = render(createElement(AppDialogOutlet));
     invokeCommand.mockRejectedValueOnce(consent).mockResolvedValue(ok);
     const done = invokeConfirmed("plugin.enable", { plugin: "hello" }, ctx);
-    await vi.waitFor(() => {
-      expect(useConsentStore.getState().pending?.text).toBe(consent.confirm.message);
-    });
-    answerConsent(true);
+    const dialog = await screen.findByTestId("consent-dialog");
+    expect(dialog.textContent).toContain(consent.confirm.message);
+    fireEvent.click(screen.getByTestId("consent-enable"));
     expect(await done).toEqual(ok);
+    view.unmount();
     expect(invokeCommand).toHaveBeenLastCalledWith("plugin.enable", ctx, { plugin: "hello", "consent-digest": "d1" }, undefined, { confirmed: true });
   });
 

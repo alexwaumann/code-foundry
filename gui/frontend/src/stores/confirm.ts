@@ -217,10 +217,9 @@ function showWaiting(): void {
 useConfirmStore.subscribe(showWaiting);
 
 /**
- * A dialog of the app's own that asks in its own store (Remove Worktree, Cleanup Worktrees,
- * plugin consent): a guarded question waits for it too. `questionsOnly`: only a persistent question
- * waits for it, a plugin's own dialog, which the questions of its actions come over. Returns the
- * unregister function.
+ * The dialogs that calls opened (openDialog's outlet): a guarded question waits for them too.
+ * `questionsOnly`: only a persistent question waits for it, a plugin's own dialog, which the
+ * questions of its actions come over. Returns the unregister function.
  */
 export function registerOwnDialog<S>(store: { getState: () => S; subscribe: (fn: () => void) => () => void }, open: (s: S) => boolean, opts: { questionsOnly?: boolean } = {}): () => void {
   const isOpen = () => open(store.getState());

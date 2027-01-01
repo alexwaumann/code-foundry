@@ -15,7 +15,6 @@ import { useConfirmStore } from "@/stores/confirm";
 import { shownTab, tabPlace } from "@/shell/host";
 import { branchPullRequestsResource, repoActivityResource } from "@/stores/gh";
 import { useProjectsStore } from "@/stores/projects";
-import { useRemoveWorktreeStore } from "@/stores/removeWorktree";
 import { useTerminalsStore } from "@/stores/terminals";
 import { useThreadsStore } from "@/stores/threads";
 import { PROJECTS_INDEX, useUiStore } from "@/stores/ui";
@@ -163,7 +162,6 @@ export function seedWorld(opts: { empty?: boolean } = {}): void {
   useWorkspacesStore.setState({ byId: {}, order: [], loaded: true });
   useTerminalsStore.setState({ byId: {}, order: [], loaded: true });
   useConfirmStore.setState({ pending: null });
-  useRemoveWorktreeStore.setState({ pending: null });
   useUiStore.getState().select(PROJECTS_INDEX);
 }
 

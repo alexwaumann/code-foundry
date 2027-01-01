@@ -22,8 +22,6 @@ vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice:
 const successes = () => notify.mock.calls.map((c) => c[0] as { level: string; title: string }).filter((n) => n.level === "success");
 
 const { ConfirmDialog } = await import("@/components/confirm/ConfirmDialog");
-const { RemoveWorktreeDialog } = await import("@/components/worktrees/RemoveWorktreeDialog");
-const { CleanupWorktreesDialog } = await import("@/components/worktrees/CleanupWorktreesDialog");
 const { ProjectsPage, ProjectsPageAt } = await import("./ProjectsPage");
 const { confirmFirst, daemon, invocationsOf, lastInvocation, needsConfirm, resetDaemon } = await import("@/test/daemonFakes");
 const { addLeftovers, addTerminal, addThreads, addWorktrees, fakeGitInit, panelActive, removeWorktrees, resetPanels, CF, COPY, FEAT, FIX, MERGED, SHADERS, SPIKE, menuEntries, seedWorld, status, texts, thread, updateProject, worktree } = await import("@/test/projectsWorld");
@@ -59,8 +57,7 @@ function renderPage(projectId: string) {
     <>
       <ProjectsPage />
       <ConfirmDialog />
-      <RemoveWorktreeDialog />
-      <CleanupWorktreesDialog />
+      <AppDialogOutlet />
     </>,
   );
 }
@@ -301,7 +298,6 @@ describe("a project's page", () => {
     expect(screen.queryByTestId("checkouts-col-pr")).toBeNull();
     expect(screen.getByTestId("checkouts-title").textContent).toBe("Checkouts(1)");
     expect(screen.queryByTestId("details-remote")).toBeNull();
-    render(<AppDialogOutlet />);
     fireEvent.click(screen.getByTestId("project-publish"));
     await settle();
     expect(screen.getByTestId("publish-dialog").dataset.project).toBe("repo-sk");

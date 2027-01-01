@@ -29,8 +29,8 @@ import { closeAsked, openAsked } from "./askedDialog";
 import { showQuestion } from "./pluginQuestion";
 import { moveQuery, whyNoThreadPicker } from "./movePicker";
 import { openThreadPicker, threadPickerOpen } from "@/components/thread/openMovePicker";
-import { openAskedRemoveWorktree, useRemoveWorktreeStore } from "./removeWorktree";
-import { openAskedCleanup, useCleanupWorktreesStore } from "./cleanupWorktrees";
+import { presentAskedRemoveWorktree } from "@/components/worktrees/openRemoveWorktree";
+import { presentAskedCleanup } from "@/components/worktrees/openCleanupWorktrees";
 import { presentAskedMerge } from "@/components/pr/openMergeDialog";
 import { presentAskedPublish } from "@/components/publish/openPublishDialog";
 import { presentAskedAddProject } from "@/components/addproject/openAddProject";
@@ -331,20 +331,11 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       return true;
     case "worktree.delete":
       // worktree.delete with ask: the Remove Worktree dialog, on the worktree the call gave.
-      openAsked(params, () => useRemoveWorktreeStore.getState().pending !== null, (asked) =>
-        openAskedRemoveWorktree(
-          { projectId: params?.project ?? "", path: params?.worktree ?? "", deleteBranch: params?.["delete-branch"] === "true", force: params?.force === "true" },
-          asked,
-        )
-          ? null
-          : "the window does not have that worktree yet",
-      );
+      presentAskedRemoveWorktree(params);
       return true;
     case "worktree.cleanup":
       // worktree.cleanup with ask: the Clean Up Worktrees dialog, on the worktrees the call picked.
-      openAsked(params, () => useCleanupWorktreesStore.getState().pending !== null, (asked) =>
-        openAskedCleanup(params?.project ?? "", (params?.worktree ?? "").split("\n").filter(Boolean), asked) ? null : "the window does not have those worktrees yet",
-      );
+      presentAskedCleanup(params);
       return true;
     case "dictation.toggle":
       // dictation.toggle from the CLI: the focused composer's dictation, else the content pane's.

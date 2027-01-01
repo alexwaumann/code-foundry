@@ -1,6 +1,5 @@
 import type { PluginConsentView } from "@/api/command";
 import {
-  Dialog,
   DialogBody,
   DialogButton,
   DialogButtons,
@@ -11,24 +10,36 @@ import {
   DialogSubtitle,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { answerConsent, useConsentStore } from "@/stores/pluginConsent";
+import type { DialogRenderProps } from "@/lib/openDialog";
 
-/** The one question before a plugin first runs: what is added, where it comes from, that it can read files, and whether it runs programs. */
-export function ConsentDialog() {
-  const pending = useConsentStore((s) => s.pending);
-  if (!pending) return null;
+export interface ConsentProps {
+  /** The daemon's consent text (plugin.ConsentText), shown whole when the parts did not come. */
+  text: string;
+  /** The text in parts, as the daemon sends them beside it. */
+  consent?: PluginConsentView;
+  /** Who asks, when it is not the user's own click: a thread or a page. */
+  caller?: string;
+  /** It waited for another consent to close, and shows where the presses on that one land. */
+  queued?: boolean;
+}
+
+/**
+ * The one question before a plugin first runs (PluginConsent, ./openConsent.ts): what is added, where
+ * it comes from, that it can read files, and whether it runs programs. Enable answers true. It is the
+ * one dialog where the user gives trust: no button has the keyboard, and it is guarded when a caller
+ * asks or when it waited for another consent.
+ */
+export function ConsentDialog({ props, resolve, cancel }: DialogRenderProps<ConsentProps, true>) {
   return (
-    <Dialog open onOpenChange={open => { if (!open) answerConsent(false); }}>
-      {/* A thread or a page can ask it, timed to land under a press meant for something else. */}
-      <DialogContent guarded={pending.caller !== undefined} guardKey={pending} data-testid="consent-dialog"
-        className="[overflow-wrap:anywhere]">
-        {pending.consent ? <Parts consent={pending.consent} /> : <Whole text={pending.text} />}
-        <DialogButtons>
-          <DialogButton onClick={() => { answerConsent(false); }} data-testid="consent-cancel">Cancel</DialogButton>
-          <DialogButton main onClick={() => { answerConsent(true); }} data-testid="consent-enable">Enable</DialogButton>
-        </DialogButtons>
-      </DialogContent>
-    </Dialog>
+    // A thread or a page can ask it, timed to land under a press meant for something else; one that
+    // waited comes up under the presses meant for the consent before it.
+    <DialogContent guarded={props.caller !== undefined || props.queued === true} data-testid="consent-dialog" className="[overflow-wrap:anywhere]">
+      {props.consent ? <Parts consent={props.consent} /> : <Whole text={props.text} />}
+      <DialogButtons>
+        <DialogButton onClick={cancel} data-testid="consent-cancel">Cancel</DialogButton>
+        <DialogButton main onClick={() => { resolve(true); }} data-testid="consent-enable">Enable</DialogButton>
+      </DialogButtons>
+    </DialogContent>
   );
 }
 
