@@ -404,6 +404,10 @@ describe("ConfirmDialog", () => {
       });
     });
     render(<ConfirmDialog />);
+    // Guarded: neither the main nor the destructive button takes a press at first. Read before the
+    // Markdown loads, which on a busy machine takes longer than the guard.
+    const buttons = screen.getAllByTestId("confirm-button");
+    expect(buttons.map((b) => b.getAttribute("aria-disabled"))).toEqual(["true", "true"]);
     const body = await screen.findByTestId("confirm-markdown");
     await waitFor(() => {
       expect(body.textContent).toContain("the notes");
@@ -411,14 +415,11 @@ describe("ConfirmDialog", () => {
     expect(body.querySelector("img")).toBeNull();
     expect(body.textContent).toContain("tracker");
     expect(screen.queryByTestId("confirm-ok")).toBeNull();
-    const buttons = screen.getAllByTestId("confirm-button");
     expect(buttons.map((b) => b.textContent)).toEqual(["Discard", "Publish"]);
     expect(screen.getByTestId("confirm-cancel")).toBeTruthy();
     expect(openExternal).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("the notes"));
     expect(openExternal).toHaveBeenCalledWith("https://example.com/notes");
-    // Guarded: neither the main nor the destructive button takes a press at first.
-    expect(buttons.map((b) => b.getAttribute("aria-disabled"))).toEqual(["true", "true"]);
     const publish = screen.getByRole("button", { name: "Publish" });
     await waitFor(() => {
       expect(publish.getAttribute("aria-disabled")).not.toBe("true");
