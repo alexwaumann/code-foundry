@@ -9,7 +9,7 @@ const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 const { DialogButton, DialogButtons, DialogContent, DialogTitle } = await import("@/components/ui/dialog");
 const { defineDialog } = await import("@/lib/openDialog");
 const { closeAsked } = await import("./askedDialog");
-const { openAskedDialog } = await import("./askedOpenDialog");
+const { AskedAnswer, openAskedDialog } = await import("./askedOpenDialog");
 const { invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 
 /**
@@ -103,5 +103,21 @@ describe("a caller's ask answered by an openDialog", () => {
     await settle();
     expect(shown()).toBeNull();
     expect(answers()).toEqual([]);
+  });
+});
+
+describe("the dialog's own work (working)", () => {
+  it("tells the caller it started and stopped, answers nothing by it, and says nothing once answered", async () => {
+    const answer = new AskedAnswer({ id: "d1", window: "w1" });
+    answer.working(true);
+    answer.working(false);
+    answer.closed();
+    answer.working(true);
+    await settle();
+    expect(answers()).toEqual([
+      { dialog: "d1", window: "w1", answer: "started" },
+      { dialog: "d1", window: "w1", answer: "stopped" },
+      { dialog: "d1", window: "w1", answer: "declined" },
+    ]);
   });
 });

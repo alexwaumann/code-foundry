@@ -523,12 +523,16 @@ declare module "@cf/ui" {
       frame?: Frame;
       content?: HTMLElement | null;
   }
+  /** A check before a close, for a reason of the user's: false, or a throw, keeps the dialog open. */
+  type BeforeClose = (reason: DialogCancelReason) => boolean | Promise<boolean>;
   /** What a dialog's root (the app's Dialog, a page's) gives its content and its parts. */
   interface DialogRoot {
       open: boolean;
       settings: DialogSettings;
       /** The one way to close it (newDialogCloser). */
       request: (reason: DialogCancelReason, at?: CloseAt) => void;
+      /** Adds a check of its content's own before the Dialog's onBeforeClose (useBeforeClose); returns the way to take it out. */
+      check: (check: BeforeClose) => () => void;
   }
   const DialogRootContext: React.Context<DialogRoot | null>;
   /**
@@ -562,9 +566,18 @@ declare module "@cf/ui" {
   function newDialogCloser(): DialogCloser;
   /**
    * A root's closer, kept across renders with its current options, and told when it opens: what both
-   * hosts' `Dialog` run.
+   * hosts' `Dialog` run. Its content's own checks (useBeforeClose) come before the Dialog's onBeforeClose.
    */
   function useDialogRoot(open: boolean, options: DialogOptions, commit: (reason: DialogCancelReason) => void): DialogRoot;
+  /**
+   * The dialog's own check before a close, from inside it: work of its own that still runs, which the
+   * one who opened it does not see (a thread that starts). It comes before the Dialog's onBeforeClose,
+   * which is asked only once it lets go, by the same rules: asked for the user's reasons only (not when
+   * its owner went, when it was taken back, or when it resolves), and false or a throw keeps it open.
+   * It reads the state of the render that is on screen, and goes with its component. It works in any
+   * Dialog, the declarative one too, as it is the root's; outside one it throws.
+   */
+  function useBeforeClose(check: BeforeClose): void;
   /** Whether a layer of the dialog is open over it (LAYERS), in the dialog's own document. */
   function layerOpen(content: Element): boolean;
   /** The events a host's dismissable layer hands over: only what the close path reads of them. */

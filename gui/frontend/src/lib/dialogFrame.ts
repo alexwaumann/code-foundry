@@ -115,12 +115,17 @@ export interface CloseAt {
   content?: HTMLElement | null
 }
 
+/** A check before a close, for a reason of the user's: false, or a throw, keeps the dialog open. */
+export type BeforeClose = (reason: DialogCancelReason) => boolean | Promise<boolean>
+
 /** What a dialog's root (the app's Dialog, a page's) gives its content and its parts. */
 export interface DialogRoot {
   open: boolean
   settings: DialogSettings
   /** The one way to close it (newDialogCloser). */
   request: (reason: DialogCancelReason, at?: CloseAt) => void
+  /** Adds a check of its content's own before the Dialog's onBeforeClose (useBeforeClose); returns the way to take it out. */
+  check: (check: BeforeClose) => () => void
 }
 export const DialogRootContext = React.createContext<DialogRoot | null>(null)
 
@@ -234,15 +239,43 @@ export function newDialogCloser(): DialogCloser {
 }
 
 /**
+ * The checks in order, each after the one before let go: false from any keeps it open. A check that
+ * takes its time holds the ones after it until it answers.
+ */
+function checkInTurn(checks: readonly BeforeClose[], reason: DialogCancelReason): boolean | Promise<boolean> {
+  // Only false keeps it open: a page's JavaScript that returns nothing lets go.
+  const keeps = (ok: unknown) => ok === false
+  for (const [i, check] of checks.entries()) {
+    const answer = check(reason)
+    if (isThenable(answer)) return Promise.resolve(answer).then((ok) => (keeps(ok) ? false : checkInTurn(checks.slice(i + 1), reason)))
+    if (keeps(answer)) return false
+  }
+  return true
+}
+
+/**
  * A root's closer, kept across renders with its current options, and told when it opens: what both
- * hosts' `Dialog` run.
+ * hosts' `Dialog` run. Its content's own checks (useBeforeClose) come before the Dialog's onBeforeClose.
  */
 export function useDialogRoot(open: boolean, options: DialogOptions, commit: (reason: DialogCancelReason) => void): DialogRoot {
   const settings = dialogSettings(options)
-  // What the closer reads at a request: this render's options and close.
-  const live = React.useRef<CloserLive>({ settings, onBeforeClose: options.onBeforeClose, commit })
+  const [checks] = React.useState(() => new Set<BeforeClose>())
+  // Kept for the root's life, so that a check stays in its place as the options change.
+  const [check] = React.useState(() => (c: BeforeClose) => {
+    checks.add(c)
+    return () => {
+      checks.delete(c)
+    }
+  })
+  const given = options.onBeforeClose
+  // What the closer reads at a request: this render's options and close, and the checks as they are then.
+  const live = React.useRef<CloserLive>({ settings, onBeforeClose: given, commit })
   React.useLayoutEffect(() => {
-    live.current = { settings, onBeforeClose: options.onBeforeClose, commit }
+    live.current = {
+      settings,
+      onBeforeClose: (reason) => checkInTurn(given ? [...checks, given] : [...checks], reason),
+      commit,
+    }
   })
   const [closer] = React.useState(newDialogCloser)
   React.useLayoutEffect(() => {
@@ -257,9 +290,29 @@ export function useDialogRoot(open: boolean, options: DialogOptions, commit: (re
       request: (reason: DialogCancelReason, at?: CloseAt) => {
         closer.request(() => live.current, reason, at)
       },
+      check,
     }),
-    [open, position, dismissOnOutsideClick, dismissOnEscape, closeButton, closer],
+    [open, position, dismissOnOutsideClick, dismissOnEscape, closeButton, closer, check],
   )
+}
+
+/**
+ * The dialog's own check before a close, from inside it: work of its own that still runs, which the
+ * one who opened it does not see (a thread that starts). It comes before the Dialog's onBeforeClose,
+ * which is asked only once it lets go, by the same rules: asked for the user's reasons only (not when
+ * its owner went, when it was taken back, or when it resolves), and false or a throw keeps it open.
+ * It reads the state of the render that is on screen, and goes with its component. It works in any
+ * Dialog, the declarative one too, as it is the root's; outside one it throws.
+ */
+export function useBeforeClose(check: BeforeClose): void {
+  const root = React.useContext(DialogRootContext)
+  if (!root) throw new Error("useBeforeClose: called outside a dialog. It belongs in what a Dialog or a defineDialog draws.")
+  const latest = React.useRef(check)
+  React.useLayoutEffect(() => {
+    latest.current = check
+  })
+  const add = root.check
+  React.useLayoutEffect(() => add((reason) => latest.current(reason)), [add])
 }
 
 /**
