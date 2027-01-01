@@ -993,6 +993,23 @@ describe("what it shows once something is added, and what a caller that waits he
     });
   });
 
+  it("the folder step refused while it shows, then the other choice picked: the refusal goes, and a close is the user's no", async () => {
+    await asked({});
+    await typePath("mixed");
+    cmdEnter(localInput());
+    await settle();
+    await nextFrame();
+    fireEvent.click(screen.getByTestId("add-project-choice-add"));
+    await settle();
+    expect(screen.getByTestId("add-project-choice-error").textContent).toContain("could not add 1 of 2 repositories");
+    fireEvent.click(screen.getByTestId("add-project-as-project"));
+    expect(screen.queryByTestId("add-project-choice-error")).toBeNull();
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
+    await settle();
+    expect(screen.queryByTestId("add-project-dialog")).toBeNull();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+  });
+
   it("a folder of repositories added as a workspace: the caller hears the workspace", async () => {
     await asked({});
     await typePath("product");
@@ -1133,6 +1150,21 @@ describe("the Publish to GitHub dialog", () => {
     expect(lastInvocation("project.publish")?.args).toMatchObject({ dialog: "d2", window: "w1" });
     // The run was the answer: nothing more is said.
     expect(answers()).toHaveLength(1);
+  });
+
+  it("for a caller's ask: a refusal, then the name edited: the refusal goes, and a close is the user's no", async () => {
+    const answers = () => invocationsOf("dialog.answered").map((i) => i.args);
+    render(<AppDialogOutlet />);
+    act(() => { presentAskedPublish({ id: "d1", window: "w1", project: "repo-sk", owner: "dev", name: "taken", visibility: "private" }); });
+    await settle();
+    fireEvent.click(screen.getByTestId("publish-submit"));
+    await settle();
+    expect(screen.getByTestId("publish-error").textContent).toBe(GH_NAME_TAKEN);
+    fireEvent.change(screen.getByTestId("publish-name"), { target: { value: "taken-2" } });
+    expect(screen.queryByTestId("publish-error")).toBeNull();
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
   });
 
   it("opens for a project only; Escape closes it", async () => {

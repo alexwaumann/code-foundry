@@ -49,6 +49,11 @@ function Body({ spaceId, given, asked, onDone, onCancel }: RemoveSpaceProps & { 
   const choice: RemoveChoice = kind === "archive" ? { kind } : { kind, to };
   const ready = !busy && (threads === 0 || kind === "archive" || others.includes(to));
   const them = threads === 1 ? "the thread" : "the threads";
+  // An edit of what the run sends makes its refusal stale: the line goes, and a close no longer answers with it.
+  const edited = () => {
+    setError("");
+    asked?.showing(null);
+  };
   const remove = async () => {
     if (!ready) return;
     setBusy(true);
@@ -76,6 +81,7 @@ function Body({ spaceId, given, asked, onDone, onCancel }: RemoveSpaceProps & { 
             value={kind}
             onValueChange={(v) => {
               setKind(v === "archive" ? "archive" : "move");
+              edited();
             }}
             aria-label="What happens to its threads"
             className="gap-2.5"
@@ -92,6 +98,7 @@ function Body({ spaceId, given, asked, onDone, onCancel }: RemoveSpaceProps & { 
               onValueChange={(v) => {
                 setTo(v);
                 setKind("move");
+                edited();
               }}
             >
               <SelectTrigger className="w-full" aria-label={`The space ${them} move to`} data-testid="remove-space-target">

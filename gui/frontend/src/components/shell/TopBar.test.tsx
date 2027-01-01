@@ -529,6 +529,19 @@ describe("the remove space dialog", () => {
       await settle();
       expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: "space sp-b is the last one" }]);
     });
+
+    it("refused while it shows, then another choice picked: the refusal goes, and a close is the user's no", async () => {
+      const release = await removeHeld(refuse);
+      release();
+      await settle();
+      const dialog = screen.getByTestId("remove-space-dialog");
+      expect(within(dialog).getByTestId("remove-space-error").textContent).toBe("space sp-b is the last one");
+      fireEvent.click(within(dialog).getByTestId("remove-space-archive"));
+      expect(within(dialog).queryByTestId("remove-space-error")).toBeNull();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await settle();
+      expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+    });
   });
 
   // Remove Space from the palette or a key (keys/bindings presentCommand): the dialog the tab's menu opens.

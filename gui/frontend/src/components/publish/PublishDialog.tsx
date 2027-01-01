@@ -60,6 +60,11 @@ function PublishBody({ projectId, given, asked, onDone, onCancel }: PublishDialo
     }, []),
   );
   const nameError = name === "" ? null : projectNameError(name);
+  // An edit of what the run sends makes its refusal stale: the line goes, and a close no longer answers with it.
+  const edited = () => {
+    setError(null);
+    asked?.showing(null);
+  };
   const ready = choice.owner !== "" && choice.visibility !== null && !nameError && !busy;
 
   const submit = async () => {
@@ -114,6 +119,7 @@ function PublishBody({ projectId, given, asked, onDone, onCancel }: PublishDialo
             value={name}
             onChange={(e) => {
               setName(e.target.value);
+              edited();
             }}
             disabled={busy}
             placeholder={project}
@@ -124,7 +130,15 @@ function PublishBody({ projectId, given, asked, onDone, onCancel }: PublishDialo
             data-testid="publish-name"
           />
         </div>
-        <PublishPicker owners={owners} value={choice} onChange={setChoice} disabled={busy} />
+        <PublishPicker
+          owners={owners}
+          value={choice}
+          onChange={(c) => {
+            setChoice(c);
+            edited();
+          }}
+          disabled={busy}
+        />
       </DialogBody>
       {notice && (
         <DialogNotice tone="error" className="whitespace-pre-wrap" data-testid={nameError ? "publish-name-error" : "publish-error"}>
