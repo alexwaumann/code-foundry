@@ -29,13 +29,13 @@ import { openNewWorkspaceDialog, useNewWorkspaceDialogStore } from "./workspaceA
 import { openActionEditor, useActionDialogStore, type GivenAction } from "./actionDialog";
 import { closeAsked, openAsked } from "./askedDialog";
 import { showQuestion } from "./pluginQuestion";
-import { givenVisibility, openPublishDialog, usePublishDialogStore } from "./publish";
 import { ACTION_ICONS } from "@/api/actions";
 import { moveQuery, openThreadPicker, threadPickerOpen, whyNoThreadPicker } from "./movePicker";
 import { openSnoozeDialogFor, useSnoozeDialogStore } from "./snoozeDialog";
 import { openAskedRemoveWorktree, useRemoveWorktreeStore } from "./removeWorktree";
 import { openAskedCleanup, useCleanupWorktreesStore } from "./cleanupWorktrees";
 import { presentAskedMerge } from "@/components/pr/openMergeDialog";
+import { presentAskedPublish } from "@/components/publish/openPublishDialog";
 import { presentAskedRemoveSpace } from "@/components/shell/openRemoveSpace";
 import { presentAskedReview } from "./reviewDialog";
 import { presentAskedComment } from "./commentDialog";
@@ -259,11 +259,7 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     }
     case "project.publish":
       // project.publish with ask: the publish dialog for its project, with what the call gave.
-      openAsked(params, () => usePublishDialogStore.getState().open, (asked) =>
-        openPublishDialog(params?.project ?? "", { owner: params?.owner, name: params?.name, visibility: givenVisibility(params?.visibility) }, asked)
-          ? null
-          : "the window does not list that project yet",
-      );
+      presentAskedPublish(params);
       return true;
     case "workspace.new":
       // workspace.new with ask: the New Workspace dialog, with what the call gave.

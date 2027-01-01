@@ -11,7 +11,7 @@ import { sidebarThreadOrder } from "@/stores/shellList";
 import { openAddProject } from "@/stores/addProject";
 import { composeLike, openNewThreadPicker } from "@/stores/compose";
 import { canMoveThread, openThreadPicker } from "@/stores/movePicker";
-import { openPublishDialog } from "@/stores/publish";
+import { openPublishDialog } from "@/components/publish/openPublishDialog";
 import { openNewWorkspaceDialog } from "@/stores/workspaceActions";
 import { presentRemoveSpace } from "@/components/shell/openRemoveSpace";
 import { openActionEditor } from "@/stores/actionDialog";

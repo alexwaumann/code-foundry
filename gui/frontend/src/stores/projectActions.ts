@@ -11,7 +11,7 @@ import { toastCleanupResult } from "./cleanupWorktrees";
 import { runCommand, runCommandForResult, type CommandSource } from "./commands";
 import { composeIn } from "./compose";
 import { projectContext, worktreeContext } from "./context";
-import { openPublishDialog } from "./publish";
+import { openPublishDialog } from "@/components/publish/openPublishDialog";
 import { mainWorktreePath, useProjectsStore } from "./projects";
 import { archiveThread } from "./threadActions";
 import { useUiStore } from "./ui";

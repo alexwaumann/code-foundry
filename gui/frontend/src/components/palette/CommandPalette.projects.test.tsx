@@ -10,7 +10,7 @@ const { daemon, lastInvocation, resetDaemon } = await import("@/test/daemonFakes
 const { resetAddProjectFakes } = await import("@/test/addProjectFakes");
 const { seedWorld } = await import("@/test/projectsWorld");
 const { useAddProjectStore } = await import("@/stores/addProject");
-const { usePublishDialogStore } = await import("@/stores/publish");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 const { useCommandsStore } = await import("@/stores/commands");
 const { useUiStore } = await import("@/stores/ui");
 
@@ -60,7 +60,6 @@ beforeEach(() => {
   daemon.commands = COMMANDS;
   useCommandsStore.setState({ commands: [], contextKey: "", loading: false, error: null });
   useAddProjectStore.setState({ open: false });
-  usePublishDialogStore.setState({ open: false, projectId: "" });
 });
 afterEach(() => {
   act(() => {
@@ -76,10 +75,11 @@ describe("the palette's project commands", () => {
       useUiStore.getState().select({ kind: "compose", projectId: "repo-sk" });
     });
     await openPalette();
+    render(<AppDialogOutlet />);
     fireEvent.click(row("project.publish") as HTMLElement);
     await settle();
     expect(screen.queryByTestId("palette")).toBeNull();
-    expect(usePublishDialogStore.getState()).toMatchObject({ open: true, projectId: "repo-sk" });
+    expect(screen.getByTestId("publish-dialog").dataset.project).toBe("repo-sk");
     cleanup();
 
     // A project with origin: the daemon lists publish as unavailable there, so the palette leaves it out.
@@ -92,7 +92,8 @@ describe("the palette's project commands", () => {
     fireEvent.click(row("project.new") as HTMLElement);
     await settle();
     expect(useAddProjectStore.getState()).toMatchObject({ open: true, tab: "new" });
-    expect(daemon.invocations.filter((i) => i.name.startsWith("project."))).toEqual([]);
+    // The dialog reads who may own the repository (project.publish-owners); neither runs.
+    expect(daemon.invocations.filter((i) => i.name === "project.publish" || i.name === "project.new")).toEqual([]);
   });
 
   it("a path prompt lists folders with no chevron; Use ~/ is offered; a clicked folder is the answer", async () => {

@@ -28,7 +28,7 @@ const { ProjectsPage, ProjectsPageAt } = await import("./ProjectsPage");
 const { confirmFirst, daemon, invocationsOf, lastInvocation, needsConfirm, resetDaemon } = await import("@/test/daemonFakes");
 const { addLeftovers, addTerminal, addThreads, addWorktrees, fakeGitInit, panelActive, removeWorktrees, resetPanels, CF, COPY, FEAT, FIX, MERGED, SHADERS, SPIKE, menuEntries, seedWorld, status, texts, thread, updateProject, worktree } = await import("@/test/projectsWorld");
 const { projectPage, useUiStore } = await import("@/stores/ui");
-const { usePublishDialogStore } = await import("@/stores/publish");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 const { useComposeStore } = await import("@/stores/compose");
 const { useProjectsStore } = await import("@/stores/projects");
 const { editorAppsResource } = await import("@/stores/threadInfo");
@@ -123,7 +123,6 @@ beforeEach(async () => {
   resetDaemon();
   seedWorld();
   await resetPanels();
-  usePublishDialogStore.setState({ open: false, projectId: "" });
   useComposeStore.setState({ drafts: {} });
   card.editors = [];
   editorAppsResource.store.setState({ entries: {} });
@@ -302,9 +301,10 @@ describe("a project's page", () => {
     expect(screen.queryByTestId("checkouts-col-pr")).toBeNull();
     expect(screen.getByTestId("checkouts-title").textContent).toBe("Checkouts(1)");
     expect(screen.queryByTestId("details-remote")).toBeNull();
+    render(<AppDialogOutlet />);
     fireEvent.click(screen.getByTestId("project-publish"));
     await settle();
-    expect(usePublishDialogStore.getState()).toMatchObject({ open: true, projectId: "repo-sk" });
+    expect(screen.getByTestId("publish-dialog").dataset.project).toBe("repo-sk");
     const menu = openDropdown(screen.getByTestId("project-more"), "project-more-menu");
     expect(menuEntries(menu)).toEqual(["New thread", "New terminal", "Rename", "Publish to GitHub", "Remove project"]);
     r.unmount();
