@@ -4,16 +4,15 @@ import { DialogX } from "@/lib/DialogX"
 import { DialogOpenContext } from "@/lib/dialogDrawn"
 import {
   ArmedContext,
-  dialogDismiss,
   DialogRootContext,
   focusFirstField,
   FrameContext,
   frameKeys,
   frameTakes,
-  layerOpen,
   shownTitleId,
   newDialogFrame,
   OpenedDialogContext,
+  useContentDismiss,
   useDialogRoot,
   type DialogOptions,
 } from "@/lib/dialogFrame"
@@ -191,23 +190,11 @@ function DialogContent(live: DialogContentProps) {
     },
     [ref, opened]
   )
-  // Whether a layer of it (a popover) was open as a press began: Radix tells of the press at its
-  // click, by when the popover it closed has gone, and the press was only that popover's.
-  const layerAtPress = React.useRef(false)
-  React.useEffect(() => {
-    if (!open) return
-    const press = () => {
-      layerAtPress.current = content.current !== null && layerOpen(content.current)
-    }
-    document.addEventListener("pointerdown", press, true)
-    return () => {
-      document.removeEventListener("pointerdown", press, true)
-    }
-  }, [open])
-  // Made as a handler calls it: it reads the content, which is not there while rendering.
-  const dismiss = () => dialogDismiss((reason, at) => root?.request(reason, at), () => ({ frame, content: content.current }), () => layerAtPress.current)
-  /** Focus going out: Radix calls onInteractOutside for it too, and it closes nothing (modal keeps it in). */
-  const [focusOut] = React.useState(() => new WeakSet<Event>())
+  const dismiss = useContentDismiss(root?.request, () => ({ frame, content: content.current }), open ? document : null, {
+    onEscapeKeyDown,
+    onFocusOutside,
+    onInteractOutside,
+  })
   // Named by the title of the step that shows, not Radix's one id for every title.
   React.useLayoutEffect(() => {
     if (content.current) setNamedBy(shownTitleId(content.current))
@@ -281,22 +268,8 @@ function DialogContent(live: DialogContentProps) {
           e.preventDefault()
           giveWayBack(way.current, e.currentTarget instanceof Element ? e.currentTarget : null)
         }}
-        onEscapeKeyDown={(e) => {
-          onEscapeKeyDown?.(e)
-          // The one close path decides: a step's way back, then the option, then onBeforeClose.
-          if (!e.defaultPrevented) dismiss().escape(e)
-        }}
-        onFocusOutside={(e) => {
-          focusOut.add(e)
-          onFocusOutside?.(e)
-        }}
-        onInteractOutside={(e) => {
-          // The caller's first: it may keep a press on a toast's button from closing it.
-          onInteractOutside?.(e)
-          if (e.defaultPrevented) return
-          if (focusOut.has(e)) e.preventDefault()
-          else dismiss().outside(e)
-        }}
+        // The one close path decides: a step's way back, then the option, then onBeforeClose.
+        {...dismiss}
         onKeyDown={(e) => {
           onKeyDown?.(e)
           if (framed && frameTakes(e)) frameKeys(e)

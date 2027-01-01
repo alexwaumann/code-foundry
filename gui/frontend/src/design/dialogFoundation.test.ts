@@ -23,6 +23,7 @@ const FOUNDATION = [
   "src/components/ui/dialog.tsx",
   "src/components/ui/dialog-frame.tsx",
   "src/components/ui/page-dialog.tsx",
+  "src/components/ui/dialog-layer.tsx",
   "src/pagelib/dialog.tsx",
 ];
 

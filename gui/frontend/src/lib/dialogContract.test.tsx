@@ -30,8 +30,8 @@ interface Host extends Parts {
   guardedByDefault: boolean;
   /** The dialog once it is on screen. */
   shown: () => Promise<HTMLElement>;
-  /** A press with the pointer on its backdrop. */
-  pressBackdrop: () => Promise<void>;
+  /** A press with the pointer on its backdrop: the main button's unless `init` says another. */
+  pressBackdrop: (init?: Press) => Promise<void>;
 }
 
 const app: Host = {
@@ -45,14 +45,12 @@ const app: Host = {
     if (!el) throw new Error("no dialog");
     return el;
   }),
-  pressBackdrop: async () => {
+  pressBackdrop: async (init) => {
     // Radix listens for a press outside from the moment after it opened, and tells of it at its click.
     await act(async () => { await new Promise((done) => { setTimeout(done, 0); }); });
     const backdrop = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]');
     if (!backdrop) throw new Error("no backdrop");
-    fireEvent.pointerDown(backdrop);
-    fireEvent.pointerUp(backdrop);
-    fireEvent.click(backdrop);
+    press(backdrop, init);
   },
 };
 
@@ -67,16 +65,23 @@ const page: Host = {
     if (!el) throw new Error("the dialog did not draw");
     return el;
   }),
-  pressBackdrop: async () => {
+  pressBackdrop: async (init) => {
     // Layers in it (a popover) listen for a press outside from the moment after they opened.
     await act(async () => { await new Promise((done) => { setTimeout(done, 0); }); });
     const backdrop = document.querySelector<HTMLElement>("[data-dialog-backdrop]");
     if (!backdrop) throw new Error("no backdrop");
-    fireEvent.pointerDown(backdrop);
-    fireEvent.pointerUp(backdrop);
-    fireEvent.click(backdrop);
+    press(backdrop, init);
   },
 };
+
+type Press = { button?: number; ctrlKey?: boolean };
+
+/** A press as WebKit sends it: a click only for the main button (the others send auxclick or contextmenu). */
+function press(el: HTMLElement, init: Press = {}) {
+  fireEvent.pointerDown(el, init);
+  fireEvent.pointerUp(el, init);
+  if ((init.button ?? 0) === 0) fireEvent.click(el, init);
+}
 
 /** A key on what has the keyboard, as the user presses it. */
 function key(init: KeyboardEventInit) {
@@ -237,6 +242,46 @@ describe.each([app, page])("$name", (host) => {
       await waitFor(() => { expect(document.querySelector('[data-slot="popover-content"]')).toBeNull(); });
       expect(onClose).not.toHaveBeenCalled();
       expect(gone()).toBe(false);
+      await host.pressBackdrop();
+      await waitFor(() => { expect(gone()).toBe(true); });
+      expect(onClose).toHaveBeenCalledExactlyOnceWith("outside");
+    });
+  });
+
+  describe("layers in it", () => {
+    // Both hosts are a layer in Radix's stack: the one on top takes Escape.
+    it("Escape with a popover open in it closes the popover only", async () => {
+      const onClose = vi.fn();
+      render(
+        <Form onClose={onClose}>
+          <Popover>
+            <PopoverTrigger asChild><button type="button">Branch</button></PopoverTrigger>
+            <PopoverContent>main</PopoverContent>
+          </Popover>
+        </Form>,
+      );
+      await host.shown();
+      fireEvent.click(button("Branch"));
+      await waitFor(() => { expect(document.querySelector('[data-slot="popover-content"]')).not.toBeNull(); });
+      key({ key: "Escape" });
+      await waitFor(() => { expect(document.querySelector('[data-slot="popover-content"]')).toBeNull(); });
+      expect(onClose).not.toHaveBeenCalled();
+      key({ key: "Escape" });
+      await waitFor(() => { expect(gone()).toBe(true); });
+      expect(onClose).toHaveBeenCalledExactlyOnceWith("escape");
+    });
+  });
+
+  describe("a press outside", () => {
+    it("closes only with the main button, not with the right or middle one, nor with Control", async () => {
+      const onClose = vi.fn();
+      render(<Form onClose={onClose} />);
+      await host.shown();
+      for (const init of [{ button: 2 }, { button: 1 }, { button: 0, ctrlKey: true }]) {
+        await host.pressBackdrop(init);
+        expect(gone(), JSON.stringify(init)).toBe(false);
+      }
+      expect(onClose).not.toHaveBeenCalled();
       await host.pressBackdrop();
       await waitFor(() => { expect(gone()).toBe(true); });
       expect(onClose).toHaveBeenCalledExactlyOnceWith("outside");

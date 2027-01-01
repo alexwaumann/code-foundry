@@ -321,6 +321,86 @@ export function dialogDismiss(request: DialogRoot["request"], at: () => CloseAt,
 }
 
 /**
+ * What Radix's dialog Content tells of the user's ways out: Escape, a press outside, focus going out.
+ * Its own event types, written out: Radix is imported only by components/ui.
+ */
+export interface ContentDismiss {
+  onEscapeKeyDown: (e: KeyboardEvent) => void
+  onFocusOutside: (e: CustomEvent<{ originalEvent: FocusEvent }>) => void
+  onInteractOutside: (e: CustomEvent<{ originalEvent: PointerEvent }> | CustomEvent<{ originalEvent: FocusEvent }>) => void
+}
+
+/**
+ * The handlers of Radix's dialog Content for both hosts: Escape and a press outside go to the close
+ * path with their reason (dialogDismiss), focus going out closes nothing, and Radix's own dismiss never
+ * runs. A caller's own handlers (`own`) come first and may prevent it. `doc` is the document the content
+ * is in while it is open (a page's dialog is in a window of its own), null while it is not: Radix tells
+ * of a press outside at its click, by when a popover that the press closed has gone, so whether one was
+ * open is noted as the press begins.
+ */
+export function useContentDismiss(
+  request: DialogRoot["request"] | undefined,
+  at: () => CloseAt,
+  doc: Document | null,
+  own: Partial<ContentDismiss> = {},
+): ContentDismiss {
+  const latest = React.useRef({ request, at })
+  React.useLayoutEffect(() => {
+    latest.current = { request, at }
+  })
+  const layerAtPress = React.useRef(false)
+  React.useEffect(() => {
+    if (!doc) return
+    const press = () => {
+      const { content } = latest.current.at()
+      layerAtPress.current = !!content && layerOpen(content)
+    }
+    doc.addEventListener("pointerdown", press, true)
+    return () => {
+      doc.removeEventListener("pointerdown", press, true)
+    }
+  }, [doc])
+  /** Focus going out: Radix calls onInteractOutside for it too. */
+  const [focusOut] = React.useState(() => new WeakSet<Event>())
+  // Made as a handler calls it: it reads the content, which is not there while rendering.
+  const dismiss = () =>
+    dialogDismiss(
+      (reason, where) => {
+        latest.current.request?.(reason, where)
+      },
+      () => latest.current.at(),
+      () => layerAtPress.current,
+    )
+  return {
+    onEscapeKeyDown: (e) => {
+      own.onEscapeKeyDown?.(e)
+      if (!e.defaultPrevented) dismiss().escape(e)
+    },
+    onFocusOutside: (e) => {
+      focusOut.add(e)
+      own.onFocusOutside?.(e)
+    },
+    onInteractOutside: (e) => {
+      // The caller's first: it may keep a press on a toast's button from closing it.
+      own.onInteractOutside?.(e)
+      if (e.defaultPrevented) return
+      if (focusOut.has(e) || !mainPress(e.detail.originalEvent)) e.preventDefault()
+      else dismiss().outside(e)
+    },
+  }
+}
+
+/**
+ * Whether a press outside is one that closes: the main button's, without Control. The right button and
+ * Control with the main one are the secondary click, and the middle button is no click on the dialog's
+ * empty space either. Radix's modal Content keeps the first two from closing, its non-modal one none.
+ */
+export function mainPress(e: object): boolean {
+  const { button = 0, ctrlKey = false } = e as { button?: number; ctrlKey?: boolean }
+  return button === 0 && !ctrlKey
+}
+
+/**
  * Names the dialog by the title of the step that shows: each DialogTitle has an id of its own, and the
  * others are in an inert step.
  */

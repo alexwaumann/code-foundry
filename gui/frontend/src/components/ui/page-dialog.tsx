@@ -26,7 +26,11 @@ function Dialog({ open, defaultOpen = false, onOpenChange, children, ...options 
   })
   return (
     <DialogRootContext.Provider value={root}>
+      {/* Not modal: Radix's modal parts (the focus trap, its guards, the scroll lock, aria-hiding) act on
+          the page's document, not the dialog's window, and its trap takes the keyboard from a field as a
+          node in the dialog goes. Its Content is the dismissable layer only (pagelib/dialog.tsx). */}
       <DialogPrimitive.Root
+        modal={false}
         open={shown}
         onOpenChange={(next) => {
           if (!next) {

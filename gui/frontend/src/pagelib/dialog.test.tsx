@@ -170,6 +170,38 @@ describe("Dialog (pagelib/dialog.tsx)", () => {
     expect(api.close).toHaveBeenCalledExactlyOnceWith("d1");
   });
 
+  it("comes round to the other end of what Tab reaches as the window asks: every control, or only fields with Keyboard navigation off", async () => {
+    const { doc } = fakeWindows();
+    render(<Release />);
+    await drawn(doc);
+    const d = doc();
+    const wrap = (detail: { backward: boolean; keyboardNavigation: boolean }) => {
+      act(() => { d.dispatchEvent(new (d.defaultView as unknown as typeof window).CustomEvent("cf:dialog-wrap", { detail })); });
+      return d.activeElement?.textContent || d.activeElement?.getAttribute("aria-label");
+    };
+    expect(wrap({ backward: true, keyboardNavigation: true })).toBe("Save");
+    expect(wrap({ backward: false, keyboardNavigation: true })).toBe("Notes");
+    // Tab never reaches a button then: not the last one either.
+    expect(wrap({ backward: true, keyboardNavigation: false })).toBe("Notes");
+    expect(wrap({ backward: false, keyboardNavigation: false })).toBe("Notes");
+  });
+
+  it("leaves the keyboard in its field as a node in it goes (an error line, a pending label)", async () => {
+    const { doc } = fakeWindows();
+    render(<Release />);
+    const frame = await drawn(doc);
+    const d = doc();
+    const notes = must(d.querySelector<HTMLInputElement>('input[aria-label="Notes"]'), "Notes");
+    notes.focus();
+    // The window is another view in the app: the page's own document has the keyboard on its body then,
+    // where jsdom says its frame has it.
+    vi.spyOn(Document.prototype, "activeElement", "get").mockReturnValue(document.body);
+    const line = d.createElement("p");
+    act(() => { frame.append(line); });
+    await act(async () => { line.remove(); await Promise.resolve(); });
+    expect(d.activeElement).toBe(notes);
+  });
+
   it("passes the app's close requests on: Escape while the app had the keyboard, a press on the backdrop", async () => {
     const { doc, on } = fakeWindows();
     const onClose = vi.fn();

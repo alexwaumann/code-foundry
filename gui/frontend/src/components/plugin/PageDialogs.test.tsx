@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { topModal } from "@/lib/modalFocus";
-import { addPageDialog, updatePageDialog, usePageDialogsStore, type PageDialog } from "@/stores/pageDialogs";
+import { addPageDialog, removePageDialog, updatePageDialog, usePageDialogsStore, type PageDialog } from "@/stores/pageDialogs";
 import { PageDialogs } from "./PageDialogs";
 
 function dialog(over: Partial<PageDialog> = {}) {
@@ -70,7 +71,10 @@ describe("PageDialogs", () => {
     const overlay = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"][data-plugin-dialog="doc:d1"]');
     if (!overlay) throw new Error("no overlay");
     expect(overlay.className).toContain("bg-cf-scrim");
+    // The right and middle buttons, and Control with the main one (the secondary click), as on a dialog's own backdrop.
     fireEvent.pointerDown(overlay, { button: 2 });
+    fireEvent.pointerDown(overlay, { button: 1 });
+    fireEvent.pointerDown(overlay, { button: 0, ctrlKey: true });
     expect(request).not.toHaveBeenCalled();
     fireEvent.pointerDown(overlay, { button: 0 });
     expect(request).toHaveBeenCalledExactlyOnceWith("outside");
@@ -80,5 +84,63 @@ describe("PageDialogs", () => {
     render(<PageDialogs />);
     dialog();
     expect(document.querySelector('[data-slot="dialog-overlay"]')?.className).not.toContain("bg-cf-scrim");
+  });
+
+  describe("hides the rest of the app from VoiceOver", () => {
+    /** The app under it, and one of its own dialogs (Radix's, which hides the app too). */
+    function app() {
+      const main = document.createElement("main");
+      document.body.append(main);
+      const hidden = () => main.getAttribute("aria-hidden") === "true";
+      const question = render(<Question open={false} />);
+      const show = (open: boolean) => { question.rerender(<Question open={open} />); };
+      return { hidden, show };
+    }
+    function Question({ open }: { open: boolean }) {
+      return (
+        <Dialog open={open}>
+          <DialogContent aria-describedby={undefined}><DialogTitle>Restart?</DialogTitle></DialogContent>
+        </Dialog>
+      );
+    }
+
+    it("while a page's dialog is open", () => {
+      const { hidden } = app();
+      render(<PageDialogs />);
+      dialog();
+      expect(hidden()).toBe(true);
+      act(() => { removePageDialog("doc:d1"); });
+      expect(hidden()).toBe(false);
+    });
+
+    // The two hide it together (one copy of aria-hidden): with two, each would show what the other hid.
+    it("with one of the app's dialogs over it that closes again, until the page's closes", () => {
+      const { hidden, show } = app();
+      render(<PageDialogs />);
+      dialog();
+      show(true);
+      show(false);
+      expect(hidden()).toBe(true);
+      act(() => { removePageDialog("doc:d1"); });
+      expect(hidden()).toBe(false);
+    });
+
+    it("with the page's dialog closing under one of the app's, until that closes", () => {
+      const { hidden, show } = app();
+      render(<PageDialogs />);
+      dialog();
+      show(true);
+      act(() => { removePageDialog("doc:d1"); });
+      expect(hidden()).toBe(true);
+      show(false);
+      expect(hidden()).toBe(false);
+    });
+
+    it("not in a browser, where the page's dialog is in its frame in the app's document", () => {
+      const { hidden } = app();
+      render(<PageDialogs />);
+      dialog({ inPane: true });
+      expect(hidden()).toBe(false);
+    });
   });
 });
