@@ -2,14 +2,16 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogNotice, DialogSubtitle, DialogTitle } from "@/components/ui/dialog";
+import { DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogNotice, DialogSubtitle, DialogTitle } from "@/components/ui/dialog";
 import { useNow } from "@/lib/clock";
+import type { DialogRenderProps } from "@/lib/openDialog";
 import { addDays, compareDays, dayOf, formatClock, formatDay, monthGrid, monthTitle, parseTimeValue, sameDay, shiftMonth, SNOOZE_HOUR, wallTime, type Day } from "@/lib/snooze";
 import { cn } from "@/lib/utils";
-import { snoozeThread } from "@/stores/threadActions";
+import type { AskedAnswer } from "@/stores/askedOpenDialog";
+import { runCommandForResult } from "@/stores/commands";
+import { snoozeThread, THREAD_COMMANDS, threadContext } from "@/stores/threadActions";
 import { snoozeThreads } from "@/stores/bulkThreadActions";
 import { useThreadsStore } from "@/stores/threads";
-import { closeSnoozeDialog, snoozeForAsk, useSnoozeDialogStore } from "@/stores/snoozeDialog";
 
 /** A week's columns, Sunday first: the letter shown, and the day's name for a screen reader. */
 const WEEKDAYS = [
@@ -118,20 +120,43 @@ function Calendar({ now, selected, onSelect }: { now: number; selected: Day; onS
   );
 }
 
+/** What the dialog is opened with (./openSnoozeDialog.ts). */
+export interface SnoozeUntilProps {
+  threadId: string;
+  /** The sidebar's selection when it snoozes several threads at once (the first is `threadId`); [] for one. */
+  ids: readonly string[];
+  /** The time the call that opened it gave (thread.snooze --at with ask), which it starts on; else tomorrow at 9:00 AM. */
+  untilMs: number | null;
+  /** The caller's ask that waits for it (stores/askedOpenDialog.ts); null for none. */
+  asked: AskedAnswer | null;
+}
+
 /**
- * The dialog's body: the calendar (tomorrow selected), a time (9:00 AM), and beside the buttons the
- * day and time it comes back. Snooze is off while that time is not in the future (a line in the error
- * colour says why); it invokes thread.snooze with the absolute time (never a confirmation). Save for
- * later is not here: it is its own entry in the Snooze menus.
+ * Snooze for a caller's ask: one thread.snooze of its threads, whose result answers the caller
+ * (its dialog and window). Whether it ran.
+ */
+async function snoozeForAsk({ threadId, ids }: SnoozeUntilProps, asked: AskedAnswer, at: string): Promise<boolean> {
+  const thread = (ids.length > 0 ? ids : [threadId]).join(",");
+  const res = await runCommandForResult(THREAD_COMMANDS.snooze, { at, thread, ...asked.args }, { ctx: threadContext(threadId), inView: true });
+  return res !== null && !res.batch?.failed.length;
+}
+
+/**
+ * "Pick a date and time…" from the snooze menus, the palette's Snooze and a caller's thread.snooze
+ * with ask (./openSnoozeDialog.ts): "Snooze until" over the thread's name (or "N threads"), the
+ * calendar (tomorrow selected), a time (9:00 AM), and beside the buttons the day and time it comes
+ * back. Snooze is off while that time is not in the future (a line in the error colour says why); it
+ * invokes thread.snooze with the absolute time (never a confirmation), and adds no user action of
+ * its own. Save for later is not here: it is its own entry in the Snooze menus.
  *
  * With `ids` (several threads from the sidebar's selection) they are snoozed by one thread.snooze
- * given all of them.
+ * given all of them. With a caller's ask it stays open until its thread.snooze runs, so that a
+ * refusal (toasted) leaves the caller waiting on what the user does next; closing it is the user's no.
  */
-function SnoozeBody({ threadId, ids }: { threadId: string; ids: readonly string[] }) {
+export function SnoozeUntilDialog({ props, resolve, cancel }: DialogRenderProps<SnoozeUntilProps, void>) {
+  const { threadId, ids, untilMs: given, asked } = props;
   const now = useNow(30_000);
-  // A caller's ask may give the time it starts on (stores/snoozeDialog).
-  const given = useSnoozeDialogStore((s) => s.untilMs);
-  const asked = useSnoozeDialogStore((s) => s.asked !== null);
+  const name = useThreadsStore((s) => s.byId[threadId]?.name ?? "");
   const [day, setDay] = useState<Day>(() => (given === null ? addDays(dayOf(Date.now()), 1) : dayOf(given)));
   const [time, setTime] = useState(() => (given === null ? DEFAULT_TIME : clockOf(given)));
   const many = ids.length > 1;
@@ -140,16 +165,28 @@ function SnoozeBody({ threadId, ids }: { threadId: string; ids: readonly string[
   const ready = untilMs !== null && untilMs > now;
   const submit = () => {
     if (!ready) return;
-    // A caller's ask hears the result: the dialog stays until it runs.
     if (asked) {
-      void snoozeForAsk({ at: new Date(untilMs).toISOString() });
+      void snoozeForAsk(props, asked, new Date(untilMs).toISOString()).then((ran) => {
+        if (!ran) return;
+        asked.done();
+        resolve();
+      });
       return;
     }
-    closeSnoozeDialog();
+    resolve();
     void (many ? snoozeThreads(ids, untilMs) : snoozeThread(threadId, untilMs));
   };
   return (
-    <>
+    <DialogContent data-testid="snooze-dialog" data-thread={threadId}>
+      <DialogHeader>
+        <DialogTitle>Snooze until</DialogTitle>
+        <DialogSubtitle>
+          <span className="truncate" data-testid="snooze-dialog-thread">
+            {many ? `${String(ids.length)} threads` : name || threadId}
+          </span>
+        </DialogSubtitle>
+        <DialogDescription className="sr-only">Pick the day and time the {many ? "threads come" : "thread comes"} back to the list.</DialogDescription>
+      </DialogHeader>
       <DialogBody>
         <Calendar now={now} selected={day} onSelect={setDay} />
         <label className="flex flex-col gap-1.5">
@@ -175,41 +212,11 @@ function SnoozeBody({ threadId, ids }: { threadId: string; ids: readonly string[
       )}
       {/* The day and time it comes back. */}
       <DialogButtons note={untilMs === null ? formatDay(day, now) : `${formatDay(day, now)} at ${formatClock(untilMs)}`}>
-        <DialogButton onClick={closeSnoozeDialog}>Cancel</DialogButton>
+        <DialogButton onClick={cancel}>Cancel</DialogButton>
         <DialogButton main disabled={!ready} onClick={submit} data-testid="snooze-submit">
           Snooze
         </DialogButton>
       </DialogButtons>
-    </>
-  );
-}
-
-/** "Pick a date and time…" from the snooze menus (stores/snoozeDialog.ts). */
-export function SnoozeDialog() {
-  const open = useSnoozeDialogStore((s) => s.open);
-  const threadId = useSnoozeDialogStore((s) => s.threadId);
-  const ids = useSnoozeDialogStore((s) => s.ids);
-  const seq = useSnoozeDialogStore((s) => s.seq);
-  const name = useThreadsStore((s) => s.byId[threadId]?.name ?? "");
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) closeSnoozeDialog();
-      }}
-    >
-      <DialogContent data-testid="snooze-dialog" data-thread={threadId}>
-        <DialogHeader>
-          <DialogTitle>Snooze until</DialogTitle>
-          <DialogSubtitle>
-            <span className="truncate" data-testid="snooze-dialog-thread">
-              {ids.length > 1 ? `${String(ids.length)} threads` : name || threadId}
-            </span>
-          </DialogSubtitle>
-          <DialogDescription className="sr-only">Pick the day and time the {ids.length > 1 ? "threads come" : "thread comes"} back to the list.</DialogDescription>
-        </DialogHeader>
-        {open && <SnoozeBody key={seq} threadId={threadId} ids={ids} />}
-      </DialogContent>
-    </Dialog>
+    </DialogContent>
   );
 }

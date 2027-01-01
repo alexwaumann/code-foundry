@@ -28,13 +28,13 @@ import { presentAskedActionEditor } from "@/components/actions/openActionDialog"
 import { closeAsked, openAsked } from "./askedDialog";
 import { showQuestion } from "./pluginQuestion";
 import { moveQuery, openThreadPicker, threadPickerOpen, whyNoThreadPicker } from "./movePicker";
-import { openSnoozeDialogFor, useSnoozeDialogStore } from "./snoozeDialog";
 import { openAskedRemoveWorktree, useRemoveWorktreeStore } from "./removeWorktree";
 import { openAskedCleanup, useCleanupWorktreesStore } from "./cleanupWorktrees";
 import { presentAskedMerge } from "@/components/pr/openMergeDialog";
 import { presentAskedPublish } from "@/components/publish/openPublishDialog";
 import { presentAskedAddProject } from "@/components/addproject/openAddProject";
 import { presentAskedNewWorkspace } from "@/components/workspaces/openNewWorkspace";
+import { presentAskedSnooze } from "@/components/snooze/openSnoozeDialog";
 import { presentAskedRemoveSpace } from "@/components/shell/openRemoveSpace";
 import { presentAskedComment, presentAskedReview } from "@/components/pr/openPrTextDialogs";
 import { presentAskedRequestReview } from "@/components/pr/openRequestReview";
@@ -283,11 +283,7 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     }
     case "thread.snooze": {
       // thread.snooze with ask: the Snooze dialog for the threads, on the time the call gave.
-      const ids = (params?.thread ?? "").split(",").filter(Boolean);
-      const at = Number(params?.at ?? "");
-      openAsked(params, () => useSnoozeDialogStore.getState().open, (asked) =>
-        openSnoozeDialogFor(ids, { ...(at > 0 && { untilMs: at }), asked }) ? null : "the call named no thread to snooze",
-      );
+      presentAskedSnooze(params);
       return true;
     }
     case "pr.merge":

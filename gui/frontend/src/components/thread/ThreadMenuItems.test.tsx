@@ -13,7 +13,7 @@ vi.mock("@/stores/threadActions", async (orig) => ({ ...(await orig<typeof impor
 const runCommand = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommand }));
 const openSnoozeDialog = vi.hoisted(() => vi.fn());
-vi.mock("@/stores/snoozeDialog", async (orig) => ({ ...(await orig<typeof import("@/stores/snoozeDialog")>()), openSnoozeDialog }));
+vi.mock("@/components/snooze/openSnoozeDialog", async (orig) => ({ ...(await orig<typeof import("@/components/snooze/openSnoozeDialog")>()), openSnoozeDialog }));
 const openSaveWorkspace = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/saveWorkspace", async (orig) => ({ ...(await orig<typeof import("@/stores/saveWorkspace")>()), openSaveWorkspace }));
 

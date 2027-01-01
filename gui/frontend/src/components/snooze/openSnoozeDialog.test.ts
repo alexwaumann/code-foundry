@@ -1,22 +1,31 @@
+import { createElement } from "react";
+import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadView } from "@/api/threads";
 
 const unsnoozeThread = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
-vi.mock("./threadActions", async (orig) => ({ ...(await orig<typeof import("./threadActions")>()), unsnoozeThread }));
+vi.mock("@/stores/threadActions", async (orig) => ({ ...(await orig<typeof import("@/stores/threadActions")>()), unsnoozeThread }));
 
-const { presentSnooze, useSnoozeDialogStore } = await import("./snoozeDialog");
+const { SnoozeUntil, presentSnooze } = await import("./openSnoozeDialog");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+const { openedDialogs } = await import("@/lib/openDialog");
 const { presentInPalette } = await import("@/keys/bindings");
-const { useThreadsStore } = await import("./threads");
-const { useUiStore } = await import("./ui");
+const { useThreadsStore } = await import("@/stores/threads");
+const { useUiStore } = await import("@/stores/ui");
+
+/** What the Snooze until dialog was opened with, while it shows (in the app's outlet); undefined when it does not. */
+const shown = () => openedDialogs.getState().find((e) => e.open && e.definition === (SnoozeUntil as unknown))?.props;
 
 const thread = (id: string, snoozedUntilMs: number | null) => ({ id, name: id, projectId: "", worktreePath: "", workspaceId: "", linkedPullRequests: [], snoozedUntilMs }) as unknown as ThreadView;
 
 beforeEach(() => {
   useThreadsStore.setState({ byId: { a: thread("a", null), b: thread("b", 5_000) }, order: ["a", "b"] });
-  useSnoozeDialogStore.setState({ open: false, threadId: "", seq: 0 });
+  render(createElement(AppDialogOutlet));
 });
 
-afterEach(() => {
+afterEach(async () => {
+  cleanup();
+  await Promise.resolve();
   vi.clearAllMocks();
 });
 
@@ -24,7 +33,7 @@ describe("presentSnooze (thread.snooze's presenter)", () => {
   it("opens the custom dialog for a thread that is not snoozed", async () => {
     expect(presentSnooze("a")).toBe(true);
     await Promise.resolve();
-    expect(useSnoozeDialogStore.getState()).toMatchObject({ open: true, threadId: "a", seq: 1 });
+    expect(shown()).toEqual({ threadId: "a", ids: [], untilMs: null, asked: null });
     expect(unsnoozeThread).not.toHaveBeenCalled();
   });
 
@@ -32,7 +41,7 @@ describe("presentSnooze (thread.snooze's presenter)", () => {
     expect(presentSnooze("b")).toBe(true);
     await Promise.resolve();
     expect(unsnoozeThread).toHaveBeenCalledWith("b");
-    expect(useSnoozeDialogStore.getState().open).toBe(false);
+    expect(shown()).toBeUndefined();
   });
 
   it("unsnoozes a saved thread, which has no wake time", async () => {
@@ -40,7 +49,7 @@ describe("presentSnooze (thread.snooze's presenter)", () => {
     expect(presentSnooze("c")).toBe(true);
     await Promise.resolve();
     expect(unsnoozeThread).toHaveBeenCalledWith("c");
-    expect(useSnoozeDialogStore.getState().open).toBe(false);
+    expect(shown()).toBeUndefined();
   });
 
   it("falls back without a thread", () => {
@@ -52,6 +61,6 @@ describe("presentSnooze (thread.snooze's presenter)", () => {
     useUiStore.setState({ selection: { kind: "thread", id: "a" } });
     expect(presentInPalette("thread.snooze")).toBe(true);
     await Promise.resolve();
-    expect(useSnoozeDialogStore.getState()).toMatchObject({ open: true, threadId: "a" });
+    expect(shown()).toMatchObject({ threadId: "a" });
   });
 });

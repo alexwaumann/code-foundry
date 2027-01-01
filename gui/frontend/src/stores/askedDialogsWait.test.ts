@@ -1,6 +1,5 @@
 import { beforeEach, expect, it } from "vitest";
 import { answerConfirm, requestConfirm, useConfirmStore } from "./confirm";
-import { useSnoozeDialogStore } from "./snoozeDialog";
 import "@/components/dialog/AppDialogOutlet";
 import { defineDialog, openDialog } from "@/lib/openDialog";
 
@@ -18,7 +17,6 @@ beforeEach(() => {
 // The dialogs that ask opens: a page's guarded question would come up over one, and over what the
 // user types in it.
 it.each([
-  ["Snooze", () => { useSnoozeDialogStore.setState({ open: true }); }, () => { useSnoozeDialogStore.setState({ open: false }); }],
   ["a dialog that a call opened", () => { taken = new AbortController(); void openDialog(Opened, undefined, { signal: taken.signal }); }, () => { taken.abort(); }],
 ])("a page's guarded question waits while %s is open", async (_name, open, close) => {
   open();

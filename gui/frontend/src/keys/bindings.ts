@@ -33,7 +33,7 @@ import { presentLink, pickToLink } from "@/stores/prLink";
 import { presentRequestReview } from "@/components/pr/openRequestReview";
 import { presentDictationToggle } from "@/stores/dictation";
 import { cancelSetup } from "@/stores/setupActions";
-import { presentSnooze } from "@/stores/snoozeDialog";
+import { presentSnooze } from "@/components/snooze/openSnoozeDialog";
 import { presentSnoozeDefault } from "@/stores/snoozeDefault";
 import { getViewing, leaveSubagent } from "@/stores/subagentView";
 import { pageKeyMayStart, pageKeyOf } from "./pageKeys";

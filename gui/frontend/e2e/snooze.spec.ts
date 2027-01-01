@@ -194,7 +194,7 @@ test("a saved thread waiting on things shows both in the one pill above the comp
   expect((await box(page, "thread-composer")).top).toBe(composer.top);
 });
 
-// The palette's Snooze opening the custom dialog for the selected thread: src/stores/snoozeDialog.test.ts;
+// The palette's Snooze opening the custom dialog for the selected thread: src/components/snooze/openSnoozeDialog.test.ts;
 // the dialog snoozing it: src/components/snooze/SnoozeDialog.test.tsx.
 
 test("the hover snooze menu keeps the row's card shut, and clicking away leaves it shut", async ({ page }) => {

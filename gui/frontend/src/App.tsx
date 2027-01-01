@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { CleanupWorktreesDialog } from "@/components/worktrees/CleanupWorktreesDialog";
 import { RemoveWorktreeDialog } from "@/components/worktrees/RemoveWorktreeDialog";
-import { SnoozeDialog } from "@/components/snooze/SnoozeDialog";
 import { SnoozeEventPicker } from "@/components/snooze/SnoozeEventPicker";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { ConsentDialog } from "@/components/plugin/ConsentDialog";
@@ -150,7 +149,6 @@ export function App() {
         <CleanupWorktreesDialog />
         <ConsentDialog />
         <UpdateDialog />
-        <SnoozeDialog />
         <SnoozeEventPicker />
         <AppDialogOutlet />
         <PageDialogs />

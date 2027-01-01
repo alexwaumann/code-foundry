@@ -813,7 +813,10 @@ describe("selecting several rows", () => {
   });
 
   it("Snooze ▸: a preset, Save for later and Pick a date and time are each for all of them", async () => {
-    const { useSnoozeDialogStore } = await import("@/stores/snoozeDialog");
+    const { SnoozeUntil } = await import("@/components/snooze/openSnoozeDialog");
+    const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+    const { openedDialogs } = await import("@/lib/openDialog");
+    render(<AppDialogOutlet />);
     const menu = await bulkOpen();
     fireEvent.keyDown(within(menu).getByTestId("bulk-menu-snooze"), { key: "ArrowRight" });
     const presets = await screen.findByTestId("menu-snooze-presets");
@@ -836,10 +839,7 @@ describe("selecting several rows", () => {
     fireEvent.keyDown(within(await menuOn("s:s-3", "bulk-menu")).getByTestId("bulk-menu-snooze"), { key: "ArrowRight" });
     fireEvent.click(within(await screen.findByTestId("menu-snooze-presets")).getByTestId("snooze-pick"));
     await settle();
-    expect(useSnoozeDialogStore.getState()).toMatchObject({ open: true, ids: ids.split(",") });
-    act(() => {
-      useSnoozeDialogStore.setState({ open: false, ids: [] });
-    });
+    expect(openedDialogs.getState().find((e) => e.open && e.definition === (SnoozeUntil as unknown))?.props).toMatchObject({ ids: ids.split(",") });
   });
 
   it("Move to space ▸ moves every one with one thread.space.move", async () => {
