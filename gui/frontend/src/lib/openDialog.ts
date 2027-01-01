@@ -2,8 +2,9 @@
  * A dialog that a call opens and that answers it: defineDialog says what it draws, openDialog shows
  * it and gives its result (lib/dialogResult.ts). It knows no host: where it is drawn is the outlet's
  * (lib/DialogOutlet.tsx), which draws each in its host's Dialog (the app's:
- * components/dialog/AppDialogOutlet.tsx). Underneath it is that declarative Dialog, with its one
- * close path (lib/dialogFrame.ts): its result settles once, whatever comes first.
+ * components/dialog/AppDialogOutlet.tsx; a page's: pagelib/openDialog.ts, which mounts one by
+ * itself). Underneath it is that declarative Dialog, with its one close path (lib/dialogFrame.ts):
+ * its result settles once, whatever comes first.
  *
  *   const Rename = defineDialog<{ name: string }, string>(RenameDialog)
  *   function RenameDialog({ props, resolve, cancel }: DialogRenderProps<{ name: string }, string>) {
@@ -14,8 +15,11 @@
  *   if (r.status === "resolved") rename(r.data)
  *
  * What is not the user's answer rejects with a DialogError: the same dialog open already (`busy`,
- * and that one gets the keyboard), or no definition (`invalid`). A signal that aborts takes it back
- * (cancelled, `aborted`); its owner going away (its outlet went) is cancelled with `owner-gone`.
+ * and that one gets the keyboard), no definition (`invalid`), and a page's that could not show: the
+ * app refused it (`refused`: the page is not in front, or one of the app's dialogs shows) or no
+ * window opened (`no-window`, also when its page went before it showed). A signal that aborts
+ * takes it back (cancelled, `aborted`); its owner going away once it showed (its page or outlet
+ * went) is cancelled with `owner-gone`.
  */
 import type { ReactNode } from "react"
 import { focusFirstField, type DialogOptions } from "@/lib/dialogFrame"
@@ -65,6 +69,8 @@ interface EntryLive {
   settler: DialogSettler<unknown>
   /** The element it is drawn in, as its host says (OpenedDialogContext). */
   element: HTMLElement | null
+  /** It has shown: its owner going before that is a window that did not open. */
+  shown: boolean
   /** Its root's close path, once it is drawn. */
   request: ((reason: DialogCancelReason) => void) | null
   /** The outlets that draw it now. */
@@ -129,6 +135,7 @@ export function openDialog<P, R>(definition: DialogDefinition<P, R>, props: P, o
   lives.set(key, {
     settler: settler as DialogSettler<unknown>,
     element: null,
+    shown: false,
     request: null,
     outlets: 0,
     stop: () => {
@@ -186,6 +193,7 @@ export const opened = {
     const live = lives.get(key)
     if (!live) return
     live.element = el
+    if (el) live.shown = true
     // Gone once its exit is over.
     if (!el && find(key)?.open === false) remove(key)
   },
@@ -194,9 +202,16 @@ export const opened = {
     const live = lives.get(key)
     if (live) live.request = request
   },
-  /** Its root closed it, saying why. */
+  /** Its root closed it, saying why: its owner going before it ever showed is a window that did not open. */
   closed(key: number, reason: DialogCancelReason): void {
-    if (lives.get(key)?.settler.cancel(reason)) closed(key)
+    const live = lives.get(key)
+    if (!live) return
+    const settled = reason === "owner-gone" && !live.shown ? live.settler.fail(new DialogError("no-window", "the dialog had no window to show in")) : live.settler.cancel(reason)
+    if (settled) closed(key)
+  },
+  /** Its host could not show it: why (a page's: refused, no-window). */
+  failed(key: number, error: DialogError): void {
+    if (lives.get(key)?.settler.fail(error)) closed(key)
   },
   /** Its render answered. */
   resolved(key: number, data: unknown): void {
