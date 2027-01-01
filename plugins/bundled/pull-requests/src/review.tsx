@@ -1,11 +1,11 @@
-import { Button, SegmentedTabs, DropdownMenuItem as Item, DropdownMenuItemContent as Content, DropdownMenuLabel as Label, DropdownMenuSeparator as Separator, DropdownMenuShortcut } from "@cf/ui";
+import { Button, openDialog, SegmentedTabs, DropdownMenuItem as Item, DropdownMenuItemContent as Content, DropdownMenuLabel as Label, DropdownMenuSeparator as Separator, DropdownMenuShortcut } from "@cf/ui";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDownUp, ChevronDown, Eye, FileDiff, GitCommitHorizontal, History, RefreshCw, SearchX, TriangleAlert } from "@cf/icons";
 import { Markdown, parsePullRequestUrl, PluginsMenu, useDraft, useResource, useView, view, type PullRequestTarget } from "@cf/view";
 import { Changes, copied, Empty, useActions, useClock } from "./common.js";
 import { useDetail, useRow, useWork } from "./data.js";
 import { handOver } from "./handOver.js";
-import { AskDialog } from "./ask.js";
+import { Ask } from "./ask.js";
 import { missingText, seedDetail, type Missing } from "./detail.js";
 import { attachment } from "./images.js";
 import { Discussion, type Links } from "./discussion.js";
@@ -86,7 +86,6 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const { run, busy } = actions;
   const pr = d?.pullRequest, commit = d?.commit;
   const [oldest, order] = useDraft("oldest", false);
-  const [asking, setAsking] = useState(false);
   // Ask's dialog opens once the menu has given the keyboard back to ⋯: it takes it from there,
   // and gives it back there as it closes.
   const askNext = useRef(false);
@@ -234,8 +233,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
         <Button className="retry" variant="outline" size="sm" disabled={!!busy || refreshing} onClick={refresh}>{refreshLabel}</Button>
       </Empty> : <Loading /> : <>
       <Lifecycle detail={d} target={prTarget} actions={actions} login={login} writable={writable} now={now} hosted={hosted}
-        menu={menu} review={reviewButton} reviewAsked={!!reviewButton && !!access?.requested} menuClosed={() => { if (askNext.current) { askNext.current = false; setAsking(true); } }} />
-      <AskDialog open={asking} onOpenChange={setAsking} target={prTarget} title={pr.title || "#" + pr.number} actions={actions} />
+        menu={menu} review={reviewButton} reviewAsked={!!reviewButton && !!access?.requested} menuClosed={() => { if (askNext.current) { askNext.current = false; void openDialog(Ask, { target: prTarget, title: pr.title || "#" + pr.number, actions }).catch((e: Error) => actions.fail(e.message)); } }} />
       <div className="detail-nav">
         <SegmentedTabs<typeof tab> {...tabs} />
         {timeline && <>
