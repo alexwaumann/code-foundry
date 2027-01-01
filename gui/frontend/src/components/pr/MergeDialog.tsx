@@ -220,9 +220,9 @@ export interface MergeDialogProps {
  * opened for, which it watches while it shows (usePrDialog; the daemon reads GitHub again every
  * 15 s while GitHub is still working out whether it can merge), and says what changed. It runs
  * pr.merge itself, as the question pr.merge would ask, and a refusal stays in it until the next
- * try or until the pull request changes (mergeFacts). Closed while its merge runs, the merge runs
- * on (stores/mergeDialog.ts). A caller's ask hears the run's result, else the refusal it showed
- * (refused), else declined.
+ * try, the user changes the method or the branch box, or the pull request changes (mergeFacts).
+ * Closed while its merge runs, the merge runs on (stores/mergeDialog.ts). A caller's ask hears the
+ * run's result, else the refusal it showed (refused), else declined.
  */
 export function OpenMergeDialog({ props: open, resolve, cancel }: DialogRenderProps<MergeDialogProps, void>) {
   const { pr: ref, asked } = open;
@@ -261,10 +261,14 @@ export function OpenMergeDialog({ props: open, resolve, cancel }: DialogRenderPr
       onMethod={(m) => {
         setChosen(m);
         setMergeMethodDefault(ref.slug, m);
+        clearRefusal();
       }}
       deletable={deletable}
       deleteBranch={deleteBranch}
-      onDeleteBranch={setDeleteBranch}
+      onDeleteBranch={(v) => {
+        setDeleteBranch(v);
+        clearRefusal();
+      }}
       moved={moved}
       refusal={refusal}
       running={running}

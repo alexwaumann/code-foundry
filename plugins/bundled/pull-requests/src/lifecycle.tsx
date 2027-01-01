@@ -6,12 +6,8 @@ import { ActionMenu } from "./actionMenu.js";
 import { offer, Time } from "./common.js";
 import type { EditorProps } from "./common.js";
 import { askEnded } from "./feedback.js";
-import { readiness, stands, type Change, type Operation } from "./readiness.js";
+import { controlLabel, readiness, stands, type Change, type Operation } from "./readiness.js";
 
-const labels = {
-  merge: "Merge…", auto: "Merge when ready…", cancel: "Cancel auto-merge", ready: "Ready for review",
-  draft: "Convert to draft", close: "Close pull request", reopen: "Reopen pull request", revert: "Revert",
-};
 const commands = {
   merge: "pr.merge", auto: "pr.merge", cancel: "pr.auto-merge", ready: "pr.draft",
   draft: "pr.draft", close: "pr.close", reopen: "pr.close", revert: "pr.revert",
@@ -88,7 +84,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & {
     if (key === "revert" && outcome?.revert) return null;
     const waiting = outcome?.operation === key && outcome.fetchedAt === detail.fetchedAt;
     const merge = key === "merge";
-    const label = labels[key];
+    const label = controlLabel(key);
     if (secondary) return <DropdownMenuItem key={key} variant={key === "close" ? "destructive" : "default"}
       disabled={!writable || busy || waiting} onSelect={() => change(key)}><DropdownMenuItemContent title={label} /></DropdownMenuItem>;
     // Merge… is the header's main button, in the theme's primary colour as in the merge dialog it
@@ -97,7 +93,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & {
       disabled={!writable || busy || waiting} title={waiting ? "Refresh to check the current state" : undefined}
       onClick={e => { if (e.detail < 2) change(key); }}>
       {merge ? <GitMerge /> : key === "auto" ? <Zap /> : key === "revert" ? <RotateCcw /> : null}
-      {actions.busy === key ? "Working…" : label}
+      {controlLabel(key, actions.busy)}
     </Button>;
   }
 

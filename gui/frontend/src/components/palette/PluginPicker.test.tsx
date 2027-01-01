@@ -71,6 +71,15 @@ describe("a plugin's pick", () => {
     expect(useUiStore.getState().palette.open).toBe(false);
   });
 
+  it.each([
+    [{}, "Branches: Switch branch"],
+    [{ title: "" }, "Branches"],
+    [{ caller: "" }, "Switch branch"],
+  ])("is named for a screen reader by the plugin, then its title: %o", async (params, name) => {
+    await pick(params);
+    expect(screen.getByRole("dialog", { name })).toBeTruthy();
+  });
+
   it("filters by name, and a greyed row is not picked", async () => {
     await pick();
     fireEvent.change(input(), { target: { value: "fix" } });

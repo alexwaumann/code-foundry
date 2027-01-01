@@ -241,6 +241,19 @@ describe("a caller's ask (pr.comment with ask)", () => {
     expect(answers()).toEqual([]);
   });
 
+  it("refused, then the text edited: the refusal goes, and a close is the user's no", async () => {
+    await asked({ body: "Locked?" });
+    world.failNext.add("pr.comment");
+    fireEvent.click(confirm());
+    await settle();
+    expect(queryTestId("pr-comment-dialog-error")).not.toBeNull();
+    fireEvent.change(input(), { target: { value: "Locked? Sorry" } });
+    expect(queryTestId("pr-comment-dialog-error")).toBeNull();
+    fireEvent.click(byTestId("pr-comment-dialog-cancel"));
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+  });
+
   it("the user's own unsent text wins over the caller's; closed, the caller hears declined", async () => {
     setCommentDraft({ slug: SLUG, number: 139 }, "Mine");
     await asked({ body: "Theirs" });

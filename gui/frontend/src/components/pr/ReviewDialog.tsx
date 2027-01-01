@@ -61,6 +61,7 @@ export function OpenReviewDialog({ props: open, resolve, cancel }: DialogRenderP
       text={text}
       setText={(t) => {
         setReviewDraft(prRef, { text: t });
+        clearRefusal();
       }}
       latestText={() => reviewDraft(useReviewDraftsStore.getState(), prRef).text}
       label="Review comment"
@@ -84,7 +85,9 @@ export function OpenReviewDialog({ props: open, resolve, cancel }: DialogRenderP
         value={verdict}
         onValueChange={(v) => {
           const next = VERDICTS.find((x) => x === v);
-          if (next) setReviewDraft(prRef, { verdict: next });
+          if (!next) return;
+          setReviewDraft(prRef, { verdict: next });
+          clearRefusal();
         }}
         className="flex-wrap"
       >

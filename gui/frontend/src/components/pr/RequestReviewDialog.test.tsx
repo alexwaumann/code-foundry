@@ -234,6 +234,20 @@ describe("a caller's ask (pr.request-review with ask)", () => {
     expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: refusal }]);
   });
 
+  it("refused, then who it asks changed: the refusal goes, and a close is the user's no", async () => {
+    await asked({ login: "outside-olga", kind: "user" });
+    await wait(CONFIRM_ARM_MS);
+    fireEvent.click(confirm());
+    await settle(6);
+    expect(screen.queryByTestId("request-review-dialog-error")).not.toBeNull();
+    await search("ada-ell");
+    enter();
+    expect(screen.queryByTestId("request-review-dialog-error")).toBeNull();
+    fireEvent.keyDown(input(), { key: "Escape" });
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+  });
+
   it("some asked and one refused, then closed: the caller hears who was asked", async () => {
     await asked({ login: "outside-olga", kind: "user" });
     await search("ada-ell");
