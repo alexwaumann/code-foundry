@@ -87,7 +87,8 @@ function bounds(el: Element) {
 const layers = '[role="dialog"]:not([data-page-dialog]), [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"]))';
 const blockers = '[data-page-input="block"], [data-slot="dialog-overlay"], ' + layers;
 const floating = '[data-page-input="cover"], [data-sonner-toast]';
-/** Where a floating control's move ends, or stops short (watchLayout). */
+/** Where a floating control's move starts, and where it ends or stops short (watchLayout). */
+const starts = ["transitionrun", "animationstart"] as const;
 const settles = ["transitionend", "transitioncancel", "animationend", "animationcancel"] as const;
 /** How long a hidden document waits before it lays its pages out, in place of an animation frame. */
 export const HIDDEN_LAYOUT_MS = 100;
@@ -185,7 +186,14 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
   let frame = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let covers: Element[] = [];
+  /** The floating controls that move now, and what of each moves (watchLayout's `moves`). */
+  const moving = new Map<Element, Set<string>>();
   const layout = () => {
+    measure();
+    for (const cover of moving.keys()) if (!cover.isConnected) moving.delete(cover);
+    if (moving.size) schedule();
+  };
+  const measure = () => {
     cancelAnimationFrame(frame);
     clearTimeout(timer);
     frame = 0;
@@ -252,10 +260,26 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
   changes.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "data-state", "data-page-input", "data-native-page"] });
   window.addEventListener("scroll", schedule, true);
   window.addEventListener("resize", schedule);
-  // A toast slides into its place, and moves when another stacks on it or one below it goes, by a
-  // transform: neither a mutation nor a resize. Measured when the move started, its rectangle would
-  // stay where it came from: it is measured again where the move ends, or stops short.
-  const moved = (e: Event) => { if (e.target instanceof Element && e.target.closest(floating)) schedule(); };
+  // A toast slides into its place, and moves when another stacks on it, the stack opens under the
+  // pointer or one below it goes, by a transform: neither a mutation nor a resize. It is measured at
+  // each frame from where the move starts to where it ends, or stops short. Measured only at the end,
+  // its rectangle stayed where it came from meanwhile, and a click on its button there went to the page.
+  // Only the control's own move counts: one inside it (a loading toast's spinner turns for as long
+  // as it is there) leaves the control's rectangle where it is.
+  const part = (e: Event) => ("animationName" in e ? "animation " + String(e.animationName) : (e as TransitionEvent).propertyName);
+  const moves = (e: Event) => {
+    if (!(e.target instanceof Element) || !e.target.matches(floating)) return;
+    moving.set(e.target, (moving.get(e.target) ?? new Set()).add(part(e)));
+    schedule();
+  };
+  const moved = (e: Event) => {
+    if (!(e.target instanceof Element) || !e.target.closest(floating)) return;
+    const parts = moving.get(e.target);
+    parts?.delete(part(e));
+    if (parts?.size === 0) moving.delete(e.target);
+    schedule();
+  };
+  for (const type of starts) document.addEventListener(type, moves, true);
   for (const type of settles) document.addEventListener(type, moved, true);
   // A layer that has gone gives the focus back after that.
   document.addEventListener("focusin", schedule, true);
@@ -273,6 +297,7 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
       resize.disconnect();
       window.removeEventListener("scroll", schedule, true);
       window.removeEventListener("resize", schedule);
+      for (const type of starts) document.removeEventListener(type, moves, true);
       for (const type of settles) document.removeEventListener(type, moved, true);
       document.removeEventListener("focusin", schedule, true);
       pane?.style.removeProperty("--page-top");
