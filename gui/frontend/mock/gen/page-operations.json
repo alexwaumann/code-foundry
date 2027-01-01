@@ -262,7 +262,7 @@
       "result": "LayoutChange"
     },
     "picker.show": {
-      "result": "PickerShowResult"
+      "result": "PickerResult"
     },
     "plugin.enable": {
       "result": "PluginDetails"
@@ -5442,16 +5442,29 @@
         }
       ]
     },
-    "PickerShowResult": {
+    "PickerChoice": {
       "fields": [
         {
           "name": "item",
-          "type": "string",
-          "optional": true
+          "type": "string"
+        }
+      ]
+    },
+    "PickerResult": {
+      "fields": [
+        {
+          "name": "status",
+          "type": "DialogStatus"
         },
         {
-          "name": "closed",
-          "type": "boolean",
+          "name": "data",
+          "type": "PickerChoice",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "reason",
+          "type": "DialogCancelReason",
           "optional": true
         }
       ]

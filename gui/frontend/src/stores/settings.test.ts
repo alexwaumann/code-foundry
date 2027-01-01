@@ -160,7 +160,7 @@ describe("runCommand confirmation", () => {
     const ctx = { activeTerminalId: "", activeThreadId: "s1", activeProjectId: "", activeWorktreePath: "", activeView: "thread", activeWorkspaceId: "" };
     const done = runCommand("thread.remove", {}, ctx);
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.message).toBe("Remove thread s1?");
+      expect(useConfirmStore.getState().pending?.options.text).toBe("Remove thread s1?");
     });
     answerConfirm(yes);
     expect(await done).toBe(yes);

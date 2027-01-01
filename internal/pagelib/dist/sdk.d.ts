@@ -1879,6 +1879,66 @@ declare module "@cf/view" {
    * condition waits on. Pass null to read nothing.
    */
   export function usePluginActions(target: PluginActionsTarget | null): PluginActions;
+  /** What a question shows: dialog.show's arguments. */
+  export type QuestionOptions = CommandTypes["dialog.show"][0];
+  /**
+   * Asks the user a question in the app's own dialog, from a click or a key press in the page:
+   * resolved with the id of the button that they pressed, or cancelled with how they closed the
+   * dialog, which is no error. A `signal` that aborts takes the question back: cancelled, `aborted`.
+   *
+   * It waits as long as the user takes, for a window and behind other dialogs, but a question from
+   * the page while its own `Dialog` is on top opens over that dialog at once. What kept the question
+   * from the user rejects with a DialogError, whose `code` says what: `busy` while another question
+   * of the page's is open, `refused` without the user's click (or in a page that may not ask),
+   * `no-window` when the window where it asked went, `invalid` for options it cannot show.
+   *
+   * A button grants nothing: an action run after it asks what it asks. Cancelled means no: the page
+   * asks again only after the user's next click in it.
+   */
+  export function ask(options: QuestionOptions, opts?: CallOptions): Promise<DialogResult<{
+      button: string;
+  }>>;
+  /**
+   * How a dialog ends, for every host and use: the app's own, a question, a plugin page's. One
+   * vocabulary of reasons, in `onOpenChange(false, reason)`, `onBeforeClose(reason)` and a result.
+   */
+  /**
+   * Why a dialog closed without an answer: its row's Cancel (`cancel`); its × or a DialogClose elsewhere
+   * (`close`); the user's Escape or a press outside; the one it belongs to went (`owner-gone`: its page
+   * left the screen, its tab closed); or who opened it took it back (`aborted`). The same six words as the
+   * reason of a question's answer (dialog.show).
+   */
+  export type DialogCancelReason = "cancel" | "close" | "escape" | "outside" | "owner-gone" | "aborted";
+  /** The reasons the user gives. The others are not theirs, and no `onBeforeClose` is asked about them. */
+  function userReason(reason: DialogCancelReason): boolean;
+  /** What a dialog gave: its answer, or why there is none. Settled exactly once. */
+  export type DialogResult<T> = {
+      status: "resolved";
+      data: T;
+  } | {
+      status: "cancelled";
+      reason: DialogCancelReason;
+  };
+  /**
+   * What kept a dialog from asking at all, which is never the user's answer: no window to show it in,
+   * another of it open, refused by the app, no answer from its page, or arguments it cannot show.
+   */
+  export type DialogErrorCode = "no-window" | "busy" | "refused" | "hung" | "invalid";
+  export class DialogError extends Error {
+      readonly code: DialogErrorCode;
+      constructor(code: DialogErrorCode, message: string);
+  }
+  /** A result that settles once, whatever comes first: an answer, a cancel, or an error. */
+  interface DialogSettler<T> {
+      readonly result: Promise<DialogResult<T>>;
+      /** Whether it has settled. */
+      readonly settled: boolean;
+      /** False when it had settled already. */
+      resolve: (data: T) => boolean;
+      cancel: (reason: DialogCancelReason) => boolean;
+      fail: (error: DialogError) => boolean;
+  }
+  function dialogSettler<T>(): DialogSettler<T>;
   /** Why a call of a page failed, the same list for every call. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "timeout" | "running" | "too-large" | "too-many" | "cancelled" | "declined" | "confirmation-required" | "gesture" | "untrusted" | "failed";
   /** The reads a page can also watch. */
@@ -3324,7 +3384,7 @@ declare module "@cf/view" {
           },
           LayoutChange | null
       ];
-      /** Have the user pick one of the rows given in the app's palette, as Go to Thread and Go to Pull Request list theirs: a title, a placeholder for the search, and up to 500 rows, each with an id, a name and, if given, an icon, muted text, a group and why it cannot be picked now. The answer is the row picked, or closed when the user closed the palette. It answers the user: a plugin's page calls it from the user's click, and its backend while one of its commands runs for the user, which it closes with. With no window open, or the palette or a dialog open already, it is refused at once, and nothing waits. A pick grants nothing: an action run after it asks what it asks. A call waits for the user's answer as long as they take. Changes no watch: the result does not wait. */
+      /** Have the user pick one of the rows given in the app's palette, as Go to Thread and Go to Pull Request list theirs: a title, a placeholder for the search, and up to 500 rows, each with an id, a name and, if given, an icon, muted text, a group and why it cannot be picked now. It is resolved with the row picked, or cancelled with how the user closed the palette, which is no error. It answers the user: a plugin's page calls it from the user's click, and its backend while one of its commands runs for the user, which it closes with. With no window open, or the palette or a dialog open already, it is refused at once, and nothing waits. A pick grants nothing: an action run after it asks what it asks. A call waits for the user's answer as long as they take. Changes no watch: the result does not wait. */
       "picker.show": [
           {
               /** What is picked, as the palette's chip says it: one line of at most 80 characters */
@@ -3334,7 +3394,7 @@ declare module "@cf/view" {
               /** 1 to 500 rows, in order: [{"id":"main","name":"main","icon":"git-branch","detail":"2 days ago","group":"Local"}]; "disabled": "why" greys a row that cannot be picked now */
               items: PickerItem[];
           },
-          PickerShowResult | null
+          PickerResult | null
       ];
       /** Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (yes consents in your own terminal; a thread's call asks you). Updates never ask again. enabled=false stops it and removes its commands; its secrets and the consent given stay. An HTML page calls it, and a plugin's page does not: plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not. A call may take up to 6 minutes. The result waits for the page's watches of command.list, plugin.list, plugin.logs, settings.get. */
       "plugin.enable": [
@@ -5030,11 +5090,6 @@ declare module "@cf/view" {
       /** The id of the button that the user pressed. */
       button: string;
   }
-  /**
-   * DialogCancelReason is how a dialog was closed without an answer. What is not the user's (no
-   * window, another question open, a refusal) is never one: the call fails instead.
-   */
-  export type DialogCancelReason = "cancel" | "close" | "escape" | "outside" | "owner-gone" | "aborted";
   /** DictationSummary is dictation.status's result. */
   export interface DictationSummary {
       /** The setting dictation.enabled. */
@@ -6402,14 +6457,21 @@ declare module "@cf/view" {
       disabled?: string;
   }
   /**
-   * PickerShowResult is picker.show's result: the row that the user picked, or that they closed
-   * the palette.
+   * PickerResult is picker.show's result, as a question's is: resolved with the row that the user
+   * picked, or cancelled with how they closed the palette, which is no error.
    */
-  export interface PickerShowResult {
+  export interface PickerResult {
+      /** resolved: the user picked a row, which data names; cancelled: they closed the palette, as reason says. */
+      status: DialogStatus;
+      /** With resolved: the row that the user picked. */
+      data?: PickerChoice;
+      /** With cancelled: how the user closed it: escape, outside, or close for anything else. */
+      reason?: DialogCancelReason;
+  }
+  /** PickerChoice is what the user chose in a pick: the row they picked. */
+  export interface PickerChoice {
       /** The id of the row that the user picked. */
-      item?: string;
-      /** The user closed the palette without picking a row. */
-      closed?: boolean;
+      item: string;
   }
   /** PluginDetails is an installed plugin. */
   export interface PluginDetails {

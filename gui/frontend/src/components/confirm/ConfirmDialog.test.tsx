@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfirmationView } from "@/api/command";
-import type { ConfirmRequest, QuestionReply } from "@/stores/confirm";
+import type { AskResult, QuestionOptions } from "@/stores/confirm";
 
 // The daemon refuses a destructive command with a ConfirmationRequired detail; runCommand
 // shows this dialog and invokes again, confirmed, on a yes.
@@ -23,7 +23,7 @@ vi.mock("@/api/app", async (orig) => ({ ...(await orig<typeof import("@/api/app"
 const { CONFIRM_ARM_MS } = await import("@/lib/useArmed");
 const { ConfirmDialog } = await import("./ConfirmDialog");
 const { runCommand, runCommandForResult } = await import("@/stores/commands");
-const { answerConfirm, requestChoice, requestConfirm, requestQuestion, useConfirmStore } = await import("@/stores/confirm");
+const { answerConfirm, ask: askQuestion, requestConfirm, useConfirmStore } = await import("@/stores/confirm");
 
 const ctx = { activeTerminalId: "", activeThreadId: "", activeProjectId: "", activeWorktreePath: "", activeView: "settings", activeWorkspaceId: "" };
 const clear = new NeedsConfirm({ command: "memory.remove", title: "Memory: Forget All Preferences", message: "Forget all your preferences?", detail: "New threads start without them. This cannot be undone.", confirmLabel: "Forget all" });
@@ -210,39 +210,53 @@ describe("ConfirmDialog", () => {
     expect(buttons.at(-1)?.hasAttribute("data-dialog-main")).toBe(true);
   });
 
-  describe("a three-way prompt", () => {
-    const ask = () => {
-      let done!: Promise<string>;
+  describe("a question with a destructive button that is not its main one", () => {
+    const save: QuestionOptions = {
+      title: "Save changes to .env?",
+      text: "This closes the file for good. Unsaved text is lost unless you save it.",
+      buttons: [{ id: "discard", label: "Discard", destructive: true }, { id: "save", label: "Save" }],
+      cancelLabel: "Keep editing",
+    };
+    const ask = (options: QuestionOptions = save) => {
+      let done!: Promise<AskResult>;
       act(() => {
-        done = requestChoice({ title: "Save changes to .env?", message: "This closes the file for good. Unsaved text is lost unless you save it.", confirmLabel: "Save", alternateLabel: "Discard", cancelLabel: "Keep editing" });
+        done = askQuestion(options);
       });
       return { done };
     };
 
-    it("the main button is the safe answer, and the one that destroys a text button at the left", () => {
+    it("the main button is the safe answer, and the one that destroys a text button at the left, apart", () => {
       render(<ConfirmDialog />);
       ask();
       const ok = screen.getByTestId("confirm-ok");
-      const alternate = screen.getByTestId("confirm-alternate");
+      const discard = screen.getByRole("button", { name: "Discard" });
       expect(ok.textContent).toBe("Save");
       expect(ok.hasAttribute("data-dialog-main")).toBe(true);
       expect(ok.hasAttribute("data-destructive")).toBe(false);
-      expect(alternate.textContent).toBe("Discard");
-      expect(alternate.hasAttribute("data-dialog-main")).toBe(false);
-      expect(alternate.hasAttribute("data-destructive")).toBe(true);
-      expect(alternate.closest("[data-slot=dialog-buttons-start]")).not.toBeNull();
+      expect(discard.hasAttribute("data-dialog-main")).toBe(false);
+      expect(discard.hasAttribute("data-destructive")).toBe(true);
+      expect(discard.closest("[data-slot=dialog-buttons-start]")).not.toBeNull();
       expect(screen.getByTestId("confirm-cancel").textContent).toBe("Keep editing");
     });
 
+    // The rule holds for every question, a plugin's too: only a destructive one goes to the left.
+    it("keeps a button that does not destroy beside Cancel, in the order given", () => {
+      render(<ConfirmDialog />);
+      ask({ title: "Publish the notes?", buttons: [{ id: "later", label: "Later" }, { id: "discard", label: "Discard", destructive: true }, { id: "publish", label: "Publish" }] });
+      const row = screen.getByTestId("confirm-dialog").querySelector("[data-slot=dialog-buttons]");
+      expect([...(row?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual(["Discard", "Cancel", "Later", "Publish"]);
+      expect(screen.getByRole("button", { name: "Later" }).closest("[data-slot=dialog-buttons-start]")).toBeNull();
+    });
+
     it.each([
-      ["confirm-ok", "confirm"],
-      ["confirm-alternate", "alternate"],
-      ["confirm-cancel", "cancel"],
-    ])("%s answers %s", async (button, want) => {
+      ["Save", { status: "resolved", data: { button: "save" } }],
+      ["Discard", { status: "resolved", data: { button: "discard" } }],
+      ["Keep editing", { status: "cancelled", reason: "cancel" }],
+    ])("%s answers %j", async (name, want) => {
       render(<ConfirmDialog />);
       const { done } = ask();
-      fireEvent.click(screen.getByTestId(button));
-      await expect(done).resolves.toBe(want);
+      fireEvent.click(screen.getByRole("button", { name }));
+      await expect(done).resolves.toEqual(want);
     });
   });
 
@@ -251,7 +265,7 @@ describe("ConfirmDialog", () => {
     act(() => {
       void requestConfirm({ title: "t", message: "m", confirmLabel: "Remove" });
     });
-    expect(screen.queryByTestId("confirm-alternate")).toBeNull();
+    expect(screen.getByTestId("confirm-dialog").querySelector("[data-slot=dialog-buttons-start]")).toBeNull();
     expect(screen.getByTestId("confirm-cancel").textContent).toBe("Cancel");
     expect(screen.getByTestId("confirm-ok").hasAttribute("data-destructive")).toBe(true);
   });
@@ -272,7 +286,7 @@ describe("ConfirmDialog", () => {
         void requestConfirm({ title: "Merge Pull Request", message: "Merge #142 into main?", confirmLabel: "Merge Pull Request", tone: "success", guarded: true, caller: "a page" });
       });
       const dialog = screen.getByTestId("confirm-dialog");
-      expect(dialog.dataset.tone).toBe("success");
+      expect(screen.getByTestId("confirm-ok").hasAttribute("data-destructive")).toBe(false);
       expect(dialog.dataset.guarded).toBe("true");
       expect(document.activeElement).toBe(dialog);
       expect(screen.getByTestId("confirm-ok").getAttribute("aria-disabled")).toBe("true");
@@ -288,14 +302,15 @@ describe("ConfirmDialog", () => {
     }
   });
 
-  it("runCommand passes the daemon's tone to the dialog", async () => {
+  it("runCommand passes the daemon's tone to the dialog: a merge goes ahead in the primary colour", async () => {
     invokeCommand.mockRejectedValueOnce(new NeedsConfirm({ command: "pr.merge", title: "Merge Pull Request", message: "Merge #142 into main?", tone: "success" }));
     render(<ConfirmDialog />);
     let done!: Promise<boolean>;
     act(() => {
       done = runCommand("pr.merge", { repo: "o/r", number: "142", method: "squash" }, ctx);
     });
-    expect((await screen.findByTestId("confirm-dialog")).dataset.tone).toBe("success");
+    await screen.findByTestId("confirm-dialog");
+    expect(screen.getByTestId("confirm-ok").hasAttribute("data-destructive")).toBe(false);
     fireEvent.click(screen.getByTestId("confirm-cancel"));
     expect(await done).toBe(false);
   });
@@ -392,21 +407,21 @@ describe("ConfirmDialog", () => {
   // A plugin's question: Cancel, then its buttons left to right, the last the main one. Its text is
   // Markdown that draws no image, and whose link opens in the browser only on a click.
   it("a plugin's question has its buttons, and Markdown without images", async () => {
-    let answer!: Promise<QuestionReply>;
+    let answer!: Promise<AskResult>;
     act(() => {
-      answer = requestQuestion({
-        title: "Publish the notes?",
-        message: "See [the notes](https://example.com/notes).\n\n![tracker](https://example.com/t.png)",
-        markdown: true,
-        confirmLabel: "",
-        guarded: true,
-        buttons: [{ id: "discard", label: "Discard", destructive: true }, { id: "publish", label: "Publish" }],
-      });
+      answer = askQuestion(
+        {
+          title: "Publish the notes?",
+          text: "See [the notes](https://example.com/notes).\n\n![tracker](https://example.com/t.png)",
+          buttons: [{ id: "discard", label: "Discard", destructive: true }, { id: "publish", label: "Publish" }],
+        },
+        { guarded: true, persistent: true },
+      );
     });
     render(<ConfirmDialog />);
     // Guarded: neither the main nor the destructive button takes a press at first. Read before the
     // Markdown loads, which on a busy machine takes longer than the guard.
-    const buttons = screen.getAllByTestId("confirm-button");
+    const buttons = [...screen.getByTestId("confirm-dialog").querySelectorAll<HTMLElement>("[data-button]")];
     expect(buttons.map((b) => b.getAttribute("aria-disabled"))).toEqual(["true", "true"]);
     const body = await screen.findByTestId("confirm-markdown");
     await waitFor(() => {
@@ -414,8 +429,8 @@ describe("ConfirmDialog", () => {
     });
     expect(body.querySelector("img")).toBeNull();
     expect(body.textContent).toContain("tracker");
-    expect(screen.queryByTestId("confirm-ok")).toBeNull();
     expect(buttons.map((b) => b.textContent)).toEqual(["Discard", "Publish"]);
+    expect(screen.getByTestId("confirm-ok").textContent).toBe("Publish");
     expect(screen.getByTestId("confirm-cancel")).toBeTruthy();
     expect(openExternal).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("the notes"));
@@ -425,16 +440,16 @@ describe("ConfirmDialog", () => {
       expect(publish.getAttribute("aria-disabled")).not.toBe("true");
     }, { timeout: CONFIRM_ARM_MS + 1000 });
     fireEvent.click(publish);
-    await expect(answer).resolves.toEqual({ button: "publish" });
+    await expect(answer).resolves.toEqual({ status: "resolved", data: { button: "publish" } });
   });
 
   // Its line under the title and its notice, in the notice's colour; and how the user closed it,
   // which Escape or a click outside may not when the question says so: Cancel always does.
   it("a plugin's question has its subtitle and notice, and says how it was closed", async () => {
-    const ask = (extra: Omit<Partial<ConfirmRequest>, "guarded">) => {
-      let answer!: Promise<QuestionReply>;
+    const ask = (extra: Partial<QuestionOptions>) => {
+      let answer!: Promise<AskResult>;
       act(() => {
-        answer = requestQuestion({ title: "Publish the notes?", message: "", markdown: true, confirmLabel: "", guarded: true, buttons: [{ id: "publish", label: "Publish" }], ...extra });
+        answer = askQuestion({ title: "Publish the notes?", buttons: [{ id: "publish", label: "Publish" }], ...extra }, { guarded: true, persistent: true });
       });
       return answer;
     };
@@ -448,7 +463,7 @@ describe("ConfirmDialog", () => {
     expect(notice?.getAttribute("role")).toBe("status");
     expect(notice?.className).toContain("text-cf-success-text");
     fireEvent.keyDown(dialog, { key: "Escape" });
-    await expect(answer).resolves.toEqual({ reason: "escape" });
+    await expect(answer).resolves.toEqual({ status: "cancelled", reason: "escape" });
 
     answer = ask({ dismissOnEscape: false, notice: { tone: "error", text: "The branch is gone." } });
     const held = await screen.findByTestId("confirm-dialog");
@@ -456,6 +471,6 @@ describe("ConfirmDialog", () => {
     fireEvent.keyDown(held, { key: "Escape" });
     expect(useConfirmStore.getState().pending).not.toBeNull();
     fireEvent.click(screen.getByTestId("confirm-cancel"));
-    await expect(answer).resolves.toEqual({ reason: "cancel" });
+    await expect(answer).resolves.toEqual({ status: "cancelled", reason: "cancel" });
   });
 });

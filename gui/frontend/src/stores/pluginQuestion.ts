@@ -2,15 +2,15 @@
  * A plugin's or a trusted page's question (dialog.show, internal/command/dialog_show.go). The daemon
  * keeps the questions in one line and hands this window one at a time, in a ShowView with its id,
  * title, subtitle, text, notice, buttons and how it closes. It waits its turn behind any dialog that
- * is up (requestQuestion), but for a child (`child`), a page's question over its own dialog, which
- * comes over it at once. The answer is the id of the button that the user pressed (dialog.answered
+ * is up (ask, guarded and persistent), but for a child (`child`), a page's question over its own
+ * dialog, which comes over it at once. The answer is the id of the button that the user pressed (dialog.answered
  * done), or declined with how they closed it. The daemon takes it back with dialog.close when the
  * plugin or its page went, or its window was away.
  */
 import { currentClientId } from "@/api/events";
 import type { DialogNotice } from "@/pagelib/operations";
-import { answerAsked, onQuestionClose } from "./askedDialog";
-import { confirmShown, requestQuestion, withdrawConfirm, type QuestionButton } from "./confirm";
+import { answerAsked, couldNotShow, onQuestionClose } from "./askedDialog";
+import { ask, questionShown, type QuestionButton, type QuestionOptions } from "./confirm";
 
 /** Shows the question that the ShowView names, in the window it names. */
 export function showQuestion(params: Readonly<Record<string, string>> | undefined): void {
@@ -19,35 +19,36 @@ export function showQuestion(params: Readonly<Record<string, string>> | undefine
   if (!id || !window || params?.window !== window) return;
   const asked = { id, window };
   const notice = noticeOf(params.notice);
-  const req = {
+  const options: QuestionOptions = {
     title: params.title ?? "",
-    message: params.text ?? "",
-    markdown: true,
     buttons: buttonsOf(params.buttons),
-    guarded: true as const,
-    confirmLabel: "",
+    ...(params.text && { text: params.text }),
     ...(params.subtitle && { subtitle: params.subtitle }),
     ...(notice && { notice }),
     ...(params.cancelLabel && { cancelLabel: params.cancelLabel }),
-    ...(params.position === "center" && { centered: true }),
+    ...(params.position === "center" && { position: "center" as const }),
     ...(params.dismissOnEscape === "false" && { dismissOnEscape: false }),
     ...(params.dismissOnOutsideClick === "false" && { dismissOnOutsideClick: false }),
-    ...(params.child === "true" && { child: true }),
   };
-  let taken = false;
+  const taken = new AbortController();
   // Taken back: down without an answer, and said to have been on screen only if it was.
   const unregister = onQuestionClose(id, () => {
-    const shown = confirmShown(req);
-    taken = true;
-    withdrawConfirm(req);
+    const shown = questionShown(options);
+    taken.abort();
     return shown;
   });
-  void requestQuestion(req).then((reply) => {
-    unregister();
-    if (taken) return;
-    if ("button" in reply) answerAsked(asked, "done", reply.button);
-    else answerAsked(asked, "declined", reply.reason);
-  });
+  ask(options, { guarded: true, persistent: true, ...(params.child === "true" && { child: true }), signal: taken.signal }).then(
+    (r) => {
+      unregister();
+      if (taken.signal.aborted) return;
+      if (r.status === "resolved") answerAsked(asked, "done", r.data.button);
+      else answerAsked(asked, "declined", r.reason);
+    },
+    (err: unknown) => {
+      unregister();
+      couldNotShow(asked, err instanceof Error ? err.message : String(err));
+    },
+  );
 }
 
 /** The buttons as the daemon wrote them, which it checked: none of what it did not. */

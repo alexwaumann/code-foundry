@@ -65,7 +65,7 @@ async function answered(answer: true | Promise<boolean>, keepAt = -1): Promise<{
     const p = useConfirmStore.getState().pending;
     if (!p || p === last) return;
     last = p;
-    titles.push(p.title);
+    titles.push(p.options.title);
     const yes = titles.length - 1 !== keepAt;
     queueMicrotask(() => {
       answerConfirm(yes);

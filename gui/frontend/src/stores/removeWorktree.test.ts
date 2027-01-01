@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfirmationView } from "@/api/command";
 import type { WorktreeView } from "@/api/project";
-import { useConfirmStore } from "./confirm";
+import { answerConfirm, useConfirmStore } from "./confirm";
 import { useProjectsStore } from "./projects";
 
 const invokeCommand = vi.hoisted(() => vi.fn());
@@ -88,11 +88,10 @@ describe("worktree.delete's own dialog", () => {
     invokeCommand.mockRejectedValueOnce(first).mockResolvedValue(ok);
     const done = invokeConfirmed("worktree.delete", {}, ctx);
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.message).toBe(first.confirm.message);
+      expect(useConfirmStore.getState().pending?.options.text).toBe(first.confirm.message);
     });
     expect(useRemoveWorktreeStore.getState().pending).toBeNull();
-    useConfirmStore.getState().pending?.resolve(false);
-    useConfirmStore.setState({ pending: null });
+    answerConfirm(false);
     expect(await done).toBeNull();
   });
 

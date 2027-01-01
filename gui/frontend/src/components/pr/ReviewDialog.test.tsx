@@ -16,7 +16,7 @@ const { daemon, invocationsOf, resetDaemon } = await import("@/test/daemonFakes"
 const { PR_COMMANDS, seedPrWorld, SLUG, VIEWER } = await import("@/test/prWorld");
 const { closeReviewDialog, openReviewDialog, presentAskedReview, presentReview, setReviewDraft, useReviewDialogStore } = await import("@/stores/reviewDialog");
 const { pullRequestDetailResource, pullRequestKey } = await import("@/stores/gh");
-const { requestConfirm, useConfirmStore } = await import("@/stores/confirm");
+const { answerConfirm, requestConfirm, useConfirmStore } = await import("@/stores/confirm");
 const { resetLayout } = await import("@/stores/layout");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
@@ -198,9 +198,9 @@ describe("the review dialog", () => {
     });
     expect(useConfirmStore.getState().pending).toBeNull();
     fireEvent.click(byTestId("pr-review-dialog-cancel"));
-    expect(useConfirmStore.getState().pending?.title).toBe("Run it?");
+    expect(useConfirmStore.getState().pending?.options.title).toBe("Run it?");
     act(() => {
-      useConfirmStore.getState().pending?.resolve(false);
+      answerConfirm(false);
     });
     await settle();
     expect(answered).toBe(false);

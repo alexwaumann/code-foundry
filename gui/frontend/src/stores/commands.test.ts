@@ -38,7 +38,7 @@ const ok = { message: "removed worktree /w/a", resultJson: "" };
 
 async function answer(message: string, yes: boolean) {
   await vi.waitFor(() => {
-    expect(useConfirmStore.getState().pending?.message).toBe(message);
+    expect(useConfirmStore.getState().pending?.options.text).toBe(message);
   });
   answerConfirm(yes);
 }
@@ -64,11 +64,11 @@ describe("invokeConfirmed second-stage confirmation", () => {
     invokeCommand.mockRejectedValueOnce(detailed).mockRejectedValueOnce(first).mockResolvedValue(ok);
     const done = invokeConfirmed("thread.remove", { thread: "s-1" }, ctx);
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).toMatchObject({ title: "Remove “Fix resize race”?", message: "Its conversation and terminals are deleted.", confirmLabel: "Remove Thread" });
+      expect(useConfirmStore.getState().pending).toMatchObject({ options: { title: "Remove “Fix resize race”?", text: "Its conversation and terminals are deleted.", buttons: [{ label: "Remove Thread" }] } });
     });
     answerConfirm(true);
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).toMatchObject({ title: "Remove Worktree", message: first.confirm.message });
+      expect(useConfirmStore.getState().pending).toMatchObject({ options: { title: "Remove Worktree", text: first.confirm.message } });
     });
     answerConfirm(true);
     expect(await done).toEqual(ok);
@@ -78,7 +78,7 @@ describe("invokeConfirmed second-stage confirmation", () => {
     invokeCommand.mockRejectedValueOnce(second).mockResolvedValue(ok);
     const done = invokeConfirmed("worktree.delete", { worktree: "/w/a" }, ctx);
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).toMatchObject({ title: "Delete Uncommitted Work", confirmLabel: "Delete Uncommitted Work" });
+      expect(useConfirmStore.getState().pending).toMatchObject({ options: { title: "Delete Uncommitted Work", buttons: [{ label: "Delete Uncommitted Work" }] } });
     });
     answerConfirm(true);
     await done;

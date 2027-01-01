@@ -1,19 +1,93 @@
 /**
- * Confirmation prompts for destructive commands. The daemon refuses such a command with
- * a ConfirmationRequired detail; runCommand asks here and re-invokes with confirmed set.
- * One prompt at a time: a second request while one is open cancels the first. A guarded
- * request (one the user did not make: a page's, a plugin's question) never does: it waits its
- * turn, behind this dialog and the app's own dialogs (registerOwnDialog). The user's own request
- * cancels a page's, which the page then hears as a no; a plugin's question waits again, first in
- * line, since it is never dropped for another dialog.
+ * The app's questions: one definition and one renderer (components/confirm/ConfirmDialog.tsx) for
+ * every simple question, the app's own, a command's confirmation (runCommand asks here when the
+ * daemon refuses with a ConfirmationRequired detail, and invokes again with confirmed set), a page's
+ * and a plugin's (dialog.show). ask(options, context) shows `options`, what is asked; `context`, who
+ * asks and for what, the app fills from the real caller, and none of it comes from a caller's options.
+ * requestConfirm is the short form for a yes or a no.
+ *
+ * One question at a time: the user's own replaces the open one, which is cancelled. A guarded one
+ * (one the user did not make: a page's, a plugin's) never does: it waits its turn, oldest first, behind
+ * this dialog and the app's own dialogs (registerOwnDialog). A persistent one (dialog.show's) is never
+ * dropped for another dialog: the user's own request sends it back to wait, first in line, and it
+ * waits behind a plugin page's own dialog too, but for a child of that dialog, which goes first.
  */
 import { create } from "zustand";
 import type { ConfirmTone, PluginConsentView } from "@/api/command";
-import type { DialogCancelReason, DialogNotice } from "@/pagelib/operations";
+import type { DialogPosition } from "@/lib/dialogPolicy";
+import { DialogError, dialogSettler, type DialogCancelReason, type DialogResult, type DialogSettler } from "@/lib/dialogResult";
+import type { DialogNotice } from "@/pagelib/operations";
 
-/** A question's look: the daemon's tones ("neutral" for a change that loses nothing). */
+/** A button of a question, left to right as given: the last is the main one. */
+export interface QuestionButton {
+  id: string;
+  label: string;
+  /** It does what cannot be undone: the theme's destructive colour, and, when it is not the main one, at the left apart. */
+  destructive?: boolean;
+}
+
+/** What a question shows. Cancel is always there, so both ways to dismiss it may be off. */
+export interface QuestionOptions {
+  title: string;
+  /** A muted line under the title. */
+  subtitle?: string;
+  /** What it is about: safe Markdown, unless the context says it is plain text. */
+  text?: string;
+  /** A line above the buttons in the colour of its tone. */
+  notice?: DialogNotice;
+  /** One to three, the last the main one. */
+  buttons: readonly QuestionButton[];
+  /** What Cancel says, when "Cancel" does not say what it keeps. */
+  cancelLabel?: string;
+  /** Near the top (upper, the default), or in the middle for a question about what lies under it. */
+  position?: DialogPosition;
+  /** false: a click outside does not close it. */
+  dismissOnOutsideClick?: boolean;
+  /** false: Escape does not close it. */
+  dismissOnEscape?: boolean;
+}
+
+/** Who asks and for what, which the app fills from the real caller. The renderer draws none of it but how the text reads. */
+export interface QuestionContext {
+  /** The command being confirmed and its args, when a command asks (runCommand), for its own presenter. */
+  command?: string;
+  args?: Readonly<Record<string, string>>;
+  /** A plugin's consent in parts (ConfirmationRequired.consent), for the consent dialog. */
+  consent?: PluginConsentView;
+  /**
+   * Who asked, when not the user ("Hello", a plugin's InvokeCommand), and the names under it that its
+   * asker can choose (the page and its thread). Not shown: a dialog never names who asks.
+   */
+  caller?: string;
+  callerDetail?: string;
+  /**
+   * Asked by something that is not the user, which can time the question to land under a press meant
+   * for something else: it waits its turn, and its buttons take no press for a moment each time the
+   * dialog's content changes (DialogContent `guarded`).
+   */
+  guarded?: boolean;
+  /** Never dropped for another dialog, and waits behind a plugin page's own dialog too (dialog.show's). */
+  persistent?: boolean;
+  /** A page's question while its own dialog is on top: that dialog waits for it, so it goes before what waits. */
+  child?: boolean;
+  /** The text is the daemon's plain text (paths, lists of files), not Markdown: paragraphs, and "- " lines as rows. */
+  plainText?: boolean;
+  /** What questionShown knows it by: the options, unless given. */
+  key?: object;
+  /** Takes it back, open or waiting: cancelled, aborted. */
+  signal?: AbortSignal;
+}
+
+/** A question's answer: the button that the user pressed, or how it closed without one. */
+export type AskResult = DialogResult<{ button: string }>;
+
+/** A question's look in the short form: the daemon's tones ("neutral" for a change that loses nothing). */
 export type ConfirmLookTone = ConfirmTone | "neutral";
 
+/**
+ * The short form of a question (requestConfirm), as the daemon's ConfirmationRequired gives it: a
+ * title, plain text, Cancel and one button that says what happens, and who asks.
+ */
 export interface ConfirmRequest {
   title: string;
   message: string;
@@ -21,67 +95,20 @@ export interface ConfirmRequest {
   /** The way out, when "Cancel" does not say what it keeps. */
   cancelLabel?: string;
   /**
-   * A third answer (requestChoice), the one that destroys (Discard): a text button in the error
-   * colour at the left. The confirm button then is the answer that keeps (Save), in the primary colour.
-   */
-  alternateLabel?: string;
-  /**
-   * The command's look (ConfirmationRequired.tone), which is its main button's colour: absent, it
-   * ends or deletes something, in the theme's destructive colour; "success", a step forward the user
-   * takes (a merge), and "neutral", a change that loses nothing (switching how threads open), in the
-   * primary colour. The daemon sends only "success".
+   * The command's look (ConfirmationRequired.tone), which is its button's colour: absent, it ends or
+   * deletes something, in the theme's destructive colour; "success", a step forward the user takes (a
+   * merge), and "neutral", a change that loses nothing (switching how threads open), in the primary
+   * colour. The daemon sends only "success".
    */
   tone?: ConfirmLookTone;
   /** Centered in the window instead of near the top (questions about the content under it). */
   centered?: boolean;
-  /** A plugin's consent in parts (ConfirmationRequired.consent), for the consent dialog. */
   consent?: PluginConsentView;
-  /** The command being confirmed and its args, when a command asks (runCommand). */
   command?: string;
   args?: Readonly<Record<string, string>>;
-  /**
-   * Who asked to run it, when not the user ("Hello", a plugin's InvokeCommand). ConfirmDialog does
-   * not show it: a dialog never names who asks, its title says what is acted on.
-   */
   caller?: string;
-  /** Names under `caller` that its asker can choose (the page and its thread); not shown either. */
   callerDetail?: string;
-  /**
-   * Asked by something that is not the user, which can time the question to land under a
-   * press meant for something else: it queues, and Confirm takes no press for a moment each
-   * time the dialog's content changes (DialogContent `guarded`).
-   */
   guarded?: boolean;
-  /**
-   * A plugin's question (dialog.show, requestQuestion): its buttons after Cancel, left to right, the
-   * last the main one, in place of the confirm button. The answer is the id of the one pressed.
-   */
-  buttons?: readonly QuestionButton[];
-  /** The message is Markdown, drawn without images, whose links open only on a click. */
-  markdown?: boolean;
-  /** A muted line under the title (a plugin's question). */
-  subtitle?: string;
-  /** A line above the buttons in the colour of its tone (a plugin's question). */
-  notice?: DialogNotice;
-  /** false: Escape does not close it; Cancel still does. */
-  dismissOnEscape?: boolean;
-  /** false: a click outside does not close it; Cancel still does. */
-  dismissOnOutsideClick?: boolean;
-  /**
-   * A page's question while its own dialog is on top (requestQuestion): that dialog waits for it, so it
-   * does not wait for that dialog, and goes before what waits.
-   */
-  child?: boolean;
-}
-
-/** A plugin's question's answer: the button that the user pressed, or how they closed it. */
-export type QuestionReply = { button: string } | { reason: DialogCancelReason };
-
-/** A button of a plugin's question (pageapi.DialogButton). */
-export interface QuestionButton {
-  id: string;
-  label: string;
-  destructive?: boolean;
 }
 
 /** Asks for a confirmation and resolves the user's yes or no: the generic dialog, a page's question, a second stage. */
@@ -138,22 +165,32 @@ export function secondStagePresenter(command: string): ConfirmPresenter | undefi
   return secondStage.get(command);
 }
 
-/** Takes the answer of a request: yes or no, and for a no how the user closed the dialog ("close" when the app did). */
-type Resolve = (yes: boolean, how?: DialogCancelReason) => void;
-
-interface ConfirmState {
-  pending: (ConfirmRequest & { resolve: Resolve; alternate?: () => void; press?: (id: string) => void; seq?: number; asked?: ConfirmRequest }) | null;
+/**
+ * A question asked: what it shows, who asks, and its answer, which settles once. It is one object
+ * from its ask to its answer, in the line and on screen, never a copy: what takes it back (withdraw,
+ * questionShown) finds it where it is, also after the user's own question sent it back to wait.
+ */
+interface Question {
+  readonly options: QuestionOptions;
+  readonly context: QuestionContext;
+  readonly key: object;
+  readonly settler: DialogSettler<{ button: string }>;
 }
 
-export const useConfirmStore = create<ConfirmState>()(() => ({ pending: null }));
+interface ConfirmState {
+  /** The question on screen. */
+  pending: Question | null;
+  /** How many times one has opened, beside it: the dialog starts over each time, for a question shown again too. */
+  seq: number;
+}
 
-/** Each opened prompt's number: the dialog starts over on a new one. */
-let seq = 0;
-/** Guarded requests waiting their turn, oldest first. */
-const waiting: { req: ConfirmRequest; resolve: Resolve; press?: (id: string) => void }[] = [];
+export const useConfirmStore = create<ConfirmState>()(() => ({ pending: null, seq: 0 }));
+
+/** Guarded questions waiting their turn, oldest first. */
+const waiting: Question[] = [];
 /** The app's dialogs that are not this one, each answering whether it is open. */
 const ownDialogs = new Set<() => boolean>();
-/** The dialogs that only a plugin's question waits behind: a plugin's own (pageDialogs.ts), whose actions' questions come over it. */
+/** The dialogs that only a persistent question waits behind: a plugin's own (pageDialogs.ts), whose actions' questions come over it. */
 const questionsWaitFor = new Set<() => boolean>();
 
 /** Whether a dialog is up: this one, or one of the app's own (registerOwnDialog). A plugin's pick does not take one over. */
@@ -161,24 +198,27 @@ export function appDialogOpen(): boolean {
   return useConfirmStore.getState().pending !== null || [...ownDialogs].some((open) => open());
 }
 
-/**
- * Opens the oldest guarded request that may open, if nothing else is open: a plugin's question waits
- * behind a plugin's dialog too, but for a child of that dialog, which goes first.
- */
+function show(q: Question): void {
+  useConfirmStore.setState((s) => ({ pending: q, seq: s.seq + 1 }));
+}
+
+/** Opens the oldest waiting question that may open, if nothing else is open: a child first. */
 function showWaiting(): void {
   if (useConfirmStore.getState().pending !== null || [...ownDialogs].some((open) => open())) return;
+  // One that has settled while it waited has nobody to hear it.
+  for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i]?.settler.settled) waiting.splice(i, 1);
   const held = [...questionsWaitFor].some((open) => open());
-  const child = waiting.findIndex((w) => w.req.child === true);
-  const i = child >= 0 ? child : waiting.findIndex((w) => !(held && w.press));
+  const child = waiting.findIndex((w) => w.context.child === true);
+  const i = child >= 0 ? child : waiting.findIndex((w) => !(held && w.context.persistent));
   const next = i < 0 ? undefined : waiting.splice(i, 1)[0];
-  if (next) useConfirmStore.setState({ pending: { ...next.req, resolve: next.resolve, ...(next.press && { press: next.press }), seq: ++seq, asked: next.req } });
+  if (next) show(next);
 }
 
 useConfirmStore.subscribe(showWaiting);
 
 /**
  * A dialog of the app's own that asks in its own store (Remove Worktree, Cleanup Worktrees,
- * plugin consent): a guarded request waits for it too. `questionsOnly`: only a plugin's question
+ * plugin consent): a guarded question waits for it too. `questionsOnly`: only a persistent question
  * waits for it, a plugin's own dialog, which the questions of its actions come over. Returns the
  * unregister function.
  */
@@ -193,97 +233,96 @@ export function registerOwnDialog<S>(store: { getState: () => S; subscribe: (fn:
   };
 }
 
-/** Makes room for the user's own request: the open one is cancelled, or waits again if it is a plugin's question. */
+/**
+ * Makes room for the user's own question: the open one is cancelled, or waits again if it is
+ * persistent. It stays in the store until the new one replaces it, so that nothing waiting opens between.
+ */
 function makeRoom(): void {
   const p = useConfirmStore.getState().pending;
-  if (p?.asked && p.press) waiting.unshift({ req: p.asked, resolve: p.resolve, press: p.press });
-  else p?.resolve(false);
+  if (!p) return;
+  if (p.context.persistent) waiting.unshift(p);
+  else p.settler.cancel("close");
 }
 
-/** Opens the confirm dialog; resolves true on confirm, false on cancel or dismissal. */
-export function requestConfirm(req: ConfirmRequest): Promise<boolean> {
-  if (req.guarded) {
-    return new Promise((resolve) => {
-      waiting.push({ req, resolve });
-      showWaiting();
-    });
-  }
-  makeRoom();
-  return new Promise((resolve) => {
-    useConfirmStore.setState({ pending: { ...req, resolve, seq: ++seq } });
-  });
+/** Takes a question back, open or waiting: cancelled, aborted. */
+function withdraw(q: Question): void {
+  const i = waiting.indexOf(q);
+  if (i >= 0) waiting.splice(i, 1);
+  else if (useConfirmStore.getState().pending === q) useConfirmStore.setState({ pending: null });
+  q.settler.cancel("aborted");
 }
 
 /**
- * Asks a plugin's question (dialog.show), which waits its turn as any guarded request does: resolves
- * the button the user pressed, or how they closed it ("close" when it was taken back: withdrawConfirm).
+ * Asks a question: resolved with the button that the user pressed, or cancelled with how it closed
+ * (cancel, close, escape, outside; aborted when the context's signal took it back). Options that it
+ * cannot show (no button, more than three) reject with a DialogError.
  */
-export function requestQuestion(req: ConfirmRequest & { buttons: readonly QuestionButton[]; guarded: true }): Promise<QuestionReply> {
-  return new Promise((resolve) => {
-    waiting.push({ req, resolve: (_, how = "close") => { resolve({ reason: how }); }, press: (button) => { resolve({ button }); } });
+export function ask(options: QuestionOptions, context: QuestionContext = {}): Promise<AskResult> {
+  const n = options.buttons.length;
+  if (n < 1 || n > 3) return Promise.reject(new DialogError("invalid", `a question has one to three buttons, and this one has ${String(n)}`));
+  const q: Question = { options, context, key: context.key ?? options, settler: dialogSettler() };
+  if (context.signal?.aborted) {
+    q.settler.cancel("aborted");
+    return q.settler.result;
+  }
+  context.signal?.addEventListener("abort", () => { withdraw(q); }, { once: true });
+  if (context.guarded) {
+    waiting.push(q);
     showWaiting();
-  });
+  } else {
+    makeRoom();
+    show(q);
+  }
+  return q.settler.result;
+}
+
+/** The button of a yes in the short form. */
+const CONFIRM = "confirm";
+
+/** A short-form request as a question: its text is the daemon's plain text, its one button says what happens. */
+function confirmQuestion(req: ConfirmRequest): [QuestionOptions, QuestionContext] {
+  const { title, message, confirmLabel, cancelLabel, tone, centered, ...who } = req;
+  // No tone ends or deletes something; "success" (a merge) and "neutral" go ahead.
+  const destroys = (tone ?? "warning") === "warning";
+  return [
+    { title, text: message, buttons: [{ id: CONFIRM, label: confirmLabel, destructive: destroys }], ...(cancelLabel && { cancelLabel }), ...(centered && { position: "center" as const }) },
+    { ...who, plainText: true, key: req },
+  ];
+}
+
+/** Asks for a yes or a no (ask's short form): true when the user pressed the button that says what happens. */
+export async function requestConfirm(req: ConfirmRequest, signal?: AbortSignal): Promise<boolean> {
+  const [options, context] = confirmQuestion(req);
+  const r = await ask(options, { ...context, ...(signal && { signal }) });
+  return r.status === "resolved";
 }
 
 /** Answers the open question with the button `id`. */
 export function answerButton(id: string): void {
   const p = useConfirmStore.getState().pending;
-  if (!p?.press) return;
+  if (!p?.options.buttons.some((b) => b.id === id)) return;
   useConfirmStore.setState({ pending: null });
-  p.press(id);
+  p.settler.resolve({ button: id });
 }
 
-/** Takes back a guarded request, open or waiting, as a no; anything else's dialog stays. */
-export function withdrawConfirm(req: ConfirmRequest): void {
-  const i = waiting.findIndex((w) => w.req === req);
-  if (i >= 0) {
-    waiting.splice(i, 1)[0]?.resolve(false);
-    return;
-  }
-  if (useConfirmStore.getState().pending?.asked === req) answerConfirm(false);
-}
-
-/** Whether the dialog shows the guarded request now, rather than keeping it waiting its turn. */
-export function confirmShown(req: ConfirmRequest): boolean {
-  return useConfirmStore.getState().pending?.asked === req;
-}
-
-/** How a three-way prompt was answered: its confirm button, its alternate one, or dismissed. */
-export type ConfirmChoice = "confirm" | "alternate" | "cancel";
-
-/** Opens the confirm dialog with `alternateLabel`'s third button. */
-export function requestChoice(req: ConfirmRequest & { alternateLabel: string }): Promise<ConfirmChoice> {
-  makeRoom();
-  return new Promise((resolve) => {
-    useConfirmStore.setState({
-      pending: {
-        ...req,
-        seq: ++seq,
-        resolve: (yes) => {
-          resolve(yes ? "confirm" : "cancel");
-        },
-        alternate: () => {
-          resolve("alternate");
-        },
-      },
-    });
-  });
-}
-
-/** Answers the open prompt with its alternate button. */
-export function answerAlternate(): void {
-  const p = useConfirmStore.getState().pending;
-  if (!p?.alternate) return;
-  useConfirmStore.setState({ pending: null });
-  p.alternate();
-}
-
-/** Answers the open prompt; a no says how the user closed it, for a plugin's question. */
-export function answerConfirm(yes: boolean, how?: DialogCancelReason): void {
+/** Closes the open question without an answer, for `reason`. */
+export function closeQuestion(reason: DialogCancelReason): void {
   const p = useConfirmStore.getState().pending;
   if (!p) return;
   useConfirmStore.setState({ pending: null });
-  p.resolve(yes, how);
+  p.settler.cancel(reason);
+}
+
+/** Answers the open question in the short form: yes, its main button; no, its Cancel. */
+export function answerConfirm(yes: boolean): void {
+  const main = useConfirmStore.getState().pending?.options.buttons.at(-1);
+  if (yes && main) answerButton(main.id);
+  else closeQuestion("cancel");
+}
+
+/** Whether the question that `key` names (ask's context.key, else its options) is on screen, rather than waiting its turn. */
+export function questionShown(key: object): boolean {
+  return useConfirmStore.getState().pending?.key === key;
 }
 
 /**

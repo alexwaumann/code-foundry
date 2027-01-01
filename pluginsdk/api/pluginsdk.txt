@@ -852,6 +852,8 @@ WakeUnsubscribed.ID string `json:"id"`
 	ID is the subscription's (WakeSubscription.ID).
 WakeUnsubscribed.Source string `json:"source,omitempty"`
 	Source is the wake source's name.
+func Ask(ctx context.Context, h *Host, q pageapi.DialogShowArgs) (pageapi.QuestionResult, error)
+	Ask asks the user a question in the app's own dialog (dialog.show), as a page's ask does, with the same options and the same result: resolved with the button that the user pressed, or cancelled with how they closed the dialog, which is no error.
 func CommandAction(label, command string, args map[string]string) NotificationAction
 	CommandAction is an ActionCommand button running command with args.
 func DecodePageInput[T any](r SurfaceRequest) (T, error)

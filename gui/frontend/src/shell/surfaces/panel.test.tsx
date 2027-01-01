@@ -68,7 +68,7 @@ describe("a side panel surface as a shell tab", () => {
     expect(result.current).toBe(true);
     // A page that cannot hand the text in: it is asked about as only the page's.
     const kept = s.beforeClose?.(tab);
-    await vi.waitFor(() => { expect(asked()).toMatchObject({ title: "Discard your text in Changes?", confirmLabel: "Discard", cancelLabel: "Keep editing" }); });
+    await vi.waitFor(() => { expect(asked()).toMatchObject({ options: { title: "Discard your text in Changes?", buttons: [{ label: "Discard" }], cancelLabel: "Keep editing" } }); });
     act(() => { answerConfirm(false); });
     await expect(kept).resolves.toBe(false);
     const closed = s.beforeClose?.(tab);
@@ -112,7 +112,7 @@ describe("a side panel surface as a shell tab", () => {
     const tab = entry({ id: "t-6", kind: "diff", name: "Changes" });
     let unmark = markUnheld("t-6", () => Promise.resolve(false));
     const refused = s.beforeClose?.(tab);
-    await vi.waitFor(() => { expect(asked()?.title).toBe("Discard your text in Changes?"); });
+    await vi.waitFor(() => { expect(asked()?.options.title).toBe("Discard your text in Changes?"); });
     act(() => { answerConfirm(false); });
     await expect(refused).resolves.toBe(false);
     unmark();
@@ -122,7 +122,7 @@ describe("a side panel surface as a shell tab", () => {
     await vi.advanceTimersByTimeAsync(HAND_IN_WAIT_MS - 1);
     expect(asked()).toBeNull();
     await vi.advanceTimersByTimeAsync(1);
-    expect(asked()?.title).toBe("Discard your text in Changes?");
+    expect(asked()?.options.title).toBe("Discard your text in Changes?");
     act(() => { answerConfirm(true); });
     await expect(silent).resolves.toBe(true);
     unmark();

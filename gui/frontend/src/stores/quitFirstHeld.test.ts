@@ -86,7 +86,7 @@ async function logOutAsks(): Promise<string | null> {
   const seen: { message: string | null } = { message: null };
   const unsub = useConfirmStore.subscribe((s) => {
     if (!s.pending || seen.message !== null) return;
-    seen.message = s.pending.message;
+    seen.message = s.pending.options.text ?? null;
     queueMicrotask(() => {
       answerConfirm(false);
     });

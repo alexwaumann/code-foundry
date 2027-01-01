@@ -15,9 +15,15 @@ type PickerItem struct {
 	Disabled string `json:"disabled,omitempty" doc:"Why the row cannot be picked now: one line of at most 80 characters, said at the right of the greyed row."`
 }
 
-// PickerShowResult is picker.show's result: the row that the user picked, or that they closed
-// the palette.
-type PickerShowResult struct {
-	Item   string `json:"item,omitempty" doc:"The id of the row that the user picked."`
-	Closed bool   `json:"closed,omitempty" doc:"The user closed the palette without picking a row."`
+// PickerChoice is what the user chose in a pick: the row they picked.
+type PickerChoice struct {
+	Item string `json:"item" doc:"The id of the row that the user picked."`
+}
+
+// PickerResult is picker.show's result, as a question's is: resolved with the row that the user
+// picked, or cancelled with how they closed the palette, which is no error.
+type PickerResult struct {
+	Status DialogStatus       `json:"status" doc:"resolved: the user picked a row, which data names; cancelled: they closed the palette, as reason says."`
+	Data   *PickerChoice      `json:"data,omitempty" doc:"With resolved: the row that the user picked."`
+	Reason DialogCancelReason `json:"reason,omitempty" doc:"With cancelled: how the user closed it: escape, outside, or close for anything else."`
 }

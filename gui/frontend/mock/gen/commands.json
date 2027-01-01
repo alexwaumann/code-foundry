@@ -4834,7 +4834,7 @@
     {
       "name": "picker.show",
       "title": "Have the User Pick",
-      "description": "Have the user pick one of the rows given in the app's palette, as Go to Thread and Go to Pull Request list theirs: a title, a placeholder for the search, and up to 500 rows, each with an id, a name and, if given, an icon, muted text, a group and why it cannot be picked now. The answer is the row picked, or closed when the user closed the palette. It answers the user: a plugin's page calls it from the user's click, and its backend while one of its commands runs for the user, which it closes with. With no window open, or the palette or a dialog open already, it is refused at once, and nothing waits. A pick grants nothing: an action run after it asks what it asks.",
+      "description": "Have the user pick one of the rows given in the app's palette, as Go to Thread and Go to Pull Request list theirs: a title, a placeholder for the search, and up to 500 rows, each with an id, a name and, if given, an icon, muted text, a group and why it cannot be picked now. It is resolved with the row picked, or cancelled with how the user closed the palette, which is no error. It answers the user: a plugin's page calls it from the user's click, and its backend while one of its commands runs for the user, which it closes with. With no window open, or the palette or a dialog open already, it is refused at once, and nothing waits. A pick grants nothing: an action run after it asks what it asks.",
       "category": "Plugins",
       "args": [
         {
@@ -10917,7 +10917,7 @@
         {
           "name": "value",
           "type": "ARG_TYPE_STRING",
-          "description": "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog, or for a question (dialog.show) how the user closed it (cancel, close, escape, outside); with refused: the refusal the user saw"
+          "description": "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog, or for a question (dialog.show) or a pick (picker.show) how the user closed it (cancel, close, escape, outside); with refused: the refusal the user saw"
         }
       ],
       "noPalette": true,

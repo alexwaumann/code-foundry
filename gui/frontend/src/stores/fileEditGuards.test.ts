@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { FileWriteView } from "@/test/fakeUnsaved";
-import { answerAlternate, answerConfirm, useConfirmStore } from "./confirm";
+import { answerButton, answerConfirm, useConfirmStore } from "./confirm";
 import { useFileEditStore } from "./fileEdit";
 import { confirmRestartOverHeld, guardArchive, guardRemove, guardRemoveSpace, guardRestart, guardSpaceRemoveCommand, spaceRemoved, startFileEditGuards, threadsArchived, threadsRemoved } from "./fileEditGuards";
 import { guardCommand } from "./commandGuards";
@@ -86,7 +86,7 @@ describe("archiving a thread with unsaved files", () => {
     const asked = guardArchive({ archived: "true" }, ctx);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).toMatchObject({ title: "Save changes to .env?", message: "This closes the file for good. Unsaved text is lost unless you save it.", alternateLabel: "Discard", cancelLabel: "Keep editing" });
+      expect(useConfirmStore.getState().pending).toMatchObject({ options: { title: "Save changes to .env?", text: "This closes the file for good. Unsaved text is lost unless you save it.", buttons: [{ id: "discard", label: "Discard", destructive: true }, { id: "save" }], cancelLabel: "Keep editing" } });
     });
     answerConfirm(false);
     await expect(asked).resolves.toBe(false);
@@ -100,7 +100,7 @@ describe("archiving a thread with unsaved files", () => {
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
-    answerAlternate();
+    answerButton("discard");
     await expect(asked).resolves.toBe(true);
     expect(api.write).not.toHaveBeenCalled();
   });
@@ -148,9 +148,9 @@ describe("removing a thread with unsaved files", () => {
     else api.write.mockResolvedValueOnce({ path: "/w/.env", size: 5, modifiedAtMs: 200, conflict: false, notFound: false });
     const asked = guardRemove(choice === "save" ? { thread: "lead" } : args, ctx);
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.title).toBe("Save changes to .env?");
+      expect(useConfirmStore.getState().pending?.options.title).toBe("Save changes to .env?");
     });
-    if (choice === "discard") answerAlternate();
+    if (choice === "discard") answerButton("discard");
     else answerConfirm(choice !== "keep");
     const proceed = choice === "save" || choice === "discard";
     await expect(asked).resolves.toBe(proceed);
@@ -165,7 +165,7 @@ describe("removing a thread with unsaved files", () => {
     const asked = guardRemove({ thread: "s-1" }, ctx);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).toMatchObject({ title: "Save changes to .env?", message: "This closes the file for good. Unsaved text is lost unless you save it.", alternateLabel: "Discard", cancelLabel: "Keep editing" });
+      expect(useConfirmStore.getState().pending).toMatchObject({ options: { title: "Save changes to .env?", text: "This closes the file for good. Unsaved text is lost unless you save it.", buttons: [{ id: "discard", label: "Discard", destructive: true }, { id: "save" }], cancelLabel: "Keep editing" } });
     });
     answerConfirm(false);
     await expect(asked).resolves.toBe(false);
@@ -177,9 +177,9 @@ describe("removing a thread with unsaved files", () => {
     const asked = guardRemove({ thread: "s-1,s-3" }, ctx);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.message).toBe("This closes the file for good. Unsaved text is lost unless you save it.");
+      expect(useConfirmStore.getState().pending?.options.text).toBe("This closes the file for good. Unsaved text is lost unless you save it.");
     });
-    answerAlternate();
+    answerButton("discard");
     await expect(asked).resolves.toBe(true);
   });
 
@@ -199,7 +199,7 @@ describe("removing a space with unsaved files", () => {
     const asked = guardRemoveSpace("sp-main", true);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.message).toBe("This closes the file for good. Unsaved text is lost unless you save it.");
+      expect(useConfirmStore.getState().pending?.options.text).toBe("This closes the file for good. Unsaved text is lost unless you save it.");
     });
     answerConfirm(false);
     await expect(asked).resolves.toBe(false);
@@ -234,7 +234,7 @@ describe("removing a space with unsaved files", () => {
     }
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.message).toBe("This closes the file for good. Unsaved text is lost unless you save it.");
+      expect(useConfirmStore.getState().pending?.options.text).toBe("This closes the file for good. Unsaved text is lost unless you save it.");
     });
     answerConfirm(false);
     await expect(asked).resolves.toBe(false);
@@ -246,9 +246,9 @@ describe("removing a space with unsaved files", () => {
     const asked = guardRemoveSpace("sp-a", false);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.message).toBe("This closes the file for good. Unsaved text is lost unless you save it.");
+      expect(useConfirmStore.getState().pending?.options.text).toBe("This closes the file for good. Unsaved text is lost unless you save it.");
     });
-    answerAlternate();
+    answerButton("discard");
     await expect(asked).resolves.toBe(true);
 
     await seedSpaces([{ id: "t-f", where: "sp-a", thread: "s-1", stays: false }]);
@@ -264,9 +264,9 @@ describe("removing a space with unsaved files", () => {
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
       // Archiving leaves the tab, which stays; the removal closes it.
-      expect(useConfirmStore.getState().pending?.message).toBe("This closes the file for good. Unsaved text is lost unless you save it.");
+      expect(useConfirmStore.getState().pending?.options.text).toBe("This closes the file for good. Unsaved text is lost unless you save it.");
     });
-    answerAlternate();
+    answerButton("discard");
     await expect(asked).resolves.toBe(true);
     expect(useConfirmStore.getState().pending).toBeNull();
   });
@@ -340,7 +340,7 @@ describe("a tab whose page has text that Code Foundry does not hold", () => {
     return unmark;
   }
   const asking = () => useConfirmStore.getState().pending;
-  const question: Record<string, unknown> = { title: expect.stringMatching(/^Discard your text in /) as unknown, confirmLabel: "Discard", cancelLabel: "Keep editing" };
+  const question: Record<string, unknown> = { options: { title: expect.stringMatching(/^Discard your text in /) as unknown, buttons: [{ label: "Discard" }], cancelLabel: "Keep editing" } };
   /** The question about such text, once its page has had the time to hand it in. */
   const asked = () => vi.waitFor(() => { expect(asking()).toMatchObject(question); });
 
@@ -391,7 +391,7 @@ describe("a tab whose page has text that Code Foundry does not hold", () => {
       return Promise.resolve(true);
     });
     const archive = guardArchive({ archived: "true" }, ctx);
-    await vi.waitFor(() => { expect(asking()).toMatchObject({ title: "Save changes to .env?", alternateLabel: "Discard", cancelLabel: "Keep editing" }); });
+    await vi.waitFor(() => { expect(asking()).toMatchObject({ options: { title: "Save changes to .env?", buttons: [{ id: "discard", label: "Discard", destructive: true }, { id: "save" }], cancelLabel: "Keep editing" } }); });
     answerConfirm(false);
     await expect(archive).resolves.toBe(false);
     expect(fakeUnsaved.get("/w/.env")?.text).toBe("a=22\n");
@@ -407,7 +407,7 @@ describe("a File tab whose text the daemon holds", () => {
     const asked = guardArchive({ archived: "true" }, ctx);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
-      expect(question()).toMatchObject({ title: "Save changes to .env?", message: "This closes the file for good. Unsaved text is lost unless you save it.", alternateLabel: "Discard", cancelLabel: "Keep editing" });
+      expect(question()).toMatchObject({ options: { title: "Save changes to .env?", text: "This closes the file for good. Unsaved text is lost unless you save it.", buttons: [{ id: "discard", label: "Discard", destructive: true }, { id: "save" }], cancelLabel: "Keep editing" } });
     });
     answerConfirm(false);
     await expect(asked).resolves.toBe(false);
@@ -424,11 +424,11 @@ describe("a File tab whose text the daemon holds", () => {
     await vi.waitFor(() => {
       expect(question()).not.toBeNull();
     });
-    const first = question()?.title;
-    answerAlternate();
+    const first = question()?.options.title;
+    answerButton("discard");
     await vi.waitFor(() => {
-      expect(question()?.title).toMatch(/^Save changes to (\.env|b\.txt)\?$/);
-      expect(question()?.title).not.toBe(first);
+      expect(question()?.options.title).toMatch(/^Save changes to (\.env|b\.txt)\?$/);
+      expect(question()?.options.title).not.toBe(first);
     });
     answerConfirm(false);
     await expect(asked).resolves.toBe(false);
@@ -449,7 +449,7 @@ describe("a File tab whose text the daemon holds", () => {
   it("Discard drops a put-away tab's text at once", async () => {
     await unsaved(true);
     const asked = guardArchive({ archived: "true" }, ctx);
-    answerAlternate();
+    answerButton("discard");
     await expect(asked).resolves.toBe(true);
     await vi.waitFor(() => {
       expect(fakeUnsaved.has("/w/.env")).toBe(false);
@@ -459,7 +459,7 @@ describe("a File tab whose text the daemon holds", () => {
   it("Discard drops an open tab's text once the tab has gone with its thread", async () => {
     await unsaved();
     const asked = guardRemove({ thread: "s-1" }, ctx);
-    answerAlternate();
+    answerButton("discard");
     await expect(asked).resolves.toBe(true);
     await new Promise((r) => setTimeout(r, 20));
     expect(fakeUnsaved.has("/w/.env")).toBe(true);
@@ -486,7 +486,7 @@ describe("the update dialog's restart", () => {
     const asked = confirmRestartOverHeld();
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.message).toBe("The unsaved text in ~/notes.md is lost.");
+      expect(useConfirmStore.getState().pending?.options.text).toBe("The unsaved text in ~/notes.md is lost.");
     });
     answerConfirm(false);
     await expect(asked).resolves.toBe(false);
@@ -502,7 +502,7 @@ describe("the update dialog's restart", () => {
     const asked = confirmRestartOverHeld();
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.message).toBe("Code Foundry could not read which files have unsaved text: any it holds is lost.");
+      expect(useConfirmStore.getState().pending?.options.text).toBe("Code Foundry could not read which files have unsaved text: any it holds is lost.");
     });
     answerConfirm(false);
     await expect(asked).resolves.toBe(false);

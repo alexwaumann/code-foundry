@@ -15,7 +15,8 @@ import (
 
 // picker.show is a plugin's pick: a title and the rows it offers, which the window shows in its
 // palette as Go to Thread and Go to Pull Request show theirs (docs/PLUGIN-VIEWS.md, section 7, "A
-// pick"). The answer is the id of the row that the user picked, or that they closed the palette.
+// pick"). The answer is a dialog's result: the id of the row that the user picked, or how they
+// closed the palette.
 // Unlike a question it answers the user, so it never comes up by itself and never waits: a page
 // asks after its click, a backend while one of its commands runs for the user, and a window that
 // is not there, or has the palette or a dialog open, refuses it at once. A pick grants nothing.
@@ -142,14 +143,14 @@ func RegisterPickerShow(r *Registry) error {
 	return r.Register(Command{
 		Name:         "picker.show",
 		Page:         &PageAction{WaitsForUser: true, PluginsOnly: true, Sends: pageapi.SentArgs},
-		JSON:         reflect.TypeFor[pageapi.PickerShowResult](),
+		JSON:         reflect.TypeFor[pageapi.PickerResult](),
 		NoIndex:      true,
 		NoPalette:    true,
 		NoKeybinding: true,
 		Title:        "Have the User Pick",
 		Description: fmt.Sprintf("Have the user pick one of the rows given in the app's palette, as Go to Thread and Go to Pull Request list theirs: a title, a placeholder for the search, "+
-			"and up to %d rows, each with an id, a name and, if given, an icon, muted text, a group and why it cannot be picked now. The answer is the row picked, or closed when the user "+
-			"closed the palette. It answers the user: a plugin's page calls it from the user's click, and its backend while one of its commands runs for the user, which it closes with. "+
+			"and up to %d rows, each with an id, a name and, if given, an icon, muted text, a group and why it cannot be picked now. It is resolved with the row picked, or cancelled with how the user "+
+			"closed the palette, which is no error. It answers the user: a plugin's page calls it from the user's click, and its backend while one of its commands runs for the user, which it closes with. "+
 			"With no window open, or the palette or a dialog open already, it is refused at once, and nothing waits. A pick grants nothing: an action run after it asks what it asks.", maxPickerItems),
 		Category: "Plugins",
 		Args: []ArgSpec{
@@ -191,17 +192,16 @@ func RegisterPickerShow(r *Registry) error {
 						case it.Disabled != "":
 							return Result{}, InvalidArg("value", "row %q cannot be picked now: %s", value, it.Disabled)
 						default:
-							return Result{Message: "the user picked " + it.Name, JSON: pageapi.PickerShowResult{Item: it.ID}}, nil
+							return Result{Message: "the user picked " + it.Name, JSON: pageapi.PickerResult{Status: pageapi.DialogResolved, Data: &pageapi.PickerChoice{Item: it.ID}}}, nil
 						}
 					}
 					return Result{}, InvalidArg("value", "the pick has no row %q", value)
 				},
+				Closed: func(reason pageapi.DialogCancelReason) Result {
+					return Result{Message: fmt.Sprintf("the user closed the pick (%s)", reason), JSON: pageapi.PickerResult{Status: pageapi.DialogCancelled, Reason: reason}}
+				},
 			}}
-			res, err := r.waitDialog(ctx, pick, uctx, params)
-			if pageapi.CodeOf(err) == pageapi.Declined {
-				return Result{Message: "the user closed the pick", JSON: pageapi.PickerShowResult{Closed: true}}, nil
-			}
-			return res, err
+			return r.waitDialog(ctx, pick, uctx, params)
 		},
 	})
 }

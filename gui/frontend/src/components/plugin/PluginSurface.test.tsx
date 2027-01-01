@@ -1834,7 +1834,7 @@ describe("custom plugin pages", () => {
       await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
       receive(id, { type: "cf:view:invoke", id: 12, command: "pr.merge", version: 2, args: {} }, true);
       await tick();
-      expect(useConfirmStore.getState().pending).toMatchObject({ message: "Merge #2?" });
+      expect(useConfirmStore.getState().pending).toMatchObject({ options: { text: "Merge #2?" } });
       if (how !== "not answered yet") act(() => { answerConfirm(true); });
       await tick();
       if (where === "closed") view.unmount();
@@ -1873,7 +1873,7 @@ describe("custom plugin pages", () => {
       .find(data => data?.type === "cf:view:response" && data.id === seq)?.result;
     const merge = { type: "cf:view:invoke", command: "pr.merge", version: 2, args: {} };
     receive(id, { ...merge, id: 1 }, true);
-    await waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: "Merge #2?" }); });
+    await waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ options: { text: "Merge #2?" } }); });
     act(() => { answerConfirm(false); });
     await waitFor(() => { expect(answerTo(1)).toMatchObject({ code: "declined" }); });
     expect(pageCall.mock.calls.map(([, , answer]) => answer)).toEqual([undefined, { id: "once", allow: false }]);
@@ -1883,7 +1883,7 @@ describe("custom plugin pages", () => {
     expect(pageCall).toHaveBeenCalledTimes(2);
     // The next click asks again, at once.
     receive(id, { ...merge, id: 3 }, true);
-    await waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: "Merge #2?" }); });
+    await waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ options: { text: "Merge #2?" } }); });
     act(() => { answerConfirm(false); });
     await waitFor(() => { expect(answerTo(3)).toMatchObject({ code: "declined" }); });
   });

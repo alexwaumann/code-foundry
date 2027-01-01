@@ -31,8 +31,8 @@ const hidden = /[\p{Cf}\u2028\u2029]|(?![\n\t])\p{Cc}/u;
 
 const tones = ["info", "success", "warning", "error"];
 
-/** userCancels: how a window says that the user closed a question. */
-const userCancels: readonly DialogCancelReason[] = ["cancel", "close", "escape", "outside"];
+/** userCancels: how a window says that the user closed a question, or a pick (appDialogs.ts). */
+export const userCancels: readonly DialogCancelReason[] = ["cancel", "close", "escape", "outside"];
 
 const failed = (why: "unavailable" | "too-many" | "gesture", message: string) => new CommandError("unavailable", message, true, { why });
 

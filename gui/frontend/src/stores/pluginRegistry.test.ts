@@ -145,7 +145,7 @@ describe("uninstallPlugin", () => {
 
   it("from anywhere else (the palette), the generic confirm asks", () => {
     void ask("false");
-    expect(useConfirmStore.getState().pending?.message).toBe("Uninstall?");
+    expect(useConfirmStore.getState().pending?.options.text).toBe("Uninstall?");
   });
 });
 

@@ -17,7 +17,7 @@ import { fileName } from "@/lib/filePath";
 import { notify } from "@/lib/notify";
 import { plainName } from "@/lib/plainText";
 import { fileOfTab, fileTab, type FileAsk } from "@/surfaces/fileTarget";
-import { requestChoice } from "./confirm";
+import { ask } from "./confirm";
 import { fileEditKey, fileEditKeyOfTab, forgetPageTexts, heldChanged, isHeld, pageSaveInFront, shownBy } from "./fileEdit";
 import { afterRev } from "@/shell/commands";
 import { activateTab, type Tab } from "@/shell/host";
@@ -129,16 +129,21 @@ export function heldTabs(goes: (tab: LayoutTabView & { paneId?: string }) => boo
  * a tab that `ends` does not end shows the file.
  */
 async function askEndHeld(h: HeldTab, opts: { title: string; message: string }, ends: (key: string) => boolean, drops: HeldDrop[]): Promise<boolean> {
-  const answer = await requestChoice({
-    title: `Save changes to ${fileName(h.path) || opts.title}?`,
-    message: opts.message,
-    confirmLabel: h.ask ? "Save and tell thread" : "Save",
-    alternateLabel: "Discard",
-    cancelLabel: "Keep editing",
-    centered: true,
-  });
-  if (answer === "cancel") return false;
-  if (answer === "alternate") {
+  const answer = await ask(
+    {
+      title: `Save changes to ${fileName(h.path) || opts.title}?`,
+      text: opts.message,
+      buttons: [
+        { id: "discard", label: "Discard", destructive: true },
+        { id: "save", label: h.ask ? "Save and tell thread" : "Save" },
+      ],
+      cancelLabel: "Keep editing",
+      position: "center",
+    },
+    { plainText: true },
+  );
+  if (answer.status === "cancelled") return false;
+  if (answer.data.button === "discard") {
     if (!shownBy(h.path, ends)) await noteDrop(h, drops);
     return true;
   }

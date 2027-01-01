@@ -25,7 +25,7 @@ import { contextKey, getUiContext } from "@/stores/context";
 import { jumpsToPullRequests } from "@/stores/gotoPullRequest";
 import { useSearchDialogStore } from "@/stores/searchDialog";
 import { requestPaneFocus } from "@/stores/shellView";
-import { useGotoPickStore } from "@/stores/gotoPick";
+import { notePaletteClose, useGotoPickStore } from "@/stores/gotoPick";
 import { takePaletteRestore, useUiStore } from "@/stores/ui";
 import { cn } from "@/lib/utils";
 
@@ -453,9 +453,11 @@ export function CommandPalette() {
   return (
     <Dialog
       open={open}
-      onOpenChange={(o) => {
-        // Escape or the backdrop: the keyboard goes back to what had it.
-        if (!o) closePalette(true);
+      onOpenChange={(o, reason) => {
+        // Escape or the backdrop: the keyboard goes back to what had it, and a pick hears which.
+        if (o) return;
+        notePaletteClose(reason);
+        closePalette(true);
       }}
     >
       <DialogContent

@@ -81,12 +81,17 @@ describe("a plugin's pick", () => {
     expect(useUiStore.getState().palette.open).toBe(true);
   });
 
-  it("closed without a pick declines; a caller that goes closes it, and hears nothing", async () => {
+  it("closed without a pick declines with how: Escape, or close for anything else; a caller that goes closes it, and hears nothing", async () => {
     await pick();
+    fireEvent.keyDown(input(), { key: "Escape" });
+    expect(answers()).toEqual(["declined:escape"]);
+    expect(useUiStore.getState().palette.open).toBe(false);
+    resetDaemon();
+    await pick({ id: "d4" });
     act(() => {
       useUiStore.getState().closePalette();
     });
-    expect(answers()).toEqual(["declined"]);
+    expect(answers()).toEqual(["declined:close"]);
     resetDaemon();
     await pick({ id: "d2" });
     act(() => {

@@ -114,6 +114,7 @@ function declared(entry: string): string {
   const shown = new Set(exportsOf(root));
   const imports = new Map<string, string>();
   const homes = new Map<string, string>();
+  const declaredAs = new Map<string, string>();
   const body: string[] = [];
   for (const name of reached) {
     const { declarations, imports: named, packages } = file(name);
@@ -123,7 +124,12 @@ function declared(entry: string): string {
     }
     body.push(...packages);
     for (const { names, lead, text } of declarations) {
+      // A type declared word for word the same in two files is one, and goes in once: a wire type
+      // that operations.ts has from Go and the same union that lib/dialogResult.ts keeps for both hosts.
+      // Two that differ are two things under one name.
+      if (names.length === 1 && declaredAs.get(names[0] ?? "") === text && text.startsWith("type ")) continue;
       for (const n of names) {
+        declaredAs.set(n, text);
         if ((homes.get(n) ?? name) !== name) throw new Error(`${name} and ${homes.get(n) ?? ""} both have a ${n}: rename one`);
         homes.set(n, name);
       }

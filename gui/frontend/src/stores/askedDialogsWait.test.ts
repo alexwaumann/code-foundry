@@ -11,7 +11,7 @@ import { defineDialog, openDialog } from "@/lib/openDialog";
 const Opened = defineDialog(() => null);
 let taken = new AbortController();
 
-const shown = () => useConfirmStore.getState().pending?.message;
+const shown = () => useConfirmStore.getState().pending?.options.text;
 const settled = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
