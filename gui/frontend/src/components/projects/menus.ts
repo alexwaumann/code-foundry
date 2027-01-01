@@ -26,7 +26,7 @@ export interface ProjectMenuFacts {
 /**
  * A project's menu, one list for its index row's context menu and its page's ⋯ (`page`):
  * New thread, New terminal, Open in Finder (the row's only: the page's Details has it);
- * Rename, Clean up merged worktrees (git with a remote; the count at the right, disabled at
+ * Rename, Clean up worktrees (git with a remote; the count at the right, disabled at
  * 0), its setup step (Publish to GitHub or Initialize git); Remove project. No icons and no
  * trailing "…" (the app's menu style). No New worktree: worktrees are made by threads and
  * agents (worktree.new stays for the CLI and the palette). No New action: Details'
@@ -45,7 +45,7 @@ export function projectMenu(projectId: string, { kind, step, cleanup }: ProjectM
   if (!opts.page) items.push({ label: "Open in Finder", testId: "project-menu-reveal", onSelect: () => void revealProject(projectId) });
   items.push("separator", { label: "Rename", testId: "project-menu-rename", onSelect: () => { startProjectRename(projectId); } });
   if (kind !== "nogit" && cleanup !== null) {
-    items.push({ label: "Clean up merged worktrees", testId: "project-cleanup", badge: cleanup, disabled: cleanup === 0, onSelect: () => void cleanupMergedWorktrees(projectId, { inView: opts.page === true }) });
+    items.push({ label: "Clean up worktrees", testId: "project-cleanup", badge: cleanup, disabled: cleanup === 0, onSelect: () => void cleanupMergedWorktrees(projectId, { inView: opts.page === true }) });
   }
   if (step === "publish") items.push({ label: "Publish to GitHub", testId: "project-menu-publish", onSelect: () => { publishProject(projectId); } });
   if (step === "init") items.push({ label: "Initialize git", testId: "project-menu-init-git", onSelect: () => void initGitIn(projectId, { inView: true }) });

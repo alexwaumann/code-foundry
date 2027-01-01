@@ -244,7 +244,7 @@ describe("a project's page", () => {
     renderPage("repo-cf");
     await settle();
     let menu = openDropdown(screen.getByTestId("project-more"), "project-more-menu");
-    expect(menuEntries(menu, true)).toEqual(["New thread", "New terminal", "—", "Rename", "Clean up merged worktrees 0", "—", "Remove project"]);
+    expect(menuEntries(menu, true)).toEqual(["New thread", "New terminal", "—", "Rename", "Clean up worktrees 0", "—", "Remove project"]);
     await pick(menu, "project-menu-new-terminal");
     expect(lastInvocation("terminal.new")?.context).toMatchObject({ activeProjectId: "repo-cf", activeWorktreePath: CF });
     menu = openDropdown(screen.getByTestId("project-more"), "project-more-menu");
@@ -399,7 +399,7 @@ describe("a project's page", () => {
   });
 });
 
-describe("Clean up merged worktrees", () => {
+describe("Clean up worktrees", () => {
   it("the project menu counts the cleanable ones; a terminal open in one holds it", async () => {
     addWorktrees("repo-cf", worktree("repo-cf", MERGED, "cf/usage-polish", { managed: true, landed: true, mergedClean: true }));
     renderPage("repo-cf");
@@ -427,7 +427,7 @@ describe("Clean up merged worktrees", () => {
     renderPage("repo-cf");
     await settle();
     const menu = openDropdown(screen.getByTestId("project-more"), "project-more-menu");
-    expect(menuEntries(menu)).toEqual(["New thread", "New terminal", "Rename", "Clean up merged worktrees 2", "Remove project"]);
+    expect(menuEntries(menu)).toEqual(["New thread", "New terminal", "Rename", "Clean up worktrees 2", "Remove project"]);
     await pick(menu, "project-cleanup");
     const dialog = await screen.findByTestId("cleanup-dialog");
     expect(within(dialog).getAllByTestId("cleanup-branch").map((b) => b.textContent)).toEqual(["cf/usage-polish", "cf/old-docs"]);
@@ -459,8 +459,8 @@ describe("Worktrees without threads", () => {
     await settle();
 
     // The index's title grammar: the count, the hint, the bulk button at the right.
-    expect(screen.getByTestId("leftover-title").textContent).toBe("Worktrees without threads(4)Remove the 1 that is clean");
-    expect(screen.getByTestId("leftover-remove-clean").textContent).toBe("Remove the 1 that is clean");
+    expect(screen.getByTestId("leftover-title").textContent).toBe("Worktrees without threads(4)Clean up…");
+    expect(screen.getByTestId("leftover-cleanup").textContent).toBe("Clean up…");
     expect(screen.getByTestId("leftover-head").textContent).toBe("BranchWhy it stayed");
     // Threads hold feat/sidebar and fix/resize: not leftovers.
     expect(screen.getAllByTestId("leftover-row")).toHaveLength(4);
@@ -558,7 +558,7 @@ describe("Worktrees without threads", () => {
     fakeRemove();
     renderPage("repo-cf");
     await settle();
-    expect(screen.queryByTestId("leftover-remove-clean")).toBeNull();
+    expect(screen.queryByTestId("leftover-cleanup")).toBeNull();
 
     // Dirty: the warning, the files (eight at most, then how many more); Show diff closes it.
     fireEvent.click(inEl(leftover(COPY), "leftover-remove") as HTMLElement);
@@ -617,20 +617,24 @@ describe("Worktrees without threads", () => {
     expect(within(screen.getByTestId("leftover-title")).getByTestId("section-count").textContent).toBe("(1)");
   });
 
-  it("Remove the N that are clean runs the cleanup after its confirm; with nothing kept the section says so in one line", async () => {
+  it("Clean up… runs the cleanup from its dialog, which says how many, which and what happens to them; with nothing kept the section says so in one line", async () => {
     addLeftovers(true);
     fakeCleanup("Remove the merged worktree cf/usage-polish?");
     const r = renderPage("repo-cf");
     await settle();
-    fireEvent.click(screen.getByTestId("leftover-remove-clean"));
+    fireEvent.click(screen.getByTestId("leftover-cleanup"));
     const dialog = await screen.findByTestId("cleanup-dialog");
+    // The button gives no count: the dialog names which, how many and what becomes of them.
     expect(within(dialog).getAllByTestId("cleanup-branch").map((b) => b.textContent)).toEqual(["cf/usage-polish"]);
+    expect(within(dialog).getByTestId("cleanup-about").textContent).toBe("Its work is already in main");
+    expect(dialog.textContent).toContain("Its folder is deleted. The branch stays.");
+    expect(within(dialog).getByTestId("cleanup-ok").textContent).toBe("Remove 1 worktree");
     fireEvent.click(within(dialog).getByTestId("cleanup-ok"));
     await settle();
     expect(lastInvocation("worktree.cleanup")?.args).toEqual({ project: "repo-cf", worktree: MERGED });
     expect(lastInvocation("worktree.cleanup")?.confirmed).toBe(true);
     expect(leftover(MERGED)).toBeNull();
-    expect(screen.queryByTestId("leftover-remove-clean")).toBeNull();
+    expect(screen.queryByTestId("leftover-cleanup")).toBeNull();
     // Only the cleanable one goes: the others still hold something (or were made outside the app).
     expect(screen.getAllByTestId("leftover-row")).toHaveLength(3);
     toIndex();
@@ -644,7 +648,7 @@ describe("Worktrees without threads", () => {
     expect(screen.getByTestId("leftover-title").textContent).toBe("Worktrees without threads(0)");
     expect(screen.getByTestId("leftover-empty").textContent).toBe("Nothing kept. Every worktree here has a thread.");
     expect(screen.queryByTestId("leftover-table")).toBeNull();
-    expect(screen.queryByTestId("leftover-remove-clean")).toBeNull();
+    expect(screen.queryByTestId("leftover-cleanup")).toBeNull();
   });
 });
 

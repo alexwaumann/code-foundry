@@ -44,7 +44,7 @@ import { projectPage, useUiStore, workspacePage } from "@/stores/ui";
 import { openNewWorkspaceDialog } from "@/stores/workspaceActions";
 import { useWorkspacesStore } from "@/stores/workspaces";
 import { endWorkspaceRename, useWorkspaceRenameStore } from "@/stores/workspaceRename";
-import { KindIcon, Pill, SectionHeader, StatusDot, WorkspaceIcon } from "./bits";
+import { HeaderButton, KindIcon, Pill, SectionHeader, StatusDot, WorkspaceIcon } from "./bits";
 import { DefaultBranch } from "./DefaultBranch";
 import { usePageScroll } from "./pageHooks";
 import { useProjectKind } from "@/components/icons/projectKind";
@@ -489,10 +489,7 @@ export function ProjectsIndex({ pageKey }: { pageKey: string }) {
                       label="Projects"
                       count={projects.length}
                       right={
-                        <Button type="button" variant="outline" size="sm" className="h-7" data-testid="projects-register" onClick={() => { addProject(); }}>
-                          <FolderPlus />
-                          Add project
-                        </Button>
+                        <HeaderButton variant="outline" className="h-7" icon={<FolderPlus />} label="Add project" data-testid="projects-register" onClick={() => { addProject(); }} />
                       }
                     />
                     <IndexTable columns={projectCols} testId="projects-table">
@@ -509,10 +506,7 @@ export function ProjectsIndex({ pageKey }: { pageKey: string }) {
                       count={workspaces.length}
                       detail="sets of projects threads start in together"
                       right={
-                        <Button type="button" variant="outline" size="sm" className="h-7" data-testid="projects-new-workspace" onClick={() => { openNewWorkspaceDialog(); }}>
-                          <Layers />
-                          Add workspace
-                        </Button>
+                        <HeaderButton variant="outline" className="h-7" icon={<Layers />} label="Add workspace" data-testid="projects-new-workspace" onClick={() => { openNewWorkspaceDialog(); }} />
                       }
                     />
                     {workspaces.length > 0 ? (

@@ -386,8 +386,8 @@ describe("a project row's context menu", () => {
     renderIndex();
     await settle();
     const want: [string, string[]][] = [
-      ["repo-cf", ["New thread", "New terminal", "Open in Finder", "—", "Rename", "Clean up merged worktrees 0", "—", "Remove project"]],
-      ["repo-dot", ["New thread", "New terminal", "Open in Finder", "—", "Rename", "Clean up merged worktrees 0", "—", "Remove project"]],
+      ["repo-cf", ["New thread", "New terminal", "Open in Finder", "—", "Rename", "Clean up worktrees 0", "—", "Remove project"]],
+      ["repo-dot", ["New thread", "New terminal", "Open in Finder", "—", "Rename", "Clean up worktrees 0", "—", "Remove project"]],
       ["repo-sk", ["New thread", "New terminal", "Open in Finder", "—", "Rename", "Publish to GitHub", "—", "Remove project"]],
       ["repo-wr", ["New thread", "New terminal", "Open in Finder", "—", "Rename", "Initialize git", "—", "Remove project"]],
     ];

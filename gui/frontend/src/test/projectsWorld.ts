@@ -303,7 +303,7 @@ export function texts(root: ParentNode, testId: string): string[] {
   return [...root.querySelectorAll(`[data-testid="${testId}"]`)].map((e) => e.textContent.replace(/\s+/g, " ").trim());
 }
 
-/** The open menu's items as read ("Clean up merged worktrees 1"), "—" for a separator. */
+/** The open menu's items as read ("Clean up worktrees 1"), "—" for a separator. */
 export function menuEntries(menu: HTMLElement, separators = false): string[] {
   return [...menu.querySelectorAll('[role="menuitem"], [role="separator"]')]
     .filter((e) => separators || e.getAttribute("role") === "menuitem")

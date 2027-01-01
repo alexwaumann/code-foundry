@@ -310,9 +310,6 @@ export function leftoverReason(w, o) {
         parts.push(`last thread archived ${formatAge(o.archivedAt, o.now, true)}`);
     return parts.join(" · ");
 }
-export function removeCleanLabel(n) {
-    return `Remove the ${String(n)} that ${n === 1 ? "is" : "are"} clean`;
-}
 /** Merged and clean, not main, held by no thread or terminal: what worktree.cleanup removes. */
 export const cleanable = (worktrees, project) => worktrees.filter((w) => w.project === project && !w.isMain && w.removable && !w.held).length;
 /** A terminal that runs belongs to the worktree or runs inside it. */

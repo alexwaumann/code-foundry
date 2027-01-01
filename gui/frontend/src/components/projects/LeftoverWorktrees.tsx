@@ -1,8 +1,7 @@
 import { Broom, FileDiff, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { useNow } from "@/lib/clock";
-import { holdsWork, lastArchivedOn, leftoverReason, removeCleanLabel } from "@/lib/leftovers";
+import { holdsWork, lastArchivedOn, leftoverReason } from "@/lib/leftovers";
 import { NavRow } from "@/lib/NavRow";
 import { threadLabel } from "@/lib/prompt";
 import { projectWorktreeKey, terminalHolds } from "@/lib/projects";
@@ -12,7 +11,7 @@ import { cleanupMergedWorktrees, removeWorktree } from "@/stores/projectActions"
 import { findWorktree, useProjectsStore } from "@/stores/projects";
 import { useTerminalsStore } from "@/stores/terminals";
 import { useThreadsStore } from "@/stores/threads";
-import { SectionHeader } from "./bits";
+import { HeaderButton, SectionHeader } from "./bits";
 import { LEFTOVER_MENU_PARTS } from "./CheckoutMenuParts";
 import { leftoverMenu } from "./menus";
 import { RowContextMenu } from "@/components/menus/RowContextMenu";
@@ -97,9 +96,10 @@ function LeftoverRow({ projectId, path }: { projectId: string; path: string }) {
 /**
  * "Worktrees without threads" on a project's page: the worktrees that are not main and that no
  * open thread is on (pageHooks.ts useLeftoverPaths), in the Checkouts table's grammar: Branch |
- * Why it stayed | icons. The title's "Remove the N that are clean" is worktree.cleanup,
- * counted like the project menu's Clean up merged worktrees (N) and the index's "N worktrees to
- * tidy" (useCleanableCount). Its rows are on the page's keyboard list after the checkouts', so a
+ * Why it stayed | icons. The title's Clean up… is worktree.cleanup, shown
+ * while there is something to clean, counted like the project menu's Clean up worktrees (N) and
+ * the index's "N worktrees to tidy" (useCleanableCount). Its dialog says how many, which, and
+ * what happens to them. Its rows are on the page's keyboard list after the checkouts', so a
  * worktree shown from elsewhere (project.open --worktree after worktree.create) gets the cursor and
  * scrolls into view.
  */
@@ -113,10 +113,7 @@ export function LeftoverWorktrees({ projectId, paths }: { projectId: string; pat
         testId="leftover-title"
         right={
           clean > 0 ? (
-            <Button type="button" variant="ghost" size="sm" className="h-6 text-cf-text-secondary" data-testid="leftover-remove-clean" onClick={() => void cleanupMergedWorktrees(projectId, { inView: true })}>
-              <Broom />
-              {removeCleanLabel(clean)}
-            </Button>
+            <HeaderButton variant="ghost" className="h-6 text-cf-text-secondary" icon={<Broom />} label="Clean up…" data-testid="leftover-cleanup" onClick={() => void cleanupMergedWorktrees(projectId, { inView: true })} />
           ) : undefined
         }
       />

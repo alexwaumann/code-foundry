@@ -55,7 +55,7 @@ describe("projectMenu (an index row's context menu, the project page's ⋯)", ()
     {
       name: "GitHub with merged worktrees",
       facts: { kind: "github", step: null, cleanup: 2 },
-      want: ["New thread", "New terminal", "Open in Finder", "—", "Rename", "Clean up merged worktrees 2", "—", "Remove project"],
+      want: ["New thread", "New terminal", "Open in Finder", "—", "Rename", "Clean up worktrees 2", "—", "Remove project"],
     },
     {
       name: "git without a remote: Publish to GitHub, no clean up",
@@ -75,7 +75,7 @@ describe("projectMenu (an index row's context menu, the project page's ⋯)", ()
     {
       name: "GitHub",
       facts: { kind: "github", step: null, cleanup: 0 },
-      want: ["New thread", "New terminal", "—", "Rename", "Clean up merged worktrees 0", "—", "Remove project"],
+      want: ["New thread", "New terminal", "—", "Rename", "Clean up worktrees 0", "—", "Remove project"],
     },
     {
       name: "git without a remote",

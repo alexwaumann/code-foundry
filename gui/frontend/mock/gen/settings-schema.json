@@ -1817,7 +1817,7 @@
     },
     {
       "key": "keybindings.worktree.cleanup",
-      "title": "Clean Up Merged Worktrees",
+      "title": "Clean Up Worktrees",
       "description": "Fetch, then remove the project's worktrees whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without --yes: lists what goes. With --worktree, only those of them go. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",

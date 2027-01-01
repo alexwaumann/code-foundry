@@ -240,12 +240,85 @@ test("a page's scroll position is remembered while the window lives", async ({ p
 
 // Worktrees to tidy (the index pill, the menu's count, a terminal holding one): src/components/projects/ProjectsIndex.test.tsx and ProjectPage.test.tsx ("the project menu counts the cleanable ones; a terminal open in one holds it").
 
-// Clean up merged worktrees and Remove the N that are clean (confirm, cleanup, the pill going): unit-tested in src/components/projects/ProjectPage.test.tsx.
+// Clean up worktrees in the menu and Clean up… in the title (confirm, cleanup, the pill going): unit-tested in src/components/projects/ProjectPage.test.tsx.
 
 // The rows, why each stayed, their icons and menu, the counts, New thread and Resume, and the whole
 // Remove confirm (what goes, the uncommitted files, Show diff, Cancel, force, the rows leaving):
 // ProjectPage.test.tsx and menus.test.ts. Left: the narrow content Show diff makes (real width: the
 // reason truncates, no column drops, the icons stay in the row) and Resume from the menu over the stream.
+// The narrowest pane the app allows (src/shell/geometry/rects.ts PANE_MINIMUM).
+const NARROWEST_PANE = 480;
+
+test("the narrowest pane: a section title's button stays inside it, and nothing scrolls the page sideways, whatever has the focus or is pressed", async ({ page }) => {
+  await mockPost("leftovers?project=repo-cf&clean=1");
+  const shop = (await mockPost("workspace?name=shop&projects=repo-gp,repo-cf")) as { id: string };
+  await pageBesideDiff(page, FEAT);
+  await sizePane(page, "p-1", NARROWEST_PANE);
+  const scroll = paneOf(page, "p-1").getByTestId("projects-scroll");
+  const sideways = () => scroll.evaluate((el) => ({ over: el.scrollWidth - el.clientWidth, left: el.scrollLeft }));
+  await expect.poll(sideways).toEqual({ over: 0, left: 0 });
+
+  // Title, count and Clean up… side by side, the button's right edge inside the pane.
+  const header = page.getByTestId("leftover-title");
+  const cleanup = page.getByTestId("leftover-cleanup");
+  const right = (el: Element) => el.getBoundingClientRect().right;
+  const [title, count, button, pane] = await Promise.all([
+    header.locator("h2").evaluate((el) => el.getBoundingClientRect()),
+    header.getByTestId("section-count").evaluate((el) => el.getBoundingClientRect()),
+    cleanup.evaluate((el) => el.getBoundingClientRect()),
+    scroll.evaluate((el) => el.getBoundingClientRect()),
+  ]);
+  expect(title.right).toBeLessThanOrEqual(count.left);
+  expect(count.right).toBeLessThanOrEqual(button.left);
+  expect(button.right).toBeLessThanOrEqual(pane.right);
+  expect(await header.evaluate(right)).toBeLessThanOrEqual(pane.right);
+
+  // Every focusable thing in the page, in turn: the pane never scrolls sideways to show it.
+  const focusables = scroll.locator("button:visible, a[href]:visible, input:visible, [tabindex]:not([tabindex='-1']):visible");
+  const n = await focusables.count();
+  expect(n).toBeGreaterThan(5);
+  for (let i = 0; i < n; i++) {
+    await focusables.nth(i).focus();
+    expect(await sideways(), `focus ${String(i)}`).toEqual({ over: 0, left: 0 });
+  }
+  await cleanup.click();
+  await expect(page.getByTestId("cleanup-dialog")).toBeVisible();
+  expect(await sideways()).toEqual({ over: 0, left: 0 });
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("cleanup-dialog")).toHaveCount(0);
+
+  // Less room than the row needs (a longer label, a larger text): the button takes what is left
+  // after the title and the count, cuts its label, and the tooltip shows it whole.
+  await scroll.evaluate((el, room) => {
+    const pad = parseFloat(getComputedStyle(el).paddingLeft);
+    el.style.paddingRight = `${String(el.clientWidth - pad - room)}px`;
+  }, Math.ceil(count.right - title.left) + 8 + 48);
+  const label = cleanup.locator(".truncate");
+  await expect.poll(() => label.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  expect(await cleanup.evaluate(right)).toBeLessThanOrEqual(await header.evaluate(right));
+  expect(await header.locator("h2").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await sideways()).toEqual({ over: 0, left: 0 });
+  await cleanup.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Clean up…");
+  await scroll.evaluate((el) => { el.style.paddingRight = ""; });
+
+  // The index (Add project, Add workspace) and a workspace's page (Add project) in the same pane.
+  const beside = async (tab: Record<string, unknown>) => {
+    await openLayout(page, rowNode([paneNode("p-1", [tab]), paneNode("p-2", [diffTab(FEAT)])], [0.55, 0.45]), "p-1");
+    await sizePane(page, "p-1", NARROWEST_PANE);
+  };
+  await beside(PROJECTS_TAB);
+  await expect(page.getByTestId("projects-register")).toBeVisible();
+  await expect.poll(sideways).toEqual({ over: 0, left: 0 });
+  for (const id of ["projects-register", "projects-new-workspace"]) {
+    expect(await page.getByTestId(id).evaluate(right)).toBeLessThanOrEqual(await scroll.evaluate(right));
+  }
+  await beside({ ...PROJECTS_TAB, params: { workspace: shop.id } });
+  await expect(page.getByTestId("workspace-add-member")).toBeVisible();
+  await expect.poll(sideways).toEqual({ over: 0, left: 0 });
+  expect(await page.getByTestId("workspace-add-member").evaluate(right)).toBeLessThanOrEqual(await scroll.evaluate(right));
+});
+
 test("Worktrees without threads: at the width Show diff leaves, the reason truncates and the icons stay; Resume from the menu unarchives and the worktree moves to the table", async ({ page }) => {
   await mockPost("leftovers?project=repo-cf");
   await openProjectsTab(page);

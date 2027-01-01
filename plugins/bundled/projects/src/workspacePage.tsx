@@ -133,7 +133,7 @@ function AddMember({ ws, projects }: { ws: Workspace; projects: readonly Project
   return (
     <Popover open={open} onOpenChange={(o) => (o ? openAdding(ws.id) : closeAdding())}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="xs" disabled={adding !== null} aria-label={`Add project: ${text}`} className="picker-trigger font-normal text-cf-text-secondary hover:text-cf-text">
+        <Button type="button" variant="ghost" size="xs" disabled={adding !== null} aria-label={`Add project: ${text}`} className="picker-trigger min-w-0 shrink font-normal text-cf-text-secondary hover:text-cf-text">
           <FolderPlus aria-hidden />
           <span className="truncate">{text}</span>
           <ChevronDown aria-hidden className="opacity-60" />

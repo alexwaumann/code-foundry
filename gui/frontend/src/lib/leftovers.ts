@@ -118,11 +118,6 @@ export function leftoverReason(wt: Pick<WorktreeView, "status" | "detached" | "m
   return parts.join(" · ");
 }
 
-/** The section header's bulk button: "Remove the 1 that is clean", "Remove the 3 that are clean". */
-export function removeCleanLabel(n: number): string {
-  return `Remove the ${String(n)} that ${n === 1 ? "is" : "are"} clean`;
-}
-
 /** The remove dialog's warning: "4 uncommitted files are lost for good." */
 export function lossLine(n: number): string {
   return `${plural(n, "uncommitted file")} ${n === 1 ? "is" : "are"} lost for good.`;
