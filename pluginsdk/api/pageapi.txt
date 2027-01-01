@@ -883,6 +883,11 @@ EmberMessagePage.Next string `json:"next,omitempty"`
 type EmberOpenArgs struct
 EmberOpenArgs.Focus *bool `json:"focus,omitempty"`
 EmberOpenArgs.Task string `json:"task,omitempty"`
+type EmberPicture struct
+EmberPicture.Height int `json:"height"`
+EmberPicture.Path string `json:"path"`
+EmberPicture.Version int `json:"version"`
+EmberPicture.Width int `json:"width"`
 type EmberRecallArgs struct
 EmberRecallArgs.After string `json:"after,omitempty"`
 EmberRecallArgs.Around string `json:"around,omitempty"`
@@ -993,6 +998,7 @@ EmberTaskSummary.EndedAt time.Time `json:"endedAt,omitzero"`
 EmberTaskSummary.ID string `json:"id"`
 EmberTaskSummary.Outcome string `json:"outcome,omitempty"`
 EmberTaskSummary.ParentID string `json:"parentId,omitempty"`
+EmberTaskSummary.Picture *EmberPicture `json:"picture,omitempty"`
 EmberTaskSummary.Position int `json:"position"`
 EmberTaskSummary.State EmberTaskState `json:"state"`
 EmberTaskSummary.Thread *EmberWorker `json:"thread,omitempty"`

@@ -101,68 +101,110 @@ func (s *Store) lockVersions(ctx context.Context) error {
 
 func (s *Store) unlockVersions() { <-s.versionGate }
 
+// savedVersion is what a save changed for the board: the task's latest picture, and the tasks
+// whose latest version lost its files to the storage limit.
+type savedVersion struct {
+	ok      bool
+	picture taskPicture
+	expired []string
+}
+
 // A committed task always succeeds. Do not retry later against a different
 // checkout. Keep a write failure visible to readers of this task.
-func (s *Store) saveVersion(c capture) {
-	if err := s.appendVersion(s.ctx, c); err != nil {
+func (s *Store) saveVersion(c capture) savedVersion {
+	saved, err := s.appendVersion(s.ctx, c)
+	if err != nil {
 		s.log.Warn("ember: could not save review version", "task", c.TaskID, "err", err)
 		if s.versionFailed == nil {
 			s.versionFailed = map[string]bool{}
 		}
 		s.versionFailed[c.TaskID] = true
-		return
+		return savedVersion{}
 	}
 	delete(s.versionFailed, c.TaskID)
+	return saved
 }
 
-func (s *Store) appendVersion(ctx context.Context, c capture) error {
+func (s *Store) appendVersion(ctx context.Context, c capture) (savedVersion, error) {
+	var out savedVersion
 	db, err := s.archive(ctx, true)
 	if err != nil {
-		return err
+		return out, err
 	}
 	defer func() { _ = db.Close() }()
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return out, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	if err := tx.QueryRowContext(ctx, "SELECT coalesce(max(number),0)+1 FROM versions WHERE task=?", c.TaskID).Scan(&c.Version.Version); err != nil {
-		return err
+		return out, err
 	}
-	summary, err := json.Marshal(c.Version)
+	picture := capturePicture(c)
+	if picture.Path != "" {
+		picture.Version = c.Version.Version
+	}
+	summary, err := json.Marshal(savedSummary{Version: c.Version, Picture: &picture})
 	if err != nil {
-		return err
+		return out, err
 	}
 	list, err := json.Marshal(c.comparison)
 	if err != nil {
-		return err
+		return out, err
 	}
 	row, err := tx.ExecContext(ctx, "INSERT INTO versions(task,number,summary,comparison,size) VALUES (?,?,?,?,0)", c.TaskID, c.Version.Version, summary, list)
 	if err != nil {
-		return err
+		return out, err
 	}
 	id, err := row.LastInsertId()
 	if err != nil {
-		return err
+		return out, err
 	}
 	size := len(list)
 	for path, d := range c.sides {
 		data, err := json.Marshal(d)
 		if err != nil {
-			return err
+			return out, err
 		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO files(owner,path,sides) VALUES (?,?,?)", id, path, data); err != nil {
-			return err
+			return out, err
 		}
 		size += len(path) + len(data)
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE versions SET size=? WHERE id=?", size, id); err != nil {
-		return err
+		return out, err
 	}
 	if err := pruneVersions(ctx, tx, c.TaskID, archiveBytes); err != nil {
-		return err
+		return out, err
 	}
-	return tx.Commit()
+	if out.expired, err = expiredLatest(ctx, tx); err != nil {
+		return out, err
+	}
+	if err := tx.Commit(); err != nil {
+		return out, err
+	}
+	out.ok, out.picture = true, taskPicture{updatedAtMs: c.UpdatedAtMs, picture: picture}
+	return out, nil
+}
+
+// expiredLatest are the tasks whose latest version has lost its files to the storage limit: the
+// board then shows no picture for them.
+func expiredLatest(ctx context.Context, tx *sql.Tx) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT task FROM versions v WHERE comparison IS NULL AND
+		number=(SELECT max(number) FROM versions WHERE task=v.task)`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var task string
+		if err := rows.Scan(&task); err != nil {
+			return nil, err
+		}
+		out = append(out, task)
+	}
+	return out, rows.Err()
 }
 
 // Keep the last summaries per task even if another task exhausts the global

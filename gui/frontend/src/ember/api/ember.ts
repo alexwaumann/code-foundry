@@ -78,6 +78,11 @@ export interface EmberTaskView {
   updatedAtMs: number | null;
   doneAtMs: number | null;
   thread: EmberTaskThreadView | null;
+  /**
+   * Its current result's picture: the saved version and path of the image its card shows, and
+   * its size, so that the card keeps its space before the bytes come; null without one.
+   */
+  picture: EmberPictureView | null;
 }
 
 export interface EmberCountsView {
@@ -186,6 +191,13 @@ function toDescendantView(d: EmberTaskDescendant): EmberTaskDescendantView {
   };
 }
 
+export interface EmberPictureView {
+  version: number;
+  path: string;
+  width: number;
+  height: number;
+}
+
 export function toEmberTaskView(t: EmberTask): EmberTaskView {
   return {
     id: t.id,
@@ -202,6 +214,9 @@ export function toEmberTaskView(t: EmberTask): EmberTaskView {
     updatedAtMs: ms(t.updatedAt),
     doneAtMs: ms(t.doneAt),
     thread: t.thread ? toTaskThreadView(t.thread) : null,
+    // Without a size there is no box to keep, and a picture would move what is under it.
+    picture: t.picture && t.picture.width > 0 && t.picture.height > 0 ?
+      { version: t.picture.version, path: t.picture.path, width: t.picture.width, height: t.picture.height } : null,
   };
 }
 

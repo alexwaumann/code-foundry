@@ -3,7 +3,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code, createClient, createRouterTransport } from "@connectrpc/connect";
 import { expect, it } from "vitest";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
-import { EmberService } from "../src/gen/codefoundry/v1/ember_pb";
+import { EmberService, EmberTaskState } from "../src/gen/codefoundry/v1/ember_pb";
 import { EMBER_THREAD } from "./ember";
 import { emberService } from "./emberVersions";
 import { MockFiles, type ChangedFile } from "./files";
@@ -76,4 +76,15 @@ it("keeps late fixtures live only, then saves explicit completions and refuses s
     await expect(invoke("versions", { id }, create(UiContextSchema, ctx))).rejects.toThrow("is Ember's own");
   }
   expect((await versions(id)).items.map((item) => item.outcome)).toEqual(["Two", "One"]);
+});
+
+// The daemon's picture.go: the board names the current result's picture with its size, read from
+// the saved file's header, and none once the task no longer has that result.
+it("names the saved picture of the current result on the board", () => {
+  const { world } = fixture();
+  world.emberVersions.seed();
+  const card = () => world.ember.board().tasks?.find((t) => t.id === id);
+  expect(card()?.picture).toEqual({ version: 2, path, width: 480, height: 264 });
+  world.ember.updateTask(id, { state: EmberTaskState.DOING });
+  expect(card()?.picture).toBeUndefined();
 });

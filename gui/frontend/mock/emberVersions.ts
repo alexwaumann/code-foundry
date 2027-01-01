@@ -4,6 +4,7 @@ import { EmberTaskState, type EmberService } from "../src/gen/codefoundry/v1/emb
 import { CompareWorktreeResponseSchema, GetWorktreeCompareFileResponseSchema, type CompareWorktreeResponse, type GetWorktreeCompareFileResponse } from "../src/gen/codefoundry/v1/project_pb";
 import { ThreadReportStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { AreaService } from "./areas/area";
+import { imageSize } from "./imageSize";
 import { previewImage } from "./png";
 import type { World } from "./world";
 
@@ -111,6 +112,22 @@ export class MockEmberVersions {
     }
     if (partial) summary.warning += ` Files with incomplete or unavailable contents: ${String(partial)}.`;
     summary.warning = summary.warning.trim();
+  }
+
+  /**
+   * The picture of a task's current result (internal/store/ember/picture.go): its latest saved
+   * version's, when that version is of this result, with the size from the file's header. The
+   * file is the one the window's card shows (ember/lib/emberReview.ts savedImage).
+   */
+  picture(id: string, updatedAt: Date): { version: number; path: string; width: number; height: number } | undefined {
+    const latest = this.history.get(id)?.[0];
+    if (!latest || latest.summary.updatedAtMs !== updatedAt.getTime() || latest.comparison.error) return undefined;
+    const files = [...latest.comparison.files].sort((a, b) => Number(b.status === "U") - Number(a.status === "U"));
+    const file = files.find((f) => !f.submodule && image(f.path) && f.status !== "D" && !/before\.[^.]+$/.test(f.path));
+    const side = file && latest.files.get(file.path)?.new;
+    if (!file || !side?.present || side.truncated || !side.contents.length) return undefined;
+    const size = imageSize(side.contents);
+    return size ? { version: latest.summary.version, path: file.path, ...size } : undefined;
   }
 
   list(id: string) {

@@ -170,6 +170,8 @@ type Store struct {
 	mu    sync.Mutex
 	tasks []Task // without Thread, in board order
 	st    persisted
+	// pictures are each task's latest saved version's picture, by task id (picture.go).
+	pictures map[string]taskPicture
 
 	// Requests are private, explicit links over the resident's delivered
 	// chat. historyMu serializes reads of the thread outside mu.
@@ -252,6 +254,8 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 		cancel()
 		return nil, fmt.Errorf("ember: finish interrupted reset: %w", err)
 	}
+	// Before the first snapshot: a card keeps its picture's space from its first draw.
+	s.pictures = s.loadPictures(ctx, s.tasks)
 	s.book, s.bookErr = readRequests(opts.Dir, s.tasks)
 	s.loadFollowUps()
 	// Before enabling, settle old claims and offline deadlines. No wake can
@@ -774,6 +778,9 @@ func (s *Store) derivedTasksLocked(threads *thread.Snapshot) []Task {
 			if t.State.Open() && !t.Thread.Removed {
 				t.Thread.Team = ix.team(t.ThreadID)
 			}
+		}
+		if p, ok := s.pictures[t.ID]; ok && p.picture.Path != "" && p.updatedAtMs == t.UpdatedAt.UnixMilli() {
+			t.Picture = &p.picture
 		}
 		out[i] = t
 	}

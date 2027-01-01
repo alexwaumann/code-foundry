@@ -38,8 +38,6 @@ test("a started task's live line scrolls to the card its delivering reply brough
   await mockPost("ember/deliver?task=t-1a2b3c4d");
   const more = card.getByRole("button", { name: "Show more" });
   await expect(more).toBeVisible();
-  // The saved capture is read on its own and makes the card taller when it arrives: measure after it.
-  await expect.poll(() => card.getByRole("img", { name: /^Preview v/ }).evaluate((img) => (img as HTMLImageElement).naturalHeight)).toBeGreaterThan(0);
   const folded = await card.evaluate((el) => el.clientHeight);
   await more.click();
   await expect.poll(() => card.evaluate((el) => el.clientHeight)).toBeGreaterThan(folded);
@@ -130,3 +128,33 @@ if (shots) {
     });
   }
 }
+
+// The saved capture's box is drawn with its size from the board (EmberTaskPicture) before its
+// bytes come: the card's buttons are where they will stay, and a press that the capture lands
+// under still opens Preview.
+test("the card's buttons hold still as its saved capture arrives", async ({ page }) => {
+  await resetMock();
+  await mockPost("ember?enabled=true&versions=2");
+  await page.setViewportSize({ width: 1370, height: 980 });
+  let release!: () => void;
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route(/GetVersionFile/, async (route) => { await held; await route.fallback(); });
+  await openApp(page);
+  await page.getByTestId("sidebar-ember").click();
+  const chat = page.getByTestId("ember-pane");
+  const card = chat.getByRole("region", { name: "Add release notes for 0.20" });
+  await card.scrollIntoViewIfNeeded();
+  const button = card.getByRole("button", { name: "Open preview" });
+  const capture = card.getByRole("button", { name: "Preview v2 · docs/release-notes/preview.png" });
+  await expect(capture).toBeVisible();
+  await expect(capture.getByRole("img")).toHaveCount(0);
+  const before = await button.boundingBox();
+  if (!before) throw new Error("no button");
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  release();
+  await expect.poll(() => capture.getByRole("img").evaluate((img) => (img as HTMLImageElement).naturalHeight)).toBeGreaterThan(0);
+  expect(await button.boundingBox()).toEqual(before);
+  await page.mouse.up();
+  await expect(chat.getByRole("complementary", { name: "Preview" }).getByRole("img", { name: /v2: docs/ })).toBeInViewport();
+});

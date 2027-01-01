@@ -149,6 +149,9 @@ func emberTaskToProto(t ember.Task) *v1.EmberTask {
 		Outcome: t.Outcome, Branch: t.Branch, Position: int32(t.Position), CreatedAt: timestamp(t.CreatedAt), UpdatedAt: timestamp(t.UpdatedAt),
 		DoneAt: timestamp(t.DoneAt),
 	}
+	if p := t.Picture; p != nil {
+		out.Picture = &v1.EmberTaskPicture{Version: p.Version, Path: p.Path, Width: uint32(p.Width), Height: uint32(p.Height)}
+	}
 	if w := t.Thread; w != nil {
 		out.Thread = &v1.EmberTaskThread{
 			Id: w.ID, Name: w.Name, State: v1.ThreadState(w.State), Status: v1.ThreadStatus(w.Status), StatusReason: w.StatusReason,

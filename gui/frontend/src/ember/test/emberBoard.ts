@@ -101,7 +101,7 @@ function workers(now: number): Worker[] {
   ];
 }
 
-type TaskSeed = Omit<EmberTaskView, "thread">;
+type TaskSeed = Omit<EmberTaskView, "thread" | "picture">;
 
 function tasks(now: number): TaskSeed[] {
   const ago = (m: number) => now - m * MIN;
@@ -212,7 +212,7 @@ export class EmberWorld {
     const open = (t: TaskSeed) => t.state === "todo" || t.state === "doing" || t.state === "blocked";
     return {
       status: { enabled: true, threadId: EMBER_THREAD, epoch: 2, consolidating: false, counts },
-      tasks: [...this.tasks].sort((a, b) => a.position - b.position).map((t) => ({ ...t, thread: t.threadId ? this.threadOf(t.threadId, open(t)) : null })),
+      tasks: [...this.tasks].sort((a, b) => a.position - b.position).map((t) => ({ ...t, thread: t.threadId ? this.threadOf(t.threadId, open(t)) : null, picture: null })),
       timers: [...this.timers].sort((a, b) => (a.nextAtMs ?? 0) - (b.nextAtMs ?? 0)),
     };
   }

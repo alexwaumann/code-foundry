@@ -128,6 +128,9 @@ type Task struct {
 	// report was filed before the task last changed: a reopened task's old report
 	// describes the earlier run (staleReport).
 	Thread *TaskThread
+	// Picture is its current result's picture (picture.go), derived when the snapshot is built:
+	// that of its latest saved version when that version is of this result; nil without one.
+	Picture *Picture
 }
 
 // TaskThread is a task's worker thread as the board shows it.
