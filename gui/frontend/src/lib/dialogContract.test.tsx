@@ -13,7 +13,7 @@ import { dialogSettings, newDialogCloser, type DialogOptions } from "@/lib/dialo
 import type { DialogHeight, DialogWidth } from "@/lib/dialogPolicy";
 import type { DialogCancelReason, DialogResult } from "@/lib/dialogResult";
 import { DialogOutlet } from "@/lib/DialogOutlet";
-import { defineDialog, openDialog, type DialogDefinition, type DialogRenderProps } from "@/lib/openDialog";
+import { defineDialog, openDialog, useBeforeClose, type DialogDefinition, type DialogRenderProps } from "@/lib/openDialog";
 import type { DialogCancelReason as DaemonReason, DialogStatus, QuestionChoice, QuestionResult, Tone } from "@/pagelib/operations";
 import { CONFIRM_ARM_MS } from "@/lib/useArmed";
 import * as PageHost from "@/pagelib/dialog";
@@ -507,10 +507,12 @@ describe.each([app, page])("$name", (host) => {
 
   // A page opens one in an outlet of its own, which comes with the page's host.
   describe.skipIf(host === page)("openDialog", () => {
-    interface EditProps { name: string }
+    /** What its Edit dialog checks before it closes (useBeforeClose), as the render on screen has it. */
+    interface EditProps { name: string; check?: (reason: DialogCancelReason, typed: string) => boolean | Promise<boolean> }
 
     function Edit({ props, resolve, cancel }: DialogRenderProps<EditProps, string>) {
       const [name, setName] = useState(props.name);
+      useBeforeClose((reason) => props.check?.(reason, name) ?? true);
       return (
         <DialogContent>
           <DialogHeader><DialogTitle>Rename</DialogTitle></DialogHeader>
@@ -535,9 +537,10 @@ describe.each([app, page])("$name", (host) => {
 
     const field = () => document.querySelector<HTMLInputElement>('input[aria-label="Name"]');
 
-    it("shows what it was given, and resolves once with its answer, asking no onBeforeClose", async () => {
+    it("shows what it was given, and resolves once with its answer, asking no check", async () => {
       const onBeforeClose = vi.fn(() => true);
-      const { result } = await opened(Rename, { name: "v0.30.0" }, { onBeforeClose });
+      const check = vi.fn(() => true);
+      const { result } = await opened(Rename, { name: "v0.30.0", check }, { onBeforeClose });
       expect(field()?.value).toBe("v0.30.0");
       fireEvent.change(field() as HTMLInputElement, { target: { value: "v0.31.0" } });
       await armed();
@@ -545,6 +548,7 @@ describe.each([app, page])("$name", (host) => {
       await expect(result).resolves.toEqual({ status: "resolved", data: "v0.31.0" });
       await waitFor(() => { expect(gone()).toBe(true); });
       expect(onBeforeClose).not.toHaveBeenCalled();
+      expect(check).not.toHaveBeenCalled();
     });
 
     it.each<[string, DialogCancelReason, () => Promise<void> | void]>([
@@ -579,28 +583,127 @@ describe.each([app, page])("$name", (host) => {
       expect(field()?.value).toBe("a");
     });
 
-    it("is taken back by its signal: cancelled with aborted, asking no onBeforeClose; one aborted before does not open", async () => {
+    it("is taken back by its signal: cancelled with aborted, asking no check; one aborted before does not open", async () => {
       const taken = new AbortController();
       const onBeforeClose = vi.fn(() => false);
-      const { result } = await opened(Rename, { name: "a" }, { signal: taken.signal, onBeforeClose });
+      const check = vi.fn(() => false);
+      const { result } = await opened(Rename, { name: "a", check }, { signal: taken.signal, onBeforeClose });
       act(() => { taken.abort(); });
       await expect(result).resolves.toEqual({ status: "cancelled", reason: "aborted" });
       await waitFor(() => { expect(gone()).toBe(true); });
       expect(onBeforeClose).not.toHaveBeenCalled();
+      expect(check).not.toHaveBeenCalled();
       await expect(openDialog(Rename, { name: "a" }, { signal: taken.signal })).resolves.toEqual({ status: "cancelled", reason: "aborted" });
       expect(gone()).toBe(true);
     });
 
-    it("ends with owner-gone when its outlet goes, asking no onBeforeClose", async () => {
-      const onBeforeClose = vi.fn(() => false);
-      const { result } = await opened(Rename, { name: "a" }, { onBeforeClose });
+    it("ends with owner-gone when its outlet goes, asking no check", async () => {
+      const check = vi.fn(() => false);
+      const { result } = await opened(Rename, { name: "a", check });
       cleanup();
       await expect(result).resolves.toEqual({ status: "cancelled", reason: "owner-gone" });
-      expect(onBeforeClose).not.toHaveBeenCalled();
+      expect(check).not.toHaveBeenCalled();
     });
 
     it("rejects what is not a definition as invalid", async () => {
       await expect(openDialog({} as DialogDefinition<void, void>, undefined)).rejects.toMatchObject({ code: "invalid" });
+    });
+
+    describe("useBeforeClose", () => {
+      it("asks the dialog's own check first, then the caller's: either's false keeps it open", async () => {
+        const order: string[] = [];
+        let own = false;
+        let theirs = false;
+        const { result } = await opened(Rename, { name: "a", check: (reason) => { order.push("own " + reason); return own; } }, {
+          onBeforeClose: (reason) => { order.push("caller " + reason); return theirs; },
+        });
+        key({ key: "Escape" });
+        expect(order).toEqual(["own escape"]);
+        own = true;
+        key({ key: "Escape" });
+        expect(order).toEqual(["own escape", "own escape", "caller escape"]);
+        expect(gone()).toBe(false);
+        theirs = true;
+        fireEvent.click(button("Cancel"));
+        await expect(result).resolves.toEqual({ status: "cancelled", reason: "cancel" });
+      });
+
+      it("keeps it open when its check throws, and says so in the console; a later answer waits for it", async () => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const caller = vi.fn(() => true);
+        let answer: (ok: boolean) => void = () => undefined;
+        let throws = true;
+        const { result } = await opened(Rename, {
+          name: "a",
+          check: () => {
+            if (throws) throw new Error("not now");
+            return new Promise<boolean>((done) => { answer = done; });
+          },
+        }, { onBeforeClose: caller });
+        key({ key: "Escape" });
+        expect(gone()).toBe(false);
+        expect(error).toHaveBeenCalled();
+        throws = false;
+        key({ key: "Escape" });
+        expect(caller).not.toHaveBeenCalled();
+        await act(async () => { answer(true); await Promise.resolve(); });
+        await expect(result).resolves.toEqual({ status: "cancelled", reason: "escape" });
+        expect(caller).toHaveBeenCalledExactlyOnceWith("escape");
+      });
+
+      it("reads the state of the render on screen", async () => {
+        const seen: string[] = [];
+        const { result } = await opened(Rename, { name: "a", check: (_reason, typed) => { seen.push(typed); return typed === ""; } });
+        fireEvent.change(field() as HTMLInputElement, { target: { value: "ab" } });
+        key({ key: "Escape" });
+        fireEvent.change(field() as HTMLInputElement, { target: { value: "" } });
+        key({ key: "Escape" });
+        expect(seen).toEqual(["ab", ""]);
+        await expect(result).resolves.toEqual({ status: "cancelled", reason: "escape" });
+      });
+    });
+  });
+
+  // The dialog's own check is its root's, so it works in a Dialog that no call opened, on both hosts.
+  describe("useBeforeClose in a declared Dialog", () => {
+    it("goes with its component, and works in the declarative Dialog too", async () => {
+      function Part({ keeps }: { keeps: () => boolean }) {
+        useBeforeClose(() => !keeps());
+        return null;
+      }
+      const onClose = vi.fn();
+      let keeps = true;
+      function Declared() {
+        const [part, setPart] = useState(true);
+        return (
+          <Dialog open onOpenChange={(_open, reason) => { onClose(reason); }}>
+            <DialogContent>
+              <DialogTitle>Publish</DialogTitle>
+              {part && <Part keeps={() => keeps} />}
+              <DialogButtons>
+                <DialogButton onClick={() => { setPart(false); }}>Drop</DialogButton>
+              </DialogButtons>
+            </DialogContent>
+          </Dialog>
+        );
+      }
+      render(<Declared />);
+      await host.shown();
+      key({ key: "Escape" });
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.click(button("Drop"));
+      key({ key: "Escape" });
+      expect(onClose).toHaveBeenCalledExactlyOnceWith("escape");
+      keeps = false;
+    });
+
+    it("throws outside a dialog, saying where it belongs", () => {
+      function Loose() {
+        useBeforeClose(() => true);
+        return null;
+      }
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      expect(() => render(<Loose />)).toThrow(/useBeforeClose: called outside a dialog/);
     });
   });
 });

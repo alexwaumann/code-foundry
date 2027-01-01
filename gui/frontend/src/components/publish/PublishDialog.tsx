@@ -1,10 +1,9 @@
-import { useCallback, useId, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { notify } from "@/lib/notify";
 import { errorMessage } from "@/api/stream";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Dialog,
   DialogBody,
   DialogButton,
   DialogButtons,
@@ -15,26 +14,43 @@ import {
   DialogSubtitle,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { projectNameError, type PublishOwnerView } from "@/lib/publish";
-import { beginPublish, closePublishDialog, finishPublish, publishProject, usePublishDialogStore } from "@/stores/publish";
+import { useBeforeClose, type DialogRenderProps } from "@/lib/openDialog";
+import { projectNameError, type PublishOwnerView, type Visibility } from "@/lib/publish";
+import type { AskedAnswer } from "@/stores/askedOpenDialog";
+import { publishProject } from "@/stores/publish";
 import { useProjectsStore } from "@/stores/projects";
 import { PublishPicker } from "./PublishPicker";
 import { usePublishOwners, type PublishChoice } from "./usePublishOwners";
+
+/** What a call of project.publish with ask gave, which the dialog starts with. */
+export interface GivenPublish {
+  owner?: string;
+  name?: string;
+  visibility?: Visibility;
+}
+
+export interface PublishDialogProps {
+  projectId: string;
+  given: GivenPublish;
+  /** The caller's ask that waits for it (stores/askedOpenDialog.ts), which its publish answers; null for none. */
+  asked: AskedAnswer | null;
+}
 
 /**
  * The body of the publish dialog for one project: the GitHub name (the project's by default),
  * then owner and who can see it, as in Add project's New tab, then project.publish. A refusal
  * shows gh's words above the buttons and keeps everything as it was, so another choice can be
- * tried.
+ * tried. While it publishes, nothing the user does closes it.
  */
-function PublishBody({ projectId, seq }: { projectId: string; seq: number }) {
+function PublishBody({ projectId, given, asked, onDone, onCancel }: PublishDialogProps & { onDone: () => void; onCancel: () => void }) {
   const project = useProjectsStore((s) => s.byId[projectId]?.name ?? "");
-  // The body is keyed by the opening, so what the call gave is read once.
-  const [given] = useState(() => usePublishDialogStore.getState().given);
   const [name, setName] = useState(given.name ?? project);
   const nameId = useId();
   const [choice, setChoice] = useState<PublishChoice>({ owner: given.owner ?? "", visibility: given.visibility ?? null, picked: given.visibility !== undefined });
-  const busy = usePublishDialogStore((s) => s.busy);
+  const [busy, setBusy] = useState(false);
+  // Cancel, Escape, an outside click and a second press share the lock, even before the next render.
+  const running = useRef(false);
+  useBeforeClose(() => !running.current);
   const [error, setError] = useState<string | null>(null);
   const owners = usePublishOwners(
     true,
@@ -46,14 +62,21 @@ function PublishBody({ projectId, seq }: { projectId: string; seq: number }) {
   const ready = choice.owner !== "" && choice.visibility !== null && !nameError && !busy;
 
   const submit = async () => {
-    if (!ready || !choice.visibility || !beginPublish(seq)) return;
+    if (!ready || !choice.visibility || running.current) return;
+    running.current = true;
+    setBusy(true);
     setError(null);
     try {
-      const msg = await publishProject({ projectId, owner: choice.owner, name, visibility: choice.visibility, asked: usePublishDialogStore.getState().asked });
-      if (!finishPublish(seq, true)) return;
+      // The publish answers a caller that waits (asked.args), so closing after it says nothing.
+      const msg = await publishProject({ projectId, owner: choice.owner, name, visibility: choice.visibility, args: asked?.args });
+      asked?.done();
+      running.current = false;
+      onDone();
       notify({ level: "success", title: `Published ${project}`, ...(msg ? { description: msg } : {}) });
     } catch (err) {
-      if (finishPublish(seq, false)) setError(errorMessage(err));
+      running.current = false;
+      setBusy(false);
+      setError(errorMessage(err));
     }
   };
 
@@ -98,7 +121,7 @@ function PublishBody({ projectId, seq }: { projectId: string; seq: number }) {
         </DialogNotice>
       )}
       <DialogButtons>
-        <DialogButton disabled={busy} onClick={closePublishDialog}>
+        <DialogButton disabled={busy} onClick={onCancel}>
           Cancel
         </DialogButton>
         <DialogButton main disabled={!ready && !busy} pending={busy} pendingLabel="Publishing…" onClick={() => void submit()} data-testid="publish-submit">
@@ -109,21 +132,14 @@ function PublishBody({ projectId, seq }: { projectId: string; seq: number }) {
   );
 }
 
-/** Publish to GitHub (project.publish's presenter; the project page's button, the index row's link and the project menus open it too). */
-export function PublishDialog() {
-  const open = usePublishDialogStore((s) => s.open);
-  const projectId = usePublishDialogStore((s) => s.projectId);
-  const seq = usePublishDialogStore((s) => s.seq);
+/**
+ * Publish to GitHub, as openDialog draws it (components/publish/openPublishDialog.ts): project.publish's
+ * presenter, the project page's button, the index row's link and the project menus.
+ */
+export function PublishDialog({ props, resolve, cancel }: DialogRenderProps<PublishDialogProps, void>) {
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) closePublishDialog();
-      }}
-    >
-      <DialogContent data-testid="publish-dialog" data-project={projectId}>
-        {open && <PublishBody key={seq} projectId={projectId} seq={seq} />}
-      </DialogContent>
-    </Dialog>
+    <DialogContent data-testid="publish-dialog" data-project={props.projectId}>
+      <PublishBody {...props} onDone={resolve} onCancel={cancel} />
+    </DialogContent>
   );
 }

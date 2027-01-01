@@ -21,6 +21,9 @@ import type { ReactNode } from "react"
 import { focusFirstField, type DialogOptions } from "@/lib/dialogFrame"
 import { DialogError, dialogSettler, type DialogCancelReason, type DialogResult, type DialogSettler } from "@/lib/dialogResult"
 
+/** What a dialog checks of its own before it closes: beside defineDialog, where its dialogs are written. */
+export { useBeforeClose, type BeforeClose } from "@/lib/dialogFrame"
+
 /** What a dialog's render is given. */
 export interface DialogRenderProps<P, R> {
   /** What openDialog was given for it, as it was then. */

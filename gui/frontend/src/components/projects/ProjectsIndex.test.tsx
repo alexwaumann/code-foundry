@@ -11,7 +11,7 @@ const { confirmFirst, daemon, invocationsOf, lastInvocation, resetDaemon } = awa
 const { addLeftovers, addThreads, addWorkspace, CF, fakeGitInit, MERGED, menuEntries, removeProject, removeWorkspace, seedWorld, texts, thread, updateProject, updateWorkspace } = await import("@/test/projectsWorld");
 const { useUiStore } = await import("@/stores/ui");
 const { useAddProjectStore } = await import("@/stores/addProject");
-const { usePublishDialogStore } = await import("@/stores/publish");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 const { useNewWorkspaceDialogStore } = await import("@/stores/workspaceActions");
 const { useWorkspaceAddProjectStore } = await import("@/stores/workspaceAddProject");
 
@@ -75,7 +75,6 @@ beforeEach(() => {
   resetDaemon();
   seedWorld();
   useAddProjectStore.setState({ open: false });
-  usePublishDialogStore.setState({ open: false, projectId: "" });
   useNewWorkspaceDialogStore.setState({ open: false });
   useWorkspaceAddProjectStore.setState({ addingTo: null });
 });
@@ -136,9 +135,10 @@ describe("the index's project rows", () => {
     fakeGitInit();
     renderIndex();
     await settle();
+    render(<AppDialogOutlet />);
     fireEvent.click(inRow(projectRow("repo-sk"), "index-publish") as HTMLElement);
     await settle();
-    expect(usePublishDialogStore.getState()).toMatchObject({ open: true, projectId: "repo-sk" });
+    expect(screen.getByTestId("publish-dialog").dataset.project).toBe("repo-sk");
     fireEvent.click(inRow(projectRow("repo-wr"), "index-init-git") as HTMLElement);
     await settle();
     expect(lastInvocation("git.init")?.args).toEqual({ project: "repo-wr" });

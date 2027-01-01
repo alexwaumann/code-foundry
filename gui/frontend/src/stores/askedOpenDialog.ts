@@ -59,6 +59,16 @@ export class AskedAnswer {
     if (this.#held) return;
     this.answer(this.#refusal === null ? "declined" : "refused", this.#refusal ?? undefined);
   }
+
+  /**
+   * The user started (on) or ended (off) the dialog's own work, which the caller then waits for: no
+   * answer yet, and nothing once it had one. The daemon does not close a dialog whose work runs when
+   * its caller goes (windowdialog's Close), so the work goes on there.
+   */
+  working(on: boolean): void {
+    if (this.#done) return;
+    answerAsked(this.asked, on ? "started" : "stopped");
+  }
 }
 
 /**

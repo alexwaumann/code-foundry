@@ -10,17 +10,19 @@ vi.mock("@/api/worktreeDetail", async (orig) => ({ ...(await orig<typeof import(
 vi.mock("@/api/addProject", async (orig) => ({ ...(await orig<typeof import("@/api/addProject")>()), ...(await import("@/test/addProjectFakes")).addProjectApiFakes }));
 vi.mock("@/api/filesystem", async (orig) => ({ ...(await orig<typeof import("@/api/filesystem")>()), ...(await import("@/test/addProjectFakes")).filesystemFakes }));
 vi.mock("@/api/publish", async (orig) => ({ ...(await orig<typeof import("@/api/publish")>()), ...(await import("@/test/addProjectFakes")).publishFakes }));
+// This window's events stream, which a caller's ask names.
+vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 
 const { AddProjectDialog } = await import("./AddProjectDialog");
 const { ConfirmDialog } = await import("@/components/confirm/ConfirmDialog");
-const { PublishDialog } = await import("@/components/publish/PublishDialog");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 const { resetPublishOwnersCache } = await import("@/components/publish/usePublishOwners");
 const { ProjectsPage } = await import("@/components/projects/ProjectsPage");
 const { daemon, invocationsOf, lastInvocation, resetDaemon } = await import("@/test/daemonFakes");
 const { fakeDaemon, GH_NAME_TAKEN, PROJECTS, resetAddProjectFakes } = await import("@/test/addProjectFakes");
 const { addWorkspace, removeProject, seedWorld, texts, updateProject } = await import("@/test/projectsWorld");
 const { openAddProject, useAddProjectStore } = await import("@/stores/addProject");
-const { openPublishDialog, usePublishDialogStore } = await import("@/stores/publish");
+const { openPublishDialog, presentAskedPublish } = await import("@/components/publish/openPublishDialog");
 const { useProjectsStore } = await import("@/stores/projects");
 const { useUiStore } = await import("@/stores/ui");
 const { useWorkspacesStore } = await import("@/stores/workspaces");
@@ -65,7 +67,7 @@ async function open(tab: "new" | "local" | "github" = "local", repo?: string) {
       <ProjectsPage />
       <ConfirmDialog />
       <AddProjectDialog />
-      <PublishDialog />
+      <AppDialogOutlet />
     </>,
   );
   act(() => {
@@ -185,7 +187,6 @@ beforeEach(() => {
     });
   };
   useAddProjectStore.setState({ open: false, created: null, busy: null, refused: null, folderChoice: null, stay: false });
-  usePublishDialogStore.setState({ open: false, busy: false });
 });
 afterEach(() => {
   cleanup();
@@ -876,15 +877,15 @@ describe("the New tab", () => {
 });
 
 describe("the Publish to GitHub dialog", () => {
-  it.each(["success", "failure"])("blocks dismissal while busy and ignores a late %s in a new opening", async (outcome) => {
+  it.each(["success", "failure"])("blocks dismissal while busy; opened again, the one open stays as it is, until its %s", async (outcome) => {
     let finish!: () => void;
     daemon.handlers.set("project.publish", () => new Promise((resolve, reject) => {
       finish = () => {
         if (outcome === "success") resolve({ message: "", resultJson: "" });
-        else reject(new ConnectError("old error"));
+        else reject(new ConnectError("refused"));
       };
     }));
-    render(<><PublishDialog /><Toaster /></>);
+    render(<><AppDialogOutlet /><Toaster /></>);
     act(() => { openPublishDialog("repo-sk"); });
     await settle();
     fireEvent.click(screen.getByTestId("publish-submit"));
@@ -893,24 +894,21 @@ describe("the Publish to GitHub dialog", () => {
     clickBackdrop();
     await settle();
     expect(screen.getByTestId("publish-submit").textContent).toBe("Publishing…");
-    const first = finish;
+    // The same dialog opened again is busy: the one open keeps its project and its run.
     act(() => { openPublishDialog("repo-dot"); });
     await settle();
-    expect(screen.getByTestId("publish-submit")).toHaveProperty("disabled", false);
-    fireEvent.click(screen.getByTestId("publish-submit"));
-    expect(invocationsOf("project.publish")).toHaveLength(2);
-    first();
-    await settle();
-    expect(screen.getByTestId("publish-dialog").getAttribute("data-project")).toBe("repo-dot");
+    expect(screen.getByTestId("publish-dialog").getAttribute("data-project")).toBe("repo-sk");
     expect(screen.getByTestId("publish-submit").textContent).toBe("Publishing…");
-    expect(screen.queryByTestId("publish-error")).toBeNull();
-    expect(screen.queryByText("Published sketches")).toBeNull();
+    expect(invocationsOf("project.publish")).toHaveLength(1);
     finish();
     await settle();
-    if (outcome === "success") expect(screen.queryByTestId("publish-dialog")).toBeNull();
-    else {
-      expect(screen.getByTestId("publish-error").textContent).toContain("old error");
+    if (outcome === "success") {
+      expect(screen.queryByTestId("publish-dialog")).toBeNull();
+      expect(screen.getByText("Published sketches")).toBeTruthy();
+    } else {
+      expect(screen.getByTestId("publish-error").textContent).toContain("refused");
       fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      await settle();
       expect(screen.queryByTestId("publish-dialog")).toBeNull();
     }
   });
@@ -919,7 +917,7 @@ describe("the Publish to GitHub dialog", () => {
     render(
       <>
         <ProjectsPage />
-        <PublishDialog />
+        <AppDialogOutlet />
       </>,
     );
     await settle();
@@ -951,8 +949,33 @@ describe("the Publish to GitHub dialog", () => {
     expect(within(document.querySelector('[data-nav-key="p:repo-sk"]') as HTMLElement).queryByTestId("index-publish")).toBeNull();
   });
 
+  it("for a caller's ask: what it gave filled in; its publish answers, a refusal and then a close declines", async () => {
+    const answers = () => invocationsOf("dialog.answered").map((i) => i.args);
+    render(<AppDialogOutlet />);
+    act(() => { presentAskedPublish({ id: "d1", window: "w1", project: "repo-sk", owner: "dev", name: "taken", visibility: "private" }); });
+    await settle();
+    expect(screen.getByTestId<HTMLInputElement>("publish-name").value).toBe("taken");
+    fireEvent.click(screen.getByTestId("publish-submit"));
+    await settle();
+    expect(screen.getByTestId("publish-error").textContent).toBe(GH_NAME_TAKEN);
+    expect(lastInvocation("project.publish")?.args).toMatchObject({ project: "repo-sk", owner: "dev", name: "taken", visibility: "private", dialog: "d1", window: "w1" });
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    await settle();
+    expect(screen.queryByTestId("publish-dialog")).toBeNull();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+
+    act(() => { presentAskedPublish({ id: "d2", window: "w1", project: "repo-sk" }); });
+    await settle();
+    fireEvent.click(screen.getByTestId("publish-submit"));
+    await settle();
+    expect(screen.queryByTestId("publish-dialog")).toBeNull();
+    expect(lastInvocation("project.publish")?.args).toMatchObject({ dialog: "d2", window: "w1" });
+    // The run was the answer: nothing more is said.
+    expect(answers()).toHaveLength(1);
+  });
+
   it("opens for a project only; Escape closes it", async () => {
-    render(<PublishDialog />);
+    render(<AppDialogOutlet />);
     expect(openPublishDialog("repo-nope")).toBe(false);
     act(() => {
       openPublishDialog("repo-sk");

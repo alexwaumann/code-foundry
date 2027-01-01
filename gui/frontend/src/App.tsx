@@ -5,7 +5,6 @@ import { ActionRunDialog } from "@/components/actions/ActionRunDialog";
 import { NewWorkspaceDialog } from "@/components/workspaces/NewWorkspaceDialog";
 import { CleanupWorktreesDialog } from "@/components/worktrees/CleanupWorktreesDialog";
 import { RemoveWorktreeDialog } from "@/components/worktrees/RemoveWorktreeDialog";
-import { PublishDialog } from "@/components/publish/PublishDialog";
 import { SnoozeDialog } from "@/components/snooze/SnoozeDialog";
 import { SnoozeEventPicker } from "@/components/snooze/SnoozeEventPicker";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
@@ -159,7 +158,6 @@ export function App() {
         <ConsentDialog />
         <UpdateDialog />
         <AddProjectDialog />
-        <PublishDialog />
         <NewWorkspaceDialog />
         <SnoozeDialog />
         <SnoozeEventPicker />
