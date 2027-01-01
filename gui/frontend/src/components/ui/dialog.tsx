@@ -13,6 +13,7 @@ import {
   layerOpen,
   shownTitleId,
   newDialogFrame,
+  OpenedDialogContext,
   useDialogRoot,
   type DialogOptions,
 } from "@/lib/dialogFrame"
@@ -178,14 +179,17 @@ function DialogContent(live: DialogContentProps) {
   const content = React.useRef<HTMLDivElement | null>(null)
   const [namedBy, setNamedBy] = React.useState<string | undefined>(undefined)
   const kept = React.useRef<HTMLDivElement | null>(null)
+  const opened = React.useContext(OpenedDialogContext)
   const setContent = React.useCallback(
     (node: HTMLDivElement | null) => {
       content.current = node
       // Its portal draws it a render after DialogContent's, so it is named here as well.
       if (node) setNamedBy(shownTitleId(node))
       passRef(ref, node)
+      // Opened by a call (lib/openDialog.ts): it shows, or it has gone.
+      opened?.element(node)
     },
-    [ref]
+    [ref, opened]
   )
   // Whether a layer of it (a popover) was open as a press began: Radix tells of the press at its
   // click, by when the popover it closed has gone, and the press was only that popover's.

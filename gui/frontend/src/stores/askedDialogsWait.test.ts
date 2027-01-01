@@ -3,9 +3,14 @@ import { answerConfirm, requestConfirm, useConfirmStore } from "./confirm";
 import { useActionDialogStore } from "./actionDialog";
 import { useAddProjectStore } from "./addProject";
 import { usePublishDialogStore } from "./publish";
-import { useRemoveSpaceDialogStore } from "./removeSpaceDialog";
 import { useSnoozeDialogStore } from "./snoozeDialog";
 import { useNewWorkspaceDialogStore } from "./workspaceActions";
+import "@/components/dialog/AppDialogOutlet";
+import { defineDialog, openDialog } from "@/lib/openDialog";
+
+/** A dialog that a call opened (lib/openDialog.ts), taken back by its signal. */
+const Opened = defineDialog(() => null);
+let taken = new AbortController();
 
 const shown = () => useConfirmStore.getState().pending?.message;
 const settled = () => new Promise((r) => setTimeout(r, 0));
@@ -22,7 +27,7 @@ it.each([
   ["New Workspace", () => { useNewWorkspaceDialogStore.setState({ open: true }); }, () => { useNewWorkspaceDialogStore.setState({ open: false }); }],
   ["the action editor", () => { useActionDialogStore.setState({ editor: { given: {} } as never }); }, () => { useActionDialogStore.setState({ editor: null }); }],
   ["Snooze", () => { useSnoozeDialogStore.setState({ open: true }); }, () => { useSnoozeDialogStore.setState({ open: false }); }],
-  ["Remove Space", () => { useRemoveSpaceDialogStore.setState({ spaceId: "sp-1" }); }, () => { useRemoveSpaceDialogStore.setState({ spaceId: "" }); }],
+  ["a dialog that a call opened", () => { taken = new AbortController(); void openDialog(Opened, undefined, { signal: taken.signal }); }, () => { taken.abort(); }],
 ])("a page's guarded question waits while %s is open", async (_name, open, close) => {
   open();
   void requestConfirm({ title: "Change", message: "one", confirmLabel: "Change", guarded: true });

@@ -13,6 +13,8 @@ const runCommandForResult = vi.hoisted(() => vi.fn());
 const invokeConfirmed = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult, invokeConfirmed }));
 const startCommandNamed = vi.hoisted(() => vi.fn(() => true));
+// This window's events stream, which a caller's ask names.
+vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 // The real view actions' chords, unless a test takes cmd+b away.
 const unboundViewActions = vi.hoisted(() => ({ on: false }));
 vi.mock("@/keys/bindings", async (orig) => {
@@ -22,9 +24,9 @@ vi.mock("@/keys/bindings", async (orig) => {
 
 const { TopBar } = await import("./TopBar");
 const { tooltipText } = await import("@/test/tooltip");
-const { RemoveSpaceDialog } = await import("./RemoveSpaceDialog");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+const { openRemoveSpaceDialog, presentAskedRemoveSpace } = await import("./openRemoveSpace");
 const { removeSpaceSummary } = await import("@/shell/spaces");
-const { openRemoveSpaceDialog } = await import("@/stores/removeSpaceDialog");
 const { presentCommand } = await import("@/keys/bindings");
 const { resetLayout } = await import("@/stores/layout");
 const { useCommandsStore } = await import("@/stores/commands");
@@ -384,7 +386,7 @@ describe("the remove space dialog", () => {
     render(
       <>
         <TopBar />
-        <RemoveSpaceDialog />
+        <AppDialogOutlet />
       </>,
     );
     fireEvent.contextMenu(tabOf(spaceId));
@@ -418,7 +420,7 @@ describe("the remove space dialog", () => {
   });
 
   it("Cancel gives the keyboard back to what had it when the dialog opened (it has no trigger)", async () => {
-    render(<RemoveSpaceDialog />);
+    render(<AppDialogOutlet />);
     const field = document.createElement("input");
     document.body.append(field);
     field.focus();
@@ -435,12 +437,12 @@ describe("the remove space dialog", () => {
     field.remove();
   });
 
-  // space.remove with ask (stores/removeSpaceDialog): the dialog starts on what the call gave, its
+  // space.remove with ask (presentAskedRemoveSpace): the dialog starts on what the call gave, its
   // own space.remove answers the caller, and closing it is the user's no.
   it("for a caller's ask: starts on what the call gave, and its Remove is the answer", async () => {
-    render(<RemoveSpaceDialog />);
+    render(<AppDialogOutlet />);
     act(() => {
-      openRemoveSpaceDialog("sp-b", { to: "sp-c", asked: { id: "d1", window: "w1" } });
+      presentAskedRemoveSpace({ space: "sp-b", to: "sp-c", id: "d1", window: "w1" });
     });
     let dialog = await screen.findByTestId("remove-space-dialog");
     expect(within(dialog).getByTestId("remove-space-target").textContent).toBe("Reviews");
@@ -450,7 +452,7 @@ describe("the remove space dialog", () => {
     expect(screen.queryByTestId("remove-space-dialog")).toBeNull();
     runs.length = 0;
     act(() => {
-      openRemoveSpaceDialog("sp-b", { archive: true, asked: { id: "d2", window: "w1" } });
+      presentAskedRemoveSpace({ space: "sp-b", archive: "true", id: "d2", window: "w1" });
     });
     dialog = await screen.findByTestId("remove-space-dialog");
     expect(within(dialog).getByTestId<HTMLButtonElement>("remove-space-archive").getAttribute("aria-checked")).toBe("true");
@@ -461,7 +463,7 @@ describe("the remove space dialog", () => {
 
   // Remove Space from the palette or a key (keys/bindings presentCommand): the dialog the tab's menu opens.
   it("opens from the palette or a key on the space the call names, else on the current one", async () => {
-    render(<RemoveSpaceDialog />);
+    render(<AppDialogOutlet />);
     act(() => {
       expect(presentCommand("space.remove", { space: "release 0.22", to: "Reviews" })).toBe(true);
     });

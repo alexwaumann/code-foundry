@@ -531,6 +531,14 @@ declare module "@cf/ui" {
       request: (reason: DialogCancelReason, at?: CloseAt) => void;
   }
   const DialogRootContext: React.Context<DialogRoot | null>;
+  /**
+   * What the one who opened a dialog by a call (lib/openDialog.ts) hears from its host: the element it
+   * is drawn in once it shows, and null once that has gone. A Dialog that no call opened has none.
+   */
+  interface OpenedDialog {
+      element: (el: HTMLElement | null) => void;
+  }
+  const OpenedDialogContext: React.Context<OpenedDialog | null>;
   /** What the closer reads at the moment of a request: the root's current options and how it closes. */
   interface CloserLive {
       settings: DialogSettings;
