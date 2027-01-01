@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
 import type { ThreadItemView } from "@/api/thread";
 import type { SearchResultView } from "@/api/threadSearch";
+import { dayLabel } from "@/lib/threadSearch";
 import { stubLayout, settle } from "@/test/composerWorld";
+
+const ARCHIVED_AT = new Date(2026, 9, 19, 12).getTime();
 
 // jsdom lays nothing out, so TanStack Virtual would render no rows: this stand-in renders
 // every row at its estimated size (the real one's window over the rows is e2e's).
@@ -63,7 +66,7 @@ const textItem = (id: string, ordinal: number, text: string): ThreadItemView => 
 function answer(query: string, over: Partial<SearchResultView> = {}): SearchResultView {
   return {
     query,
-    threads: [{ threadId: "s-a", name: "Badge fingerprint", ranges: [{ start: 6, end: 17 }], archived: true, lastActivityMs: new Date(2026, 9, 19, 12).getTime() }],
+    threads: [{ threadId: "s-a", name: "Badge fingerprint", ranges: [{ start: 6, end: 17 }], archived: true, lastActivityMs: ARCHIVED_AT }],
     groups: [
       {
         threadId: "s-b",
@@ -171,7 +174,8 @@ describe("the Find dialog", () => {
     expect(search).toHaveBeenCalledTimes(1);
     expect(rows()).toEqual([
       "section Threads",
-      "name Badge [fingerprint]|code-foundry · archived|Oct 19",
+      // The day as the list says it: without its year in the year it is in, with it in another.
+      `name Badge [fingerprint]|code-foundry · archived|${dayLabel(ARCHIVED_AT)}`,
       "section Messages · 5 in 1 thread",
       "group Fix stale PR badge|code-foundry|5",
       "hit You|keep the [fingerprint]",
