@@ -318,6 +318,7 @@ frontend-check: frontend-deps pagelib-check
 FRONTEND_CORES ?= $(CHECK_CORES)
 frontend-test:
 	bash scripts/bundled-plugins.sh
+	bash scripts/sdk-examples.sh
 	$(BUN) typecheck $(if $(FRONTEND_CORES),--threads=$(FRONTEND_CORES))
 	$(BUN) lint $(if $(FRONTEND_CORES),--threads=$(FRONTEND_CORES))
 	@# gui-e2e is not part of check, so at least load every spec: one import Node refuses stops the whole suite.

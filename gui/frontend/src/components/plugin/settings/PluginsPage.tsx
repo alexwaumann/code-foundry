@@ -13,6 +13,7 @@ import { PageHead } from "@/components/settings/PageHead";
 import { SettingsSection } from "@/components/settings/SectionCard";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/lib/clock";
+import { openDialog } from "@/lib/openDialog";
 import { loadBrowse, updatePlugin, usePluginRegistryStore } from "@/stores/pluginRegistry";
 import { loadPluginDirs, usePluginNames, usePluginsStore } from "@/stores/plugins";
 import { providersForView, viewForSetting } from "@/stores/pluginViews";
@@ -20,14 +21,11 @@ import { useSettingsStore } from "@/stores/settings";
 import { useUiStore } from "@/stores/ui";
 import { forgetUpdated, useUpdateRunStore } from "@/stores/updateRun";
 import { BackgroundTabs } from "./BackgroundTabs";
-import { CopyPluginDialog } from "./CopyPluginDialog";
 import { pluginsDirWords } from "./dirs";
-import { LogsDialog } from "./LogsDialog";
 import { entryNames, GROUP_LABELS, groupedIds, matchingEntries, registriesSummary, searchedIds, updatablePlugins } from "./model";
+import { CopyPlugin, PluginLogs, PluginRegistries, UninstallPlugin } from "./openPluginDialogs";
 import { EntryRow, PluginRow } from "./PluginRows";
-import { RegistriesDialog } from "./RegistriesDialog";
 import { emptyBrowse } from "./registry";
-import { UninstallDialog } from "./UninstallDialog";
 
 /** Show just the views a plugin can supply or the user has selected.
  * Keep the reset control reachable after a provider is removed. */
@@ -110,14 +108,9 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
   const background = pageSections(schema, page).find(sf => sf.section.id === "background");
   const [text, setText] = useState("");
   const [browse, setBrowse] = useState(false);
-  const [registries, setRegistries] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [secrets, setSecrets] = useState<ReadonlySet<string>>(new Set());
-  const [logsOf, setLogsOf] = useState<string | null>(null);
-  const [copyOf, setCopyOf] = useState<string | null>(null);
-  const [uninstallOf, setUninstallOf] = useState<string | null>(null);
   const envs = useEnvironments();
-  const logsTitle = usePluginsStore((s) => (logsOf ? (s.byName[logsOf]?.displayName ?? logsOf) : ""));
   const dir = usePluginsStore((s) => pluginsDirWords(s.dirs));
   useEffect(() => {
     void loadPluginDirs();
@@ -178,9 +171,17 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
   const toggle = useCallback((key: string) => {
     setOpen((o) => flipped(o, key));
   }, []);
+  // The copy is a row of its own, shown open in the installed list.
+  const copy = async (name: string) => {
+    const made = await openDialog(CopyPlugin, { name }).catch(() => null);
+    if (made?.status !== "resolved") return;
+    setBrowse(false);
+    setText(made.data);
+    setOpen((o) => new Set(o).add(made.data));
+  };
   // Its add field takes the keyboard when it opens, as a link to the setting wants.
   const openRegistries = () => {
-    setRegistries(true);
+    openDialog(PluginRegistries, undefined).catch(() => undefined);
   };
   const link = (words: string) => (
     <button
@@ -235,13 +236,13 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
               if (!showing) setOpen((o) => new Set(o).add(it.key));
             }}
             onLogs={() => {
-              setLogsOf(it.key);
+              openDialog(PluginLogs, { plugin: it.key }).catch(() => undefined);
             }}
             onCopy={() => {
-              setCopyOf(it.key);
+              void copy(it.key);
             }}
             onUninstall={() => {
-              setUninstallOf(it.key);
+              openDialog(UninstallPlugin, { name: it.key }).catch(() => undefined);
             }}
           />
         );
@@ -348,44 +349,6 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
       />
       {!browse && background && <BackgroundTabs section={background} />}
       {!browse && <DefaultViews schema={schema} page={page} />}
-      {registries && (
-        <RegistriesDialog
-          onClose={() => {
-            setRegistries(false);
-          }}
-        />
-      )}
-      {copyOf && (
-        <CopyPluginDialog
-          name={copyOf}
-          onClose={() => {
-            setCopyOf(null);
-          }}
-          onCreated={(id) => {
-            setCopyOf(null);
-            setBrowse(false);
-            setText(id);
-            setOpen((o) => new Set(o).add(id));
-          }}
-        />
-      )}
-      {uninstallOf && (
-        <UninstallDialog
-          name={uninstallOf}
-          onClose={() => {
-            setUninstallOf(null);
-          }}
-        />
-      )}
-      {logsOf && (
-        <LogsDialog
-          plugin={logsOf}
-          displayName={logsTitle}
-          onClose={() => {
-            setLogsOf(null);
-          }}
-        />
-      )}
     </>
   );
 }

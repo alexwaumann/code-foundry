@@ -7,7 +7,8 @@ import { FRONTEND } from "./scan";
  * its backdrop, place, width, bounds and close path from one place (lib/dialogPolicy.ts,
  * lib/dialogFrame.ts), so that a dialog cannot drift from the others and a change to all of them is
  * made once. A dialog is framed unless it says otherwise, and the few that do stand in UNFRAMED with
- * the reason.
+ * the reason. A yes or a no is a question (ask), a dialog that a call opens goes through openDialog,
+ * and the few that hold their own open state stand in OWN_DIALOGS with the reason.
  */
 
 const sources = import.meta.glob<string>(["/src/**/*.{ts,tsx}", "!/src/**/*.test.{ts,tsx}", "!/src/**/*.d.ts"], { query: "?raw", import: "default", eager: true });
@@ -57,6 +58,37 @@ const UNFRAMED: Record<string, string> = {
   "src/ember/components/EmberRequests.tsx": "one of Ember's side panels, along the window's right edge",
 };
 
+/**
+ * The dialogs outside the foundation that mount a Dialog of their own, open while their own state
+ * says so, each with why: those in UNFRAMED too. Any other is a question (ask, requestConfirm in
+ * stores/confirm.ts) or defined with defineDialog and opened with openDialog (lib/openDialog.ts),
+ * which gives its caller a result and counts it as one of the app's dialogs, that a page's question
+ * waits for.
+ */
+const OWN_DIALOGS: Record<string, string> = {
+  "src/components/confirm/ConfirmDialog.tsx": "the renderer of ask: every question, the app's, a command's, a page's and a plugin's, is drawn here",
+  "src/components/themes/editor/SaveThemeDialog.tsx": "the theme editor's Save…: the editor's store holds it open with the draft and its saving, and the editor's Escape reads that",
+  "src/ember/settings/EmberResetSection.tsx": "Ember's reset: one dialog that steps from the review to a typed confirmation, the reset and a retry, and that does not close while it resets",
+};
+
+/** Where registerOwnDialog (stores/confirm.ts) is called: openDialog's outlet and plugins' page dialogs. */
+const REGISTER_OWN_DIALOG = ["src/stores/confirm.ts", "src/components/dialog/AppDialogOutlet.tsx", "src/stores/pageDialogs.ts"];
+
+/**
+ * The runs that hold a caller's ask by hand (AskedAnswer.hold or done), each with why. Any other run
+ * that answers a dialog's caller goes through runAsked (stores/askedOpenDialog.ts). The worktree
+ * dialogs close before their run starts, so nothing holds their caller.
+ */
+const HELD_BY_HAND: Record<string, string> = {
+  "src/stores/requestReviewDialog.ts": "Request a Review asks each reviewer in turn, a loop of runs whose end answers the caller with those asked",
+};
+
+/** A call that holds or answers a caller's ask by hand. */
+const holdsByHand = (source: string) => /\b(asked|answer)\??\.(hold|done)\(/.test(source);
+
+/** A Dialog root mounted in JSX, not one of its parts. */
+const mountsDialog = (source: string) => /<Dialog(?=[\s>])/.test(source);
+
 /** Each `<DialogContent …>` opening tag in a source, with the line it starts on. */
 function contentTags(source: string): { line: number; tag: string }[] {
   const tags: { line: number; tag: string }[] = [];
@@ -89,6 +121,12 @@ function foundationProblems(files: Record<string, string>): string[] {
         if (from && !FOUNDATION_MAY_IMPORT.some((ok) => ok.test(from)))
           problems.push(`${FRONTEND}${file}  imports ${from}. The dialog foundation imports no feature: move what it needs into lib, or let the feature pass it in.`);
     if (foundation) continue;
+    if (mountsDialog(source) && !(file in UNFRAMED) && !(file in OWN_DIALOGS))
+      problems.push(`${FRONTEND}${file}  mounts a Dialog of its own. A yes or a no is a question: ask or requestConfirm (stores/confirm.ts). A dialog that a call opens is defined with defineDialog and opened with openDialog (lib/openDialog.ts), which gives the caller a result and holds a page's question while it shows. Only if its open state truly is its own, add it to OWN_DIALOGS in src/design/dialogFoundation.test.ts with the reason.`);
+    if (source.includes("registerOwnDialog") && !REGISTER_OWN_DIALOG.includes(file))
+      problems.push(`${FRONTEND}${file}  registers a dialog of its own with registerOwnDialog. A dialog that a call opens goes through openDialog (lib/openDialog.ts), whose outlet counts every one it shows as the app's: define it with defineDialog, and the caller gets its result rather than a store to watch.`);
+    if (holdsByHand(source) && file !== "src/stores/askedOpenDialog.ts" && !(file in HELD_BY_HAND))
+      problems.push(`${FRONTEND}${file}  holds a caller's ask by hand (AskedAnswer.hold or done). A dialog's run that answers its caller goes through runAsked (stores/askedOpenDialog.ts), usually with commandRun: it holds the ask while the run goes, answers with how the run ended also once the user closed the dialog, and toasts a refusal that no dialog shows any more. If the run truly cannot, add it to HELD_BY_HAND in src/design/dialogFoundation.test.ts with the reason.`);
     const tags = contentTags(source);
     const unframed = tags.filter((t) => unframedTag(t.tag));
     if (unframed.length > 0 && !(file in UNFRAMED))
@@ -101,12 +139,18 @@ function foundationProblems(files: Record<string, string>): string[] {
   for (const file of Object.keys(UNFRAMED))
     if (!(file in files) || !contentTags(files[file] ?? "").some((t) => unframedTag(t.tag)))
       problems.push(`${FRONTEND}${file}  stands in UNFRAMED but has no DialogContent out of the frame. Take it out of the list in src/design/dialogFoundation.test.ts.`);
+  for (const file of Object.keys(OWN_DIALOGS))
+    if (!mountsDialog(files[file] ?? ""))
+      problems.push(`${FRONTEND}${file}  stands in OWN_DIALOGS but mounts no Dialog. Take it out of the list in src/design/dialogFoundation.test.ts.`);
+  for (const file of Object.keys(HELD_BY_HAND))
+    if (!holdsByHand(files[file] ?? ""))
+      problems.push(`${FRONTEND}${file}  stands in HELD_BY_HAND but holds no caller's ask by hand. Take it out of the list in src/design/dialogFoundation.test.ts.`);
   for (const file of HOSTS) {
     const source = files[file] ?? "";
     if (!source.includes('from "@/lib/dialogPolicy"'))
       problems.push(`${FRONTEND}${file}  a dialog host that does not take from lib/dialogPolicy.ts. Its backdrop, places, widths and bounds are the policy's, the same in both hosts.`);
-    if (/"[^"\n]*\b(bg-cf-scrim|top-\[14vh\]|max-h-\[calc)/.test(source))
-      problems.push(`${FRONTEND}${file}  a backdrop, place or bound of its own. Take DIALOG_BACKDROP, DIALOG_POSITIONS and DIALOG_BOUNDS from lib/dialogPolicy.ts.`);
+    if (/"[^"\n]*\b(bg-cf-scrim|top-\[14vh\]|max-h-\[calc|max-w-|(animate|fade|zoom)-(in|out))/.test(source))
+      problems.push(`${FRONTEND}${file}  a backdrop, place, width, bound or animation of its own. Take DIALOG_BACKDROP, DIALOG_POSITIONS, dialogBox, DIALOG_BOUNDS and DIALOG_ANIMATION from lib/dialogPolicy.ts.`);
   }
   return problems;
 }
@@ -127,7 +171,14 @@ describe("dialog foundation guard", () => {
     ["a framed dialog placing itself", { ...files, "src/x.tsx": `<DialogContent className="top-1/2 -translate-y-1/2">` }, /its own place or height/],
     ["a framed dialog bounding itself", { ...files, "src/x.tsx": `<DialogContent width="md" className="max-h-[80vh]">` }, /its own place or height/],
     ["a listed dialog that is framed now", { ...files, "src/components/help/HelpOverlay.tsx": `<DialogContent>` }, /Take it out of the list/],
-    ["a host with its own backdrop", host(`import { DIALOG_BOX } from "@/lib/dialogPolicy"\nconst c = "fixed inset-0 bg-cf-scrim"`), /backdrop, place or bound of its own/],
+    ["a host with its own backdrop", host(`import { DIALOG_BOX } from "@/lib/dialogPolicy"\nconst c = "fixed inset-0 bg-cf-scrim"`), /animation of its own/],
+    ["a host with its own animation", host(`import { DIALOG_BOX } from "@/lib/dialogPolicy"\nconst c = "data-[state=open]:zoom-in-95"`), /animation of its own/],
+    ["a host with its own width", host(`import { DIALOG_BOX } from "@/lib/dialogPolicy"\nconst c = "max-w-lg"`), /animation of its own/],
+    ["a yes or no in a Dialog of its own", { ...files, "src/x.tsx": `<Dialog open onOpenChange={setOpen}><DialogContent>…</DialogContent></Dialog>` }, /mounts a Dialog of its own/],
+    ["a listed own dialog that mounts none now", { ...files, "src/ember/settings/EmberResetSection.tsx": `export const x = 1` }, /stands in OWN_DIALOGS but mounts no Dialog/],
+    ["a dialog's run holding its caller by hand", { ...files, "src/x.tsx": `asked?.hold(true); await run(); asked?.hold(false); asked?.done();` }, /holds a caller's ask by hand/],
+    ["a listed hand-held run that holds nothing now", { ...files, "src/stores/requestReviewDialog.ts": `export const x = 1` }, /stands in HELD_BY_HAND but holds no/],
+    ["a store registering a dialog of its own", { ...files, "src/stores/x.ts": `registerOwnDialog(useXStore, (s) => s.open)` }, /registers a dialog of its own/],
   ])("finds %s", (_name, given, message) => {
     expect(foundationProblems(given).some((p) => message.test(p))).toBe(true);
   });

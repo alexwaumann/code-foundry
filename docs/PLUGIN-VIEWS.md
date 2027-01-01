@@ -17,7 +17,7 @@ decision is Settled.
 | 3. File editing | Settled |
 | 4. Asking the user | Settled |
 | 5, 6. Built-in plugins, deleting the originals | Settled |
-| 7. Menus and dialogs | Settled, except for a plugin's own dialog (a prototype comes first) and picking a pull request from the palette (proposed) |
+| 7. Menus and dialogs | Settled |
 | 8. Artifacts and names | Settled |
 | 11. One-time code to remove | Settled |
 | 12. Build order | Settled. Stages 1 and 2 are built, stage 3 is under way: [where it stands](#where-it-stands-2026-12-26) |
@@ -239,7 +239,7 @@ Projects pages are the one original left. Ember has a folder of its own (`ARCHIT
 `project` and `artifact`, in the same Plugins submenu. A plugin without a backend can have an item too: it opens one of the
 plugin's views with the clicked thing. That is one more field on the item, and no new idea.
 
-**Dialogs.** There are three, in one frame.
+**Dialogs.** The user is asked in four ways: three dialogs in one frame, and a pick in the palette.
 
 | | Drawn by | For |
 | --- | --- | --- |
@@ -257,7 +257,9 @@ every action that has a dialog (`dialog` in `command.list`), and there is no sec
 left out is the error it always was. What else the call gives is filled in, and what is left out is not an error, since the
 dialog asks for it; an argument that the dialog has no field for is refused. The call waits for the user as long as they
 take, and answers with what the action answers, or `declined` when the user closed the dialog. If the work that the user
-started there outlasts the action's own time, the call ends as `running` and names the read that shows the end. A second call while one is up is
+started there outlasts the action's own time, the call ends as `running` and names the read that shows the end. That work answers the
+call as it ends, also when the user closed the dialog meanwhile: New workspace closed while it creates the workspace answers with
+the workspace, and a refusal that no dialog shows any more is said in a toast too. A second call while one is up is
 `too-many`, and so is a call while the user has that dialog open already, which the app leaves as it is: what the user put
 in it is never lost to a caller. With no window open it is `unavailable`, and so is a dialog that the window could not
 show, with its reason (the window declines with a `value`): `declined` is only ever the user's. A user who closes the dialog
@@ -333,7 +335,8 @@ that say why, for the palette's Merge and Review; `pickThread` opens Go to Threa
   has one dialog wherever it starts, and the user sees there what they merge.
 
 **A plugin's own dialog.** `Dialog` of the page library (pagelib/dialog.tsx) shows over the whole window, with the plugin's own
-React content in it and the page's state at hand. Inside are the parts of the app's frame (components/ui/dialog-frame.tsx), so that
+React content in it and the page's state at hand. One that a click opens and that answers it is made with `defineDialog` and
+opened with `openDialog`, which mounts its own outlet in the page and gives the result; the page holds no open state for it. Inside are the parts of the app's frame (components/ui/dialog-frame.tsx), so that
 a plugin's dialog is written as the app's are. The page draws all of it, backdrop and frame, into a window that it opens for it: in
 the app a web view over the whole window (pageview_darwin.m), shown only once it is drawn at its size, so that it comes on screen
 whole; in a browser in the page itself, over its pane, with the rest dimmed. It has Escape, a click outside, ⌘Enter for the main
@@ -342,6 +345,9 @@ own) and height (left out, it follows the content, and never passes the window's
 text. Only a plugin's page on screen in the front window opens one, never one behind a tab or kept in the cache, and never over
 one of the app's own dialogs: the call is refused, not kept for later. One of the app's questions about an action always lies over it, and so
 does the page's own question (`dialog.show`) asked while its dialog is on top; another plugin's question waits until it is closed. It takes no input meanwhile; what was typed in it, and where, is there again after. A trusted HTML page may get the same, through a call.
+A page may refuse a close, but not keep the user there: when it kept its dialog open against three Escapes in five seconds, the app
+offers the way out, a toast ("Release Notes keeps its dialog open.") whose Close it ends the dialog as its page going would
+(`owner-gone`). The app counts, never the page.
 
 **A question, `dialog.show` (built).** A title of one line, a text in Markdown, and one to three buttons, each with an id, a
 label and `destructive` where it does what cannot be undone. The app adds Cancel, and the last button is the main one: a row has
@@ -408,15 +414,27 @@ destructive colour where it destroys; the others are text buttons, with an optio
 or beside the title, no key hints in the text, and no × where there is a button row. A second question comes in the same dialog,
 with Back (`DialogStep`). The colours are the user's theme's; a question that something else asked is drawn in the default theme
 only where the theme in effect would make it unreadable. Nobody is named as the one who asks. The app's own dialogs use the frame
-first. The `confirm` and `compose` dialogs that `cfView.dialogs` drew are gone: a question is `dialog.show`, a form a dialog of the
-plugin's own.
+first. A question is `dialog.show`, a form a dialog of the plugin's own.
 
 **One foundation.** The app's dialogs and a plugin's are drawn by two hosts (components/ui/dialog.tsx, pagelib/dialog.tsx) that
-take the same things from one place: backdrop, places, widths and bounds from lib/dialogPolicy.ts, and from lib/dialogFrame.ts the
-close path every close takes, with one set of reasons (cancel, close, escape, outside, owner-gone, aborted) and the options on
-`Dialog` (`position`, `dismissOnOutsideClick`, `dismissOnEscape`, `closeButton`, `onBeforeClose`). src/lib/dialogContract.test.tsx
-runs the contract against both hosts, and src/design/dialogFoundation.test.ts keeps the few dialogs out of the frame listed with
-their reasons.
+take the same things from one place. lib/dialogPolicy.ts has the backdrop, places, widths, bounds and animation. lib/dialogFrame.ts
+has the close path that every close takes: a step's way back for Escape, the option for that reason, the dialog's own check
+(`useBeforeClose`), then its caller's (`onBeforeClose`), with one set of reasons (cancel, close, escape, outside, owner-gone,
+aborted); neither check is asked when the owner went or the opener took it back. lib/dialogResult.ts has the one result,
+`DialogResult`, resolved with data or cancelled with the reason, and `DialogError`, whose code (no-window, busy, refused, hung,
+invalid) says what kept a dialog from the user. A press on a toast is never one outside, in either host. On it:
+
+- `ask` (stores/confirm.ts; `ask` of `@cf/view` and `dialog.show` for a plugin): a question, drawn by one renderer for the app's,
+  a command's, a page's and a plugin's. `requestConfirm` is its short form for a yes or a no.
+- `defineDialog` and `openDialog` (lib/openDialog.ts; `@cf/ui` for a plugin): a dialog that a call opens and that answers it. The
+  same one opened while it shows rejects with `busy`, and the one open gets the keyboard. One that shows counts as the app's own
+  dialog, so that a guarded question waits for it. A caller's `ask` of an action's dialog opens one of these, and its run answers
+  the caller (stores/askedOpenDialog.ts `runAsked`).
+- `Dialog` with an `open` of its own, where that state is something else's: a sheet, the palette, the theme editor's Save….
+
+src/lib/dialogContract.test.tsx runs the contract against both hosts. src/design/dialogFoundation.test.ts keeps features out of the
+foundation and lists, each with its reason, the dialogs out of the frame, those that mount their own `Dialog`, and the runs that
+hold a caller by hand.
 
 ## 8. Artifacts and names
 

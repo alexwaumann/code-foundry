@@ -53,6 +53,7 @@ vi.mock("@/stores/pluginRegistry", async (orig) => ({
 vi.mock("@/components/settings/focus", () => ({ focusSetting: m.focusSetting }));
 
 const { PluginsPage } = await import("./PluginsPage");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 
 function plugin(o: Partial<PluginView> & { name: string }): PluginView {
   return {
@@ -188,7 +189,13 @@ function setPlugins(list: readonly PluginView[]): void {
 }
 
 function show(): void {
-  render(<PluginsPage schema={schema} page={page} />);
+  // A row's menu opens its dialogs with openDialog, drawn in the app's outlet.
+  render(
+    <>
+      <PluginsPage schema={schema} page={page} />
+      <AppDialogOutlet />
+    </>,
+  );
 }
 
 beforeEach(() => {

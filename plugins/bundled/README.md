@@ -22,8 +22,8 @@ Reuse the original feature’s controls, keyboard behavior and placement.
 If a shared control is missing, extract it from the app into the public
 library and use it in both places. Keep feature-specific layouts in the
 package. Build menus, anchored pickers and panel navigation with the public
-components. Use `view.dialogs` for window-wide prompts and `view.setTabMenu`
-for tab actions. The host supplies fallback and recovery.
+components. Ask a question with `ask` of `@cf/view`, open a dialog with
+`openDialog` of `@cf/ui`, and use `view.setTabMenu` for tab actions. The host supplies fallback and recovery.
 
 Compare the original view and the package in dark and light, including 320px and
 840px panes, keyboard navigation, focus, menu dismissal and window overlays.

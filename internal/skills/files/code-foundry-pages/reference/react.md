@@ -68,6 +68,9 @@ Imports (`/cf/v1/jsx.js` maps them; no other bare name resolves):
 - `Popover`, menus and toasts draw inside the card, not over the app: give the root a
   `min-h-112` for a long menu. Render one `<Toaster />` for `toast`. A `Dialog` lies over the page here
   (over the whole app in a plugin's page: `components.md`).
+- A question of the page's own, a title and one to three buttons, is `cf.invoke("dialog.show")`
+  (`verbs.md`). A form is a dialog that `openDialog` opens and that answers with what was filled in
+  (`components.md`).
 
 ## Light only, or bigger
 

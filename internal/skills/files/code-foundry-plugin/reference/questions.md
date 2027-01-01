@@ -13,7 +13,8 @@ user's click, `no-window` when the window where it asked went, `invalid` for opt
 A title of one line (80 characters), a text in Markdown (2,000: no images, and a link opens only on the
 user's click) and one to three buttons `{ id, label, destructive? }`: the app adds Cancel, and the last one
 is the main one. A destructive one that is not the main one sits at the left, apart (Discard … Cancel,
-Save). A choice among more is a list in your page. Besides, all optional:
+Save). A choice among more is a list in your page, and a field is a dialog of its own (`pages.md`, Dialogs).
+Besides, all optional:
 
 - `subtitle`: a muted line under the title, one line of 120 characters.
 - `notice`: `{ tone, text }`, a line above the buttons in the colour of its tone (`info`, `success`,
@@ -23,17 +24,28 @@ Save). A choice among more is a list in your page. Besides, all optional:
 - `dismissOnEscape`, `dismissOnOutsideClick`: `false` keeps Escape or a click outside from closing it.
   Cancel always closes it.
 
-```js
-import { ask } from "@cf/view"
+```tsx
+import { ask, DialogError, type DialogResult } from "@cf/view"
 
-const r = await ask({
-  title: "Discard the draft?",
-  subtitle: "Release notes for v2.1",
-  text: "The release notes are **not published** yet.",
-  notice: { tone: "warning", text: "Nobody else has a copy." },
-  buttons: [{ id: "discard", label: "Discard", destructive: true }],
-})
-if (r.status === "resolved" && r.data.button === "discard") discardDraft()
+// From the click on Discard.
+export async function discardDraft(discard: () => void, show: (error: string) => void): Promise<void> {
+  let r: DialogResult<{ button: string }>
+  try {
+    r = await ask({
+      title: "Discard the draft?",
+      subtitle: "Release notes for v2.1",
+      text: "The release notes are **not published** yet.",
+      notice: { tone: "warning", text: "Nobody else has a copy." },
+      buttons: [{ id: "discard", label: "Discard", destructive: true }],
+    })
+  } catch (e) {
+    // It never reached the user: e.code says why.
+    if (e instanceof DialogError) return show(e.message)
+    throw e
+  }
+  // Cancelled is the user's no, with how they closed it (r.reason): nothing to show.
+  if (r.status === "resolved" && r.data.button === "discard") discard()
+}
 ```
 
 The question waits as long as the user takes: for a window, and behind other dialogs. A question from your
