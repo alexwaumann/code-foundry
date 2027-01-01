@@ -9,7 +9,8 @@
  * the dry run fails, the generic confirm asks with the daemon's words.
  *
  * worktree.cleanup with ask opens it too (stores/views.ts), on the worktrees the call picked:
- * the user's Remove runs worktree.cleanup with those still ticked, and that run answers the caller.
+ * the user's Remove runs worktree.cleanup with those still ticked, and that run answers the caller,
+ * who says what went.
  */
 import { notify } from "@/lib/notify";
 import { defineDialog, openDialog, openedDialogs, type OpenedEntry } from "@/lib/openDialog";
@@ -83,8 +84,10 @@ async function showForCaller(props: CleanupWorktreesProps, answer: AskedAnswer |
   const { project } = props;
   try {
     const res = await invokeConfirmed(CLEANUP_COMMAND, { project, worktree: r.data.join("\n"), ...answer?.args }, projectContext(project), undefined, { asked: true });
+    // A caller that waits hears what went and says it where it shows (a page whose rows go says
+    // nothing); for one that does not, the window says it.
     if (res === null) answerRefusal(answer, null, null);
-    else toastCleanupResult(res.resultJson);
+    else if (answer === null) toastCleanupResult(res.resultJson);
   } catch (err) {
     // The dialog has closed: the caller hears the refusal that the user saw.
     answerRefusal(answer, errorMessage(err), "Clean Up Worktrees failed");

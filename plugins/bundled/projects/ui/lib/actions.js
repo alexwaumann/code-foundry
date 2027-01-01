@@ -1,4 +1,5 @@
 import { copyText, view } from "@cf/view";
+import { refusal } from "./model.js";
 /** Finder's bundle id: file.open-in with it reveals the folder. */
 export const FINDER = "com.apple.finder";
 /** A toast, as the app's own pages give one. */
@@ -14,7 +15,7 @@ async function said(call, quiet = ["declined", "cancelled"]) {
     if (res.ok)
         return res.data;
     if (!quiet.includes(res.code))
-        toast(res.error, "error");
+        toast(refusal(res.error), "error");
     return null;
 }
 /**
@@ -47,19 +48,50 @@ export const showChanges = (project, worktree) => void run(view.invoke("diff.ope
 // Taken there, as the original was: without focus the tab would wait behind the page's own tab
 // whenever it opens in the page's pane.
 export const openThread = (thread) => void run(view.invoke("thread.open", { thread, focus: true }));
-export const removeWorktree = (worktree) => void run(view.invoke("worktree.delete", { worktree }));
+// The app's Remove Worktree dialog, which shows the uncommitted files that go and says a refusal itself.
+export const removeWorktree = (worktree) => void runAsked(view.invoke("worktree.delete", { worktree }, { ask: true }));
 export const publish = (project) => void runAsked(view.invoke("project.publish", { project }, { ask: true }));
 export const initGit = (project) => void run(view.invoke("git.init", { project }));
 export const removeProject = (project) => void run(view.invoke("project.remove", { project }));
 export const removeWorkspace = (workspace) => void run(view.invoke("workspace.remove", { workspace }));
-/** worktree.cleanup. From the index, which lists no worktrees, the toast names what went; on the page the rows going say it. */
+/**
+ * worktree.cleanup in the app's Clean Up Worktrees dialog, where the user picks which go. From the
+ * index, which lists no worktrees, a toast names what went; on the page the rows going say it. With
+ * nothing to remove no dialog opens: a toast says so, with a fetch and a look again, as the app's
+ * own Clean up does.
+ */
 export async function cleanup(project, inView) {
-    const res = await said(view.invoke("worktree.cleanup", { project }));
-    if (!res)
+    const res = await view.invoke("worktree.cleanup", { project }, { ask: true });
+    if (res.ok) {
+        const gone = (res.data?.removed ?? []).map((w) => w.branch || w.path.slice(w.path.lastIndexOf("/") + 1));
+        if (gone.length === 0)
+            toast("No merged worktrees to remove");
+        else if (!inView)
+            toast(`Removed ${String(gone.length)} ${gone.length === 1 ? "worktree" : "worktrees"}`, "success", gone.join("\n"));
         return;
-    const gone = res.removed.map((w) => w.branch || w.path.slice(w.path.lastIndexOf("/") + 1));
-    if (gone.length === 0)
-        toast("No merged worktrees to remove");
-    else if (!inView)
-        toast(`Removed ${String(gone.length)} ${gone.length === 1 ? "worktree" : "worktrees"}`, "success", gone.join("\n"));
+    }
+    if (res.code !== "unavailable") {
+        if (!["declined", "cancelled", "timeout", "running"].includes(res.code))
+            toast(refusal(res.error), "error");
+        return;
+    }
+    const posted = await view.invoke("notification.post", { title: "No merged worktrees", level: "info", toast: true, action: "Fetch and look again" });
+    if (!posted.ok || posted.data?.action !== "pressed")
+        return;
+    if ((await run(view.invoke("git.fetch", { project }))) === null)
+        return;
+    await cleanup(project, inView);
+}
+/**
+ * workspace.edit --remove-project: the user's Remove is their yes, so it asks nothing; nothing on
+ * disk changes. A toast says so with Undo, which adds the project back, and where new threads start
+ * when they started in it.
+ */
+export async function removeMember(ws, project, name) {
+    if ((await run(view.invoke("workspace.edit", { workspace: ws.id, removeProject: project }, { yes: true }))) === null)
+        return;
+    const posted = await view.invoke("notification.post", { title: `${name} is out of “${ws.name}”`, level: "success", toast: true, action: "Undo" });
+    if (!posted.ok || posted.data?.action !== "pressed")
+        return;
+    void run(view.invoke("workspace.edit", { workspace: ws.id, addProject: project, ...(ws.defaultPrimary === project ? { primary: project } : {}) }));
 }

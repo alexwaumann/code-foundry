@@ -205,7 +205,7 @@ function EmptyIndex() {
       <p className="mt-3 text-body font-medium">No projects yet</p>
       <p className="mt-1 max-w-md text-body-sm text-cf-text-muted">A project is a folder or git repository threads work in. Add one to start.</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => void addProject(go, "folder")}><FolderOpen />Local folder…</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => void addProject(go, "folder")}><FolderOpen />On this Mac…</Button>
         <Button type="button" variant="outline" size="sm" onClick={() => void addProject(go, "github")}><GithubMark />From GitHub…</Button>
         <Button type="button" variant="outline" size="sm" onClick={() => void addProject(go, "new")}><FolderPlus />New…</Button>
       </div>

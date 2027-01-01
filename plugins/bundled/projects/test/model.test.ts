@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import {
-  checkoutColumns, checkoutOrder, effectivePatterns, filterIndex, includeChange, includeSettingOf, freshness, leftoverReason, projectNameError, syncState, threadChangesCell, typedPattern,
+  checkoutColumns, checkoutOrder, effectivePatterns, filterIndex, includeChange, includeSettingOf, freshness, leftoverReason, projectNameError, refusal, syncState, threadChangesCell, typedPattern,
   workspaceThreads, type Project, type Status, type Thread, type Workspace, type Worktree,
 } from "../src/model";
 
@@ -126,4 +126,13 @@ it("includeChange writes nothing from a list it has not read: ⌘Enter before th
   expect(includeChange("add", "dist/", "project", [".env*"], ["a/"])).toEqual({ next: ["a/", "dist/"] });
   expect(includeChange("remove", ".env*", "all", [".env*", "dist/"], [])).toEqual({ next: ["dist/"] });
   expect(includeChange("remove", "x/", "all", [".env*"], [])).toBe("nothing");
+});
+
+it("a refusal reads as the app's window says it: without the command's name and the CLI's hint", () => {
+  expect(refusal('worktree.delete: no worktree "x" (`code-foundry worktree list` lists them)')).toBe('No worktree "x"');
+  expect(refusal("project.remove: 2 projects are named app; pass an id")).toBe("2 projects are named app; pass an id");
+  // GitHub's and a plugin's words, and a hint mid-sentence, stay as they are.
+  expect(refusal("GraphQL: Name already exists on this account")).toBe("GraphQL: Name already exists on this account");
+  expect(refusal("no space (see `code-foundry layout get`) here")).toBe("no space (see `code-foundry layout get`) here");
+  expect(refusal("Could not reach the daemon.")).toBe("Could not reach the daemon.");
 });
