@@ -3165,6 +3165,8 @@ export interface EmberTaskSummary {
   unclosed?: EmberUnclosed;
   /** That thread as it is now. Left out without a threadId. */
   thread?: EmberWorker;
+  /** The picture that its result saved, the one Ember's card shows. Left out while it is not done, or when the result saved none whose size can be read. */
+  picture?: EmberPicture;
 }
 
 /** EmberUnclosed is why an open task waits for Ember alone. */
@@ -3265,6 +3267,20 @@ export interface EmberTeamMember {
  * anything else to look at, such as wakes that are being dropped.
  */
 export type ThreadNeed = "permission" | "question" | "request" | "done" | "failed" | "woke" | "budget" | "other";
+
+/**
+ * EmberPicture is the picture of a task's result, with its size, so that it can be given its
+ * space before its bytes are read (ember.task.version.file).
+ */
+export interface EmberPicture {
+  /** As ember.task.versions gives it. */
+  version: number;
+  /** Its path in the worktree. */
+  path: string;
+  /** In pixels, as the file's header says. */
+  width: number;
+  height: number;
+}
 
 /** EmberTimer is one of Ember's timers. */
 export interface EmberTimer {

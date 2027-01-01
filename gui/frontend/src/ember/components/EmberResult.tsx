@@ -1,16 +1,15 @@
 import { memo, useCallback, useContext, useId, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { ArrowUpRight, CheckCircle2, ChevronRight, Circle, CircleHelp, CircleMinus, CirclePause, GitBranch, SquareKanban, Workflow } from "lucide-react";
-import { getEmberVersion, getEmberVersionFile, listEmberVersions } from "@/ember/api/emberVersions";
-import { buildFileRows } from "@/lib/changes";
+import { ArrowUpRight, CheckCircle2, ChevronRight, Circle, CircleHelp, CircleMinus, CirclePause, GitBranch, ImageOff, SquareKanban, Workflow } from "lucide-react";
+import type { EmberPictureView } from "@/ember/api/ember";
+import { getEmberVersionFile } from "@/ember/api/emberVersions";
 import { useBlobSrc } from "@/components/viewer/useBlobSrc";
 import { createTabReadCache, useTabRead } from "@/components/viewer/useTabRead";
 import { StatusCircle } from "@/components/status/StatusCircle";
 import { FoldInPlaceContext, useThreadCtx } from "@/components/thread/context";
 import { Tip } from "@/components/ui/tooltip";
 import { cardProgress, unclosedWords, waitingThreads, workerRows, workingThreads, type WorkerRow } from "@/ember/lib/ember";
-import { versionKey } from "@/ember/lib/emberFeedback";
-import { imageType, savedImage } from "@/ember/lib/emberReview";
+import { imageType } from "@/ember/lib/emberReview";
 import { resultKey } from "@/ember/lib/emberReviewDecision";
 import { useTallerThan } from "@/lib/fold";
 import { statusToneText } from "@/lib/statusLine";
@@ -102,52 +101,53 @@ function Summary({ text, rowKey }: { text: string; rowKey: string }) {
   );
 }
 
-interface Poster {
-  version: number;
-  path: string;
-  bytes: Uint8Array;
-}
-
-// The virtual list remounts past results on scroll. Cache only immutable
-// captures and known text results, bounded by both entry count and size.
-const captures = createTabReadCache<Poster | null>({ max: 24, maxBytes: 6 << 20, sizeOf: (p) => p?.bytes.byteLength ?? 0 });
+// The virtual list remounts past results on scroll. Cache only the saved bytes of
+// exact versions, which never change, bounded by both entry count and size.
+const captures = createTabReadCache<Uint8Array | null>({ max: 24, maxBytes: 6 << 20, sizeOf: (b) => b?.byteLength ?? 0 });
 useEmberStore.subscribe(({ reset }, before) => {
   if (reset && reset.resetId !== before.reset?.resetId) captures.clear((key) => key.startsWith(reset.threadId + ":"));
 });
 
-/** Only saved bytes for this exact completion. Never read the worker's live
- * checkout or put a previous version's screenshot on a revised result. */
-function SavedPoster({ taskId, result }: { taskId: string; result: string }) {
+/**
+ * The saved picture of this exact result, as the board names it (EmberTaskPicture). Its box has
+ * the picture's ratio within the same limits as the image, from the card's first draw, so that
+ * nothing moves when the bytes come; a picture that cannot be shown keeps its box, quiet. Only
+ * the saved bytes: never the worker's live checkout, nor another version's screenshot.
+ */
+function SavedPoster({ taskId, picture, load }: { taskId: string; picture: EmberPictureView; load: boolean }) {
   const pane = useContext(EmberFocusContext);
-  const { threadId } = useThreadCtx();
-  const [failed, setFailed] = useState(false);
-  const { data } = useTabRead<Poster | null>(threadId + ":" + result, async (signal) => {
-    const [latest] = await listEmberVersions(taskId, signal);
-    if (!latest || versionKey(latest) !== result) return null;
-    const { version } = latest;
-    const comparison = await getEmberVersion(taskId, version, signal);
-    const file = savedImage(buildFileRows(comparison.files));
-    if (comparison.error || !file) return null;
-    const sides = await getEmberVersionFile(taskId, version, file.path, signal);
-    const { present, truncated, bytes } = sides.new;
-    if (sides.error || !present || truncated || !bytes?.length) return null;
-    return { version, path: file.path, bytes };
-  }, { cache: captures, mode: "fresh" });
-  const src = useBlobSrc(data?.bytes ?? null, data && imageType(data.path) || "");
-  if (!data || !pane || failed) return null;
+  if (!pane) return null;
+  const { version, path, width, height } = picture;
   return (
-    <button type="button" disabled={pane.busy} className="group relative block w-full cursor-zoom-in overflow-hidden rounded-b-lg border-t border-cf-divider bg-cf-surface-sunken focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cf-focus"
+    <button type="button" disabled={pane.busy} aria-label={`Preview v${String(version)} · ${path}`}
+      className="group relative block w-full cursor-zoom-in overflow-hidden rounded-b-lg border-t border-cf-divider bg-cf-surface-sunken focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cf-focus"
       onClick={() => {
         // Open the pictured revision even if the last preview showed an
         // older file, comparison or subtask. Open preview still resumes it.
-        pane.remember(taskId, { piece: taskId, version: data.version, path: data.path, compare: undefined });
+        pane.remember(taskId, { piece: taskId, version, path, compare: undefined });
         pane.preview(taskId);
       }}>
-      <img ref={src} className="mx-auto block max-h-64 w-full object-contain" alt={`Preview v${String(data.version)} · ${data.path}`}
-        onError={() => { setFailed(true); }} />
-      <span aria-hidden className="absolute right-2 bottom-2 rounded-md border border-cf-border bg-cf-surface-overlay/95 px-2 py-0.5 text-caption-sm font-medium text-cf-text shadow-sm">v{data.version}</span>
+      <span data-testid="ember-poster-box" className="relative mx-auto block max-h-64 w-full" style={{ aspectRatio: `${String(width)} / ${String(height)}` }}>
+        {load && <PosterImage taskId={taskId} picture={picture} />}
+      </span>
+      <span aria-hidden className="absolute right-2 bottom-2 rounded-md border border-cf-border bg-cf-surface-overlay/95 px-2 py-0.5 text-caption-sm font-medium text-cf-text shadow-sm">v{version}</span>
     </button>
   );
+}
+
+function PosterImage({ taskId, picture }: { taskId: string; picture: EmberPictureView }) {
+  const { threadId } = useThreadCtx();
+  const [broken, setBroken] = useState(false);
+  const { version, path } = picture;
+  const { data, loading } = useTabRead<Uint8Array | null>(`${threadId}:${taskId}@${String(version)}:${path}`, async (signal) => {
+    const sides = await getEmberVersionFile(taskId, version, path, signal);
+    const { present, truncated, bytes } = sides.new;
+    return sides.error || !present || truncated || !bytes?.length ? null : bytes;
+  }, { cache: captures, mode: "fresh" });
+  const src = useBlobSrc(data, imageType(path) || "");
+  if (data && !broken) return <img ref={src} className="absolute inset-0 block size-full object-contain" alt={`Preview v${String(version)} · ${path}`} onError={() => { setBroken(true); }} />;
+  // Not there (yet): the box stays, empty while the bytes come and quiet once they cannot be shown.
+  return loading && !broken ? null : <ImageOff aria-hidden className="absolute inset-0 m-auto size-5 text-cf-text-muted opacity-60" />;
 }
 
 /** The board owns progress, outcomes and worker identity. No additional worker streams. */
@@ -159,9 +159,9 @@ export const EmberResult = memo(function EmberResult({ taskId, rowKey, itemId = 
 }) {
   const pane = useContext(EmberFocusContext);
   const selected = pane?.taskId === taskId;
-  // The virtualizer mounts rows above the viewport as well. Loading a large
-  // image there can move a later reference between pointer-down and click.
-  // Start on first view and keep the height when the card leaves the viewport.
+  // The virtualizer mounts rows above the viewport as well: a saved picture's
+  // bytes load on the card's first view, and stay once it leaves. Its box is
+  // drawn from the start with the picture's size, so that loading moves nothing.
   const [seen, setSeen] = useState(() => typeof IntersectionObserver === "undefined");
   const observe = useCallback((el: HTMLElement | null) => {
     if (!el) return;
@@ -276,7 +276,8 @@ export const EmberResult = memo(function EmberResult({ taskId, rowKey, itemId = 
             </div>
           )}
         </div>
-        {seen && pane && !pane.taskId && task.state === "done" && <SavedPoster key={resultKey(task)} taskId={taskId} result={resultKey(task)} />}
+        {pane && !pane.taskId && task.state === "done" && task.picture &&
+          <SavedPoster key={`${resultKey(task)}:${String(task.picture.version)}`} taskId={taskId} picture={task.picture} load={seen} />}
       </section>
     </div>
   );

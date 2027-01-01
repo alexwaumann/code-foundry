@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompareSideView, CompareView } from "@/api/compare";
+import type { EmberPictureView } from "@/ember/api/ember";
 import { getEmberVersion, getEmberVersionFile, listEmberVersions, type EmberVersionView } from "@/ember/api/emberVersions";
 import { ThreadContext } from "@/components/thread/context";
 import { useFeedbackStore } from "@/ember/stores/emberFeedback";
@@ -45,10 +46,11 @@ function Preview({ journal = false }: { journal?: boolean }) {
 }
 
 const click = (name: string) => { fireEvent.click(screen.getByRole("button", { name })); };
-function publish(id = "u", updatedAtMs = 20) {
+const poster: EmberPictureView = { version: 2, path: "preview.png", width: 400, height: 200 };
+function publish(id = "u", updatedAtMs = 20, picture: EmberPictureView | null = poster) {
   const board = new EmberWorld().board();
   useEmberStore.setState({
-    board: { ...board, requests: [{ ...request, id, itemId: id }], tasks: board.tasks.map((t) => t.id === root ? { ...t, state: "done", updatedAtMs } : t) },
+    board: { ...board, requests: [{ ...request, id, itemId: id }], tasks: board.tasks.map((t) => t.id === root ? { ...t, state: "done", updatedAtMs, picture } : t) },
     error: null,
   });
 }
@@ -75,15 +77,17 @@ afterEach(() => {
 describe("journal deliverables", () => {
   it("opens the matching saved capture and removes the second image while Preview is open", async () => {
     render(<Preview journal />);
-    const poster = await screen.findByAltText("Preview v2 · preview.png");
-    expect(poster.getAttribute("src")).toBe("blob:preview");
-    expect(getEmberVersionFile).toHaveBeenCalledWith(root, 2, "preview.png", expect.any(AbortSignal));
-    fireEvent.click(poster);
+    const image = await screen.findByAltText("Preview v2 · preview.png");
+    expect(image.getAttribute("src")).toBe("blob:preview");
+    // The board names the picture: the card reads its bytes and nothing else.
+    expect(getEmberVersionFile).toHaveBeenCalledExactlyOnceWith(root, 2, "preview.png", expect.any(AbortSignal));
+    expect(listEmberVersions).not.toHaveBeenCalled();
+    expect(getEmberVersion).not.toHaveBeenCalled();
+    fireEvent.click(image);
     await screen.findByAltText("v2: preview.png");
     expect(screen.queryByAltText(/Preview v/)).toBeNull();
     click("Close preview");
     expect(await screen.findByAltText("Preview v2 · preview.png")).toBeTruthy();
-    expect(listEmberVersions).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("button", { name: /^Review / })).toBeTruthy();
 
     // Opening Preview resumes a previous choice. Clicking the picture
@@ -101,30 +105,42 @@ describe("journal deliverables", () => {
     expect(screen.queryByAltText("v1: preview.png")).toBeNull();
   });
 
-  it("never substitutes an earlier completion or reads file bytes for code, deleted and before-only results", async () => {
-    publish("u", 30);
+  it("draws the picture's box at once, with its ratio, before its bytes come", () => {
+    // A version of its own: the saved bytes of one the card showed before stay cached.
+    publish("u", 70, { ...poster, version: 7 });
+    vi.mocked(getEmberVersionFile).mockReturnValue(new Promise(() => {}));
     render(<Preview journal />);
-    await waitFor(() => { expect(listEmberVersions).toHaveBeenCalledTimes(1); });
-    expect(getEmberVersion).not.toHaveBeenCalled();
-    const list = files("main.ts");
-    list.files.push(...files("before.png").files, ...files("gone.png").files.map((file) => ({ ...file, status: "D" })));
-    vi.mocked(listEmberVersions).mockResolvedValue([snapshot(4)]);
-    vi.mocked(getEmberVersion).mockResolvedValue(list);
-    act(() => { publish("u", 40); });
-    await waitFor(() => { expect(getEmberVersion).toHaveBeenCalledWith(root, 4, expect.any(AbortSignal)); });
-    expect(getEmberVersionFile).not.toHaveBeenCalled();
+    const box = screen.getByTestId("ember-poster-box");
+    expect(box.style.aspectRatio).toBe("400 / 200");
+    expect(screen.getByRole("button", { name: "Preview v7 · preview.png" })).toBeTruthy();
     expect(screen.queryByAltText(/Preview v/)).toBeNull();
+  });
+
+  it("draws no picture and reads no bytes when the board names none", () => {
+    publish("u", 30, null);
+    render(<Preview journal />);
+    expect(screen.queryByTestId("ember-poster-box")).toBeNull();
+    expect(getEmberVersionFile).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Open preview" })).toBeTruthy();
   });
 
-  it("falls back to the compact result if the saved image is incomplete", async () => {
-    publish("u", 50);
-    vi.mocked(listEmberVersions).mockResolvedValue([snapshot(5)]);
+  it("keeps the picture's box, quiet, when its saved bytes cannot be shown", async () => {
+    publish("u", 50, { ...poster, version: 5 });
     vi.mocked(getEmberVersionFile).mockResolvedValue({ old: absent, new: { ...absent, present: true, truncated: true, bytes: new Uint8Array([1]) }, status: "A", error: "" });
     render(<Preview journal />);
     await waitFor(() => { expect(getEmberVersionFile).toHaveBeenCalledTimes(1); });
+    const box = screen.getByTestId("ember-poster-box");
+    await waitFor(() => { expect(box.querySelector("svg")).not.toBeNull(); });
+    expect(box.style.aspectRatio).toBe("400 / 200");
     expect(screen.queryByAltText(/Preview v/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Open preview" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Preview v5 · preview.png" })).toBeTruthy();
+  });
+
+  it("keeps the box when the image itself does not load", async () => {
+    render(<Preview journal />);
+    fireEvent.error(await screen.findByAltText("Preview v2 · preview.png"));
+    expect(screen.queryByAltText(/Preview v/)).toBeNull();
+    expect(screen.getByTestId("ember-poster-box").querySelector("svg")).not.toBeNull();
   });
 });
 

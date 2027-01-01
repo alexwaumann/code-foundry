@@ -384,6 +384,7 @@ export class MockEmber {
   }
 
   private taskMsg(t: MockTask): EmberTaskInit {
+    const picture = this.deps.versions.picture(t.id, t.updatedAt);
     return {
       id: t.id,
       title: t.title,
@@ -398,6 +399,7 @@ export class MockEmber {
       updatedAt: timestampFromDate(t.updatedAt),
       ...(t.doneAt ? { doneAt: timestampFromDate(t.doneAt) } : {}),
       ...(t.threadId ? { thread: this.threadMsg(t) } : {}),
+      ...(picture && { picture }),
     };
   }
 

@@ -27,6 +27,9 @@ func EmberTask(t ember.Task, all []ember.Task) pageapi.EmberTaskSummary {
 		ID: t.ID, Title: t.Title, Detail: t.Detail, State: EmberTaskState(t.State), ParentID: t.ParentID, ThreadID: t.ThreadID, Outcome: t.Outcome, Branch: t.Branch,
 		Position: t.Position, CreatedAt: In(t.CreatedAt, time.UTC), UpdatedAt: In(t.UpdatedAt, time.UTC), EndedAt: In(t.DoneAt, time.UTC),
 	}
+	if p := t.Picture; p != nil {
+		out.Picture = &pageapi.EmberPicture{Version: int(p.Version), Path: p.Path, Width: p.Width, Height: p.Height}
+	}
 	switch ember.Unclosed(t, all) {
 	case ember.UnclosedReport:
 		out.Unclosed = pageapi.EmberUnclosedReport

@@ -136,6 +136,16 @@ type EmberTaskSummary struct {
 	EndedAt   time.Time      `json:"endedAt,omitzero" doc:"When it was done. Left out while it is not."`
 	Unclosed  EmberUnclosed  `json:"unclosed,omitempty" doc:"The task is open and waits for nothing but Ember to check and close it. report: its thread has reported and is idle. pieces: all its pieces are closed."`
 	Thread    *EmberWorker   `json:"thread,omitempty" doc:"That thread as it is now. Left out without a threadId."`
+	Picture   *EmberPicture  `json:"picture,omitempty" doc:"The picture that its result saved, the one Ember's card shows. Left out while it is not done, or when the result saved none whose size can be read."`
+}
+
+// EmberPicture is the picture of a task's result, with its size, so that it can be given its
+// space before its bytes are read (ember.task.version.file).
+type EmberPicture struct {
+	Version int    `json:"version" doc:"As ember.task.versions gives it."`
+	Path    string `json:"path" doc:"Its path in the worktree."`
+	Width   int    `json:"width" doc:"In pixels, as the file's header says."`
+	Height  int    `json:"height"`
 }
 
 // EmberWorker is the thread that works on a task.

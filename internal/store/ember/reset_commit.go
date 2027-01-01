@@ -192,7 +192,7 @@ func (s *Store) finishReset(ctx context.Context, p resetIntent) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.st = st
-	s.tasks, s.versionFailed, s.timers = nil, nil, nil
+	s.tasks, s.versionFailed, s.timers, s.pictures = nil, nil, nil, nil
 	s.book, s.bookErr = requestBook{}, nil
 	s.requests, s.chat, s.linkedMessages = nil, nil, nil
 	u := &s.followUps

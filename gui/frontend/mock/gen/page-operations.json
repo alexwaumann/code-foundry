@@ -2782,6 +2782,26 @@
         }
       ]
     },
+    "EmberPicture": {
+      "fields": [
+        {
+          "name": "version",
+          "type": "number"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "width",
+          "type": "number"
+        },
+        {
+          "name": "height",
+          "type": "number"
+        }
+      ]
+    },
     "EmberRecallResult": {
       "fields": [
         {
@@ -3116,6 +3136,12 @@
         {
           "name": "thread",
           "type": "EmberWorker",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "picture",
+          "type": "EmberPicture",
           "optional": true,
           "empty": true
         }

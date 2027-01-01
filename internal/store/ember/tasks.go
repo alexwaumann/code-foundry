@@ -412,8 +412,21 @@ func (s *Store) publishTaskLocked(t Task, completed bool) Task {
 	published, _ := s.snap.Load().Task(t.ID)
 	if t.State == StateDone {
 		s.mu.Unlock()
-		s.saveVersion(s.captureTask(published, threads, completed))
+		saved := s.saveVersion(s.captureTask(published, threads, completed))
 		s.mu.Lock()
+		// The saved picture comes with the result it is of, in one more snapshot.
+		if s.pictures == nil {
+			s.pictures = map[string]taskPicture{}
+		}
+		delete(s.pictures, t.ID)
+		if saved.ok {
+			s.pictures[t.ID] = saved.picture
+		}
+		for _, id := range saved.expired {
+			delete(s.pictures, id)
+		}
+		s.publishLocked(threads)
+		published, _ = s.snap.Load().Task(t.ID)
 	}
 	return published
 }

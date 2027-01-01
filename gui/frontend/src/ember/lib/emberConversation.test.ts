@@ -149,7 +149,7 @@ describe("results show up where they arrive", () => {
 describe("finishedTimes", () => {
   const task = (patch: Partial<EmberTaskView>): EmberTaskView => ({
     id: "t-1", title: "", detail: "", state: "doing", parentId: "", threadId: "", outcome: "", branch: "", position: 0,
-    createdAtMs: 1, updatedAtMs: 5, doneAtMs: null, thread: null, ...patch,
+    createdAtMs: 1, updatedAtMs: 5, doneAtMs: null, thread: null, picture: null, ...patch,
   });
   it.each([
     ["done", { state: "done", doneAtMs: 9 }, 9],

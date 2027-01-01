@@ -95,6 +95,22 @@ message EmberTask {
   EmberTaskThread thread = 12;
   // The branch its worker pushed (ember task done --branch); "" for none.
   string branch = 13;
+  // Its current result's picture: the image its latest saved version shows on the task's card,
+  // when that version is of this result. Unset without one, and when the image's size could not
+  // be read from its header (a broken file, a format without a known header), so that the card
+  // draws no picture rather than one that comes late and moves what is under it.
+  EmberTaskPicture picture = 14;
+}
+
+// EmberTaskPicture is a saved result's picture: where its bytes are (GetVersionFile) and its
+// size, so that its card keeps its space before they come.
+message EmberTaskPicture {
+  // The saved version, and the file's path in it.
+  uint32 version = 1;
+  string path = 2;
+  // In pixels, from the file's header.
+  uint32 width = 3;
+  uint32 height = 4;
 }
 
 // EmberTaskThread is a task's worker thread as the board shows it.
