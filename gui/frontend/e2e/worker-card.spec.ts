@@ -251,16 +251,26 @@ function checkStep(prev: Look | null, cur: Look): void {
 }
 
 /**
- * Scrolls a long thread with a live card step by step from where its title is in view down
- * to the bottom and back up, then pixel by pixel across the hand-off, checking each step
- * (checkStep); both sides of the hand-off must have been seen.
+ * The user scrolls up: the list stops following the bottom, so that walk's steps are the list's own scrolls. Before a
+ * test resizes the pane, not after: a list at the bottom follows a resize with a scroll of its own, and WebKit can apply
+ * that scroll in its UI process after a wheel that comes soon after it, which then moves nothing (the page gets the
+ * wheel and no scroll), with nothing on the page to wait for.
  */
-async function walk(page: Page): Promise<void> {
-  // The user scrolls up first: the list stops following the bottom, and the steps below are the list's own scrolls.
+async function leaveBottom(page: Page): Promise<void> {
   const list = page.getByTestId("thread-pane").getByTestId("thread-timeline");
   await list.hover();
   await page.mouse.wheel(0, -400);
   await expect(list).not.toHaveAttribute("data-at-bottom", "true");
+}
+
+/**
+ * Scrolls a long thread with a live card step by step from where its title is in view down
+ * to the bottom and back up, then pixel by pixel across the hand-off, checking each step
+ * (checkStep); both sides of the hand-off must have been seen. The list has left the bottom
+ * (leaveBottom).
+ */
+async function walk(page: Page): Promise<void> {
+  await expect(page.getByTestId("thread-pane").getByTestId("thread-timeline")).not.toHaveAttribute("data-at-bottom", "true");
   // The scroll at which the card's title meets the top edge, and a start where it is up to 160px under it. Far
   // off, the card's place is the virtualizer's estimate: near it, its rows are measured, so look again until it holds.
   let base = await look(page);
@@ -304,11 +314,13 @@ test.describe("the pinned line", () => {
     await openLong(page);
     // At the bottom the live card is far above: its title line is pinned.
     await expect(page.getByTestId("thread-workers-pin")).toHaveAttribute("data-pinned", "true");
+    await leaveBottom(page);
     await walk(page);
   });
 
   test("in a 480px pane", async ({ page }) => {
     await openLong(page);
+    await leaveBottom(page);
     const pane = page.getByTestId("thread-pane");
     // 480px: the window less the sidebar's and the frame's width.
     const extra = await page.evaluate(() => window.innerWidth - (document.querySelector('[data-testid="thread-pane"]')?.getBoundingClientRect().width ?? 0));
@@ -319,6 +331,7 @@ test.describe("the pinned line", () => {
 
   test("with the thread info card open beside the conversation", async ({ page }) => {
     await openLong(page);
+    await leaveBottom(page);
     await page.setViewportSize({ width: 1500, height: 1000 });
     await page.getByTestId("thread-info-toggle").click();
     await expect(page.getByTestId("thread-info-card")).toBeVisible();
@@ -327,6 +340,7 @@ test.describe("the pinned line", () => {
 
   test("full screen, with the floating composer", async ({ page }) => {
     await openLong(page);
+    await leaveBottom(page);
     await fullScreenSurface(page, "thread-pane");
     await walk(page);
   });
@@ -341,6 +355,7 @@ test.describe("the pinned line", () => {
     await expect(pin).toHaveAttribute("data-pinned", "true");
     const [f, p] = await Promise.all([find.boundingBox(), pin.boundingBox()]);
     expect(Math.abs((p?.y ?? 0) - ((f?.y ?? 0) + (f?.height ?? 0) + 8))).toBeLessThan(0.5);
+    await leaveBottom(page);
     await walk(page);
   });
 
