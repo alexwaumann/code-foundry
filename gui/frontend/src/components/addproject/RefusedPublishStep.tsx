@@ -47,7 +47,7 @@ function Refused({ project, refused }: { project: CreatedProject; refused: Refus
   const [name, setName] = useState(refused.name);
   const nameId = useId();
   const [choice, setChoice] = useState<PublishChoice>({ owner: refused.owner, visibility: refused.visibility, picked: true });
-  const [error, setError] = useState<{ text: string; of: "publish" | "delete" }>({ text: refused.error, of: "publish" });
+  const [error, setError] = useState<{ text: string; of: "publish" | "delete" } | null>({ text: refused.error, of: "publish" });
   const owners = usePublishOwners(
     true,
     useCallback((first: PublishChoice, list: PublishOwnerView[]) => {
@@ -55,6 +55,11 @@ function Refused({ project, refused }: { project: CreatedProject; refused: Refus
     }, []),
   );
   const nameError = name === "" ? null : projectNameError(name);
+  // An edit of what Publish sends makes GitHub's refusal of it stale, and its line says only that
+  // the project is not published. A folder that stays is still there whatever is typed.
+  const edited = () => {
+    setError((e) => (e?.of === "publish" ? null : e));
+  };
   const ready = busy === null && choice.owner !== "" && choice.visibility !== null && !nameError;
 
   const publish = async () => {
@@ -81,7 +86,7 @@ function Refused({ project, refused }: { project: CreatedProject; refused: Refus
     }
   };
 
-  const notice = nameError ?? (error.of === "delete" ? `The folder stays: ${error.text}` : `Not published: ${error.text}`);
+  const notice = nameError ?? (error === null ? null : error.of === "delete" ? `The folder stays: ${error.text}` : `Not published: ${error.text}`);
   return (
     <div data-testid="add-project-refused">
       <DialogBody>
@@ -98,6 +103,7 @@ function Refused({ project, refused }: { project: CreatedProject; refused: Refus
             value={name}
             onChange={(e) => {
               setName(e.target.value);
+              edited();
             }}
             disabled={busy !== null}
             placeholder={project.name}
@@ -108,11 +114,26 @@ function Refused({ project, refused }: { project: CreatedProject; refused: Refus
             data-testid="add-project-refused-name"
           />
         </div>
-        <PublishPicker owners={owners} value={choice} onChange={setChoice} disabled={busy !== null} />
+        <PublishPicker
+          owners={owners}
+          value={choice}
+          onChange={(c) => {
+            setChoice(c);
+            edited();
+          }}
+          disabled={busy !== null}
+        />
       </DialogBody>
-      <DialogNotice tone="error" className="whitespace-pre-wrap" data-testid={error.of === "delete" && !nameError ? "add-project-delete-error" : "publish-error"}>
-        {notice}
-      </DialogNotice>
+      {notice === null ? (
+        // In the refusal's place, so that nothing moves as it goes.
+        <p className="mt-4 text-caption break-words" data-testid="add-project-unpublished">
+          Not published.
+        </p>
+      ) : (
+        <DialogNotice tone="error" className="whitespace-pre-wrap" data-testid={error?.of === "delete" && !nameError ? "add-project-delete-error" : "publish-error"}>
+          {notice}
+        </DialogNotice>
+      )}
       <DialogButtons
         start={
           <DialogButton destructive disabled={busy === "publish"} pending={busy === "delete"} pendingLabel="Deleting…" onClick={() => void remove()} data-testid="add-project-delete-folder">

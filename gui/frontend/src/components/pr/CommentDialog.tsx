@@ -27,6 +27,7 @@ export function OpenCommentDialog({ props: open, resolve, cancel }: DialogRender
       text={text}
       setText={(t) => {
         setCommentDraft(prRef, t);
+        clearRefusal();
       }}
       latestText={() => commentDraft(useCommentDraftsStore.getState(), prRef).text}
       label="Comment"

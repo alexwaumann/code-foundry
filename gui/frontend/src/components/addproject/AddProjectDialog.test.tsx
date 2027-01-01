@@ -747,6 +747,14 @@ describe("the New tab", () => {
     expect(lastInvocation("project.publish")?.args).toMatchObject({ owner: "acme", visibility: "internal" });
   });
 
+  /** Picks in a menu of the refused step's publish picker (the New tab's, hidden, has the same). */
+  async function pickInStep(menu: string, option: string) {
+    fireEvent.pointerDown(within(screen.getByTestId("add-project-refused-step")).getByTestId(menu), { button: 0, ctrlKey: false, pointerType: "mouse" });
+    await settle();
+    fireEvent.click(document.querySelector(option) as HTMLElement);
+    await settle();
+  }
+
   /** Opens New with the publish step, creates `project` and lets its publish be refused (the project exists, not kept yet). */
   async function refusedPublish(project = "taken") {
     await openNew();
@@ -835,6 +843,32 @@ describe("the New tab", () => {
     expect(dialog()).toBeTruthy();
     expect(useProjectsStore.getState().byId["repo-touched"]).toBeTruthy();
     expect(screen.getByTestId<HTMLButtonElement>("add-project-keep-local").disabled).toBe(false);
+  });
+
+  it.each([
+    ["the name", async () => {
+      fireEvent.change(screen.getByTestId("add-project-refused-name"), { target: { value: "taken-2" } });
+      await settle();
+    }],
+    ["the owner", () => pickInStep("publish-owner", '[data-testid="publish-owner-option"][data-login="acme"]')],
+    ["who can see it", () => pickInStep("publish-visibility", '[data-testid="publish-visibility-private"]')],
+  ])("an edit of %s drops GitHub's refusal: the line in its place says only that the project is not published", async (_what, edit) => {
+    await refusedPublish();
+    expect(screen.getByTestId("publish-error").textContent).toBe(`Not published: ${GH_NAME_TAKEN}`);
+    await edit();
+    expect(screen.queryByTestId("publish-error")).toBeNull();
+    const line = screen.getByTestId("add-project-unpublished");
+    expect(line.textContent).toBe("Not published.");
+    expect(line.nextElementSibling?.getAttribute("data-slot")).toBe("dialog-buttons");
+    expect(screen.getByTestId("add-project-refused-path").textContent).toBe("~/.code-foundry/projects/taken");
+  });
+
+  it("an edit leaves a folder that stayed said: that is about the folder, not what Publish sends", async () => {
+    await refusedPublish("touched");
+    fireEvent.click(screen.getByTestId("add-project-delete-folder"));
+    await settle();
+    fireEvent.change(screen.getByTestId("add-project-refused-name"), { target: { value: "touched-2" } });
+    expect(screen.getByTestId("add-project-delete-error").textContent).toBe(`The folder stays: ${PROJECTS}/touched holds notes.md, so it stays where it is`);
   });
 
   it.each([

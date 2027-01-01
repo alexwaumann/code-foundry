@@ -253,6 +253,22 @@ describe("a caller's ask (pr.merge with ask)", () => {
     expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: refusal }]);
   });
 
+  it.each([
+    ["the method", () => { fireEvent.click(byTestId("pr-merge-dialog-method-merge")); }],
+    ["the branch box", () => { fireEvent.click(byTestId("pr-merge-dialog-delete-branch")); }],
+  ])("refused, then %s changed: the refusal goes, and a close is the user's no", async (_what, change) => {
+    await asked({});
+    world.failNext.add("pr.merge");
+    fireEvent.click(confirm());
+    await settle();
+    expect(queryTestId("pr-merge-dialog-error")).not.toBeNull();
+    change();
+    expect(queryTestId("pr-merge-dialog-error")).toBeNull();
+    fireEvent.click(cancel());
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+  });
+
   it("refused about the pull request as it was before a push that came while it ran: no refusal shows, and a close is the user's no", async () => {
     await asked({});
     world.failNext.add("pr.merge");

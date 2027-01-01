@@ -4,6 +4,18 @@ export const methods = {
     squash: { title: "Squash" },
     rebase: { title: "Rebase" },
 };
+const controlLabels = {
+    merge: "Merge…", auto: "Merge when ready…", cancel: "Cancel auto-merge", ready: "Ready for review",
+    draft: "Convert to draft", close: "Close pull request", reopen: "Reopen pull request", revert: "Revert",
+};
+/**
+ * A lifecycle button's words, with `running` the page's action that runs. Merge… and Merge when
+ * ready… keep theirs while they run: they open the app's merge dialog over the page, where the
+ * user is still deciding, and the dialog shows its own progress. The others say Working….
+ */
+export function controlLabel(key, running = "") {
+    return running === key && key !== "merge" && key !== "auto" ? "Working…" : controlLabels[key];
+}
 const taskLabels = {
     checks: "Fix", changes: "Address", conversations: "Address", conflicts: "Resolve", behind: "Update", review: "Review",
 };

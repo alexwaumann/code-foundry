@@ -348,6 +348,8 @@ export function OpenRequestReviewDialog({ props: open, resolve, cancel }: Dialog
         if (running) return;
         const k = reviewerKey(row.person);
         setPicked((now) => (now.some((p) => reviewerKey(p) === k) ? now.filter((p) => reviewerKey(p) !== k) : [...now, row.person]));
+        // Who it asks changed: the last try's refusal is stale, and a close no longer answers with it.
+        setRefusal(null);
       }}
       guarded={asked !== null}
       onConfirm={() => {

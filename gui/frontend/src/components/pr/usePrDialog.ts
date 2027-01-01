@@ -17,8 +17,9 @@ let openings = 0;
  * review as it comes; Try again reads it: the detail when it has not been read, else a fresh read
  * from GitHub.
  *
- * Its last try's refusal shows while the pull request is as it was then (`factsOf`): a refresh that
- * brings the same pull request leaves it. While the dialog shows, the outcome of a run for its pull
+ * Its last try's refusal shows while the pull request is as it was then (`factsOf`) and the user
+ * has not changed what it sends (`clearRefusal`): a refresh that brings the same pull request
+ * leaves it. While the dialog shows, the outcome of a run for its pull
  * request lands here, its own or an earlier opening's: done, it resolves, and a caller that an
  * earlier try served hears why (unavailable); refused, the refusal shows. A caller's ask that the
  * user closes it on hears the refusal it shows (refused). `from` is what its confirm runs as.
@@ -64,7 +65,10 @@ export function usePrDialog(show: (showing: PrDialogShowing) => () => void, pr: 
       if (detail === null) pullRequestDetailResource.invalidate(key);
       else void runCommandForResult("pr.get", { repo: pr.slug, number: String(pr.number), fresh: "true", select: "pullRequest.number" }, { quiet: true, expected: () => true });
     },
-    /** A new try starts: the last one's refusal goes. */
+    /**
+     * A new try starts, or the user changes what it sends (the text, the verdict, the method): the
+     * last try's refusal is stale, so its line goes, and a close no longer answers with it.
+     */
     clearRefusal: () => {
       setRefused(null);
     },

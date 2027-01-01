@@ -378,6 +378,22 @@ describe("a caller's ask (pr.review with ask)", () => {
     expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: refusal }]);
   });
 
+  it.each([
+    ["the text", () => { fireEvent.change(input(), { target: { value: "Nice, thanks" } }); }],
+    ["the verdict", () => { fireEvent.click(segment("approve")); }],
+  ])("refused, then %s changed: the refusal goes, and a close is the user's no", async (_what, change) => {
+    await asked({ verdict: "comment", body: "Nice" });
+    world.failNext.add("pr.review");
+    fireEvent.click(confirm());
+    await settle();
+    expect(queryTestId("pr-review-dialog-error")).not.toBeNull();
+    change();
+    expect(queryTestId("pr-review-dialog-error")).toBeNull();
+    fireEvent.keyDown(input(), { key: "Escape" });
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+  });
+
   it("closed while its review is sent: nothing then, and the review's refusal, which nothing shows, is the answer", async () => {
     await asked({ verdict: "comment", body: "Nice" });
     world.failNext.add("pr.review");
