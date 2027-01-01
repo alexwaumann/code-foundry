@@ -5,7 +5,8 @@
  * nothing when the daemon closed it itself (its caller went: aborted) or when the dialog's own run
  * answered (askedArgs). A window that could not show it declines with why, as unavailable.
  */
-import { openDialog, openedDialogs, type DialogDefinition, type OpenDialogOptions } from "@/lib/openDialog";
+import { useEffect, useState } from "react";
+import { openDialog, openedDialogs, useDialogShown, type DialogDefinition, type OpenDialogOptions } from "@/lib/openDialog";
 import { DialogError, type DialogResult } from "@/lib/dialogResult";
 import { notify } from "@/lib/notify";
 import { answerAsked, askedArgs, couldNotShow, onAskedClose, openAsked, type AskedDialog } from "./askedDialog";
@@ -78,6 +79,25 @@ export class AskedAnswer {
     if (this.#done) return;
     answerAsked(this.asked, on ? "started" : "stopped");
   }
+}
+
+/**
+ * Closes a dialog whose subject went while it showed (`present` turned false: the CLI, a thread or
+ * another window removed it), as there is nothing left to ask. A caller's ask hears unavailable
+ * with `why`, as when another run got there first (components/pr/usePrDialog.ts). Not while
+ * `running`, the dialog's own run, which may remove the subject itself and answers as it ends.
+ */
+export function useClosesWhenGone(present: boolean, running: boolean, asked: AskedAnswer | null, why: string, close: () => void): void {
+  const shown = useDialogShown();
+  // Gone only after it was there: a dialog drawn before its subject arrives waits for it.
+  const [seen, setSeen] = useState(present);
+  if (present && !seen) setSeen(true);
+  const gone = seen && !present;
+  useEffect(() => {
+    if (!gone || running || !shown()) return;
+    asked?.unavailable(why);
+    close();
+  }, [gone, running, shown, asked, why, close]);
 }
 
 /**

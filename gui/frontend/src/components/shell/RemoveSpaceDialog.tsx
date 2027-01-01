@@ -6,7 +6,7 @@ import { useDrawnValue } from "@/lib/dialogDrawn";
 import { useDialogShown, type DialogRenderProps } from "@/lib/openDialog";
 import { removeSpace } from "@/shell/spaceActions";
 import { defaultRemoveTarget, removeSpaceSummary, threadsOfSpace, type RemoveChoice } from "@/shell/spaces";
-import { runAsked, type AskedAnswer } from "@/stores/askedOpenDialog";
+import { runAsked, useClosesWhenGone, type AskedAnswer } from "@/stores/askedOpenDialog";
 import { useLayoutStore } from "@/stores/layout";
 import { useThreadsStore, type ThreadsData } from "@/stores/threads";
 
@@ -46,6 +46,7 @@ function Body({ spaceId, given, asked, onDone, onCancel }: RemoveSpaceProps & { 
   // A caller's ask may say where the threads go, or to archive them (./openRemoveSpace.ts).
   const [kind, setKind] = useState<RemoveChoice["kind"]>(given.archive ? "archive" : "move");
   const [to, setTo] = useState(() => (given.to && order.includes(given.to) && given.to !== spaceId ? given.to : defaultRemoveTarget(order, spaceId)));
+  useClosesWhenGone(useLayoutStore((s) => spaceId in s.spaces), busy, asked, "the space was removed while its dialog was open", onCancel);
   const choice: RemoveChoice = kind === "archive" ? { kind } : { kind, to };
   const ready = !busy && (threads === 0 || kind === "archive" || others.includes(to));
   const them = threads === 1 ? "the thread" : "the threads";

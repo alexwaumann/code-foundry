@@ -544,6 +544,54 @@ describe("the remove space dialog", () => {
     });
   });
 
+  /** The space removed by something else (the CLI, a thread): the layout without it, one revision on. */
+  const removedElsewhere = () =>
+    act(async () => {
+      await seedLayout({ ...LAYOUT, rev: LAYOUT.rev + 1, spaces: LAYOUT.spaces.filter((sp) => sp.id !== "sp-b"), threads: [] });
+    });
+
+  describe("its space removed by something else while it shows", () => {
+    const answers = () => runs.filter((r) => r.name === "dialog.answered").map((r) => r.args);
+
+    it("closes, and a caller's ask hears that the space went", async () => {
+      render(<AppDialogOutlet />);
+      act(() => {
+        presentAskedRemoveSpace({ space: "sp-b", to: "sp-c", id: "d1", window: "w1" });
+      });
+      await screen.findByTestId("remove-space-dialog");
+      await removedElsewhere();
+      await settle();
+      expect(screen.queryByTestId("remove-space-dialog")).toBeNull();
+      expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined", value: "the space was removed while its dialog was open" }]);
+      expect(runs.filter((r) => r.name === "space.remove")).toEqual([]);
+    });
+
+    it("while its own removal runs: that run ends it, and answers once", async () => {
+      let release!: () => void;
+      const released = new Promise<void>((r) => {
+        release = r;
+      });
+      invokeConfirmed.mockImplementationOnce(async (name: string, args: Record<string, string>) => {
+        runs.push({ name, args });
+        await released;
+        return { message: "", resultJson: "" };
+      });
+      render(<AppDialogOutlet />);
+      act(() => {
+        presentAskedRemoveSpace({ space: "sp-b", to: "sp-c", id: "d1", window: "w1" });
+      });
+      fireEvent.click(within(await screen.findByTestId("remove-space-dialog")).getByTestId("remove-space-submit"));
+      await settle();
+      await removedElsewhere();
+      await settle();
+      expect(screen.getByTestId("remove-space-dialog")).toBeTruthy();
+      release();
+      await settle();
+      expect(screen.queryByTestId("remove-space-dialog")).toBeNull();
+      expect(answers()).toEqual([]);
+    });
+  });
+
   // Remove Space from the palette or a key (keys/bindings presentCommand): the dialog the tab's menu opens.
   it("opens from the palette or a key on the space the call names, else on the current one", async () => {
     render(<AppDialogOutlet />);

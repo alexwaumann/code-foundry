@@ -49,6 +49,14 @@ function seed(untracked: number) {
   });
 }
 
+/** The worktree removed by something else (the CLI, a thread): its project keeps only the main one. */
+function removedElsewhere() {
+  act(() => {
+    const project = useProjectsStore.getState().byId.p1;
+    if (project) useProjectsStore.setState({ byId: { p1: { ...project, worktrees: project.worktrees.filter((w) => w.isMain) } } });
+  });
+}
+
 /** What the dialog that shows was opened with; undefined when none shows. */
 const shown = () => openedDialogs.getState().find((e) => e.open && e.definition === (RemoveWorktree as unknown))?.props;
 
@@ -83,6 +91,20 @@ describe("worktree.delete's own dialog", () => {
     await press("remove-worktree-ok");
     expect(await done).toEqual(ok);
     expect(invokeCommand).toHaveBeenLastCalledWith("worktree.delete", ctx, { worktree: W }, undefined, { confirmed: true });
+  });
+
+  it("its worktree removed by something else while it asks: it closes, and nothing runs", async () => {
+    seed(0);
+    deletes(first, ok);
+    const done = invokeConfirmed("worktree.delete", { worktree: W }, ctx);
+    await dialogOpen();
+    removedElsewhere();
+    await vi.waitFor(() => {
+      expect(shown()).toBeUndefined();
+    });
+    expect(await done).toBeNull();
+    // Only the call that asked: no confirmed removal follows.
+    expect(deleteCalls()).toHaveLength(1);
   });
 
   it("a yes while it showed the uncommitted files answers the daemon's second stage too", async () => {
@@ -203,6 +225,18 @@ describe("worktree.delete with ask", () => {
       expect(answers()).toEqual(["declined"]);
     });
     expect(invokeCommand.mock.calls.some((c) => c[0] === "worktree.delete")).toBe(false);
+  });
+
+  it("its worktree removed by something else while it shows: it closes, and the caller hears that the worktree went", async () => {
+    seed(0);
+    ask({ worktree: W });
+    await dialogOpen();
+    removedElsewhere();
+    await vi.waitFor(() => {
+      expect(shown()).toBeUndefined();
+    });
+    expect(invokeCommand.mock.calls.filter((c) => c[0] === "dialog.answered").map((c) => c[2] as Record<string, string>)).toEqual([{ dialog: "d1", window: "w1", answer: "declined", value: "the worktree was removed while its dialog was open" }]);
+    expect(deleteCalls()).toHaveLength(0);
   });
 
   it("a refusal closes nothing more and tells the caller what the user saw", async () => {

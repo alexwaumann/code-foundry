@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it, vi } from "vitest";
-import { backoffDelay, errorMessage, HEARTBEAT, isUnreachable, runStream, sendErrorMessage, wakeAllStreams, type StreamStatus } from "./stream";
+import { backoffDelay, commandRefusal, errorMessage, HEARTBEAT, isUnreachable, runStream, sendErrorMessage, wakeAllStreams, type StreamStatus } from "./stream";
 
 /** A controllable server stream: push events, end, or fail it from the test. */
 function fakeStream<T>() {
@@ -313,6 +313,24 @@ describe("transport failures", () => {
     expect(isUnreachable(err)).toBe(unreachable);
     expect(errorMessage(err)).toBe(message);
     expect(sendErrorMessage(err)).toBe(unreachable ? "Code Foundry's daemon is not reachable; your message is kept. Retry when it is back." : message);
+  });
+});
+
+describe("a command's refusal in the window", () => {
+  const nf = (m: string) => new ConnectError(m, Code.NotFound);
+  it.each<[string, string, unknown, string]>([
+    ["the registry's name and the CLI's bracket go", "space.remove", nf('space.remove: no space "sp-4otlnfj2" (`code-foundry layout get` lists them)'), 'No space "sp-4otlnfj2"'],
+    ["only the name", "space.remove", new ConnectError("space.remove: not available in this context", Code.FailedPrecondition), "Not available in this context"],
+    ["only the bracket", "action.run", nf('no action "lint" in this project (code-foundry action list)'), 'No action "lint" in this project'],
+    ["a bracket that runs a command", "settings.set", new ConnectError('settings.set: unknown setting "x" (run `code-foundry settings get` to list them)', Code.InvalidArgument), 'Unknown setting "x"'],
+    ["another command's name stays", "space.remove", nf("layout.get: no space"), "layout.get: no space"],
+    ["the name not at the start stays", "space.remove", nf("kept: space.remove: no"), "kept: space.remove: no"],
+    ["a bracket before the end stays", "ember.start", new ConnectError("Ember has no thread yet (code-foundry settings set ember.enabled true), and none was given", Code.InvalidArgument), "Ember has no thread yet (code-foundry settings set ember.enabled true), and none was given"],
+    ["a bracket without a command stays", "thread.open", nf("no thread id ends in \"ab\" (an id suffix needs at least 4 characters)"), "no thread id ends in \"ab\" (an id suffix needs at least 4 characters)"],
+    ["a plugin's words stay", "plugin.hello.greet", new ConnectError("the greeter is asleep (try later)", Code.FailedPrecondition), "the greeter is asleep (try later)"],
+    ["GitHub's words stay", "pr.merge", new ConnectError("permission denied on github: Must have admin rights (code-foundry is not)", Code.PermissionDenied), "Must have admin rights (code-foundry is not)"],
+  ])("%s", (_, name, err, said) => {
+    expect(commandRefusal(name, err)).toBe(said);
   });
 });
 

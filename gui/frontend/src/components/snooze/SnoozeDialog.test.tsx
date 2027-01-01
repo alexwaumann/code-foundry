@@ -303,6 +303,38 @@ describe("SnoozeDialog for a caller's ask", () => {
     expect(answers()).toEqual([]);
   });
 
+  it("its thread removed by something else while it shows: it closes, and the caller hears that the thread went", async () => {
+    openAsked();
+    expect(shows()).toBe(true);
+    await act(async () => {
+      useThreadsStore.setState({ byId: {}, order: [] });
+      await Promise.resolve();
+    });
+    expect(shows()).toBe(false);
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined", value: "the thread was removed while its dialog was open" }]);
+    expect(invocationsOf("thread.snooze")).toHaveLength(0);
+  });
+
+  it("for several threads: it stays while one of them is left, and closes once they have all gone", async () => {
+    const two = { "s-1": { id: "s-1", name: "One", worktreePath: "/w" } as unknown as ThreadView, "s-2": { id: "s-2", name: "Two", worktreePath: "/w" } as unknown as ThreadView };
+    useThreadsStore.setState({ byId: two, order: ["s-1", "s-2"] });
+    act(() => {
+      presentAskedSnooze({ thread: "s-1,s-2", id: "d1", window: "w1" });
+      vi.runAllTicks();
+    });
+    await act(async () => {
+      useThreadsStore.setState({ byId: { "s-2": two["s-2"] }, order: ["s-2"] });
+      await Promise.resolve();
+    });
+    expect(shows()).toBe(true);
+    await act(async () => {
+      useThreadsStore.setState({ byId: {}, order: [] });
+      await Promise.resolve();
+    });
+    expect(shows()).toBe(false);
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined", value: "the threads were removed while their dialog was open" }]);
+  });
+
   it("Cancel is the user's no", async () => {
     openAsked();
     await act(async () => {

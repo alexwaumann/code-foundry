@@ -7,7 +7,7 @@ import { useNow } from "@/lib/clock";
 import { useDialogShown, type DialogRenderProps } from "@/lib/openDialog";
 import { addDays, compareDays, dayOf, formatClock, formatDay, monthGrid, monthTitle, parseTimeValue, sameDay, shiftMonth, SNOOZE_HOUR, wallTime, type Day } from "@/lib/snooze";
 import { cn } from "@/lib/utils";
-import { commandRun, runAsked, type AskedAnswer, type AskedRun } from "@/stores/askedOpenDialog";
+import { commandRun, runAsked, useClosesWhenGone, type AskedAnswer, type AskedRun } from "@/stores/askedOpenDialog";
 import { snoozeThread, THREAD_COMMANDS, threadContext } from "@/stores/threadActions";
 import { snoozeThreads } from "@/stores/bulkThreadActions";
 import { useThreadsStore } from "@/stores/threads";
@@ -167,6 +167,8 @@ export function SnoozeUntilDialog({ props, resolve, cancel }: DialogRenderProps<
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const shown = useDialogShown();
+  const gone = many ? "the threads were removed while their dialog was open" : "the thread was removed while its dialog was open";
+  useClosesWhenGone(useThreadsStore((s) => (many ? ids : [threadId]).some((id) => id in s.byId)), busy, asked, gone, cancel);
   const ready = untilMs !== null && untilMs > now && !busy;
   // An edit of what the run sends makes its refusal stale: the line goes, and a close no longer answers with it.
   const edited = () => {

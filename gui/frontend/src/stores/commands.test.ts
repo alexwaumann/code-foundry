@@ -25,7 +25,7 @@ vi.mock("@/api/gitops", () => ({
 }));
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
-const { commandTitle, invokeConfirmed, runCommand, useCommandsStore } = await import("./commands");
+const { commandTitle, invokeConfirmed, runCommand, runCommandForResult, useCommandsStore } = await import("./commands");
 const { onBeforeRestart } = await import("./beforeRestart");
 
 const ctx = { activeTerminalId: "", activeThreadId: "", activeProjectId: "p1", activeWorktreePath: "/w/a", activeView: "projects", activeWorkspaceId: "" };
@@ -220,6 +220,14 @@ describe("runCommand toasts", () => {
     invokeCommand.mockRejectedValueOnce(new Error("no such thread"));
     expect(await runCommand("thread.rename", {}, ctx, { inView: true })).toBe(false);
     expect(notify).toHaveBeenCalledWith({ level: "error", title: "thread.rename failed", description: "no such thread" });
+  });
+
+  it("a refusal reads without the CLI's parts: the command's name and the bracket that names a command to run", async () => {
+    const said: string[] = [];
+    invokeCommand.mockRejectedValueOnce(new Error('space.remove: no space "sp-4otlnfj2" (`code-foundry layout get` lists them)'));
+    expect(await runCommandForResult("space.remove", {}, { ctx, onError: (m) => said.push(m) })).toBeNull();
+    expect(said).toEqual(['No space "sp-4otlnfj2"']);
+    expect(notify).toHaveBeenCalledWith({ level: "error", title: "space.remove failed", description: 'No space "sp-4otlnfj2"' });
   });
 
   it.each(["file.open-in", "url.open", "terminal.new", "thread.interrupt"])("%s shows itself: no success toast from anywhere", async (name) => {
