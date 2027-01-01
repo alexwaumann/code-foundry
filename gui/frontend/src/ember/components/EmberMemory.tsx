@@ -306,7 +306,7 @@ export function EmberMemory({ threadId, open, onOpenChange, returnTo, initial = 
       onOpenChange(next);
       if (!next) clear?.();
     }}>
-      <DialogContent className="top-3 right-3 bottom-3 left-auto flex w-[26rem] translate-x-0 flex-col overflow-hidden motion-safe:data-[state=open]:slide-in-from-right-4 motion-safe:data-[state=closed]:slide-out-to-right-4"
+      <DialogContent frame={false} className="top-3 right-3 bottom-3 left-auto flex w-[26rem] translate-x-0 flex-col overflow-hidden motion-safe:data-[state=open]:slide-in-from-right-4 motion-safe:data-[state=closed]:slide-out-to-right-4"
         onOpenAutoFocus={() => { previous.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}
         onCloseAutoFocus={(event) => {
           // Back to a message's Remember; opened from the menu (whose item has gone), to its button.

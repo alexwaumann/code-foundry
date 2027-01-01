@@ -459,6 +459,7 @@ export function CommandPalette() {
       }}
     >
       <DialogContent
+        frame={false}
         // The Find dialog and the finder's Text mode are wider (about 1000px, clamped to the window) and lay out their own bodies.
         className={cn("overflow-hidden p-0 data-[state=closed]:pointer-events-none", page === "search" || textMode ? "w-[min(1000px,calc(100vw-2rem))] max-w-none" : "max-w-xl")}
         data-region="palette"

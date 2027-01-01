@@ -1,0 +1,501 @@
+/**
+ * The dialog contract, run against both hosts: the app's Dialog (components/ui/dialog.tsx) and a
+ * page's (pagelib/dialog.tsx), drawn over the page itself as in a page with no windows of its own.
+ * What either host does on its own (the page's window, the app's keyboard return) is tested beside it;
+ * what the contract says of every dialog is here, once, for both.
+ */
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import * as AppHost from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { dialogSettings, newDialogCloser, type DialogOptions } from "@/lib/dialogFrame";
+import type { DialogHeight, DialogWidth } from "@/lib/dialogPolicy";
+import type { DialogCancelReason, DialogResult } from "@/lib/dialogResult";
+import type { DialogCancelReason as DaemonReason, DialogStatus, QuestionChoice, QuestionResult, Tone } from "@/pagelib/operations";
+import { CONFIRM_ARM_MS } from "@/lib/useArmed";
+import * as PageHost from "@/pagelib/dialog";
+
+type Parts = Pick<typeof PageHost, "DialogBody" | "DialogButton" | "DialogButtons" | "DialogClose" | "DialogHeader" | "DialogNotice" | "DialogStep" | "DialogTitle">;
+type RootProps = DialogOptions & { open?: boolean; onOpenChange?: (open: boolean, reason?: DialogCancelReason) => void; children: ReactNode };
+type ContentProps = { width?: DialogWidth; height?: DialogHeight; children: ReactNode };
+
+interface Host extends Parts {
+  name: string;
+  Dialog: (p: RootProps) => ReactNode;
+  DialogContent: (p: ContentProps) => ReactNode;
+  /** Its main button takes no press in the dialog's first moment unless the caller asks (the app's `guarded`). */
+  guardedByDefault: boolean;
+  /** The dialog once it is on screen. */
+  shown: () => Promise<HTMLElement>;
+  /** A press with the pointer on its backdrop. */
+  pressBackdrop: () => Promise<void>;
+}
+
+const app: Host = {
+  ...AppHost,
+  name: "the app's Dialog",
+  Dialog: (p) => <AppHost.Dialog {...p} />,
+  DialogContent: ({ children, ...p }) => <AppHost.DialogContent aria-describedby={undefined} {...p}>{children}</AppHost.DialogContent>,
+  guardedByDefault: false,
+  shown: () => waitFor(() => {
+    const el = document.querySelector<HTMLElement>('[role="dialog"]');
+    if (!el) throw new Error("no dialog");
+    return el;
+  }),
+  pressBackdrop: async () => {
+    // Radix listens for a press outside from the moment after it opened, and tells of it at its click.
+    await act(async () => { await new Promise((done) => { setTimeout(done, 0); }); });
+    const backdrop = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]');
+    if (!backdrop) throw new Error("no backdrop");
+    fireEvent.pointerDown(backdrop);
+    fireEvent.pointerUp(backdrop);
+    fireEvent.click(backdrop);
+  },
+};
+
+const page: Host = {
+  ...PageHost,
+  name: "a page's Dialog",
+  Dialog: (p) => <PageHost.Dialog {...p} />,
+  DialogContent: (p) => <PageHost.DialogContent {...p} />,
+  guardedByDefault: true,
+  shown: () => waitFor(() => {
+    const el = document.querySelector<HTMLElement>('[data-slot="dialog-content"][data-drawn]');
+    if (!el) throw new Error("the dialog did not draw");
+    return el;
+  }),
+  pressBackdrop: async () => {
+    // Layers in it (a popover) listen for a press outside from the moment after they opened.
+    await act(async () => { await new Promise((done) => { setTimeout(done, 0); }); });
+    const backdrop = document.querySelector<HTMLElement>("[data-dialog-backdrop]");
+    if (!backdrop) throw new Error("no backdrop");
+    fireEvent.pointerDown(backdrop);
+    fireEvent.pointerUp(backdrop);
+    fireEvent.click(backdrop);
+  },
+};
+
+/** A key on what has the keyboard, as the user presses it. */
+function key(init: KeyboardEventInit) {
+  const target = document.activeElement ?? document.body;
+  act(() => {
+    target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+    target.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, cancelable: true, ...init }));
+  });
+}
+
+function button(name: string): HTMLButtonElement {
+  const found = Array.from(document.querySelectorAll("button")).find((b) => b.textContent === name || b.getAttribute("aria-label") === name);
+  if (!found) throw new Error("no button " + name);
+  return found;
+}
+
+function gone() {
+  return document.querySelector('[data-slot="dialog-content"]') === null;
+}
+
+/** Past the dialog's first moment, in which a guarded one's main button takes no press. */
+async function armed() {
+  await act(async () => { await new Promise((done) => { setTimeout(done, CONFIRM_ARM_MS + 50); }); });
+}
+
+beforeEach(() => {
+  // jsdom lays nothing out: every element is on screen for the page host's Tab.
+  vi.spyOn(Element.prototype, "getClientRects").mockReturnValue({ length: 1 } as DOMRectList);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
+
+describe.each([app, page])("$name", (host) => {
+  const { Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogButtons, DialogButton, DialogClose, DialogNotice, DialogStep } = host;
+
+  /** A framed form as the app's and pages' dialogs are: a title, a field, Cancel and the main button. */
+  function Form({ onClose = vi.fn(), onMain = vi.fn(), keep = false, field = true, cancel = true, width, height, children, ...options }: DialogOptions & {
+    onClose?: (reason?: DialogCancelReason) => void;
+    onMain?: () => void;
+    keep?: boolean;
+    field?: boolean;
+    cancel?: boolean;
+    width?: DialogWidth;
+    height?: DialogHeight;
+    children?: ReactNode;
+  }) {
+    const [open, setOpen] = useState(true);
+    return (
+      <Dialog open={open} onOpenChange={(next, reason) => { if (!next) onClose(reason); if (!keep) setOpen(next); }} {...options}>
+        <DialogContent width={width} height={height}>
+          <DialogHeader><DialogTitle>New workspace</DialogTitle></DialogHeader>
+          <DialogBody>
+            {field && <input aria-label="Name" />}
+            {children}
+          </DialogBody>
+          {cancel && (
+            <DialogButtons>
+              <DialogClose asChild><DialogButton>Cancel</DialogButton></DialogClose>
+              <DialogButton main onClick={onMain}>Create</DialogButton>
+            </DialogButtons>
+          )}
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  describe("where it sits and how wide", () => {
+    it("is framed, upper, 448 wide and has no × by default", async () => {
+      render(<Form />);
+      const d = await host.shown();
+      expect(d.dataset.framed).toBeDefined();
+      expect(d.dataset.position).toBe("upper");
+      expect(d.dataset.width).toBe("448");
+      // Never wider than the window (jsdom drops the calc() around 100% - 2rem).
+      expect(d.style.maxWidth).toMatch(/^min\(448px, (calc\()?100% - 2rem\)?\)$/);
+      expect(d.className).toContain("top-[14vh]");
+      expect(document.querySelector('[data-slot="dialog-x"]')).toBeNull();
+    });
+
+    it.each([
+      ["md", "560"],
+      ["lg", "720"],
+      [500, "500"],
+    ] as const)("takes width %s as %spx, never wider than the window", async (width, px) => {
+      render(<Form width={width} />);
+      const d = await host.shown();
+      expect(d.dataset.width).toBe(px);
+      expect(d.style.maxWidth).toContain(`min(${px}px, `);
+    });
+
+    it("sits in the middle with position center", async () => {
+      render(<Form position="center" />);
+      const d = await host.shown();
+      expect(d.dataset.position).toBe("center");
+      expect(d.className).toContain("-translate-y-1/2");
+    });
+
+    it("is bounded by the window and scrolls past it, with a height of its own too", async () => {
+      render(<Form height={300} />);
+      const d = await host.shown();
+      expect(d.style.height).toBe("300px");
+      expect(d.className).toContain("max-h-[calc(86vh-2rem)]");
+      expect(d.className).toContain("overflow-y-auto");
+    });
+  });
+
+  describe("the close path and its reasons", () => {
+    it.each<[string, DialogCancelReason, () => Promise<void> | void]>([
+      ["its Cancel", "cancel", () => { fireEvent.click(button("Cancel")); }],
+      ["Escape", "escape", () => { key({ key: "Escape" }); }],
+      ["a press on the backdrop", "outside", () => host.pressBackdrop()],
+      ["its ×", "close", () => { fireEvent.click(button("Close")); }],
+    ])("closes on %s, saying %s, once", async (_, reason, act) => {
+      const onClose = vi.fn();
+      render(<Form onClose={onClose} closeButton />);
+      await host.shown();
+      await act();
+      await waitFor(() => { expect(gone()).toBe(true); });
+      expect(onClose).toHaveBeenCalledExactlyOnceWith(reason);
+    });
+
+    it("keeps open when the owner keeps `open`, and asks again next time", async () => {
+      const onClose = vi.fn();
+      render(<Form onClose={onClose} keep />);
+      await host.shown();
+      key({ key: "Escape" });
+      key({ key: "Escape" });
+      expect(gone()).toBe(false);
+      expect(onClose.mock.calls).toEqual([["escape"], ["escape"]]);
+    });
+
+    it("does not close on Escape while an input method composes", async () => {
+      const onClose = vi.fn();
+      render(<Form onClose={onClose} />);
+      await host.shown();
+      key({ key: "Escape", isComposing: true });
+      expect(onClose).not.toHaveBeenCalled();
+      expect(gone()).toBe(false);
+    });
+
+    it("a press on the backdrop with a popover open in it closes the popover only", async () => {
+      const onClose = vi.fn();
+      render(
+        <Form onClose={onClose}>
+          <Popover>
+            <PopoverTrigger asChild><button type="button">Branch</button></PopoverTrigger>
+            <PopoverContent>main</PopoverContent>
+          </Popover>
+        </Form>,
+      );
+      await host.shown();
+      fireEvent.click(button("Branch"));
+      await waitFor(() => { expect(document.querySelector('[data-slot="popover-content"]')).not.toBeNull(); });
+      await host.pressBackdrop();
+      await waitFor(() => { expect(document.querySelector('[data-slot="popover-content"]')).toBeNull(); });
+      expect(onClose).not.toHaveBeenCalled();
+      expect(gone()).toBe(false);
+      await host.pressBackdrop();
+      await waitFor(() => { expect(gone()).toBe(true); });
+      expect(onClose).toHaveBeenCalledExactlyOnceWith("outside");
+    });
+  });
+
+  describe("the options", () => {
+    it("stays on a press outside with dismissOnOutsideClick off; Escape still closes", async () => {
+      const onClose = vi.fn();
+      render(<Form onClose={onClose} dismissOnOutsideClick={false} />);
+      await host.shown();
+      await host.pressBackdrop();
+      expect(gone()).toBe(false);
+      key({ key: "Escape" });
+      await waitFor(() => { expect(gone()).toBe(true); });
+      expect(onClose).toHaveBeenCalledExactlyOnceWith("escape");
+    });
+
+    it("stays on Escape with dismissOnEscape off while a button shows the way out", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const onClose = vi.fn();
+      render(<Form onClose={onClose} dismissOnEscape={false} />);
+      await host.shown();
+      key({ key: "Escape" });
+      expect(gone()).toBe(false);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it("closes on Escape all the same, with a warning, when no button shows a way out", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const onClose = vi.fn();
+      render(<Form onClose={onClose} dismissOnEscape={false} cancel={false} />);
+      await host.shown();
+      key({ key: "Escape" });
+      await waitFor(() => { expect(gone()).toBe(true); });
+      expect(onClose).toHaveBeenCalledExactlyOnceWith("escape");
+      expect(warn).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("onBeforeClose", () => {
+    it("is asked with the reason, and false keeps it open", async () => {
+      const ask = vi.fn(() => false);
+      const onClose = vi.fn();
+      render(<Form onClose={onClose} onBeforeClose={ask} />);
+      await host.shown();
+      key({ key: "Escape" });
+      fireEvent.click(button("Cancel"));
+      expect(ask.mock.calls).toEqual([["escape"], ["cancel"]]);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(gone()).toBe(false);
+    });
+
+    it("may answer later; requests meanwhile are not asked again, and it closes once on yes", async () => {
+      let answer: (ok: boolean) => void = () => undefined;
+      const ask = vi.fn(() => new Promise<boolean>((done) => { answer = done; }));
+      const onClose = vi.fn();
+      render(<Form onClose={onClose} onBeforeClose={ask} />);
+      await host.shown();
+      key({ key: "Escape" });
+      key({ key: "Escape" });
+      fireEvent.click(button("Cancel"));
+      expect(ask).toHaveBeenCalledOnce();
+      expect(gone()).toBe(false);
+      await act(async () => { answer(true); await Promise.resolve(); });
+      await waitFor(() => { expect(gone()).toBe(true); });
+      expect(onClose).toHaveBeenCalledExactlyOnceWith("escape");
+    });
+
+    it("keeps it open when it throws, and says so in the console", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const onClose = vi.fn();
+      render(<Form onClose={onClose} onBeforeClose={() => { throw new Error("unsaved"); }} />);
+      await host.shown();
+      key({ key: "Escape" });
+      expect(gone()).toBe(false);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("keys and steps", () => {
+    it("gives the keyboard to its first field as it opens", async () => {
+      render(<Form />);
+      await host.shown();
+      await waitFor(() => { expect(document.activeElement?.getAttribute("aria-label")).toBe("Name"); });
+    });
+
+    it(host.guardedByDefault ? "presses its main button with ⌘Enter once armed, never with Enter" : "presses its main button with ⌘Enter at once, never with Enter", async () => {
+      const onMain = vi.fn();
+      render(<Form onMain={onMain} />);
+      await host.shown();
+      await waitFor(() => { expect(document.activeElement?.getAttribute("aria-label")).toBe("Name"); });
+      key({ key: "Enter" });
+      expect(onMain).not.toHaveBeenCalled();
+      key({ key: "Enter", metaKey: true });
+      expect(onMain).toHaveBeenCalledTimes(host.guardedByDefault ? 0 : 1);
+      await armed();
+      key({ key: "Enter", metaKey: true });
+      expect(onMain).toHaveBeenCalledTimes(host.guardedByDefault ? 1 : 2);
+    });
+
+    function Steps({ onClose = vi.fn(), onBeforeClose }: { onClose?: (reason?: DialogCancelReason) => void; onBeforeClose?: DialogOptions["onBeforeClose"] }) {
+      const [open, setOpen] = useState(true);
+      const [deleting, setDeleting] = useState(false);
+      return (
+        <Dialog open={open} onOpenChange={(next, reason) => { if (!next) onClose(reason); setOpen(next); }} onBeforeClose={onBeforeClose}>
+          <DialogContent>
+            <DialogStep shown={!deleting}>
+              <DialogHeader><DialogTitle>Edit v0.30.0</DialogTitle></DialogHeader>
+              <DialogButtons>
+                <DialogButton onClick={() => { setDeleting(true); }}>Delete…</DialogButton>
+              </DialogButtons>
+            </DialogStep>
+            <DialogStep shown={deleting} onBack={() => { setDeleting(false); }}>
+              <DialogHeader><DialogTitle>Delete v0.30.0?</DialogTitle></DialogHeader>
+              <DialogButtons>
+                <DialogButton onClick={() => { setDeleting(false); }}>Back</DialogButton>
+              </DialogButtons>
+            </DialogStep>
+          </DialogContent>
+        </Dialog>
+      );
+    }
+
+    it("is named by the title of the step that shows, each title with an id of its own", async () => {
+      render(<Steps />);
+      const d = await host.shown();
+      const name = () => document.getElementById(d.getAttribute("aria-labelledby") ?? "")?.textContent;
+      const ids = Array.from(document.querySelectorAll('[data-slot="dialog-title"]'), (t) => t.id);
+      expect(new Set(ids).size).toBe(2);
+      expect(name()).toBe("Edit v0.30.0");
+      fireEvent.click(button("Delete…"));
+      await waitFor(() => { expect(name()).toBe("Delete v0.30.0?"); });
+    });
+
+    it("goes back a step on Escape, without asking onBeforeClose or closing", async () => {
+      const ask = vi.fn(() => true);
+      const onClose = vi.fn();
+      render(<Steps onClose={onClose} onBeforeClose={ask} />);
+      await host.shown();
+      fireEvent.click(button("Delete…"));
+      key({ key: "Escape" });
+      expect(ask).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(document.querySelector('[data-shown="true"] [data-slot="dialog-title"]')?.textContent).toBe("Edit v0.30.0");
+      key({ key: "Escape" });
+      await waitFor(() => { expect(gone()).toBe(true); });
+      expect(ask).toHaveBeenCalledExactlyOnceWith("escape");
+      expect(onClose).toHaveBeenCalledExactlyOnceWith("escape");
+    });
+  });
+
+  describe("its parts", () => {
+    it("shows a notice in each of four tones; an error is an alert, the others a status", async () => {
+      render(
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>Notices</DialogTitle>
+            <DialogNotice tone="info">Runs on main.</DialogNotice>
+            <DialogNotice tone="success">Published.</DialogNotice>
+            <DialogNotice tone="warning">Unsaved.</DialogNotice>
+            <DialogNotice tone="error">Not published.</DialogNotice>
+          </DialogContent>
+        </Dialog>,
+      );
+      await host.shown();
+      const notices = Array.from(document.querySelectorAll<HTMLElement>('[data-slot="dialog-notice"]'));
+      expect(notices.map((n) => [n.dataset.tone, n.getAttribute("role")])).toEqual([
+        ["info", "status"],
+        ["success", "status"],
+        ["warning", "status"],
+        ["error", "alert"],
+      ]);
+      for (const n of notices) expect(n.className).toContain(`text-cf-${String(n.dataset.tone)}-text`);
+    });
+
+    it("a pending button takes no press, says it is busy in its pending words, and keeps the keyboard", async () => {
+      const onPublish = vi.fn();
+      function Publishing() {
+        const [busy, setBusy] = useState(false);
+        return (
+          <Dialog open>
+            <DialogContent>
+              <DialogTitle>Publish</DialogTitle>
+              <DialogButtons>
+                <DialogButton onClick={() => { setBusy(true); }}>Start</DialogButton>
+                <DialogButton main pending={busy} pendingLabel="Publishing…" onClick={onPublish}>Publish</DialogButton>
+              </DialogButtons>
+            </DialogContent>
+          </Dialog>
+        );
+      }
+      render(<Publishing />);
+      await host.shown();
+      await armed();
+      const main = button("Publish");
+      main.focus();
+      fireEvent.click(button("Start"));
+      main.focus();
+      expect(main.getAttribute("aria-busy")).toBe("true");
+      expect(main.textContent).toBe("Publishing…");
+      expect(main.disabled).toBe(false);
+      fireEvent.click(main);
+      key({ key: "Enter", metaKey: true });
+      expect(onPublish).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(main);
+    });
+  });
+
+  it("settles once when its owner goes while it asks onBeforeClose: nothing after", async () => {
+    let answer: (ok: boolean) => void = () => undefined;
+    const onClose = vi.fn();
+    const { unmount } = render(<Form onClose={onClose} onBeforeClose={() => new Promise<boolean>((done) => { answer = done; })} />);
+    await host.shown();
+    key({ key: "Escape" });
+    unmount();
+    await act(async () => { answer(true); await Promise.resolve(); });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(gone()).toBe(true);
+  });
+});
+
+describe("the close path itself (newDialogCloser), as both hosts run it", () => {
+  function closer(options: DialogOptions = {}) {
+    const commit = vi.fn();
+    const closer = newDialogCloser();
+    const live = { settings: dialogSettings(options), onBeforeClose: options.onBeforeClose, commit };
+    closer.opened();
+    return { c: { request: (reason: DialogCancelReason) => { closer.request(() => live, reason); } }, commit };
+  }
+
+  it.each<DialogCancelReason>(["owner-gone", "aborted"])("closes on %s at once, without asking onBeforeClose or the options", (reason) => {
+    const ask = vi.fn(() => false);
+    const { c, commit } = closer({ onBeforeClose: ask, dismissOnEscape: false, dismissOnOutsideClick: false });
+    c.request(reason);
+    expect(ask).not.toHaveBeenCalled();
+    expect(commit).toHaveBeenCalledExactlyOnceWith(reason);
+  });
+
+  it("closes on owner-gone while onBeforeClose is still answering, and its late yes closes nothing more", async () => {
+    let answer: (ok: boolean) => void = () => undefined;
+    const { c, commit } = closer({ onBeforeClose: () => new Promise<boolean>((done) => { answer = done; }) });
+    c.request("escape");
+    c.request("owner-gone");
+    answer(true);
+    await Promise.resolve();
+    expect(commit).toHaveBeenCalledExactlyOnceWith("owner-gone");
+  });
+});
+
+// The daemon's shapes (proto, generated) and the foundation's, which stay two because the page library's
+// ui types cannot take in operations.ts: the same six reasons, a question's answer is a DialogResult,
+// and a question's notice takes the frame's tones, so that none needs a mapping.
+describe("the daemon's dialog shapes", () => {
+  it("are the foundation's: reasons, result and notice tones", () => {
+    expectTypeOf<DialogCancelReason>().toEqualTypeOf<DaemonReason>();
+    expectTypeOf<DialogResult<QuestionChoice>["status"]>().toEqualTypeOf<DialogStatus>();
+    expectTypeOf<DialogResult<QuestionChoice>>().toExtend<QuestionResult>();
+    expectTypeOf<NonNullable<ComponentProps<typeof PageHost.DialogNotice>["tone"]>>().toEqualTypeOf<Tone>();
+    expectTypeOf<NonNullable<ComponentProps<typeof AppHost.DialogNotice>["tone"]>>().toEqualTypeOf<Tone>();
+  });
+});

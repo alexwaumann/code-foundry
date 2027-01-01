@@ -229,7 +229,7 @@ describe("the frame (DialogContent width)", () => {
   it("draws a × only when asked for", () => {
     const { rerender } = render(<Dialog open><DialogContent width={560} aria-describedby={undefined}><DialogTitle>Picture</DialogTitle></DialogContent></Dialog>);
     expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
-    rerender(<Dialog open><DialogContent width={560} closeButton aria-describedby={undefined}><DialogTitle>Picture</DialogTitle></DialogContent></Dialog>);
+    rerender(<Dialog open closeButton><DialogContent width={560} aria-describedby={undefined}><DialogTitle>Picture</DialogTitle></DialogContent></Dialog>);
     expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
   });
 });

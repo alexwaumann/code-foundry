@@ -155,7 +155,7 @@ export function EmberRequests({ threadId, open, onOpenChange, returnTo }: {
   const setOpen = onOpenChange;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="top-3 right-3 bottom-3 left-auto flex w-[28rem] translate-x-0 flex-col overflow-hidden motion-safe:data-[state=open]:slide-in-from-right-4 motion-safe:data-[state=closed]:slide-out-to-right-4"
+      <DialogContent frame={false} className="top-3 right-3 bottom-3 left-auto flex w-[28rem] translate-x-0 flex-col overflow-hidden motion-safe:data-[state=open]:slide-in-from-right-4 motion-safe:data-[state=closed]:slide-out-to-right-4"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           if (event.currentTarget instanceof HTMLElement) event.currentTarget.querySelector("input")?.focus();

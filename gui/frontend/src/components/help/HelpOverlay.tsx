@@ -180,6 +180,7 @@ export function HelpOverlay() {
   return (
     <Dialog open={open} onOpenChange={setHelpOpen}>
       <DialogContent
+        frame={false}
         className="top-[8vh] max-w-3xl"
         data-testid="help-overlay"
         onOpenAutoFocus={(e) => {

@@ -15,7 +15,7 @@ import {
   DialogStep,
   DialogTitle,
   DialogTrigger,
-  type DialogCloseReason,
+  type DialogCancelReason,
 } from "./dialog";
 
 function must<T>(value: T | null | undefined, what: string): T {
@@ -80,7 +80,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function Release({ onClose = vi.fn(), keep = false }: { onClose?: (reason?: DialogCloseReason) => void; keep?: boolean }) {
+function Release({ onClose = vi.fn(), keep = false }: { onClose?: (reason?: DialogCancelReason) => void; keep?: boolean }) {
   const [open, setOpen] = useState(true);
   const [deleting, setDeleting] = useState(false);
   const [saved, setSaved] = useState("");
@@ -157,7 +157,7 @@ describe("Dialog (pagelib/dialog.tsx)", () => {
     await drawn(doc);
     key(doc(), { key: "Escape" });
     fireEvent.click(must(doc().querySelector<HTMLElement>('[data-slot="dialog-close"]'), "Cancel"));
-    expect(onClose.mock.calls).toEqual([["escape"], ["close"]]);
+    expect(onClose.mock.calls).toEqual([["escape"], ["cancel"]]);
     expect(api.close).not.toHaveBeenCalled();
     expect(doc().querySelector('[data-slot="dialog-content"]')).not.toBeNull();
   });
@@ -218,7 +218,7 @@ describe("Dialog (pagelib/dialog.tsx)", () => {
     const refused = vi.fn();
     render(<Release onClose={refused} />);
     await act(async () => { await Promise.resolve(); });
-    expect(refused).toHaveBeenCalledExactlyOnceWith("gone");
+    expect(refused).toHaveBeenCalledExactlyOnceWith("owner-gone");
     expect(warn).toHaveBeenCalled();
     cleanup();
     const { doc, on } = fakeWindows();
@@ -226,7 +226,7 @@ describe("Dialog (pagelib/dialog.tsx)", () => {
     render(<Release onClose={gone} />);
     await drawn(doc);
     act(() => { on[0]?.gone(); });
-    expect(gone).toHaveBeenCalledExactlyOnceWith("gone");
+    expect(gone).toHaveBeenCalledExactlyOnceWith("owner-gone");
   });
 
   it("is drawn in the page over its pane in a browser, and says so once drawn", async () => {
@@ -238,7 +238,7 @@ describe("Dialog (pagelib/dialog.tsx)", () => {
     expect(frame.closest("[data-dialog-root]")?.parentElement).toBe(document.body);
     expect(api.drawn).toHaveBeenCalledExactlyOnceWith("p1");
     act(() => { on[0]?.gone(); });
-    expect(onClose).toHaveBeenCalledExactlyOnceWith("gone");
+    expect(onClose).toHaveBeenCalledExactlyOnceWith("owner-gone");
     expect(document.querySelector("[data-dialog-root]")).toBeNull();
   });
 

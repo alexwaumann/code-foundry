@@ -25,7 +25,7 @@ export function ConfirmSkillDialog({ action, row, onClose }: { action: ConfirmAc
         if (!open) onClose();
       }}
     >
-      <DialogContent width={448} data-testid="skill-confirm" data-action={action}>
+      <DialogContent data-testid="skill-confirm" data-action={action}>
         <DialogHeader>
           <DialogTitle className="break-words">{copy.title}</DialogTitle>
         </DialogHeader>

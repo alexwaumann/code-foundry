@@ -120,8 +120,8 @@ function FolderChoice({ ask }: { ask: FolderChoiceAsk }) {
         <DialogButton disabled={busy} onClick={closeAddProject}>
           Cancel
         </DialogButton>
-        <DialogButton main disabled={busy} onClick={() => void add()} data-testid="add-project-choice-add">
-          {busy ? "Adding…" : "Add"}
+        <DialogButton main pending={busy} pendingLabel="Adding…" onClick={() => void add()} data-testid="add-project-choice-add">
+          Add
         </DialogButton>
       </DialogButtons>
     </div>

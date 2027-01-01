@@ -120,7 +120,7 @@ export function RemoveSpaceDialog() {
         if (!open) closeRemoveSpaceDialog();
       }}
     >
-      <DialogContent width={448} data-testid="remove-space-dialog" data-space-id={spaceId}>
+      <DialogContent data-testid="remove-space-dialog" data-space-id={spaceId}>
         <DialogHeader>
           <DialogTitle className="break-words">Remove the space “{name}”?</DialogTitle>
         </DialogHeader>

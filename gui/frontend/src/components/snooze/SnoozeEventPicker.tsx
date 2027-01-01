@@ -78,7 +78,7 @@ export function SnoozeEventPicker() {
         if (!o) closeSnoozeEventPicker();
       }}
     >
-      <DialogContent width={448} className="overflow-hidden p-0" data-testid="snooze-event-dialog" data-thread={threadId}>
+      <DialogContent className="overflow-hidden p-0" data-testid="snooze-event-dialog" data-thread={threadId}>
         <DialogHeader className="min-w-0 border-b px-5 pt-5 pb-3">
           <DialogTitle>Snooze until</DialogTitle>
           <DialogSubtitle>

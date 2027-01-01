@@ -76,7 +76,7 @@ export function RegistriesDialog({ onClose }: { onClose: () => void }) {
         if (!open) onClose();
       }}
     >
-      <DialogContent width={560} className="max-h-[80vh] overflow-y-auto" data-testid="skill-registries">
+      <DialogContent width="md" data-testid="skill-registries">
         <DialogHeader>
           <DialogTitle>Skill marketplaces</DialogTitle>
           <DialogSubtitle>
@@ -110,8 +110,8 @@ export function RegistriesDialog({ onClose }: { onClose: () => void }) {
         </DialogBody>
         <DialogButtons
           start={
-            <DialogButton disabled={refreshing} onClick={() => void refreshSkillMarketplaces()} data-testid="skill-registries-refresh">
-              {refreshing ? "Refreshing…" : "Refresh"}
+            <DialogButton pending={refreshing} pendingLabel="Refreshing…" onClick={() => void refreshSkillMarketplaces()} data-testid="skill-registries-refresh">
+              Refresh
             </DialogButton>
           }
         >

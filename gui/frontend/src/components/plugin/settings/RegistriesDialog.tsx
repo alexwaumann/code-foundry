@@ -95,7 +95,7 @@ export function RegistriesDialog({ onClose }: { onClose: () => void }) {
         if (!open) onClose();
       }}
     >
-      <DialogContent width={560} className="max-h-[80vh] overflow-y-auto" data-testid="plugin-registries">
+      <DialogContent width="md" data-testid="plugin-registries">
         <DialogHeader>
           <DialogTitle>Plugin registries</DialogTitle>
           <DialogSubtitle>

@@ -44,17 +44,19 @@ export function AttachmentLightbox({
   return (
     <Dialog
       open={open}
+      position="center"
       onOpenChange={(o) => {
         if (!o) onClose();
       }}
     >
       <DialogContent
+        frame={false}
         data-testid={testId}
         data-attachment-id={attachmentId}
         overlayClassName="bg-black/80"
         data-kind={kind}
         className={cn(
-          "top-1/2 flex min-w-72 -translate-y-1/2 flex-col overflow-hidden bg-cf-surface-overlay/95 p-0",
+          "flex min-w-72 flex-col overflow-hidden bg-cf-surface-overlay/95 p-0",
           kind === "pdf" ? "w-[90vw] max-w-4xl" : "w-auto max-w-[90vw]",
         )}
         onCloseAutoFocus={onCloseAutoFocus}

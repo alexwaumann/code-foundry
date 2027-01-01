@@ -13,7 +13,7 @@ import { FRONTEND } from "./scan";
 
 // The frame's own files are left out: they define the row and the ×, and their comments show them.
 const raw = import.meta.glob<string>(
-  ["/src/**/*.tsx", "!/src/**/*.test.tsx", "!/src/components/ui/dialog.tsx", "!/src/components/ui/dialog-frame.tsx"],
+  ["/src/**/*.tsx", "!/src/**/*.test.tsx", "!/src/components/ui/dialog.tsx", "!/src/components/ui/dialog-frame.tsx", "!/src/components/ui/page-dialog.tsx", "!/src/pagelib/dialog.tsx"],
   { query: "?raw", import: "default", eager: true },
 );
 

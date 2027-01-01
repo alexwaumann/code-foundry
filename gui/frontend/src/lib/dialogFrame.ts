@@ -7,6 +7,8 @@
  * (scripts/pluginTypes.ts).
  */
 import * as React from "react"
+import { DIALOG_DEFAULTS, type DialogPosition } from "@/lib/dialogPolicy"
+import { userReason, type DialogCancelReason } from "@/lib/dialogResult"
 
 /** The steps of a framed dialog that can go back (DialogStep `onBack`), for Escape. */
 export interface Frame {
@@ -52,7 +54,7 @@ export function focusFirstField(root: HTMLElement): void {
   if (!seen.focusin && document.activeElement === target) target.dispatchEvent(new FocusEvent("focusin", { bubbles: true }))
 }
 
-/** The frame's keys (DialogContent `width`): ⌘Enter presses the main button that shows, plain Enter nothing. */
+/** The frame's keys: ⌘Enter presses the main button that shows, plain Enter nothing. */
 export function frameKeys(e: React.KeyboardEvent<HTMLElement>): void {
   if (e.key !== "Enter" || e.nativeEvent.isComposing) return
   if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
@@ -77,12 +79,256 @@ export function frameTakes(e: React.KeyboardEvent<HTMLElement>): boolean {
   return e.key === "Enter" && e.metaKey && e.target instanceof HTMLElement && e.target.getAttribute("role") === "radio"
 }
 
-/** Why a page's dialog closes: the user's Escape, a press outside, its Close; or it went (its page left the screen). */
-export type DialogCloseReason = "escape" | "outside" | "close" | "gone"
+/** What a `Dialog` says about itself, for every host (lib/dialogPolicy.ts has the defaults). */
+export interface DialogOptions {
+  /** Its top 14% down the window ("upper"), or in the middle ("center"). */
+  position?: DialogPosition
+  /** A press outside it closes it. */
+  dismissOnOutsideClick?: boolean
+  /** Escape closes it. Off, it needs a way out that shows: an enabled button in it. */
+  dismissOnEscape?: boolean
+  /** The × in its corner. Only for a dialog with no button row: one with buttons is closed by them, or Escape. */
+  closeButton?: boolean
+  /**
+   * Asked before it closes for a reason of the user's: true closes it, false or a throw keeps it open. It may take its
+   * time; meanwhile another request to close does nothing. Not asked when its owner went or who opened
+   * it took it back.
+   */
+  onBeforeClose?: (reason: DialogCancelReason) => boolean | Promise<boolean>
+}
 
-/** A page's dialog (components/ui/page-dialog.tsx) to its content (pagelib/dialog.tsx): whether it is open, and the way to ask. */
+/** The options with their defaults filled in. */
+export type DialogSettings = Required<Omit<DialogOptions, "onBeforeClose">>
+
+export function dialogSettings(options: DialogOptions): DialogSettings {
+  return {
+    position: options.position ?? DIALOG_DEFAULTS.position,
+    dismissOnOutsideClick: options.dismissOnOutsideClick ?? DIALOG_DEFAULTS.dismissOnOutsideClick,
+    dismissOnEscape: options.dismissOnEscape ?? DIALOG_DEFAULTS.dismissOnEscape,
+    closeButton: options.closeButton ?? DIALOG_DEFAULTS.closeButton,
+  }
+}
+
+/** Where a request to close comes from inside: the frame whose step may go back, and the element that shows. */
+export interface CloseAt {
+  frame?: Frame
+  content?: HTMLElement | null
+}
+
+/** What a dialog's root (the app's Dialog, a page's) gives its content and its parts. */
 export interface DialogRoot {
   open: boolean
-  change: (open: boolean, reason?: DialogCloseReason) => void
+  settings: DialogSettings
+  /** The one way to close it (newDialogCloser). */
+  request: (reason: DialogCancelReason, at?: CloseAt) => void
 }
 export const DialogRootContext = React.createContext<DialogRoot | null>(null)
+
+/** What the closer reads at the moment of a request: the root's current options and how it closes. */
+export interface CloserLive {
+  settings: DialogSettings
+  onBeforeClose?: DialogOptions["onBeforeClose"]
+  /** Closes it: `onOpenChange(false, reason)`, or a result settled. */
+  commit: (reason: DialogCancelReason) => void
+}
+
+export interface DialogCloser {
+  /** A request to close, read against the root's options and close as they are when it asks (live). */
+  request: (live: () => CloserLive, reason: DialogCancelReason, at?: CloseAt) => void
+  /** It opened (again): what a request asked before is over. */
+  opened: () => void
+  /** Its root went: an answer still to come closes nothing. */
+  ended: () => void
+}
+
+function isThenable(value: unknown): value is PromiseLike<boolean> {
+  return typeof value === "object" && value !== null && typeof (value as { then?: unknown }).then === "function"
+}
+
+/** An enabled button that shows in it: a way out that the user can reach without Escape. */
+function wayOut(content: HTMLElement | null | undefined): boolean {
+  if (!content) return false
+  return Array.from(content.querySelectorAll<HTMLButtonElement>("button")).some(
+    (b) => !b.disabled && b.getAttribute("aria-disabled") !== "true" && !b.closest("[inert], [hidden], [aria-hidden=true]"),
+  )
+}
+
+/**
+ * The one path every close takes, for every host: a request with its reason, then a step that shows
+ * with a way back takes Escape, then the option for that reason, then onBeforeClose, and only then the
+ * root closes. What is not the user's (owner-gone, aborted) closes at once.
+ */
+export function newDialogCloser(): DialogCloser {
+  let busy = false
+  /** Counts the openings and closes: an answer from onBeforeClose that came late closes nothing. */
+  let turn = 0
+  const commit = (live: () => CloserLive, reason: DialogCancelReason) => {
+    turn++
+    busy = false
+    live().commit(reason)
+  }
+  return {
+    opened: () => {
+      turn++
+      busy = false
+    },
+    ended: () => {
+      turn++
+      busy = false
+    },
+    request: (live, reason, at) => {
+      if (!userReason(reason)) {
+        commit(live, reason)
+        return
+      }
+      if (reason === "escape" && at?.frame && dialogStepBack(at.frame)) return
+      const { settings, onBeforeClose } = live()
+      if (reason === "outside" && !settings.dismissOnOutsideClick) return
+      if (reason === "escape" && !settings.dismissOnEscape) {
+        if (wayOut(at?.content)) return
+        console.warn("Dialog: dismissOnEscape is off, but no enabled button shows in it, so Escape closes it.")
+      }
+      if (busy) return
+      if (!onBeforeClose) {
+        commit(live, reason)
+        return
+      }
+      const asked = turn
+      let answer: ReturnType<NonNullable<DialogOptions["onBeforeClose"]>>
+      try {
+        answer = onBeforeClose(reason)
+      } catch (err) {
+        console.error("Dialog: onBeforeClose threw, so it stays open.", err)
+        return
+      }
+      // Only false keeps it open: a page's JavaScript that returns nothing closes it.
+      const keeps = (ok: unknown) => ok === false
+      if (!isThenable(answer)) {
+        if (!keeps(answer)) commit(live, reason)
+        return
+      }
+      busy = true
+      void answer.then(
+        (ok) => {
+          if (turn !== asked) return
+          busy = false
+          if (!keeps(ok)) commit(live, reason)
+        },
+        (err: unknown) => {
+          if (turn !== asked) return
+          busy = false
+          console.error("Dialog: onBeforeClose threw, so it stays open.", err)
+        },
+      )
+    },
+  }
+}
+
+/**
+ * A root's closer, kept across renders with its current options, and told when it opens: what both
+ * hosts' `Dialog` run.
+ */
+export function useDialogRoot(open: boolean, options: DialogOptions, commit: (reason: DialogCancelReason) => void): DialogRoot {
+  const settings = dialogSettings(options)
+  // What the closer reads at a request: this render's options and close.
+  const live = React.useRef<CloserLive>({ settings, onBeforeClose: options.onBeforeClose, commit })
+  React.useLayoutEffect(() => {
+    live.current = { settings, onBeforeClose: options.onBeforeClose, commit }
+  })
+  const [closer] = React.useState(newDialogCloser)
+  React.useLayoutEffect(() => {
+    if (open) closer.opened()
+  }, [open, closer])
+  React.useEffect(() => closer.ended, [closer])
+  const { position, dismissOnOutsideClick, dismissOnEscape, closeButton } = settings
+  return React.useMemo(
+    () => ({
+      open,
+      settings: { position, dismissOnOutsideClick, dismissOnEscape, closeButton },
+      request: (reason: DialogCancelReason, at?: CloseAt) => {
+        closer.request(() => live.current, reason, at)
+      },
+    }),
+    [open, position, dismissOnOutsideClick, dismissOnEscape, closeButton, closer],
+  )
+}
+
+/**
+ * What sits over a dialog and takes a press outside it first: an open select, menu, popover or hover
+ * card, by their contents' slots and Radix's wrapper around what it positions. Tooltips do not count
+ * (one can still show as the pointer leaves for the backdrop), nor anything inside the dialog, nor a
+ * list that is only a role (a page's listbox of rows behind the dialog is no layer).
+ */
+const LAYERS =
+  "[data-radix-popper-content-wrapper], [data-slot=popover-content], [data-slot=select-content], [data-slot=dropdown-menu-content], [data-slot=context-menu-content], [data-slot=hover-card-content]"
+
+/** Whether a layer of the dialog is open over it (LAYERS), in the dialog's own document. */
+export function layerOpen(content: Element): boolean {
+  return Array.from(content.ownerDocument.querySelectorAll(LAYERS)).some((el) => !content.contains(el) && !el.querySelector("[data-slot=tooltip-content]"))
+}
+
+/** The events a host's dismissable layer hands over: only what the close path reads of them. */
+export interface EscapeEvent {
+  preventDefault(): void
+  isComposing?: boolean
+  keyCode?: number
+}
+export interface OutsideEvent {
+  preventDefault(): void
+}
+
+/**
+ * The two ways the user dismisses a dialog without a button, as both hosts hand them over: the app's
+ * from Radix's Content (onEscapeKeyDown, a press outside), the page's from its own listeners. Each
+ * takes the event's default, so that nothing but the close path closes it, and asks it with the
+ * reason, which Radix's own onOpenChange(false) does not say.
+ */
+export interface DialogDismiss {
+  escape: (e: EscapeEvent) => void
+  outside: (e: OutsideEvent) => void
+}
+
+/**
+ * `layerAtPress` says whether a layer was open as the press began, for a host that hears of the press
+ * only at its click (Radix), by when the popover it closed has gone. Without it, the layers are
+ * looked at now.
+ */
+export function dialogDismiss(request: DialogRoot["request"], at: () => CloseAt, layerAtPress?: () => boolean): DialogDismiss {
+  return {
+    escape: (e) => {
+      e.preventDefault()
+      // Escape while an input method composes ends the composing, and only that (229: WebKit's keyCode then).
+      if (e.isComposing || e.keyCode === 229) return
+      request("escape", at())
+    },
+    outside: (e) => {
+      e.preventDefault()
+      const { content } = at()
+      // A press outside an open popover closes that, and leaves the dialog.
+      if (layerAtPress ? layerAtPress() : !!content && layerOpen(content)) return
+      request("outside", at())
+    },
+  }
+}
+
+/**
+ * Names the dialog by the title of the step that shows: each DialogTitle has an id of its own, and the
+ * others are in an inert step.
+ */
+export function shownTitleId(content: HTMLElement): string | undefined {
+  const title = Array.from(content.querySelectorAll<HTMLElement>("[data-slot=dialog-title]")).find((t) => !t.closest("[inert]"))
+  return title?.id || undefined
+}
+
+/** shownTitleId, written on it: for a host that draws the element itself (the page's). */
+export function nameByShownTitle(content: HTMLElement): void {
+  const id = shownTitleId(content)
+  if (id) content.setAttribute("aria-labelledby", id)
+}
+
+/** nameByShownTitle after every render of the dialog's content. A caller's own aria-labelledby stays. */
+export function useShownTitle(content: React.RefObject<HTMLElement | null>, given?: string): void {
+  React.useLayoutEffect(() => {
+    if (content.current && given === undefined) nameByShownTitle(content.current)
+  })
+}

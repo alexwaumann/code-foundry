@@ -140,7 +140,7 @@ function PopupContent({ threadId }: { threadId: string }) {
   return (
     // With a request it is a dialog in the frame, for the frame's keys: ⌘Enter presses the request's main
     // button, plain Enter nothing. Its look stays the card's own (thread.css .needs-dialog).
-    <DialogContent ref={setRoot} aria-describedby={undefined} size="sheet" {...(hasAsk && { width: 560 as const })}
+    <DialogContent ref={setRoot} aria-describedby={undefined} size="sheet" frame={hasAsk} {...(hasAsk && { width: "md" as const })}
       className={hasAsk ? "cf-thread needs-dialog p-0" : "h-[min(900px,calc(100vh-80px))] w-[min(980px,calc(100vw-96px))]"}
       data-testid="needs-popup" data-loading={hasAsk && !ready || undefined} data-thread-id={threadId} data-request-id={current ?? undefined}
       onKeyDown={steps.onKeyDown}

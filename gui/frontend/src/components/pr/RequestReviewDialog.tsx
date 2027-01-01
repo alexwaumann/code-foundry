@@ -181,7 +181,7 @@ export function RequestReviewDialog({
   const status = searchError || (keys.length === 0 ? (searching ? "Finding people…" : empty) : "");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent width={560} guarded={guarded} data-testid="request-review-dialog">
+      <DialogContent width="md" guarded={guarded} data-testid="request-review-dialog">
         <PrDialogHeading heading="Request a review" slug={prRef.slug} number={prRef.number} prTitle={detail?.pullRequest.title ?? ""} testId="request-review-dialog" />
         <DialogBody className="flex flex-col gap-3">
           <div className="flex h-9 items-center gap-2 rounded-md border border-cf-input px-2.5 focus-within:border-cf-focus">

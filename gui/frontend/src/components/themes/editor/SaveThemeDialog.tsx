@@ -76,7 +76,7 @@ function SaveBody() {
         if (!o) setSaveOpen(false);
       }}
     >
-      <DialogContent width={448} className="max-h-[80vh] overflow-y-auto" data-testid="theme-save-dialog">
+      <DialogContent data-testid="theme-save-dialog">
         <DialogHeader>
           <DialogTitle>Save theme</DialogTitle>
           <DialogSubtitle>
