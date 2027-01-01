@@ -150,6 +150,7 @@ export function GitHubTab({ active }: { active: boolean }) {
     setInputError(null);
     setPicked(null);
     setClone({ state: "idle" });
+    session.refusalGone();
     ctl.current?.abort();
     const ac = new AbortController();
     ctl.current = ac;
@@ -282,6 +283,7 @@ export function GitHubTab({ active }: { active: boolean }) {
                   onPick={() => {
                     setPicked(r);
                     setClone({ state: "idle" });
+                    session.refusalGone();
                   }}
                 />
               ))}

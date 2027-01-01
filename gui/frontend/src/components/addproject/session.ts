@@ -46,6 +46,8 @@ export interface AddProjectSession extends NewProjectStep {
    * stopped: a clone that the close or the next clone stopped).
    */
   adding: (run: () => Promise<Added>, failed: string) => Promise<string | null>;
+  /** The step dropped the refusal that `adding` gave it (an edit made it stale): a caller's close no longer answers with it. */
+  refusalGone: () => void;
   /** Keeps the project the New tab made: Create, a publish, Keep it on this Mac and closing all end here. */
   finishNew: (project: CreatedProject, description?: string) => void;
   /** Delete folder, after a refused publish: the dialog closes once the folder is in the Trash; the daemon's refusal is thrown. */

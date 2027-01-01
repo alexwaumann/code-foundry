@@ -148,10 +148,13 @@ export interface RunAskedOptions<T> {
  * A run of the dialog's own whose end answers its caller, also once the user has closed the dialog:
  * held while it runs, so that a close says nothing. Done: the caller had its answer (the daemon's, or
  * `answer`'s). Refused while the dialog still shows: given back, for the dialog to show in place,
- * where a later close answers as the dialog says (AskedAnswer.showing). Refused once it has gone:
- * answerRefusal. `run` gets the arguments that make a command the caller's answer (AskedAnswer.args).
+ * and a later close answers with it (AskedAnswer.showing); a new run takes the last one's away. A
+ * dialog that drops a refusal from the screen otherwise (an edit makes it stale) says so with
+ * showing(null). Refused once it has gone: answerRefusal. `run` gets the arguments that make a
+ * command the caller's answer (AskedAnswer.args).
  */
 export async function runAsked<T>(asked: AskedAnswer | null, run: (args: Readonly<Record<string, string>>) => Promise<AskedRun<T>>, o: RunAskedOptions<T>): Promise<AskedRun<T>> {
+  asked?.showing(null);
   asked?.hold(true);
   let end: AskedRun<T>;
   try {
@@ -162,7 +165,8 @@ export async function runAsked<T>(asked: AskedAnswer | null, run: (args: Readonl
   if (end.ok) {
     if (o.answer) asked?.answer("done", o.answer(end.value));
     else asked?.done();
-  } else if (!o.shows()) answerRefusal(asked, end.refusal, o.shownElsewhere?.() ? null : o.failed);
+  } else if (o.shows()) asked?.showing(end.refusal);
+  else answerRefusal(asked, end.refusal, o.shownElsewhere?.() ? null : o.failed);
   return end;
 }
 

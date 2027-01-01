@@ -253,6 +253,21 @@ describe("a caller's ask (pr.merge with ask)", () => {
     expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: refusal }]);
   });
 
+  it("refused about the pull request as it was before a push that came while it ran: no refusal shows, and a close is the user's no", async () => {
+    await asked({});
+    world.failNext.add("pr.merge");
+    const release = world.hold("pr.merge");
+    fireEvent.click(confirm());
+    await settle();
+    await change(142, (d) => ({ ...d, pullRequest: { ...d.pullRequest, headSha: pushed } }));
+    release();
+    await settle();
+    expect(queryTestId("pr-merge-dialog-error")).toBeNull();
+    fireEvent.click(cancel());
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+  });
+
   it("closed while its merge runs: nothing then, and the merge's refusal, which nothing shows, is the answer", async () => {
     await asked({});
     world.failNext.add("pr.merge");

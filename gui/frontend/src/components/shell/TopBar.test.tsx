@@ -516,7 +516,7 @@ describe("the remove space dialog", () => {
       expect(notify).toHaveBeenCalledWith({ level: "error", title: "Could not remove the space", description: "space sp-b is the last one" });
     });
 
-    it("refused while it shows: the refusal stays in it, with no toast, and the caller waits on what the user does next", async () => {
+    it("refused while it shows, then closed: the refusal stays in it, with no toast, until the close answers with it", async () => {
       const release = await removeHeld(refuse);
       release();
       await settle();
@@ -527,7 +527,7 @@ describe("the remove space dialog", () => {
       expect(answers()).toEqual([]);
       fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
       await settle();
-      expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+      expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: "space sp-b is the last one" }]);
     });
   });
 

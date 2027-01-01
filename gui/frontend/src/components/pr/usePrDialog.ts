@@ -33,9 +33,12 @@ export function usePrDialog(show: (showing: PrDialogShowing) => () => void, pr: 
   const facts = factsOf(detail);
   const [refused, setRefused] = useState<{ message: string; facts: string } | null>(null);
   const refusal = refused && refused.facts === facts ? refused.message : null;
+  // On top of runAsked's: a refusal here can come from an earlier opening's run, and goes once the
+  // pull request changes. After every render, so that it wins over what runAsked set at the run's
+  // end when the pull request changed meanwhile and no refusal shows.
   useLayoutEffect(() => {
     asked?.showing(refusal);
-  }, [asked, refusal]);
+  });
   useLayoutEffect(() => {
     if (!shown) return undefined;
     return show({
