@@ -11,7 +11,7 @@ import { commentGroups, mergeGroups, mergeReason, reviewGroups, reviewReason } f
 import { openCommentDialog } from "./commentDialog";
 import { getUiContext } from "./context";
 import { pickPullRequest } from "./gotoPick";
-import { openMergeDialog } from "./mergeDialog";
+import { openMergeDialog } from "@/components/pr/openMergeDialog";
 import { openRequestReviewDialog } from "./requestReviewDialog";
 import { openReviewDialog } from "./reviewDialog";
 import { useThreadsStore } from "./threads";

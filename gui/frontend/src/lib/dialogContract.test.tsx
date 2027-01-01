@@ -12,6 +12,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { dialogSettings, newDialogCloser, type DialogOptions } from "@/lib/dialogFrame";
 import type { DialogHeight, DialogWidth } from "@/lib/dialogPolicy";
 import type { DialogCancelReason, DialogResult } from "@/lib/dialogResult";
+import { DialogOutlet } from "@/lib/DialogOutlet";
+import { defineDialog, openDialog, type DialogDefinition, type DialogRenderProps } from "@/lib/openDialog";
 import type { DialogCancelReason as DaemonReason, DialogStatus, QuestionChoice, QuestionResult, Tone } from "@/pagelib/operations";
 import { CONFIRM_ARM_MS } from "@/lib/useArmed";
 import * as PageHost from "@/pagelib/dialog";
@@ -456,6 +458,105 @@ describe.each([app, page])("$name", (host) => {
     await act(async () => { answer(true); await Promise.resolve(); });
     expect(onClose).not.toHaveBeenCalled();
     expect(gone()).toBe(true);
+  });
+
+  // A page opens one in an outlet of its own, which comes with the page's host.
+  describe.skipIf(host === page)("openDialog", () => {
+    interface EditProps { name: string }
+
+    function Edit({ props, resolve, cancel }: DialogRenderProps<EditProps, string>) {
+      const [name, setName] = useState(props.name);
+      return (
+        <DialogContent>
+          <DialogHeader><DialogTitle>Rename</DialogTitle></DialogHeader>
+          <DialogBody><input aria-label="Name" value={name} onChange={(e) => { setName(e.target.value); }} /></DialogBody>
+          <DialogButtons>
+            <DialogButton onClick={cancel}>Cancel</DialogButton>
+            <DialogButton main onClick={() => { resolve(name); }}>Rename</DialogButton>
+          </DialogButtons>
+        </DialogContent>
+      );
+    }
+    const Rename = defineDialog(Edit);
+
+    /** Opens `definition` in this host's outlet, drawn; its result in a box, so that awaiting this does not await it. */
+    async function opened<P, R>(definition: DialogDefinition<P, R>, props: P, options?: Parameters<typeof openDialog>[2]): Promise<{ result: Promise<DialogResult<R>> }> {
+      render(<DialogOutlet Dialog={Dialog} />);
+      let result!: Promise<DialogResult<R>>;
+      act(() => { result = openDialog(definition, props, options); });
+      await host.shown();
+      return { result };
+    }
+
+    const field = () => document.querySelector<HTMLInputElement>('input[aria-label="Name"]');
+
+    it("shows what it was given, and resolves once with its answer, asking no onBeforeClose", async () => {
+      const onBeforeClose = vi.fn(() => true);
+      const { result } = await opened(Rename, { name: "v0.30.0" }, { onBeforeClose });
+      expect(field()?.value).toBe("v0.30.0");
+      fireEvent.change(field() as HTMLInputElement, { target: { value: "v0.31.0" } });
+      await armed();
+      fireEvent.click(button("Rename"));
+      await expect(result).resolves.toEqual({ status: "resolved", data: "v0.31.0" });
+      await waitFor(() => { expect(gone()).toBe(true); });
+      expect(onBeforeClose).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, DialogCancelReason, () => Promise<void> | void]>([
+      ["cancel()", "cancel", () => { fireEvent.click(button("Cancel")); }],
+      ["Escape", "escape", () => { key({ key: "Escape" }); }],
+      ["a press on the backdrop", "outside", () => host.pressBackdrop()],
+    ])("is cancelled by %s, saying %s", async (_, reason, close) => {
+      const { result } = await opened(Rename, { name: "a" });
+      await close();
+      await expect(result).resolves.toEqual({ status: "cancelled", reason });
+      await waitFor(() => { expect(gone()).toBe(true); });
+    });
+
+    it("takes the caller's options: its place, and no close on a press outside", async () => {
+      const { result } = await opened(Rename, { name: "a" }, { position: "center", dismissOnOutsideClick: false });
+      expect((await host.shown()).dataset.position).toBe("center");
+      await host.pressBackdrop();
+      expect(gone()).toBe(false);
+      key({ key: "Escape" });
+      await expect(result).resolves.toEqual({ status: "cancelled", reason: "escape" });
+    });
+
+    it("opened again while it is open: busy, and the open one gets the keyboard back", async () => {
+      await opened(Rename, { name: "a" });
+      const outside = document.createElement("button");
+      document.body.append(outside);
+      outside.focus();
+      let again!: Promise<DialogResult<string>>;
+      act(() => { again = openDialog(Rename, { name: "b" }); });
+      await expect(again).rejects.toMatchObject({ name: "DialogError", code: "busy" });
+      expect(document.activeElement).toBe(field());
+      expect(field()?.value).toBe("a");
+    });
+
+    it("is taken back by its signal: cancelled with aborted, asking no onBeforeClose; one aborted before does not open", async () => {
+      const taken = new AbortController();
+      const onBeforeClose = vi.fn(() => false);
+      const { result } = await opened(Rename, { name: "a" }, { signal: taken.signal, onBeforeClose });
+      act(() => { taken.abort(); });
+      await expect(result).resolves.toEqual({ status: "cancelled", reason: "aborted" });
+      await waitFor(() => { expect(gone()).toBe(true); });
+      expect(onBeforeClose).not.toHaveBeenCalled();
+      await expect(openDialog(Rename, { name: "a" }, { signal: taken.signal })).resolves.toEqual({ status: "cancelled", reason: "aborted" });
+      expect(gone()).toBe(true);
+    });
+
+    it("ends with owner-gone when its outlet goes, asking no onBeforeClose", async () => {
+      const onBeforeClose = vi.fn(() => false);
+      const { result } = await opened(Rename, { name: "a" }, { onBeforeClose });
+      cleanup();
+      await expect(result).resolves.toEqual({ status: "cancelled", reason: "owner-gone" });
+      expect(onBeforeClose).not.toHaveBeenCalled();
+    });
+
+    it("rejects what is not a definition as invalid", async () => {
+      await expect(openDialog({} as DialogDefinition<void, void>, undefined)).rejects.toMatchObject({ code: "invalid" });
+    });
   });
 });
 

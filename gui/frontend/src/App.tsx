@@ -16,7 +16,7 @@ import { EmberAir, startEmberResetSync } from "@/ember";
 import { SettingsSheet } from "@/components/settings/SettingsSheet";
 import { UsageSheet } from "@/components/usage/UsageSheet";
 import { CommandPalette } from "@/components/palette/CommandPalette";
-import { RemoveSpaceDialog } from "@/components/shell/RemoveSpaceDialog";
+import { AppDialogOutlet } from "@/components/dialog/AppDialogOutlet";
 import { Shell } from "@/components/shell/Shell";
 import { ShellDnd } from "@/components/shell/ShellDnd";
 import { TopBar } from "@/components/shell/TopBar";
@@ -24,7 +24,6 @@ import { Sidebar } from "@/components/sidebar/Sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { UpdateDialog } from "@/components/update/UpdateDialog";
-import { MergeDialogHost } from "@/components/pr/MergeDialog";
 import { CommentDialogHost } from "@/components/pr/CommentDialog";
 import { RequestReviewDialogHost } from "@/components/pr/RequestReviewDialog";
 import { ReviewDialogHost } from "@/components/pr/ReviewDialog";
@@ -166,8 +165,7 @@ export function App() {
         <SnoozeEventPicker />
         <ActionDialog />
         <ActionRunDialog />
-        <RemoveSpaceDialog />
-        <MergeDialogHost />
+        <AppDialogOutlet />
         <ReviewDialogHost />
         <CommentDialogHost />
         <RequestReviewDialogHost />

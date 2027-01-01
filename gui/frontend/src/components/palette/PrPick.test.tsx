@@ -35,7 +35,8 @@ const { pickToComment, pickToMerge, pickToReview } = await import("@/stores/prPi
 const { useGotoPickStore } = await import("@/stores/gotoPick");
 const { useUiStore } = await import("@/stores/ui");
 const { useThreadsStore } = await import("@/stores/threads");
-const { useMergeDialogStore } = await import("@/stores/mergeDialog");
+const { openedDialogs } = await import("@/lib/openDialog");
+const { MergePullRequest } = await import("@/components/pr/openMergeDialog");
 const { useReviewDialogStore } = await import("@/stores/reviewDialog");
 const { useCommentDialogStore } = await import("@/stores/commentDialog");
 
@@ -127,7 +128,8 @@ describe("Merge Pull Request…", () => {
     fireEvent.click(row(`${CF}#145`));
     expect(useUiStore.getState().palette.open).toBe(false);
     expect(useGotoPickStore.getState().pick).toBeNull();
-    expect(useMergeDialogStore.getState().open).toMatchObject({ pr: { slug: CF, number: 145 }, asked: null });
+    const merge = openedDialogs.getState().find((e) => e.open && e.definition === (MergePullRequest as unknown));
+    expect(merge?.props).toMatchObject({ pr: { slug: CF, number: 145 }, asked: null });
     expect(openedPr).toEqual([]);
   });
 

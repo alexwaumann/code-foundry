@@ -1,13 +1,16 @@
-import { useEffect, useId, useState } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useState } from "react";
 import type { MergeMethodView, PullRequestDetailView } from "@/api/gh";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogNotice } from "@/components/ui/dialog";
+import { DialogBody, DialogButton, DialogButtons, DialogContent, DialogNotice } from "@/components/ui/dialog";
+import { DialogRootContext } from "@/lib/dialogFrame";
+import type { DialogRenderProps } from "@/lib/openDialog";
 import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
 import { branchDelete, defaultMergeMethod, MERGE_BUSY_LABELS, MERGE_BUTTON_LABELS, MERGE_SHORT_LABELS, mergeDialogState, mergeFacts, mergeMethodsOf, mergeOutcome, type MergeDialogState } from "@/lib/pr/merge";
 import { runCommandForResult } from "@/stores/commands";
+import type { AskedAnswer } from "@/stores/askedOpenDialog";
 import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail } from "@/stores/gh";
 import { setMergeMethodDefault, useMergeMethodDefault } from "@/stores/mergeDefaults";
-import { closeMergeDialog, confirmMerge, mergeRunning, setMergeDialogMethod, useMergeDialogStore, type MergeDialogOpen } from "@/stores/mergeDialog";
+import { confirmMerge, mergeRunning, showMerge, useMergeRunsStore } from "@/stores/mergeDialog";
 import { useLayoutStore, type TabEntry } from "@/stores/layout";
 import { openPullRequestInPanel } from "@/stores/prPanel";
 import { focusedTab } from "@/stores/selectionBridge";
@@ -41,8 +44,7 @@ const short = (sha: string): string => sha.slice(0, 7);
  */
 export function MergeDialog({
   prRef,
-  open,
-  onOpenChange,
+  onCancel,
   detail,
   state,
   methods,
@@ -60,8 +62,7 @@ export function MergeDialog({
   onConfirm,
 }: {
   prRef: PrRef;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onCancel: () => void;
   /** null until it is read (state says so). */
   detail: PullRequestDetailView | null;
   state: MergeDialogState;
@@ -87,116 +88,109 @@ export function MergeDialog({
   const confirmLabel = running === "auto" ? "Turning on auto-merge…" : running === "merge" ? MERGE_BUSY_LABELS[method] : auto ? "Merge when ready" : MERGE_BUTTON_LABELS[method];
   const offers = state.offerRetry || state.offerOpen;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent guarded guardKey={guardKey} data-testid="pr-merge-dialog">
-        <PrDialogHeading heading="Merge pull request" slug={prRef.slug} number={prRef.number} prTitle={pr?.title ?? ""} testId="pr-merge-dialog" />
-        {detail && pr && (
-          <DialogBody>
-            <div className="divide-y divide-cf-border rounded-lg border border-cf-border" data-testid="pr-merge-dialog-summary">
-              <Row label="Into" testId="pr-merge-dialog-into">
-                <span className="min-w-0 truncate text-code">{pr.baseRef}</span>
-                <span className="ml-auto shrink-0 text-caption" data-testid="pr-merge-dialog-outcome">
-                  {mergeOutcome(method, detail.commitCount)}
-                </span>
-              </Row>
-              <Row label="From" testId="pr-merge-dialog-from">
-                <span className="min-w-0 text-code [overflow-wrap:anywhere]">{pr.headRef}</span>
-              </Row>
-              <Row label="Method" testId="pr-merge-dialog-method">
-                <RadioGroup
-                  variant="segmented"
-                  size="sm"
-                  aria-label="Merge method"
-                  value={method}
-                  onValueChange={(v) => {
-                    const m = methods.find((x) => x === v);
-                    if (m) onMethod(m);
+    <DialogContent guarded guardKey={guardKey} data-testid="pr-merge-dialog">
+      <PrDialogHeading heading="Merge pull request" slug={prRef.slug} number={prRef.number} prTitle={pr?.title ?? ""} testId="pr-merge-dialog" />
+      {detail && pr && (
+        <DialogBody>
+          <div className="divide-y divide-cf-border rounded-lg border border-cf-border" data-testid="pr-merge-dialog-summary">
+            <Row label="Into" testId="pr-merge-dialog-into">
+              <span className="min-w-0 truncate text-code">{pr.baseRef}</span>
+              <span className="ml-auto shrink-0 text-caption" data-testid="pr-merge-dialog-outcome">
+                {mergeOutcome(method, detail.commitCount)}
+              </span>
+            </Row>
+            <Row label="From" testId="pr-merge-dialog-from">
+              <span className="min-w-0 text-code [overflow-wrap:anywhere]">{pr.headRef}</span>
+            </Row>
+            <Row label="Method" testId="pr-merge-dialog-method">
+              <RadioGroup
+                variant="segmented"
+                size="sm"
+                aria-label="Merge method"
+                value={method}
+                onValueChange={(v) => {
+                  const m = methods.find((x) => x === v);
+                  if (m) onMethod(m);
+                }}
+                className="flex-wrap"
+              >
+                {methods.map((m) => (
+                  <RadioGroupChoice key={m} value={m} data-testid={`pr-merge-dialog-method-${m}`}>
+                    {MERGE_SHORT_LABELS[m]}
+                  </RadioGroupChoice>
+                ))}
+              </RadioGroup>
+            </Row>
+            {deletable && !auto && (
+              <Row label="Branch" testId="pr-merge-dialog-branch">
+                <Checkbox
+                  id={deleteId}
+                  checked={deleteBranch}
+                  onCheckedChange={(v) => {
+                    onDeleteBranch(v === true);
                   }}
-                  className="flex-wrap"
-                >
-                  {methods.map((m) => (
-                    <RadioGroupChoice key={m} value={m} data-testid={`pr-merge-dialog-method-${m}`}>
-                      {MERGE_SHORT_LABELS[m]}
-                    </RadioGroupChoice>
-                  ))}
-                </RadioGroup>
+                  data-testid="pr-merge-dialog-delete-branch"
+                />
+                <label htmlFor={deleteId} className="text-label">
+                  Delete it on GitHub after merging
+                </label>
               </Row>
-              {deletable && !auto && (
-                <Row label="Branch" testId="pr-merge-dialog-branch">
-                  <Checkbox
-                    id={deleteId}
-                    checked={deleteBranch}
-                    onCheckedChange={(v) => {
-                      onDeleteBranch(v === true);
-                    }}
-                    data-testid="pr-merge-dialog-delete-branch"
-                  />
-                  <label htmlFor={deleteId} className="text-label">
-                    Delete it on GitHub after merging
-                  </label>
-                </Row>
+            )}
+          </div>
+        </DialogBody>
+      )}
+      {moved && (
+        <DialogNotice data-testid="pr-merge-dialog-moved">
+          New commits since this opened ({short(moved.from)} → {short(moved.to)})
+        </DialogNotice>
+      )}
+      {state.line &&
+        (state.warn ? (
+          <DialogNotice data-testid="pr-merge-dialog-reason">{state.line}</DialogNotice>
+        ) : (
+          <p className="mt-4 text-caption break-words" data-testid="pr-merge-dialog-reason">
+            {state.line}
+          </p>
+        ))}
+      {refusal && (
+        <DialogNotice tone="error" data-testid="pr-merge-dialog-error">
+          {refusal}
+        </DialogNotice>
+      )}
+      <DialogButtons
+        start={
+          offers && (
+            <>
+              {state.offerRetry && (
+                <DialogButton onClick={onRetry} data-testid="pr-merge-dialog-retry">
+                  Try again
+                </DialogButton>
               )}
-            </div>
-          </DialogBody>
-        )}
-        {moved && (
-          <DialogNotice data-testid="pr-merge-dialog-moved">
-            New commits since this opened ({short(moved.from)} → {short(moved.to)})
-          </DialogNotice>
-        )}
-        {state.line &&
-          (state.warn ? (
-            <DialogNotice data-testid="pr-merge-dialog-reason">{state.line}</DialogNotice>
-          ) : (
-            <p className="mt-4 text-caption break-words" data-testid="pr-merge-dialog-reason">
-              {state.line}
-            </p>
-          ))}
-        {refusal && (
-          <DialogNotice tone="error" data-testid="pr-merge-dialog-error">
-            {refusal}
-          </DialogNotice>
-        )}
-        <DialogButtons
-          start={
-            offers && (
-              <>
-                {state.offerRetry && (
-                  <DialogButton onClick={onRetry} data-testid="pr-merge-dialog-retry">
-                    Try again
-                  </DialogButton>
-                )}
-                {state.offerOpen && (
-                  <DialogButton onClick={onOpenPullRequest} data-testid="pr-merge-dialog-open">
-                    Open pull request
-                  </DialogButton>
-                )}
-              </>
-            )
-          }
+              {state.offerOpen && (
+                <DialogButton onClick={onOpenPullRequest} data-testid="pr-merge-dialog-open">
+                  Open pull request
+                </DialogButton>
+              )}
+            </>
+          )
+        }
+      >
+        <DialogButton onClick={onCancel} data-testid="pr-merge-dialog-cancel">
+          Cancel
+        </DialogButton>
+        <DialogButton
+          main
+          disabled={state.confirm === null && running === null}
+          pending={running !== null}
+          onClick={() => {
+            onConfirm();
+          }}
+          data-testid="pr-merge-dialog-confirm"
         >
-          <DialogButton
-            onClick={() => {
-              onOpenChange(false);
-            }}
-            data-testid="pr-merge-dialog-cancel"
-          >
-            Cancel
-          </DialogButton>
-          <DialogButton
-            main
-            disabled={state.confirm === null && running === null}
-            pending={running !== null}
-            onClick={() => {
-              onConfirm();
-            }}
-            data-testid="pr-merge-dialog-confirm"
-          >
-            {confirmLabel}
-          </DialogButton>
-        </DialogButtons>
-      </DialogContent>
-    </Dialog>
+          {confirmLabel}
+        </DialogButton>
+      </DialogButtons>
+    </DialogContent>
   );
 }
 
@@ -207,28 +201,50 @@ function isPageOf(tab: TabEntry | null, ref: PrRef): boolean {
   return shown !== null && shown.number === ref.number && shown.slug.toLowerCase() === ref.slug.toLowerCase();
 }
 
-/**
- * The window's merge dialog (stores/mergeDialog.ts), for the pull request it was opened for: it
- * watches that pull request's detail while it shows, so that it follows a push, a check or a
- * review as it comes (the daemon reads GitHub again every 15 s while GitHub is still working out
- * whether it can merge), and says what changed.
- */
-export function MergeDialogHost() {
-  const open = useMergeDialogStore((s) => s.open);
-  const shown = useMergeDialogStore((s) => s.shown);
-  return open && <OpenMergeDialog key={open.seq} open={open} shown={shown} />;
+/** What the merge dialog is opened with. */
+export interface MergeDialogProps {
+  pr: PrRef;
+  /**
+   * The head commit the caller was shown; "" for none, when the dialog's first read gives it.
+   * One that is not the pull request's head now is said at once, as a push while it is open is.
+   */
+  head: string;
+  /** The method the caller chose: picked first. null: the repository's default (stores/mergeDefaults.ts). */
+  method: MergeMethodView | null;
+  /** Whether the Branch box starts checked: the caller's say, else yes. */
+  deleteBranch: boolean;
+  /** The caller's ask that waits for it (stores/askedOpenDialog.ts); null for none. */
+  asked: AskedAnswer | null;
 }
 
-function OpenMergeDialog({ open, shown }: { open: MergeDialogOpen; shown: boolean }) {
-  const { pr: ref } = open;
+/** Each opening's own number: a merge that runs belongs to the opening that started it (stores/mergeDialog.ts). */
+let openings = 0;
+
+/**
+ * The window's merge dialog (MergePullRequest, ./openMergeDialog.ts), for the pull request it was
+ * opened for: it watches that pull
+ * request's detail while it shows, so that it follows a push, a check or a review as it comes
+ * (the daemon reads GitHub again every 15 s while GitHub is still working out whether it can
+ * merge), and says what changed. It runs pr.merge itself, as the question pr.merge would ask, and
+ * a refusal stays in it until the next try or until the pull request changes (mergeFacts): a
+ * refresh that brings the same pull request leaves it. Closed while its merge runs, the merge runs
+ * on (stores/mergeDialog.ts). A caller's ask hears the run's result, else the refusal it showed
+ * (refused), else declined.
+ */
+export function OpenMergeDialog({ props: open, resolve, cancel }: DialogRenderProps<MergeDialogProps, void>) {
+  const { pr: ref, asked } = open;
+  const [opening] = useState(() => ++openings);
   const key = pullRequestKey(ref.slug, ref.number);
+  const shown = useContext(DialogRootContext)?.open ?? false;
   useEffect(() => (shown ? pullRequestDetailResource.watch(key) : undefined), [key, shown]);
   const detail = usePullRequestDetail(key);
   const loadError = pullRequestDetailResource.store((s) => s.entries[key]?.error ?? null);
-  const running = useMergeDialogStore((s) => mergeRunning(s, ref));
-  const refusal = useMergeDialogStore((s) => s.refusal);
+  const running = useMergeRunsStore((s) => mergeRunning(s, ref));
   const picked = useMergeMethodDefault(ref.slug);
+  const [chosen, setChosen] = useState(open.method);
   const [deleteBranch, setDeleteBranch] = useState(open.deleteBranch);
+  /** Its last try's refusal, and the facts of the pull request it was about (mergeFacts). */
+  const [refusal, setRefusal] = useState<{ message: string; facts: string } | null>(null);
   // The head it opened at: the caller's, else the first that it reads.
   const [first, setFirst] = useState(open.head);
   const head = detail?.pullRequest.headSha ?? "";
@@ -240,7 +256,7 @@ function OpenMergeDialog({ open, shown }: { open: MergeDialogOpen; shown: boolea
   // Its page in front already: no button to open it.
   const state = onItsPage && said.offerOpen ? { ...said, offerOpen: false } : said;
   const methods = detail ? mergeMethodsOf(detail) : [];
-  const method = open.method && methods.includes(open.method) ? open.method : defaultMergeMethod(methods, picked);
+  const method = chosen && methods.includes(chosen) ? chosen : defaultMergeMethod(methods, picked);
   const facts = mergeFacts(detail);
   const deletable = detail ? branchDelete(detail).deletable : false;
   const loaded = detail !== null;
@@ -249,21 +265,36 @@ function OpenMergeDialog({ open, shown }: { open: MergeDialogOpen; shown: boolea
   // it was does not do the new thing.
   const guardKey = `${String(loaded)}|${moved?.to ?? ""}|${state.confirm ?? ""}`;
 
-  // What the dialog says of its last try: a caller's ask that the user closes on it hears it.
+  // What it says of its last try: a caller's ask that the user closes it on hears it.
   const shownRefusal = refusal && refusal.facts === facts ? refusal.message : null;
+  useLayoutEffect(() => {
+    asked?.showing(shownRefusal);
+  }, [asked, shownRefusal]);
+  // While it shows, the outcome of a run for its pull request lands here, its own or an earlier opening's.
+  useLayoutEffect(() => {
+    if (!shown) return undefined;
+    return showMerge({
+      key,
+      opening,
+      merged: (overtaken) => {
+        if (overtaken !== null) asked?.unavailable(overtaken);
+        resolve();
+      },
+      refused: (message, about) => {
+        setRefusal(message === null ? null : { message, facts: about });
+      },
+    });
+  }, [shown, key, opening, asked, resolve]);
   return (
     <MergeDialog
       prRef={ref}
-      open={shown}
-      onOpenChange={(o) => {
-        if (!o) closeMergeDialog(shownRefusal);
-      }}
+      onCancel={cancel}
       detail={detail}
       state={state}
       methods={methods}
       method={method}
       onMethod={(m) => {
-        setMergeDialogMethod(m);
+        setChosen(m);
         setMergeMethodDefault(ref.slug, m);
       }}
       deletable={deletable}
@@ -274,7 +305,7 @@ function OpenMergeDialog({ open, shown }: { open: MergeDialogOpen; shown: boolea
       running={running}
       guardKey={guardKey}
       onOpenPullRequest={() => {
-        closeMergeDialog(shownRefusal);
+        cancel();
         openPullRequestInPanel(ref);
       }}
       onRetry={() => {
@@ -282,9 +313,10 @@ function OpenMergeDialog({ open, shown }: { open: MergeDialogOpen; shown: boolea
         else void runCommandForResult("pr.get", { repo: ref.slug, number: String(ref.number), fresh: "true", select: "pullRequest.number" }, { quiet: true, expected: () => true });
       }}
       onConfirm={() => {
-        if (state.confirm === null) return;
+        if (state.confirm === null || running !== null) return;
+        setRefusal(null);
         // Only a branch it offered to delete: a fork's is not the repository's to delete.
-        void confirmMerge(method, deletable && deleteBranch, state.confirm === "auto", head, facts);
+        void confirmMerge({ opening, pr: ref, asked }, method, deletable && deleteBranch, state.confirm === "auto", head, facts);
       }}
     />
   );

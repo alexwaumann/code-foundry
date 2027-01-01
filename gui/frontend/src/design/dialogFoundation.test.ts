@@ -18,6 +18,8 @@ const FOUNDATION = [
   "src/lib/dialogResult.ts",
   "src/lib/dialogFrame.ts",
   "src/lib/DialogX.tsx",
+  "src/lib/openDialog.ts",
+  "src/lib/DialogOutlet.tsx",
   "src/components/ui/dialog.tsx",
   "src/components/ui/dialog-frame.tsx",
   "src/components/ui/page-dialog.tsx",

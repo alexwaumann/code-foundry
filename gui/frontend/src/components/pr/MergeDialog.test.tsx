@@ -18,11 +18,13 @@ vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/e
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>()), ...(await import("@/test/prWorld")).prGhFakes }));
 
-const { MergeDialogHost } = await import("./MergeDialog");
+const { MergePullRequest, openMergeDialog, presentAskedMerge, presentMerge } = await import("./openMergeDialog");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+const { dialogShows, openedDialogs } = await import("@/lib/openDialog");
 const { CONFIRM_ARM_MS } = await import("@/lib/useArmed");
 const { daemon, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 const { HEAD_142, PR_COMMANDS, seedPrWorld, SLUG } = await import("@/test/prWorld");
-const { closeMergeDialog, openMergeDialog, presentAskedMerge, presentMerge, useMergeDialogStore } = await import("@/stores/mergeDialog");
+const { useMergeRunsStore } = await import("@/stores/mergeDialog");
 const { mergeMethodDefault, useMergeDefaultsStore } = await import("@/stores/mergeDefaults");
 const { pullRequestDetailResource, pullRequestKey } = await import("@/stores/gh");
 const { resetLayout } = await import("@/stores/layout");
@@ -31,7 +33,7 @@ const { useUiStore } = await import("@/stores/ui");
 const { layoutOf, pane, seedLayout, space, tab } = await import("@/test/shellLayout");
 
 /**
- * The app's merge dialog (stores/mergeDialog.ts), as the palette's Merge #142 opens it, over the
+ * The app's merge dialog (MergeDialog.tsx, an openDialog), as the palette's Merge #142 opens it, over the
  * mock's pull requests (src/test/prWorld.ts): #142 can be merged, #146 is from a fork, #161 has
  * conflicts, #162 is behind, #163's checks run, #164 has auto-merge on. What it says of each is
  * lib/pr/merge.test.ts's; this checks what it shows, sends and does with the answer.
@@ -70,7 +72,6 @@ async function arm(): Promise<void> {
 
 /** The dialog for #number, read and armed. */
 async function open(number: number, opts: Parameters<typeof openMergeDialog>[1] = {}): Promise<void> {
-  if (!document.querySelector("[data-merge-host]")) render(<div data-merge-host><MergeDialogHost /></div>);
   act(() => {
     openMergeDialog({ slug: SLUG, number }, opts);
   });
@@ -98,13 +99,12 @@ beforeEach(() => {
   opened.length = 0;
   pullRequestDetailResource.store.setState({ entries: {} });
   useMergeDefaultsStore.setState({ bySlug: {} });
-  useMergeDialogStore.setState({ open: null, shown: false, running: {}, refusal: null });
+  useMergeRunsStore.setState({ running: {} });
+  // The app's outlet: its going at the end of a test takes down what it drew (owner-gone).
+  render(<AppDialogOutlet />);
 });
 
 afterEach(() => {
-  act(() => {
-    closeMergeDialog();
-  });
   cleanup();
   vi.useRealTimers();
 });
@@ -128,7 +128,6 @@ describe("the merge dialog", () => {
   });
 
   it("#142: a press in its first moment sends nothing, nor a key held down; plain Enter never; then ⌘Enter sends pr.merge once, asked, with the head on screen", async () => {
-    render(<MergeDialogHost />);
     act(() => {
       openMergeDialog({ slug: SLUG, number: 142 });
     });
@@ -215,7 +214,6 @@ describe("the merge dialog", () => {
 describe("a caller's ask (pr.merge with ask)", () => {
   /** The dialog that the caller's ask opens, read and armed. */
   async function asked(params: Record<string, string>): Promise<void> {
-    if (!document.querySelector("[data-merge-host]")) render(<div data-merge-host><MergeDialogHost /></div>);
     act(() => {
       presentAskedMerge({ repo: SLUG, number: "142", ...params, id: "d1", window: "w1" });
     });
@@ -354,7 +352,7 @@ describe("a refusal", () => {
     release();
     await settle();
     expect(notified()).toEqual([["error", "Could not merge #142", expect.stringMatching(/^pull request #142 changed on GitHub/)]]);
-    expect(useMergeDialogStore.getState().shown).toBe(false);
+    expect(dialogShows(openedDialogs.getState())).toBe(false);
   });
 });
 
@@ -513,10 +511,11 @@ describe("the palette's Merge #142 (presentMerge)", () => {
     useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
     useThreadsStore.setState({ byId: {}, order: [] });
     expect(presentMerge()).toBe(false);
-    expect(useMergeDialogStore.getState().shown).toBe(false);
+    expect(dialogShows(openedDialogs.getState())).toBe(false);
     await seedLayout(layoutOf([space(pane("p-1", [tab("t-pr", "pullrequest", "", { params: { slug: SLUG, number: "142" } })]), "p-1")]));
     expect(presentMerge()).toBe(true);
-    expect(useMergeDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 142 }, method: null });
+    const merge = openedDialogs.getState().find((e) => e.open && e.definition === (MergePullRequest as unknown));
+    expect(merge?.props).toMatchObject({ pr: { slug: SLUG, number: 142 }, method: null });
     resetLayout();
   });
 });

@@ -14,7 +14,7 @@ import { moveSpace, renameSpace, switchSpace } from "@/shell/spaceActions";
 import { reorderIndex } from "@/shell/spaces";
 import { keepInView } from "@/shell/stripScroll";
 import { useLayoutStore } from "@/stores/layout";
-import { openRemoveSpaceDialog } from "@/stores/removeSpaceDialog";
+import { openRemoveSpaceDialog } from "./openRemoveSpace";
 import { useNeedsBySpace, useNeedsScope, useUnreadBySpace } from "@/stores/shellList";
 import { SpaceIcon } from "./SpaceIcon";
 import "./spaceDrop.css";

@@ -1,0 +1,107 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// This window's events stream, which a caller's ask names.
+vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
+vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
+
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+const { DialogButton, DialogButtons, DialogContent, DialogTitle } = await import("@/components/ui/dialog");
+const { defineDialog } = await import("@/lib/openDialog");
+const { closeAsked } = await import("./askedDialog");
+const { openAskedDialog } = await import("./askedOpenDialog");
+const { invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
+
+/**
+ * A caller's ask answered by a dialog that openDialog shows (stores/askedOpenDialog.ts): what the
+ * daemon hears for each way it ends. A dialog's own run as the answer, a refusal it shows and a run
+ * that outlives it are the merge dialog's (components/pr/MergeDialog.test.tsx).
+ */
+const Publish = defineDialog(() => (
+  <DialogContent aria-describedby={undefined}>
+    <DialogTitle>Publish</DialogTitle>
+    <DialogButtons>
+      <DialogButton onClick={() => undefined}>Publish</DialogButton>
+    </DialogButtons>
+  </DialogContent>
+));
+
+const answers = () => invocationsOf("dialog.answered").map((i) => i.args);
+const shown = () => screen.queryByRole("dialog");
+
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise((done) => {
+      setTimeout(done, 0);
+    });
+  });
+}
+
+function ask(params: Record<string, string>, props: () => undefined | string = () => undefined): void {
+  act(() => {
+    openAskedDialog(params, Publish, props);
+  });
+}
+
+beforeEach(() => {
+  resetDaemon();
+  render(<AppDialogOutlet />);
+});
+afterEach(() => {
+  cleanup();
+});
+
+describe("a caller's ask answered by an openDialog", () => {
+  it("closed by the user: declined", async () => {
+    ask({ id: "d1", window: "w1" });
+    await settle();
+    expect(shown()).not.toBeNull();
+    fireEvent.keyDown(shown() as HTMLElement, { key: "Escape" });
+    await settle();
+    expect(shown()).toBeNull();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+  });
+
+  it("asked again while it shows: busy, and the one open stays", async () => {
+    ask({ id: "d1", window: "w1" });
+    await settle();
+    ask({ id: "d2", window: "w1" });
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d2", window: "w1", answer: "busy" }]);
+    expect(shown()).not.toBeNull();
+  });
+
+  it("closed by the daemon, its caller gone: it goes, and nothing is answered", async () => {
+    ask({ id: "d1", window: "w1" });
+    await settle();
+    act(() => {
+      closeAsked({ id: "d1", window: "w1" });
+    });
+    await settle();
+    expect(shown()).toBeNull();
+    expect(answers()).toEqual([]);
+  });
+
+  it("that the window cannot show: declined with why, which the caller hears as unavailable", async () => {
+    ask({ id: "d1", window: "w1" }, () => "the call named no pull request");
+    await settle();
+    expect(shown()).toBeNull();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined", value: "the call named no pull request" }]);
+  });
+
+  it("for a thread (ack): shown at once, and its close answers nothing", async () => {
+    ask({ id: "d1", window: "w1", ack: "true" });
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "shown" }]);
+    fireEvent.keyDown(shown() as HTMLElement, { key: "Escape" });
+    await settle();
+    expect(answers()).toHaveLength(1);
+  });
+
+  it("another window's: not shown here", async () => {
+    ask({ id: "d1", window: "w2" });
+    await settle();
+    expect(shown()).toBeNull();
+    expect(answers()).toEqual([]);
+  });
+});

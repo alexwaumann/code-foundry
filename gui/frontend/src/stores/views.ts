@@ -33,10 +33,10 @@ import { givenVisibility, openPublishDialog, usePublishDialogStore } from "./pub
 import { ACTION_ICONS } from "@/api/actions";
 import { moveQuery, openThreadPicker, threadPickerOpen, whyNoThreadPicker } from "./movePicker";
 import { openSnoozeDialogFor, useSnoozeDialogStore } from "./snoozeDialog";
-import { openRemoveSpaceDialog, useRemoveSpaceDialogStore } from "./removeSpaceDialog";
 import { openAskedRemoveWorktree, useRemoveWorktreeStore } from "./removeWorktree";
 import { openAskedCleanup, useCleanupWorktreesStore } from "./cleanupWorktrees";
-import { presentAskedMerge } from "./mergeDialog";
+import { presentAskedMerge } from "@/components/pr/openMergeDialog";
+import { presentAskedRemoveSpace } from "@/components/shell/openRemoveSpace";
 import { presentAskedReview } from "./reviewDialog";
 import { presentAskedComment } from "./commentDialog";
 import { presentAskedRequestReview } from "./requestReviewDialog";
@@ -353,16 +353,10 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       return presentPick(pickToLink);
     case "pr.request-review.pick":
       return presentPick(pickToRequestReview);
-    case "space.remove": {
+    case "space.remove":
       // space.remove with ask: the Remove Space dialog, on what the call gave for its threads.
-      const spaceId = params?.space ?? "";
-      openAsked(params, () => useRemoveSpaceDialogStore.getState().spaceId !== "", (asked) =>
-        openRemoveSpaceDialog(spaceId, { ...(params?.to && { to: params.to }), ...(params?.archive === "true" && { archive: true }), asked })
-          ? null
-          : "the window does not have that space yet",
-      );
+      presentAskedRemoveSpace(params);
       return true;
-    }
     case "worktree.delete":
       // worktree.delete with ask: the Remove Worktree dialog, on the worktree the call gave.
       openAsked(params, () => useRemoveWorktreeStore.getState().pending !== null, (asked) =>

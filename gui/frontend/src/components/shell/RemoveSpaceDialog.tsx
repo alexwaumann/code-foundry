@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDrawnValue } from "@/lib/dialogDrawn";
+import type { DialogRenderProps } from "@/lib/openDialog";
 import { removeSpace } from "@/shell/spaceActions";
 import { defaultRemoveTarget, removeSpaceSummary, threadsOfSpace, type RemoveChoice } from "@/shell/spaces";
+import type { AskedAnswer } from "@/stores/askedOpenDialog";
 import { useLayoutStore } from "@/stores/layout";
-import { closeRemoveSpaceDialog, finishRemoveSpaceDialog, useRemoveSpaceDialogStore } from "@/stores/removeSpaceDialog";
 import { useThreadsStore, type ThreadsData } from "@/stores/threads";
 
 /** The user's own threads that are not archived (space.remove moves or archives these), joined for a narrow selector. */
@@ -17,8 +18,21 @@ function ownThreads(s: ThreadsData): string {
   }).join("\n");
 }
 
+/** What a call of space.remove with ask gave the dialog for the space's threads: where they move, or archive. */
+export interface RemoveSpaceGiven {
+  to?: string;
+  archive?: boolean;
+}
+
+/** What the dialog is opened with: the space, what the call gave, and the caller's ask that waits for it. */
+export interface RemoveSpaceProps {
+  spaceId: string;
+  given: RemoveSpaceGiven;
+  asked: AskedAnswer | null;
+}
+
 /** The question's body: what closes, and what happens to the threads. */
-function Body({ spaceId }: { spaceId: string }) {
+function Body({ spaceId, given, asked, onDone, onCancel }: RemoveSpaceProps & { onDone: () => void; onCancel: () => void }) {
   const [busy, setBusy] = useState(false);
   // Removing changes all of these at once: the question stays as it was asked until it has gone.
   const order = useDrawnValue(useLayoutStore((s) => s.spaceOrder), busy);
@@ -27,9 +41,7 @@ function Body({ spaceId }: { spaceId: string }) {
   const own = useThreadsStore(ownThreads);
   const threads = useDrawnValue(useLayoutStore((s) => threadsOfSpace(own ? own.split("\n") : [], spaceId, s).length), busy);
   const others = order.filter((id) => id !== spaceId);
-  // A caller's ask may say where the threads go, or to archive them (stores/removeSpaceDialog).
-  const given = useRemoveSpaceDialogStore((s) => s.given);
-  const asked = useRemoveSpaceDialogStore((s) => s.asked);
+  // A caller's ask may say where the threads go, or to archive them (./openRemoveSpace.ts).
   const [kind, setKind] = useState<RemoveChoice["kind"]>(given.archive ? "archive" : "move");
   const [to, setTo] = useState(() => (given.to && order.includes(given.to) && given.to !== spaceId ? given.to : defaultRemoveTarget(order, spaceId)));
   const choice: RemoveChoice = kind === "archive" ? { kind } : { kind, to };
@@ -39,9 +51,10 @@ function Body({ spaceId }: { spaceId: string }) {
     if (!ready) return;
     setBusy(true);
     // With no thread in it, the threads have nowhere to go: the default target is passed and moves nothing.
-    void removeSpace(spaceId, threads === 0 ? { kind: "move", to: to || (others[0] ?? "") } : choice, asked).then((ok) => {
+    // With a caller's ask, this run is its answer.
+    void removeSpace(spaceId, threads === 0 ? { kind: "move", to: to || (others[0] ?? "") } : choice, asked?.asked ?? null).then((ok) => {
       setBusy(false);
-      if (ok) finishRemoveSpaceDialog(asked);
+      if (ok) onDone();
     });
   };
   return (
@@ -92,7 +105,7 @@ function Body({ spaceId }: { spaceId: string }) {
         )}
       </DialogBody>
       <DialogButtons>
-        <DialogButton onClick={closeRemoveSpaceDialog}>Cancel</DialogButton>
+        <DialogButton onClick={onCancel}>Cancel</DialogButton>
         <DialogButton main destructive disabled={!ready} onClick={remove} data-testid="remove-space-submit">
           Remove space
         </DialogButton>
@@ -102,30 +115,23 @@ function Body({ spaceId }: { spaceId: string }) {
 }
 
 /**
- * Removing a space: its tabs and panes are dropped and its unlinked terminals end; its threads
- * move to another space, picked here (they appear in that sidebar, nothing opens), or are all
- * archived. The last space cannot be removed, so the dialog is never asked for it. One
- * space.remove with --to or --archive.
+ * Removing a space (RemoveSpace, ./openRemoveSpace.ts): its tabs and panes are dropped and its
+ * unlinked terminals end; its threads move to another space, picked here (they appear in that
+ * sidebar, nothing opens), or are all archived. The last space cannot be removed, so the dialog is
+ * never asked for it. One space.remove with --to or --archive, which the dialog runs itself; it adds
+ * no user action of its own. A caller's ask hears that run's result, else declined.
  */
-export function RemoveSpaceDialog() {
-  const spaceId = useRemoveSpaceDialogStore((s) => s.spaceId);
-  const seq = useRemoveSpaceDialogStore((s) => s.seq);
+export function RemoveSpaceDialog({ props, resolve, cancel }: DialogRenderProps<RemoveSpaceProps, void>) {
+  const { spaceId } = props;
   // Its name until the dialog has gone: the space is removed before the dialog closes.
   const live = useLayoutStore((s) => s.spaces[spaceId]?.name ?? "");
   const name = useDrawnValue(live, live === "");
   return (
-    <Dialog
-      open={spaceId !== ""}
-      onOpenChange={(open) => {
-        if (!open) closeRemoveSpaceDialog();
-      }}
-    >
-      <DialogContent data-testid="remove-space-dialog" data-space-id={spaceId}>
-        <DialogHeader>
-          <DialogTitle className="break-words">Remove the space “{name}”?</DialogTitle>
-        </DialogHeader>
-        {spaceId && <Body key={seq} spaceId={spaceId} />}
-      </DialogContent>
-    </Dialog>
+    <DialogContent data-testid="remove-space-dialog" data-space-id={spaceId}>
+      <DialogHeader>
+        <DialogTitle className="break-words">Remove the space “{name}”?</DialogTitle>
+      </DialogHeader>
+      <Body {...props} onDone={resolve} onCancel={cancel} />
+    </DialogContent>
   );
 }
