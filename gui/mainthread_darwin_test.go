@@ -34,7 +34,15 @@ func TestMain(m *testing.M) {
 // runOnMainThread runs onMainThread[name] in a process of its own and fails t with what it said.
 func runOnMainThread(t *testing.T, name string) {
 	t.Helper()
-	cmd := exec.Command(os.Args[0], "-test.run=^$")
+	runOnMainThreadWith(t, name)
+}
+
+// runOnMainThreadWith is runOnMainThread with more arguments for that process: such as a user
+// default in its argument domain (-AppleKeyboardUIMode 0), which changes that process alone and
+// not the Mac's setting. The process runs no tests, so the flag package never reads them.
+func runOnMainThreadWith(t *testing.T, name string, args ...string) {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], append([]string{"-test.run=^$"}, args...)...)
 	cmd.Env = append(os.Environ(), "CF_MAIN_THREAD_TEST="+name)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%s: %v\n%s", name, err, out)

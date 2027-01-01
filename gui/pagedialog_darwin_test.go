@@ -1,0 +1,346 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
+
+// A plugin page's dialog is a view of its own over the whole window (pageview_darwin.m's
+// CFDialogView), whose document the page writes from its own script (pagelib/dialog.tsx). These
+// run the window's real page views in a window that is never on screen (dialogHarness), with keys
+// pressed through NSApp as a user's are: what the window does with Tab, Escape and the app's chords
+// in the dialog, and where the keyboard goes as the dialog goes.
+
+const harnessPageID = "0123456789abcdef0123456789abcdef"
+
+// The page: on openDialog it opens its dialog's window and writes it, as pagelib/dialog.tsx does,
+// with what of that document the window relies on: cf:dialog-wrap, and the keyboard back where it
+// was as the window comes back on top.
+const harnessPage = `<!doctype html><html><body><input id=pagefield><script>
+window.keys = [];
+window.wraps = [];
+window.openDialog = () => {
+  const w = window.open("about:blank", "_blank");
+  if (!w) return "refused";
+  const d = w.document;
+  d.open();
+  d.write('<!doctype html><html><body><input id=a><button id=b1>One</button><button id=b2>Two</button><input id=z><button id=close>Close</button></body></html>');
+  d.close();
+  const focusable = () => Array.from(d.querySelectorAll("input, button"));
+  d.addEventListener("cf:dialog-wrap", (e) => {
+    wraps.push(e.detail);
+    const list = focusable();
+    (e.detail === "backward" ? list.at(-1) : list[0]).focus();
+  });
+  d.addEventListener("keydown", (e) => {
+    keys.push((e.metaKey ? "cmd+" : "") + e.key);
+    // As a page may: take the key itself, so that WebKit does not give it back to the app.
+    if (window.prevent) e.preventDefault();
+  });
+  let last = null;
+  d.addEventListener("focusin", (e) => { if (e.target !== d.body) last = e.target; });
+  w.addEventListener("focus", () => { if ((!d.activeElement || d.activeElement === d.body) && last) last.focus(); });
+  d.getElementById("a").focus();
+  window.dialogWindow = w;
+  return "ok";
+};
+</script></body></html>`
+
+func shellPost(h *dialogHarness, packet map[string]any) error {
+	b, err := json.Marshal(packet)
+	if err != nil {
+		return fmt.Errorf("packet: %w", err)
+	}
+	if got := h.eval("shell", "post("+string(b)+")"); got != "true" {
+		return fmt.Errorf("the shell did not post %s: %s", packet["type"], got)
+	}
+	return nil
+}
+
+// waitFor evaluates js in view until it gives want, for five seconds at most.
+func waitFor(h *dialogHarness, view, js, want string) error {
+	var got string
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
+		if got = h.eval(view, js); got == want {
+			return nil
+		}
+		h.turn(0.05)
+	}
+	return fmt.Errorf("%s in %s is %s, want %s", js, view, got, want)
+}
+
+// shellHeard is what the router told the shell since the last call, as packets.
+func shellHeard(h *dialogHarness) []map[string]any {
+	var out []map[string]any
+	_ = json.Unmarshal([]byte(h.eval("shell", "said.splice(0)")), &out)
+	return out
+}
+
+func saidType(packets []map[string]any, kind string) []map[string]any {
+	var out []map[string]any
+	for _, p := range packets {
+		if p["type"] == kind {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// openHarnessDialog mounts the page on screen, opens its dialog as the app does (the shell expects
+// it, the page opens it, the shell's layer blocks the page and lays the dialog out on top) and
+// returns once the dialog has the keyboard.
+func openHarnessDialog() (*dialogHarness, error) {
+	h, ok := openDialogHarness()
+	if !ok {
+		return nil, fmt.Errorf("no harness window")
+	}
+	steps := []func() error{
+		func() error {
+			return shellPost(h, map[string]any{"type": "mount", "id": harnessPageID, "srcDoc": harnessPage, "dialogs": true,
+				"name": "Test page", "scheme": "dark", "background": "#202020", "packageSession": "s1"})
+		},
+		func() error { return waitFor(h, "page", "typeof window.openDialog", `"function"`) },
+		func() error {
+			h.quiet()
+			return shellPost(h, map[string]any{"type": "layout", "id": harnessPageID, "x": 0, "y": 52, "w": 900, "h": 648, "blocked": false})
+		},
+		func() error {
+			return shellPost(h, map[string]any{"type": "dialog-expect", "id": harnessPageID, "key": "k1"})
+		},
+		func() error { return waitFor(h, "page", "openDialog()", `"ok"`) },
+		func() error {
+			h.quiet()
+			if err := shellPost(h, map[string]any{"type": "layout", "id": harnessPageID, "x": 0, "y": 52, "w": 900, "h": 648, "blocked": true}); err != nil {
+				return err
+			}
+			return shellPost(h, map[string]any{"type": "dialog-layout", "id": harnessPageID, "key": "k1", "x": 0, "y": 0, "w": 900, "h": 700, "shown": true, "top": true})
+		},
+		func() error {
+			for i := 0; i < 50 && h.responder() != "dialog"; i++ {
+				h.turn(0.05)
+			}
+			if r := h.responder(); r != "dialog" {
+				return fmt.Errorf("the keyboard is with the %s, want the dialog", r)
+			}
+			return waitFor(h, "dialog", "document.activeElement.id", `"a"`)
+		},
+	}
+	for _, step := range steps {
+		if err := step(); err != nil {
+			h.close()
+			return nil, err
+		}
+	}
+	shellHeard(h)
+	return h, nil
+}
+
+// truthy: the window boxes a press's flags as numbers, which the shell reads as booleans.
+func truthy(v any) bool { return v == true || v == float64(1) }
+
+func activeID(h *dialogHarness) string {
+	return strings.Trim(h.eval("dialog", "document.activeElement.id || document.activeElement.tagName"), `"`)
+}
+
+// Tab moves the keyboard as the Mac's Keyboard navigation setting says (all controls, or text fields
+// only), and where it would leave the dialog's document the window keeps it and the document comes
+// round to its other end (takeFocus, cf:dialog-wrap). Shift-Tab the same, backward.
+func TestPageDialogTabStaysInTheDialog(t *testing.T) {
+	for _, tc := range []struct{ name, mode string }{
+		{"keyboard navigation on", "2"},
+		{"keyboard navigation off", "0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runOnMainThreadWith(t, "page-dialog-tab-"+tc.mode, "-AppleKeyboardUIMode", tc.mode)
+		})
+	}
+}
+
+func init() {
+	for mode, walk := range map[string]string{
+		"2": "a b1 b2 z close a b1 b2 z close a",
+		"0": "a z a z a z a z a z a",
+	} {
+		onMainThread["page-dialog-tab-"+mode] = func() error {
+			h, err := openHarnessDialog()
+			if err != nil {
+				return err
+			}
+			defer h.close()
+			got := []string{activeID(h)}
+			for range 10 {
+				h.key("\t", keyTab, 0)
+				got = append(got, activeID(h))
+				if r := h.responder(); r != "dialog" {
+					return fmt.Errorf("Tab after %s: the keyboard is with the %s, want the dialog", strings.Join(got, " "), r)
+				}
+			}
+			if strings.Join(got, " ") != walk {
+				return fmt.Errorf("Tab went %s, want %s", strings.Join(got, " "), walk)
+			}
+			h.eval("page", "wraps.splice(0).length")
+			h.eval("dialog", `document.getElementById("a").focus(), 0`)
+			h.key("\x19", keyTab, flagShift)
+			if r := h.responder(); r != "dialog" {
+				return fmt.Errorf("Shift-Tab from the first field: the keyboard is with the %s, want the dialog", r)
+			}
+			if w := h.eval("page", "wraps"); w != `["backward"]` {
+				return fmt.Errorf("Shift-Tab from the first field: the document heard %s, want one backward wrap", w)
+			}
+			return nil
+		}
+	}
+}
+
+// Escape in the dialog is the document's, which may hang: the window tells the shell too, which asks
+// the page to answer (pageDialogHost.ts). Not with ⌘ held, which is a chord of the app's.
+func TestPageDialogEscapeReachesTheShell(t *testing.T) { runOnMainThread(t, "page-dialog-escape") }
+
+// The app's chords reach the app from a page's own document only: from a dialog the window tells the
+// shell of them. What is typed without ⌘ or ⌃ is the page's alone.
+func TestPageDialogChordsReachTheShell(t *testing.T) { runOnMainThread(t, "page-dialog-chord") }
+
+// The keyboard's way back: to the shell while one of the app's dialogs is over the page's, and to
+// the field it had as the page's comes back on top; to the page as its dialog closes, or to the
+// shell when the page's tab went behind another meanwhile.
+func TestPageDialogKeyboardGoesBack(t *testing.T) { runOnMainThread(t, "page-dialog-return") }
+
+func init() {
+	onMainThread["page-dialog-escape"] = func() error {
+		h, err := openHarnessDialog()
+		if err != nil {
+			return err
+		}
+		defer h.close()
+		// One press is one probe, whatever the document does with it: the way out of a dialog that
+		// keeps refusing counts presses (pageDialogHost.ts).
+		for _, tc := range []struct{ name, setup string }{
+			{"a field has the keyboard", `document.getElementById("a").focus()`},
+			{"the document takes Escape", `(opener.prevent = true, document.getElementById("a").focus())`},
+			{"no field has the keyboard", `(opener.prevent = false, document.activeElement.blur())`},
+		} {
+			h.eval("dialog", tc.setup)
+			h.eval("page", "keys.splice(0)")
+			h.key("\x1b", keyEscape, 0)
+			if esc := saidType(shellHeard(h), "dialog-escape"); len(esc) != 1 || esc[0]["key"] != "k1" {
+				return fmt.Errorf("%s, Escape: the shell heard %v, want one dialog-escape for k1", tc.name, esc)
+			}
+			if k := h.eval("page", "keys.splice(0)"); k != `["Escape"]` {
+				return fmt.Errorf("%s, Escape: the document heard %s, want Escape", tc.name, k)
+			}
+		}
+		h.keys("\x1b", keyEscape, 0, 2)
+		if esc := saidType(shellHeard(h), "dialog-escape"); len(esc) != 2 {
+			return fmt.Errorf("two quick Escapes: the shell heard %v, want two dialog-escape", esc)
+		}
+		h.key("\x1b", keyEscape, flagCommand)
+		if esc := saidType(shellHeard(h), "dialog-escape"); len(esc) != 0 {
+			return fmt.Errorf("⌘Escape: the shell heard %v, want no dialog-escape", esc)
+		}
+		return nil
+	}
+	onMainThread["page-dialog-chord"] = func() error {
+		h, err := openHarnessDialog()
+		if err != nil {
+			return err
+		}
+		defer h.close()
+		// WebKit gives a ⌘ key that the document left alone back to the app (pageview_darwin.m's
+		// watchInput): it is one press all the same, and so is one the document took.
+		for _, prevent := range []bool{false, true} {
+			h.eval("page", fmt.Sprintf("window.prevent = %t", prevent))
+			h.key("k", keyK, flagCommand)
+			chords := saidType(shellHeard(h), "dialog-chord")
+			if len(chords) != 1 {
+				return fmt.Errorf("⌘K, the document taking it %t: the shell heard %v, want one dialog-chord", prevent, chords)
+			}
+			press, _ := chords[0]["press"].(map[string]any)
+			if chords[0]["key"] != "k1" || press["key"] != "k" || !truthy(press["metaKey"]) || truthy(press["shiftKey"]) {
+				return fmt.Errorf("⌘K: the shell heard %v", chords[0])
+			}
+		}
+		// The shell's document hears none of them itself: the chord comes to it as the packet alone.
+		if k := h.eval("shell", "shellKeys.splice(0)"); k != "[]" {
+			return fmt.Errorf("⌘K: the shell's document heard %s, want nothing", k)
+		}
+		h.eval("page", "window.prevent = false")
+		h.keys("k", keyK, flagCommand, 2)
+		if chords := saidType(shellHeard(h), "dialog-chord"); len(chords) != 2 {
+			return fmt.Errorf("⌘K twice quickly: the shell heard %v, want two dialog-chord", chords)
+		}
+		h.key("k", keyK, 0)
+		if chords := saidType(shellHeard(h), "dialog-chord"); len(chords) != 0 {
+			return fmt.Errorf("k: the shell heard %v, want nothing", chords)
+		}
+		if v := h.eval("dialog", `document.getElementById("a").value`); v != `"k"` {
+			return fmt.Errorf("k: the field has %s, want k", v)
+		}
+		return nil
+	}
+	onMainThread["page-dialog-return"] = func() error {
+		h, err := openHarnessDialog()
+		if err != nil {
+			return err
+		}
+		defer h.close()
+		h.eval("dialog", `document.getElementById("z").focus(), 0`)
+		layout := func(top bool) error {
+			return shellPost(h, map[string]any{"type": "dialog-layout", "id": harnessPageID, "key": "k1", "x": 0, "y": 0, "w": 900, "h": 700, "shown": true, "top": top})
+		}
+		if err := layout(false); err != nil {
+			return err
+		}
+		h.turn(0.1)
+		if r := h.responder(); r != "shell" {
+			return fmt.Errorf("an app's dialog over it: the keyboard is with the %s, want the shell", r)
+		}
+		if err := layout(true); err != nil {
+			return err
+		}
+		h.turn(0.1)
+		if r := h.responder(); r != "dialog" {
+			return fmt.Errorf("on top again: the keyboard is with the %s, want the dialog", r)
+		}
+		if err := waitFor(h, "dialog", "document.activeElement.id", `"z"`); err != nil {
+			return fmt.Errorf("on top again: %w", err)
+		}
+		if err := shellPost(h, map[string]any{"type": "dialog-close", "id": harnessPageID, "key": "k1"}); err != nil {
+			return err
+		}
+		h.turn(0.1)
+		if r := h.responder(); r != "page" {
+			return fmt.Errorf("closed: the keyboard is with the %s, want the page", r)
+		}
+		return nil
+	}
+	onMainThread["page-dialog-return-behind"] = func() error {
+		h, err := openHarnessDialog()
+		if err != nil {
+			return err
+		}
+		defer h.close()
+		// Its tab goes behind another: the page has no place, its dialog stays on top.
+		if err := shellPost(h, map[string]any{"type": "layout", "id": harnessPageID, "x": 0, "y": 0, "w": 0, "h": 0, "blocked": true}); err != nil {
+			return err
+		}
+		h.turn(0.1)
+		if r := h.responder(); r != "dialog" {
+			return fmt.Errorf("its tab behind another: the keyboard is with the %s, want the dialog", r)
+		}
+		if err := shellPost(h, map[string]any{"type": "dialog-close", "id": harnessPageID, "key": "k1"}); err != nil {
+			return err
+		}
+		h.turn(0.1)
+		if r := h.responder(); r != "shell" {
+			return fmt.Errorf("closed behind another tab: the keyboard is with the %s, want the shell", r)
+		}
+		return nil
+	}
+}
+
+func TestPageDialogKeyboardGoesToTheShellBehindAnotherTab(t *testing.T) {
+	runOnMainThread(t, "page-dialog-return-behind")
+}
