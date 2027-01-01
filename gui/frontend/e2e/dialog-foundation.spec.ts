@@ -16,6 +16,10 @@ const PAGE = `<!doctype html><html><head><link rel="stylesheet" href="cf-sdk://v
   import { createElement as h, useState } from "react";
   import { createRoot } from "react-dom/client";
   import { Button, Dialog, DialogBody, DialogButton, DialogButtons, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@cf/ui";
+  function Publish() {
+    const [pending, setPending] = useState(false);
+    return h(DialogButton, { main: true, pending, pendingLabel: "Going…", onClick: () => { setPending(true); } }, "Publish release notes");
+  }
   function App() {
     const [open, setOpen] = useState("");
     const shut = (next) => { if (!next) setOpen(""); };
@@ -24,6 +28,7 @@ const PAGE = `<!doctype html><html><head><link rel="stylesheet" href="cf-sdk://v
       h(Button, { onClick: () => { setOpen("frame"); } }, "Framed"),
       h(Button, { onClick: () => { setOpen("edge"); } }, "Edge"),
       h(Button, { onClick: () => { setOpen("long"); } }, "Long"),
+      h(Button, { onClick: () => { setOpen("pending"); } }, "Pending"),
       h(Dialog, { open: open === "frame", onOpenChange: shut },
         h(DialogContent, null,
           h(DialogHeader, null, h(DialogTitle, null, "Publish v0.30.0?")),
@@ -38,7 +43,11 @@ const PAGE = `<!doctype html><html><head><link rel="stylesheet" href="cf-sdk://v
         h(DialogContent, null,
           h(DialogHeader, null, h(DialogTitle, null, "Release notes")),
           h(DialogBody, null, long),
-          h(DialogButtons, null, h(DialogClose, { asChild: true }, h(DialogButton, null, "Cancel")), h(DialogButton, { main: true }, "Publish")))));
+          h(DialogButtons, null, h(DialogClose, { asChild: true }, h(DialogButton, null, "Cancel")), h(DialogButton, { main: true }, "Publish")))),
+      h(Dialog, { open: open === "pending", onOpenChange: shut },
+        h(DialogContent, null,
+          h(DialogHeader, null, h(DialogTitle, null, "Publish v0.30.0?")),
+          h(DialogButtons, null, h(DialogClose, { asChild: true }, h(DialogButton, null, "Cancel")), h(Publish)))));
   }
   createRoot(document.getElementById("root")).render(h(App));
 </script></body></html>`;
@@ -133,4 +142,25 @@ test("the app's dialogs: a question in the frame, Snooze until an event edge to 
   await expect(question).toHaveCSS("opacity", "1");
   expect(await question.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   await rowInside(question, "a long question in a short window");
+});
+
+test("a main button that goes pending keeps its width from the first frame: nothing shrinks and grows back", async ({ page }) => {
+  await pageOpen(page);
+  const box = await pageDialog(page, "Pending");
+  const main = box.locator("[data-dialog-main]");
+  // Past the dialog's first moment, in which its main button takes no press.
+  await expect(main).not.toHaveAttribute("aria-disabled", "true");
+  const widths = await main.evaluate((el) => new Promise<{ before: number; commit: number; frame: number }>((done) => {
+    const before = el.getBoundingClientRect().width;
+    // Read as React has committed the pending label, and again in the first frame drawn with it.
+    new MutationObserver((_, watch) => {
+      watch.disconnect();
+      const commit = el.getBoundingClientRect().width;
+      requestAnimationFrame(() => { done({ before, commit, frame: el.getBoundingClientRect().width }); });
+    }).observe(el, { attributes: true, attributeFilter: ["aria-busy"] });
+    (el as HTMLButtonElement).click();
+  }));
+  await expect(main).toHaveText("Going…");
+  expect(Math.abs(widths.commit - widths.before), JSON.stringify(widths)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(widths.frame - widths.before), JSON.stringify(widths)).toBeLessThanOrEqual(0.5);
 });
