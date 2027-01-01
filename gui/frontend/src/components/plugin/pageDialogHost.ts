@@ -14,14 +14,21 @@
  * hangs would hold it there. So a dialog the page does not draw in time closes, and so does one whose
  * page does not answer when the app asks it to close (it may refuse, but it answers either way). The
  * window hears Escape in a page's dialog before its document does, and the app asks then too.
+ *
+ * Nor can a page keep the user in its dialog by answering and refusing every close: when it kept the
+ * dialog open against three Escapes in a short while, the app offers the way out itself, a toast whose
+ * button closes the dialog as its owner going would (`owner-gone`). The app counts, never the page,
+ * and it cannot tell a page's own "discard your changes?" from a refusal, so that counts too.
  */
 import type { DialogPacket, PageHandle } from "@/components/page/NativePage";
 import { callOf } from "@/api/command";
 import { commandBindings, modalAllowsCommand } from "@/keys/bindings";
 import { chordFromEvent } from "@/keys/chord";
+import { dismissNotice, notify } from "@/lib/notify";
 import { topModal } from "@/lib/modalFocus";
 import { closeTabAsked } from "@/shell/closeTab";
 import { useCommandsStore } from "@/stores/commands";
+import { useLayoutStore } from "@/stores/layout";
 import { addPageDialog, MAX_PAGE_DIALOGS, pageDialogsOf, removePageDialog, updatePageDialog } from "@/stores/pageDialogs";
 
 export interface PageDialogPlace {
@@ -31,6 +38,8 @@ export interface PageDialogPlace {
   hidden: boolean;
   /** The browser's stand-in for the window: the dialog lies over the page's pane. */
   inPane: boolean;
+  /** The page's tab, whose name the way out names. */
+  tabId?: string;
 }
 
 const KEY = /^[A-Za-z0-9_-]{1,64}$/;
@@ -40,22 +49,67 @@ export const DRAW_MS = 5000;
 /** How long a page has to answer, closed or kept, when the app asks it to close its dialog. */
 export const ANSWER_MS = 2000;
 
-/** Per dialog: the timer of its drawing, and those of the questions it has not answered. */
-const timers = new Map<string, { draw?: ReturnType<typeof setTimeout>; asked: Map<number, ReturnType<typeof setTimeout>> }>();
+/** The Escapes a page answered but kept its dialog open for, within KEPT_MS, that show the way out. */
+export const KEPT = 3;
+export const KEPT_MS = 5000;
+/** How long after the last of them the app waits: the page's close may come after its answer. */
+export const KEPT_GRACE_MS = 500;
+
+/** Per dialog: the timer of its drawing, those of the questions it has not answered, and its Escapes. */
+interface DialogState {
+  draw?: ReturnType<typeof setTimeout>;
+  asked: Map<number, ReturnType<typeof setTimeout>>;
+  /** The questions that are an Escape's. */
+  escapes: Set<number>;
+  /** When the page answered each Escape of late. */
+  kept: number[];
+  grace?: ReturnType<typeof setTimeout>;
+  /** The way out's toast, while it shows. */
+  toast?: string;
+  tabId?: string;
+}
+const timers = new Map<string, DialogState>();
 let asks = 0;
 
 function timersOf(id: string) {
   let t = timers.get(id);
-  if (!t) timers.set(id, t = { asked: new Map() });
+  if (!t) timers.set(id, t = { asked: new Map(), escapes: new Set(), kept: [] });
   return t;
 }
 
+/** The dialog went, however: its timers stop, and its way out goes with it. */
 function forget(id: string): void {
   const t = timers.get(id);
   if (!t) return;
   clearTimeout(t.draw);
+  clearTimeout(t.grace);
   for (const timer of t.asked.values()) clearTimeout(timer);
   timers.delete(id);
+  if (t.toast) dismissNotice(t.toast);
+}
+
+/** The page answered an Escape: at the third in a short while, and the dialog still open, the way out. */
+function keptOpen(port: PageHandle, key: string, t: DialogState): void {
+  const now = Date.now();
+  t.kept = [...t.kept.filter((at) => now - at < KEPT_MS), now];
+  if (t.kept.length < KEPT) return;
+  t.kept = [];
+  clearTimeout(t.grace);
+  t.grace = setTimeout(() => {
+    const id = port.id + ":" + key;
+    if (timers.get(id) !== t || !pageDialogsOf(port.id).some((d) => d.id === id)) return;
+    const tab = t.tabId ? useLayoutStore.getState().tabs[t.tabId] : undefined;
+    const toast = "page-dialog-kept:" + id;
+    t.toast = toast;
+    notify({
+      level: "warning",
+      id: toast,
+      title: `${tab?.name || tab?.title || "The page"} keeps its dialog open.`,
+      // The app's own end, not the page's: the window closes the view and the page hears it went.
+      action: { label: "Close it", onClick: () => { end(port, key); } },
+      onClose: () => { if (t.toast === toast) t.toast = undefined; },
+    });
+  }, KEPT_GRACE_MS);
 }
 
 /** The dialog goes without its page's word: the window closes its view, and the page hears "gone". */
@@ -68,12 +122,16 @@ function end(port: PageHandle, key: string): void {
   port.post({ type: "cf:view:window", key, op: "gone" }, "*");
 }
 
-/** Asks the page something of its dialog that it must answer in time (pageClient.js), or it hangs. */
-function ask(port: PageHandle, key: string, data: Record<string, unknown>): void {
+/**
+ * Asks the page something of its dialog that it must answer in time (pageClient.js), or it hangs.
+ * `escape`: the user pressed Escape, which counts toward the way out once answered.
+ */
+function ask(port: PageHandle, key: string, data: Record<string, unknown>, escape = false): void {
   const id = port.id + ":" + key;
   if (!pageDialogsOf(port.id).some((d) => d.id === id)) return;
   const n = ++asks;
-  const { asked } = timersOf(id);
+  const { asked, escapes } = timersOf(id);
+  if (escape) escapes.add(n);
   asked.set(n, setTimeout(() => { end(port, key); }, ANSWER_MS));
   port.post({ type: "cf:view:window", key, ...data, n }, "*");
 }
@@ -105,9 +163,11 @@ export function pageDialogMessage(msg: Record<string, unknown>, port: PageHandle
     }
     addPageDialog({
       id, docId: port.id, key, opened: false, drawn: false, inPane: place.inPane,
-      native: port.native, request: (reason) => { ask(port, key, { op: "request", reason }); },
+      native: port.native, request: (reason) => { ask(port, key, { op: "request", reason }, reason === "escape"); },
     });
-    timersOf(id).draw = setTimeout(() => { end(port, key); }, DRAW_MS);
+    const t = timersOf(id);
+    t.tabId = place.tabId;
+    t.draw = setTimeout(() => { end(port, key); }, DRAW_MS);
     // The window expects the page's window.open before the page hears that it may call it.
     port.native({ type: "dialog-expect", key });
     tell({ op: "ready", ok: true, ...(place.inPane && { inPane: true }) });
@@ -115,10 +175,11 @@ export function pageDialogMessage(msg: Record<string, unknown>, port: PageHandle
     clearTimeout(timers.get(id)?.draw);
     updatePageDialog(id, { drawn: true });
   } else if (msg.op === "answer") {
-    const asked = timers.get(id)?.asked;
-    if (typeof msg.n !== "number" || !asked) return;
-    clearTimeout(asked.get(msg.n));
-    asked.delete(msg.n);
+    const t = timers.get(id);
+    if (typeof msg.n !== "number" || !t?.asked.has(msg.n)) return;
+    clearTimeout(t.asked.get(msg.n));
+    t.asked.delete(msg.n);
+    if (t.escapes.delete(msg.n)) keptOpen(port, key, t);
   } else if (msg.op === "close") {
     forget(id);
     port.native({ type: "dialog-close", key });
@@ -156,7 +217,7 @@ export function pageDialogSaid(packet: DialogPacket, port: PageHandle, tab: Page
   }
   // Its document takes Escape itself (pagelib/dialog.tsx): this only asks that it is still there.
   if (packet.type === "dialog-escape") {
-    ask(port, packet.key, { op: "probe" });
+    ask(port, packet.key, { op: "probe" }, true);
     return;
   }
   forget(id);

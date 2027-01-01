@@ -414,6 +414,26 @@ describe("a page's document in a browser", () => {
     expect(heard.filter((h) => h.packet.type === "dialog-opened").map((h) => (h.packet as { key?: string }).key)).toEqual(["k1", "a", "b", "c"]);
   });
 
+  it("tells of Escape in it while its dialog on top has the keyboard, as the window does, for the shell to count", async () => {
+    const { frame, relay } = await mount();
+    const escapes = () => heard.filter((h) => h.packet.type === "dialog-escape").map((h) => (h.packet as { key?: string }).key);
+    views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked: true });
+    frame.focus();
+    relay("escape");
+    expect(escapes()).toEqual([]);
+    views().postMessage({ type: "dialog-expect", id: "d1", key: "k1" });
+    views().postMessage({ type: "dialog-layout", id: "d1", key: "k1", top: true });
+    views().postMessage({ type: "dialog-expect", id: "d1", key: "k2" });
+    views().postMessage({ type: "dialog-layout", id: "d1", key: "k2", top: true });
+    relay("escape");
+    expect(escapes()).toEqual(["k2"]);
+    // Under one of the app's questions the keyboard is the app's, which hears Escape itself.
+    views().postMessage({ type: "dialog-layout", id: "d1", key: "k2", top: false });
+    views().postMessage({ type: "dialog-layout", id: "d1", key: "k1", top: false });
+    relay("escape");
+    expect(escapes()).toEqual(["k2"]);
+  });
+
   it("is not drawn at an address: that stays in its own frame", async () => {
     views().postMessage({ type: "mount", id: "a1", src: "http://127.0.0.1:1/x.html", sandbox: "allow-scripts" });
     await vi.waitFor(() => { expect(heard.map((d) => d.packet.type)).toEqual(["failed"]); });

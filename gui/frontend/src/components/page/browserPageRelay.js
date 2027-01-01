@@ -39,6 +39,7 @@
   const altOf = getter(KeyboardEvent.prototype, "altKey");
   const shiftOf = getter(KeyboardEvent.prototype, "shiftKey");
   const composingOf = getter(KeyboardEvent.prototype, "isComposing");
+  const repeatOf = getter(KeyboardEvent.prototype, "repeat");
   const host = window.parent;
   // The shell's window is of another origin, whose methods a frame has as its own properties.
   const hostPost = method(host, "postMessage");
@@ -79,6 +80,9 @@
     send("input", { pointer: false });
     hold(read(keyOf, e) === "Meta" && !read(ctrlOf, e) && !read(altOf, e) && !read(shiftOf, e));
     if (read(composingOf, e)) return;
+    // Escape, which the page's dialog may keep answering: the shell counts it, as the window tells of
+    // it (pageview_darwin.m: dialog-escape). Not a held one, nor with a modifier, which is a chord.
+    if (read(keyOf, e) === "Escape" && !read(repeatOf, e) && !read(metaOf, e) && !read(ctrlOf, e) && !read(altOf, e)) send("escape");
     keys[nextKey] = { key: read(keyOf, e), code: read(codeOf, e), meta: read(metaOf, e), ctrl: read(ctrlOf, e), alt: read(altOf, e), shift: read(shiftOf, e), at: clock() };
     nextKey = (nextKey + 1) % 4;
   }, true);

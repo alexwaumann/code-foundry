@@ -6,7 +6,10 @@ import type { CommandView } from "@/api/command";
 import { closeTabAsked } from "@/shell/closeTab";
 
 vi.mock("@/shell/closeTab", () => ({ closeTabAsked: vi.fn(() => Promise.resolve(null)) }));
-import { ANSWER_MS, closePageDialogs, DRAW_MS, pageDialogMessage, pageDialogSaid } from "./pageDialogHost";
+vi.mock("@/lib/notify", () => ({ notify: vi.fn(() => "toast"), dismissNotice: vi.fn() }));
+import { dismissNotice, notify, type Notice } from "@/lib/notify";
+import { useLayoutStore } from "@/stores/layout";
+import { ANSWER_MS, closePageDialogs, DRAW_MS, KEPT_GRACE_MS, KEPT_MS, pageDialogMessage, pageDialogSaid, type PageDialogPlace } from "./pageDialogHost";
 
 function page(id = "0123456789abcdef0123456789abcdef", origin = "cf-document://" + id) {
   const post = vi.fn<(data: unknown, target: string) => void>();
@@ -16,12 +19,14 @@ function page(id = "0123456789abcdef0123456789abcdef", origin = "cf-document://"
   const said = () => post.mock.calls.map(([data]) => data);
   return { port, post, native, runKey, said };
 }
-const front = { capture: false, hidden: false, inPane: false };
+const front: PageDialogPlace = { capture: false, hidden: false, inPane: false };
 const open = (port: PageHandle, key = "d1", place = front) => { pageDialogMessage({ type: "cf:view:window", op: "open", key }, port, place); };
 
 beforeEach(() => { vi.useFakeTimers(); });
 
 afterEach(() => {
+  vi.mocked(notify).mockClear();
+  vi.mocked(dismissNotice).mockClear();
   vi.clearAllTimers();
   vi.useRealTimers();
   usePageDialogsStore.setState({ list: [] });
@@ -243,5 +248,120 @@ describe("a chord pressed in a page's dialog (pageDialogHost.ts)", () => {
     // What runs over any dialog runs as a key pressed in the page.
     pageDialogSaid({ type: "dialog-chord", key: "d1", press: press("D", { shiftKey: true }) }, port, tab);
     expect(runKey).toHaveBeenCalledExactlyOnceWith(press("D", { shiftKey: true }), { paneId: "p1", vouched: true });
+  });
+});
+
+// A page may refuse to close its dialog, and answer every time: after three such Escapes the app offers
+// the way out itself, closing it as its owner going would.
+describe("the way out of a dialog that keeps refusing (pageDialogHost.ts)", () => {
+  const drawn = (port: PageHandle, key = "d1") => {
+    pageDialogSaid({ type: "dialog-opened", key }, port);
+    pageDialogMessage({ op: "drawn", key }, port, front);
+  };
+  /** Escape in the dialog, as the window tells of it, and the page's answer at once: it keeps it open. */
+  const escape = (port: PageHandle, said: () => unknown[], key = "d1") => {
+    pageDialogSaid({ type: "dialog-escape", key }, port);
+    const { n } = said().at(-1) as { n: number };
+    pageDialogMessage({ op: "answer", key, n }, port, front);
+  };
+  const shown = () => vi.mocked(notify).mock.calls.map(([n]) => n);
+  const tab = (name: string, title: string) => {
+    useLayoutStore.setState({ tabs: { t1: { name, title } } } as unknown as Partial<ReturnType<typeof useLayoutStore.getState>>);
+  };
+
+  it("offers it once three Escapes in 5 s were answered and the dialog is still open half a second on", () => {
+    tab("", "Releases");
+    const { port, said } = page();
+    open(port, "d1", { ...front, tabId: "t1" });
+    drawn(port);
+    escape(port, said);
+    escape(port, said);
+    escape(port, said);
+    vi.advanceTimersByTime(KEPT_GRACE_MS - 1);
+    expect(shown()).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(shown()).toEqual([expect.objectContaining({ title: "Releases keeps its dialog open.", action: expect.objectContaining({ label: "Close it" }) as unknown })]);
+  });
+
+  it("closes the dialog with its button as the app's own end: the window closes it and the page hears it went", () => {
+    const { port, native, said } = page();
+    open(port);
+    drawn(port);
+    for (let i = 0; i < 3; i++) escape(port, said);
+    vi.advanceTimersByTime(KEPT_GRACE_MS);
+    (shown()[0] as Notice).action?.onClick();
+    expect(native).toHaveBeenLastCalledWith({ type: "dialog-close", key: "d1" });
+    expect(said().at(-1)).toEqual({ type: "cf:view:window", key: "d1", op: "gone" });
+    expect(usePageDialogsStore.getState().list).toEqual([]);
+  });
+
+  it("counts Escape while the app had the keyboard too (the layer's request), not a press outside", () => {
+    const { port, said } = page();
+    open(port);
+    drawn(port);
+    const request = (reason: "escape" | "outside") => {
+      usePageDialogsStore.getState().list[0]?.request(reason);
+      const { n } = said().at(-1) as { n: number };
+      pageDialogMessage({ op: "answer", key: "d1", n }, port, front);
+    };
+    request("outside");
+    request("outside");
+    request("escape");
+    request("escape");
+    vi.advanceTimersByTime(KEPT_GRACE_MS);
+    expect(shown()).toEqual([]);
+    escape(port, said);
+    vi.advanceTimersByTime(KEPT_GRACE_MS);
+    expect(shown()).toHaveLength(1);
+  });
+
+  it("offers nothing when the page closes its dialog after its answer, within the half second", () => {
+    const { port, said } = page();
+    open(port);
+    drawn(port);
+    for (let i = 0; i < 3; i++) escape(port, said);
+    pageDialogMessage({ op: "close", key: "d1" }, port, front);
+    vi.advanceTimersByTime(KEPT_GRACE_MS * 2);
+    expect(shown()).toEqual([]);
+  });
+
+  it("counts only within 5 s, only what it asked, and starts again after offering it", () => {
+    const { port, said } = page();
+    open(port);
+    drawn(port);
+    escape(port, said);
+    escape(port, said);
+    vi.advanceTimersByTime(KEPT_MS);
+    escape(port, said);
+    // An answer the app did not ask for, or one given twice, is no Escape.
+    pageDialogMessage({ op: "answer", key: "d1", n: 12345 }, port, front);
+    pageDialogSaid({ type: "dialog-escape", key: "d1" }, port);
+    const { n } = said().at(-1) as { n: number };
+    pageDialogMessage({ op: "answer", key: "d1", n }, port, front);
+    pageDialogMessage({ op: "answer", key: "d1", n }, port, front);
+    vi.advanceTimersByTime(KEPT_GRACE_MS);
+    expect(shown()).toEqual([]);
+    escape(port, said);
+    vi.advanceTimersByTime(KEPT_GRACE_MS);
+    expect(shown()).toHaveLength(1);
+    // Three more offer it again.
+    escape(port, said);
+    escape(port, said);
+    vi.advanceTimersByTime(KEPT_GRACE_MS);
+    expect(shown()).toHaveLength(1);
+    escape(port, said);
+    vi.advanceTimersByTime(KEPT_GRACE_MS);
+    expect(shown()).toHaveLength(2);
+  });
+
+  it("takes its toast away when the dialog goes, whatever closed it", () => {
+    const { port, said } = page();
+    open(port);
+    drawn(port);
+    for (let i = 0; i < 3; i++) escape(port, said);
+    vi.advanceTimersByTime(KEPT_GRACE_MS);
+    const { id } = shown()[0] as Notice;
+    pageDialogMessage({ op: "close", key: "d1" }, port, front);
+    expect(dismissNotice).toHaveBeenCalledExactlyOnceWith(id);
   });
 });
