@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { devPlugin } from "./devPlugin";
 import { commandsListed, mockPost, openApp, resetMock, row } from "./fixtures";
 import { nativePages } from "./page-port";
-import { openShellApp, paneNode, seedLayout, threadTab } from "./shell";
+import { openShellApp, paneNode, rowNode, seedLayout, threadTab } from "./shell";
 
 // Where the keyboard goes when a dialog that a menu or the palette opened closes: back where the user
 // was, the menu's trigger or what had the keyboard before the palette (shell/keyboardReturn.ts), with
@@ -144,14 +144,19 @@ const PAGE = `<!doctype html><html><head><link rel="stylesheet" href="cf-sdk://v
 
 for (const by of ["mouse", "keyboard"] as const) {
   // The menu fades out after its pick opened the dialog, and Radix then hands the keyboard to its
-  // trigger: the page's dialog keeps no trap to take it back (shell/menuReturn.ts).
+  // trigger: the page's dialog keeps no trap to take it back (shell/menuReturn.ts). The keyboard
+  // starts in the other pane, so the first press in the page is also the one that moves the pane's
+  // focus there: the page has the keyboard from that press, and the app gives it nothing more
+  // that would close the menu (gui/pagepress_darwin_test.go, in the window). The page has a pane of
+  // its own, as Panes mode keeps it; stacked with its thread, the first op would move it to a new
+  // pane and load it again.
   test(`a page's dialog opened from its own menu, by ${by}: keeps the keyboard as the menu goes, and Escape gives it back to the menu's trigger`, async ({ page }) => {
     await nativePages(page);
     await devPlugin("/Users/dev/src/releases", {
       "ui/index.html": PAGE,
       "plugin.json": JSON.stringify({ name: "releases", displayName: "Releases", version: "0.1.0", protocol: 2, surfaces: [{ id: "main", title: "Releases", scope: "thread", entry: "ui/index.html" }] }),
     });
-    await seedLayout(paneNode("p-1", [threadTab("s-1"), { id: "t-page", kind: "plugin.releases.main", thread: "s-1", title: "Releases", params: {} }], "t-page"), "p-1");
+    await seedLayout(rowNode([paneNode("p-1", [{ id: "t-page", kind: "plugin.releases.main", thread: "s-1", title: "Releases", params: {} }]), paneNode("p-2", [threadTab("s-2")])]), "p-2");
     await openShellApp(page);
     const viewer = page.frameLocator('[data-testid="native-page"]');
     const trigger = viewer.getByRole("button", { name: "More" });
