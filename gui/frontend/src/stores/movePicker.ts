@@ -1,19 +1,16 @@
 /**
- * The move picker (components/thread/MovePicker.tsx): a dialog from a No project thread's
- * header crumb that moves the thread into a project or a workspace. This store
- * says which thread's picker is open and which moves this window has sent and not heard
- * back from; Move invokes thread.move. The palette reaches it through thread.move
- * (keys/bindings.ts), a call of thread.move with ask through ShowView "thread.move"
- * (stores/views.ts), the menus through openMovePicker. For a thread with a project the same row
- * opens the palette's Run In page (openThreadPicker). The ask's caller hears the move made there,
- * or declined when the picker closes without one (stores/askedDialog).
+ * What the move picker (components/thread/openMovePicker.ts) and the palette's Run In page
+ * (components/palette/RunInPicker.tsx) share that outlives them: the moves this window has sent and
+ * not heard back from, and thread.move itself. Run In is a page of the palette, not a dialog that
+ * openDialog shows, so what a call of thread.move gave it (the filter, and the caller's ask that
+ * waits for the run picked there) is kept here; the move picker has it as its props.
  */
 import { create } from "zustand";
 import { notify } from "@/lib/notify";
 import { canMove } from "@/lib/move";
 import { canRunElsewhere } from "@/lib/threadRow";
 import { runCommandForResult } from "./commands";
-import { answerAsked, askedArgs, couldNotShow, onAskedClose, type AskedDialog } from "./askedDialog";
+import { answerAsked, askedArgs, onAskedClose, type AskedDialog } from "./askedDialog";
 import { useProjectsStore } from "./projects";
 import { getUiContext } from "./context";
 import { useThreadsStore } from "./threads";
@@ -22,22 +19,25 @@ import { useWorkspacesStore } from "./workspaces";
 
 export const MOVE_COMMAND = "thread.move";
 
-interface MovePickerState {
-  /** The thread whose picker is open under its crumb; null when none is. */
-  open: string | null;
-  /** Moves sent from this window and not answered yet: thread id → where it goes, by name (the crumb's "Moving to …" until the thread's pending_move arrives). */
-  sending: Readonly<Record<string, string>>;
-  /** The filter a picker starts with: the project a call of thread.move with ask gave. */
+/** What a call of thread.move gave the palette's Run In page for a thread. */
+interface RunInAsk {
+  threadId: string;
+  /** The filter it starts with: the project the call gave. */
   query: string;
-  /** The caller's ask that waits for the move picked for askedThread, in the dialog or Run In (runIn). */
+  /** The caller's ask that waits for the run picked there; null for none. */
   asked: AskedDialog | null;
-  askedThread: string;
-  runIn: boolean;
 }
 
-export const useMovePickerStore = create<MovePickerState>()(() => ({ open: null, sending: {}, query: "", asked: null, askedThread: "", runIn: false }));
+interface MovePickerState {
+  /** Moves sent from this window and not answered yet: thread id → where it goes, by name (the crumb's "Moving to …" until the thread's pending_move arrives). */
+  sending: Readonly<Record<string, string>>;
+  /** What Run In was last opened with. */
+  runIn: RunInAsk | null;
+}
 
-/** What a call of thread.move with ask gave the picker. */
+export const useMovePickerStore = create<MovePickerState>()(() => ({ sending: {}, runIn: null }));
+
+/** What a call of thread.move with ask gave a picker. */
 export interface MoveAsk {
   query?: string | undefined;
   asked?: AskedDialog | null;
@@ -62,50 +62,29 @@ export function whyNoThreadPicker(threadId: string): string {
   return "the window offers no picker for that thread";
 }
 
-/**
- * The move that a caller's ask waited for was refused: the picker opens again for the ask, so that
- * the user can pick again, or the caller hears that it could not.
- */
-export function reopenAfterRefusal(threadId: string, asked: AskedDialog): void {
-  if (!openThreadPicker(threadId, { asked })) couldNotShow(asked, "the move was refused, and the picker could not open again: " + whyNoThreadPicker(threadId));
+/** Whether the palette shows Run In. */
+export function runInOpen(): boolean {
+  const { palette } = useUiStore.getState();
+  return palette.open && palette.page === "runin";
 }
 
-/** Whether a picker for a thread is open: the dialog, or the palette's Run In page. */
-export function threadPickerOpen(): boolean {
-  const ui = useUiStore.getState();
-  return useMovePickerStore.getState().open !== null || (ui.palette.open && ui.palette.page === "runin");
-}
-
-/** Hands the picker an ask (or none: the user's own), answering the one it had as declined. */
-function takeAsk(threadId: string, runIn: boolean, { query = "", asked = null }: MoveAsk): void {
-  declineMoveAsk();
-  useMovePickerStore.setState({ query, asked, askedThread: asked ? threadId : "", runIn });
-  onAskedClose(asked, () => {
-    if (useMovePickerStore.getState().asked !== asked) return;
-    useMovePickerStore.setState({ asked: null, askedThread: "" });
-    if (runIn) useUiStore.getState().closePalette(true);
-    else closeMovePicker(threadId);
-  });
-  if (asked && runIn) watchRunIn();
-}
-
-/** The picker closed without a move: a caller's ask hears declined. */
-function declineMoveAsk(): void {
-  const { asked } = useMovePickerStore.getState();
-  if (!asked) return;
-  useMovePickerStore.setState({ asked: null, askedThread: "" });
-  answerAsked(asked, "declined");
+/** Run In's ask closed without a run: its caller hears declined. */
+function declineRunInAsk(): void {
+  const ask = useMovePickerStore.getState().runIn;
+  if (!ask?.asked) return;
+  useMovePickerStore.setState({ runIn: { ...ask, asked: null } });
+  answerAsked(ask.asked, "declined");
 }
 
 /**
- * The ask the move of threadId answers, taken from the picker so that its closing is no
- * decline: the arguments that make the run of thread.move its answer.
+ * The ask that the run picked in Run In for threadId answers, taken from it so that the palette
+ * closing is no decline: the arguments that make the run of thread.move its answer.
  */
-export function takeMoveAsk(threadId: string): AskedDialog | null {
-  const { asked, askedThread } = useMovePickerStore.getState();
-  if (!asked || askedThread !== threadId) return null;
-  useMovePickerStore.setState({ asked: null, askedThread: "" });
-  return asked;
+export function takeRunInAsk(threadId: string): AskedDialog | null {
+  const ask = useMovePickerStore.getState().runIn;
+  if (!ask?.asked || ask.threadId !== threadId) return null;
+  useMovePickerStore.setState({ runIn: { ...ask, asked: null } });
+  return ask.asked;
 }
 
 let watchingRunIn = false;
@@ -115,10 +94,10 @@ function watchRunIn(): void {
   if (watchingRunIn) return;
   watchingRunIn = true;
   useUiStore.subscribe((ui, before) => {
-    const s = useMovePickerStore.getState();
+    const ask = useMovePickerStore.getState().runIn;
     const was = before.palette.open && before.palette.page === "runin";
-    const is = ui.palette.open && ui.palette.page === "runin" && ui.palette.threadId === s.askedThread;
-    if (s.asked && s.runIn && was && !is) declineMoveAsk();
+    const is = ui.palette.open && ui.palette.page === "runin" && ui.palette.threadId === ask?.threadId;
+    if (ask?.asked && was && !is) declineRunInAsk();
   });
 }
 
@@ -132,55 +111,34 @@ export function canMoveThread(threadId: string): boolean {
 }
 
 /**
- * Opens the picker under the thread's crumb, selecting the thread first when the window
- * shows something else (its prompt does not take the keyboard: the picker's filter
- * does). Deferred two frames so a menu or the palette that asked finishes closing and
- * handing focus back before the dialog takes it (a focus landing outside would close it).
- * False when the thread cannot move (canMove), so a command falls back to its default.
- */
-export function openMovePicker(threadId: string, ask: MoveAsk = {}): boolean {
-  if (!canMoveThread(threadId)) return false;
-  const ui = useUiStore.getState();
-  if (ui.selection.kind !== "thread" || ui.selection.id !== threadId) ui.select({ kind: "thread", id: threadId });
-  takeAsk(threadId, false, ask);
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      if (canMoveThread(threadId)) useMovePickerStore.setState({ open: threadId });
-      else if (takeMoveAsk(threadId)) couldNotShow(ask.asked ?? null, "the thread could no longer move when its picker was to open");
-    });
-  });
-  return true;
-}
-
-/**
  * Opens the "Run in…" picker (a page of the palette) for a thread with somewhere else to run
- * (lib/threadRow canRunElsewhere). False otherwise, so the command falls back to its default
- * presentation.
+ * (lib/threadRow canRunElsewhere), with what a call gave it. False otherwise, so the command falls
+ * back to its default presentation.
  */
-export function openRunInPicker(threadId: string, ask: MoveAsk = {}): boolean {
+export function openRunInPicker(threadId: string, { query = "", asked = null }: MoveAsk = {}): boolean {
   if (!canRunElsewhere(useThreadsStore.getState().byId[threadId])) return false;
   const ui = useUiStore.getState();
   const returnTo = ui.palette.open ? ui.palette.returnTo : ui.focus;
   // Deferred: picked inside the palette, the palette closes after the presenter runs.
   queueMicrotask(() => {
     useUiStore.getState().openRunInPicker(threadId, returnTo);
-    takeAsk(threadId, true, ask);
+    // An ask it was open for is answered: the user opened it for something else.
+    declineRunInAsk();
+    useMovePickerStore.setState({ runIn: { threadId, query, asked } });
+    onAskedClose(asked, () => {
+      if (useMovePickerStore.getState().runIn?.asked !== asked) return;
+      useMovePickerStore.setState({ runIn: null });
+      useUiStore.getState().closePalette(true);
+    });
+    if (asked) watchRunIn();
   });
   return true;
 }
 
 /**
- * thread.move's picker, from the palette or an ask: the one that fits the thread, the move
- * picker for one without a project, else Run In. False when neither takes it.
- */
-export function openThreadPicker(threadId: string, ask: MoveAsk = {}): boolean {
-  return openMovePicker(threadId, ask) || openRunInPicker(threadId, ask);
-}
-
-/**
  * Asks the thread's prompt for the keyboard (ui promptFocusSeq, as focusPromptAfterMenu
- * does) when the window shows the thread. The crumb's trigger and its dialog unmount
- * together while the thread moves, so Radix has nowhere to hand focus back.
+ * does) when the window shows the thread. The crumb's trigger unmounts while the thread
+ * moves, so the keyboard in it has nowhere to go back to.
  */
 export function focusMovedThreadPrompt(threadId: string): void {
   const sel = useUiStore.getState().selection;
@@ -193,13 +151,16 @@ export function focusDropped(): boolean {
   return a === null || a === document.body;
 }
 
-/** The mounted pickers (thread headers) per thread. */
+/** The mounted crumbs (thread headers) per thread. */
 const held = new Map<string, number>();
+/** How the open move picker of a thread closes when its header has gone. */
+const closers = new Map<string, () => void>();
 
 /**
- * A thread's picker is mounted (its header is drawn). The returned release closes the thread's
- * picker a frame later unless a picker for it is mounted again by then: a header remounting
- * as the thread's tab draws keeps an opening asked for meanwhile.
+ * A thread's crumb is mounted (its header is drawn). The returned release closes the thread's
+ * move picker a frame later unless a crumb for it is mounted again by then: a header remounting
+ * as the thread's tab draws keeps a picker opened meanwhile, and leaving the thread (or the
+ * thread moving, from here or elsewhere) closes it, so that coming back does not find it open.
  */
 export function holdMovePicker(threadId: string): () => void {
   held.set(threadId, (held.get(threadId) ?? 0) + 1);
@@ -208,47 +169,46 @@ export function holdMovePicker(threadId: string): () => void {
     if (n > 0) held.set(threadId, n);
     else held.delete(threadId);
     requestAnimationFrame(() => {
-      if (!held.has(threadId)) closeMovePicker(threadId);
+      if (held.has(threadId)) return;
+      // Once: another header of the thread that went this frame finds it closed.
+      const close = closers.get(threadId);
+      closers.delete(threadId);
+      close?.();
     });
   };
 }
 
-export function closeMovePicker(threadId?: string): void {
-  const { open, runIn } = useMovePickerStore.getState();
-  if (open !== null && (threadId === undefined || open === threadId) && !runIn) declineMoveAsk();
-  useMovePickerStore.setState((s) => (threadId === undefined || s.open === threadId ? { open: null } : s));
+/** The open move picker of a thread says how it closes when its header goes (holdMovePicker); returns the unregister. */
+export function closeWithHeader(threadId: string, close: () => void): () => void {
+  closers.set(threadId, close);
+  return () => {
+    if (closers.get(threadId) === close) closers.delete(threadId);
+  };
 }
 
 /**
- * Moves the thread: hands the keyboard to the thread's prompt, closes the picker, shows
+ * Moves the thread: hands the keyboard to the thread's prompt, shows
  * "Moving to <name>…" in the crumb until the daemon answers (its pending_move takes over
  * from there), then invokes thread.move with `args` (lib/move moveArgs). A refusal is the
  * usual failure toast with the daemon's words and the thread stays where it was; the
  * prompt takes the keyboard back if it fell to the body meanwhile. The daemon's collision
- * hints are toasted as warnings, as after a new thread. Resolves whether the call succeeded.
+ * hints are toasted as warnings, as after a new thread. With a caller's ask (`asked`) the run is
+ * its answer; a refused one answers nobody (the daemon's runFromDialog). Resolves whether the call
+ * succeeded.
  */
-export async function moveThread(threadId: string, args: Record<string, string>, name: string): Promise<boolean> {
+export async function moveThread(threadId: string, args: Record<string, string>, name: string, asked: AskedDialog | null = null): Promise<boolean> {
   focusMovedThreadPrompt(threadId);
-  // With a caller's ask, this run is its answer; a refused one opens the picker again for it.
-  const asked = takeMoveAsk(threadId);
-  useMovePickerStore.setState((s) => ({ open: s.open === threadId ? null : s.open, sending: { ...s.sending, [threadId]: name } }));
+  useMovePickerStore.setState((s) => ({ sending: { ...s.sending, [threadId]: name } }));
   try {
+    // With a caller's ask, this run is its answer.
     const res = await runCommandForResult(MOVE_COMMAND, { ...args, ...askedArgs(asked) }, { ctx: getUiContext({ kind: "thread", id: threadId }), quiet: true });
     for (const w of res?.warnings ?? []) notify({ level: "warning", title: "Moved with a warning", description: w });
     if (res === null && focusDropped()) focusMovedThreadPrompt(threadId);
-    // After the finally below, once the thread is no longer sending and can move again.
-    if (res === null && asked) {
-      queueMicrotask(() => {
-        reopenAfterRefusal(threadId, asked);
-      });
-    }
     return res !== null;
   } finally {
-    // An opening asked for meanwhile (openMovePicker from a menu or the CLI) does not pop
-    // the dialog open by itself once the crumb is a trigger again.
     useMovePickerStore.setState((s) => {
       const { [threadId]: _done, ...rest } = s.sending;
-      return { sending: rest, open: s.open === threadId ? null : s.open };
+      return { sending: rest };
     });
   }
 }

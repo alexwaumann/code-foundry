@@ -10,7 +10,7 @@ import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
 import { useWorkspacesStore } from "@/stores/workspaces";
-import { MovePicker } from "./MovePicker";
+import { MoveCrumb } from "./MoveCrumb";
 import { useCanMove } from "./useNoProject";
 import { useMovingTo } from "./useMovingTo";
 
@@ -91,7 +91,7 @@ export function ThreadCrumb({ id, run }: { id: string; run?: { parent: ReactNode
     }),
   );
   const parent = useThreadsStore(useShallow((s) => crumbParent(s.byId[id] ?? { createdBy: "", createdByName: "", parentId: "" }, s)));
-  // No project: the place opens the move picker (MovePicker); while it moves, "Moving to <name>…".
+  // No project: the place opens the move picker (MoveCrumb); while it moves, "Moving to <name>…".
   const movable = useCanMove(id) && icon === "house" && run === undefined;
   const moving = useMovingTo(id);
   // project.open' args (--workspace or --project); null: plain text.
@@ -108,7 +108,7 @@ export function ThreadCrumb({ id, run }: { id: string; run?: { parent: ReactNode
   return (
     <span className="flex min-w-0 shrink items-center gap-1 text-label text-cf-text-muted" data-testid="thread-crumb" data-icon={icon}>
       {movable && moving === null ? (
-        <MovePicker threadId={id}>{content}</MovePicker>
+        <MoveCrumb threadId={id}>{content}</MoveCrumb>
       ) : args ? (
         <button
           type="button"

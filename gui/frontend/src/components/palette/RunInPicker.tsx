@@ -8,7 +8,8 @@ import { WORKSPACE_FOLDER, WORKSPACE_PRIMARY } from "@/lib/projectSet";
 import { worktreeBranch } from "@/lib/threadRow";
 import { runThreadIn } from "@/stores/threadActions";
 import { askedArgs } from "@/stores/askedDialog";
-import { reopenAfterRefusal, takeMoveAsk, useMovePickerStore } from "@/stores/movePicker";
+import { reopenAfterRefusal } from "@/components/thread/openMovePicker";
+import { takeRunInAsk, useMovePickerStore } from "@/stores/movePicker";
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
 import { useWorkspacesStore } from "@/stores/workspaces";
@@ -52,9 +53,9 @@ export function RunInPicker({ threadId, close }: { threadId: string; close: () =
   const { projectIds, paths } = useThreadCheckouts(threadId);
   const sorted = [...projectIds].sort();
   // A call of thread.move with ask hears the move picked here (stores/movePicker), and starts the filter.
-  const [search, setSearch] = useState(() => useMovePickerStore.getState().query);
+  const [search, setSearch] = useState(() => useMovePickerStore.getState().runIn?.query ?? "");
   const pick = (target: string) => {
-    const asked = takeMoveAsk(threadId);
+    const asked = takeRunInAsk(threadId);
     close();
     // A refused run answers nobody (the daemon's runFromDialog): Run In opens again for the ask.
     void runThreadIn(threadId, target, {}, askedArgs(asked)).then((ok) => {

@@ -11,10 +11,16 @@ vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/
 vi.mock("@/api/project", async (orig) => ({ ...(await orig<typeof import("@/api/project")>()), listRefs: () => new Promise(() => undefined) }));
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
+// This window's events stream, which a caller's ask names.
+vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 
 const { ThreadCrumb } = await import("./ThreadParts");
 const { ThreadHeader } = await import("./ThreadHeader");
-const { useMovePickerStore, openMovePicker, canMoveThread } = await import("@/stores/movePicker");
+const { MoveToProject, openMovePicker } = await import("./openMovePicker");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+const { openedDialogs } = await import("@/lib/openDialog");
+const { closeAsked } = await import("@/stores/askedDialog");
+const { useMovePickerStore, canMoveThread } = await import("@/stores/movePicker");
 const { useCanMove } = await import("./useNoProject");
 const { useProjectsStore } = await import("@/stores/projects");
 const { useSettingsStore } = await import("@/stores/settings");
@@ -73,17 +79,31 @@ beforeEach(() => {
   resetDaemon();
   useProjectsStore.setState({ byId: { web: project("web"), api: project("api"), notes: project("notes", { git: false }) }, order: ["web", "api", "notes"], loaded: true });
   useWorkspacesStore.setState({ byId: { "w-1": workspace }, order: ["w-1"], loaded: true });
-  useMovePickerStore.setState({ open: null, sending: {}, query: "", asked: null, askedThread: "", runIn: false });
+  useMovePickerStore.setState({ sending: {}, runIn: null });
   useUiStore.setState({ selection: { kind: "thread", id: "s-1" } });
   setWorkIn("new");
   setThread();
   if (typeof Element.prototype.scrollIntoView !== "function") Element.prototype.scrollIntoView = () => undefined;
+  render(<AppDialogOutlet />);
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // The outlet going ends what it drew, on a microtask (lib/openDialog.ts).
+  await Promise.resolve();
   vi.clearAllMocks();
 });
+
+/** What the move picker was opened with, while it shows (in the app's outlet); undefined when it does not. */
+const shown = () => openedDialogs.getState().find((e) => e.open && e.definition === (MoveToProject as unknown))?.props as { threadId: string; query: string; asked: { asked: unknown } | null } | undefined;
+const frame = () =>
+  act(async () => {
+    await new Promise((r) => {
+      requestAnimationFrame(() => {
+        r(null);
+      });
+    });
+  });
 
 const crumb = () => screen.getByTestId("thread-crumb-place").textContent;
 const picker = () => screen.getByTestId("move-picker");
@@ -200,7 +220,7 @@ describe("where it works there", () => {
   it("Cancel closes it without a move", () => {
     openPicker();
     fireEvent.click(screen.getByTestId("move-cancel"));
-    expect(useMovePickerStore.getState().open).toBeNull();
+    expect(shown()).toBeUndefined();
     expect(invocationsOf("thread.move")).toEqual([]);
   });
 });
@@ -240,9 +260,9 @@ describe("Move", () => {
     openPicker();
     pick("web");
     moveNow();
-    expect(invocationsOf("thread.move").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ thread: "s-1", project: "web", "new-worktree": "true" }, "s-1"]]);
+    expect(shown()).toBeUndefined();
     await waitFor(() => {
-      expect(useMovePickerStore.getState().open).toBeNull();
+      expect(invocationsOf("thread.move").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ thread: "s-1", project: "web", "new-worktree": "true" }, "s-1"]]);
     });
     expect(crumb()).toBe("Moving to web…");
     // The daemon's pending_move takes over, naming its destination.
@@ -260,11 +280,13 @@ describe("Move", () => {
     expect(crumb()).toBe("web");
   });
 
-  it("a workspace sends its id and the primary from Run in", () => {
+  it("a workspace sends its id and the primary from Run in", async () => {
     openPicker();
     pick("platform");
     fireEvent.click(screen.getByTestId("move-submit"));
-    expect(invocationsOf("thread.move").map((i) => i.args)).toEqual([{ thread: "s-1", workspace: "w-1", project: "api", "new-worktree": "true" }]);
+    await waitFor(() => {
+      expect(invocationsOf("thread.move").map((i) => i.args)).toEqual([{ thread: "s-1", workspace: "w-1", project: "api", "new-worktree": "true" }]);
+    });
   });
 
   it("a refusal toasts the daemon's words and the thread stays where it was", async () => {
@@ -290,7 +312,7 @@ describe("between Move and the daemon's pending_move", () => {
     return <span data-testid="can-move">{String(useCanMove("s-1"))}</span>;
   }
 
-  it("Move is not offered again while this window's move is in flight; an opening asked for meanwhile does not pop up after a refusal", async () => {
+  it("Move is not offered again while this window's move is in flight; an opening asked for as it went out does not pop up after a refusal", async () => {
     let refuseNow: () => void = () => undefined;
     daemon.handlers.set(
       "thread.move",
@@ -305,6 +327,8 @@ describe("between Move and the daemon's pending_move", () => {
     render(<CanMove />);
     expect(screen.getByTestId("can-move").textContent).toBe("true");
     pick("web");
+    // An opening asked for (a menu, the CLI) as the Move goes out: its frames come with the move in flight.
+    expect(openMovePicker("s-1")).toBe(true);
     moveNow();
     await waitFor(() => {
       expect(useMovePickerStore.getState().sending).toEqual({ "s-1": "web" });
@@ -313,17 +337,16 @@ describe("between Move and the daemon's pending_move", () => {
     expect(screen.getByTestId("can-move").textContent).toBe("false");
     expect(canMoveThread("s-1")).toBe(false);
     expect(openMovePicker("s-1")).toBe(false);
-    // An opening that raced in anyway (set before the Move went out) is dropped with the answer.
-    act(() => {
-      useMovePickerStore.setState({ open: "s-1" });
-    });
+    await frame();
+    await frame();
     act(() => {
       refuseNow();
     });
     await waitFor(() => {
       expect(useMovePickerStore.getState().sending).toEqual({});
     });
-    expect(useMovePickerStore.getState().open).toBeNull();
+    await frame();
+    expect(shown()).toBeUndefined();
     expect(screen.queryByTestId("move-picker")).toBeNull();
     expect(screen.getByTestId("thread-crumb-move")).toBeTruthy();
     expect(screen.getByTestId("can-move").textContent).toBe("true");
@@ -333,52 +356,50 @@ describe("between Move and the daemon's pending_move", () => {
 
 describe("the keyboard when the crumb's trigger unmounts", () => {
   const seq = () => useUiStore.getState().promptFocusSeq;
-  it("Move asks the thread's prompt for it", () => {
+  it("Move asks the thread's prompt for it", async () => {
     openPicker();
     const before = seq();
     pick("web");
     fireEvent.click(screen.getByTestId("move-submit"));
-    expect(seq()).toBeGreaterThan(before);
+    await waitFor(() => {
+      expect(seq()).toBeGreaterThan(before);
+    });
   });
 
-  it("a move from elsewhere (pending_move) while the popover is open: the prompt takes it", () => {
+  it("a move from elsewhere (pending_move) while the picker is open: it closes a frame later, and the prompt takes the keyboard", async () => {
     openPicker();
     expect(document.activeElement).toBe(screen.getByTestId("move-filter"));
     const before = seq();
     setThread({ pendingMove: { projectId: "web", workspaceId: "", worktreePath: "", branch: "" } });
     expect(screen.queryByTestId("thread-crumb-move")).toBeNull();
+    await frame();
+    expect(shown()).toBeUndefined();
     expect(seq()).toBe(before + 1);
   });
 
-  it("the picker going with the thread view (another selection): the prompt is not asked", () => {
+  it("the picker going with the thread view (another selection): it closes, and the prompt is not asked", async () => {
     openPicker();
     const before = seq();
     act(() => {
       useUiStore.setState({ selection: { kind: "view", name: "pullrequests" } });
       useThreadsStore.setState({ byId: {}, order: [] });
     });
+    await frame();
+    expect(shown()).toBeUndefined();
     expect(seq()).toBe(before);
   });
 });
 
 describe("the picker across its header mounting", () => {
-  const frame = () =>
-    act(async () => {
-      await new Promise((r) => {
-        requestAnimationFrame(() => {
-          r(null);
-        });
-      });
-    });
-
-  it("asked for as the thread's tab draws, it survives the header mounting again at once", async () => {
-    useMovePickerStore.setState({ open: "s-1" });
+  it("opened as the thread's tab draws, it survives the header mounting again at once", async () => {
     const { rerender } = render(<ThreadCrumb key="first" id="s-1" />);
+    fireEvent.click(screen.getByTestId("thread-crumb-move"));
     // The tab's body drawn again: the old header unmounts as the new one mounts, in one commit.
     rerender(<ThreadCrumb key="again" id="s-1" />);
     await frame();
-    expect(useMovePickerStore.getState().open).toBe("s-1");
+    expect(shown()).toMatchObject({ threadId: "s-1" });
     expect(picker()).toBeTruthy();
+    expect(screen.getByTestId("thread-crumb-move").getAttribute("aria-expanded")).toBe("true");
   });
 
   it("a header remounting while the keyboard is nowhere (the menu that asked just went) does not ask the thread's prompt for it", () => {
@@ -389,12 +410,14 @@ describe("the picker across its header mounting", () => {
     expect(useUiStore.getState().promptFocusSeq).toBe(before);
   });
 
-  it("leaving the thread (the header gone) closes it a frame later, so coming back does not reopen it", async () => {
-    useMovePickerStore.setState({ open: "s-1" });
+  it("leaving the thread (the header gone) closes it a frame later, so coming back does not find it open", async () => {
     const { unmount } = render(<ThreadCrumb id="s-1" />);
+    fireEvent.click(screen.getByTestId("thread-crumb-move"));
+    expect(shown()).toBeTruthy();
     unmount();
+    expect(shown()).toBeTruthy();
     await frame();
-    expect(useMovePickerStore.getState().open).toBeNull();
+    expect(shown()).toBeUndefined();
   });
 });
 
@@ -404,16 +427,16 @@ describe("openMovePicker (the menus' Move to project…, thread.move)", () => {
     expect(openMovePicker("s-1")).toBe(true);
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-1" });
     await waitFor(() => {
-      expect(useMovePickerStore.getState().open).toBe("s-1");
+      expect(shown()).toEqual({ threadId: "s-1", query: "", asked: null });
     });
     setThread({ archivedAtMs: 1 });
     expect(openMovePicker("s-1")).toBe(false);
   });
 });
 
-// thread.move with ask (stores/movePicker): the picker starts filtered on the project the call
+// thread.move with ask (./openMovePicker.ts): the picker starts filtered on the project the call
 // gave, its Move answers the caller, and closing it without one is the user's no. A refused move
-// opens it again for the caller.
+// opens it again for the caller, unless the caller went while it ran.
 describe("the picker for a caller's ask", () => {
   const asked = { id: "d1", window: "w1" };
   async function openAsked(): Promise<HTMLElement> {
@@ -422,7 +445,7 @@ describe("the picker for a caller's ask", () => {
       openMovePicker("s-1", { query: "we", asked });
     });
     await waitFor(() => {
-      expect(useMovePickerStore.getState().open).toBe("s-1");
+      expect(shown()?.asked?.asked).toEqual(asked);
     });
     return picker();
   }
@@ -432,7 +455,9 @@ describe("the picker for a caller's ask", () => {
     expect(within(p).getByTestId<HTMLInputElement>("move-filter").value).toBe("we");
     pick("web");
     moveNow();
-    expect(invocationsOf("thread.move").map((i) => i.args)).toEqual([{ thread: "s-1", project: "web", "new-worktree": "true", dialog: "d1", window: "w1" }]);
+    await waitFor(() => {
+      expect(invocationsOf("thread.move").map((i) => i.args)).toEqual([{ thread: "s-1", project: "web", "new-worktree": "true", dialog: "d1", window: "w1" }]);
+    });
     await waitFor(() => {
       expect(useMovePickerStore.getState().sending).toEqual({});
     });
@@ -447,7 +472,7 @@ describe("the picker for a caller's ask", () => {
     });
   });
 
-  it("a refused move opens the picker again for the caller", async () => {
+  it("a refused move opens the picker again for the caller, whose answer is the next move that runs", async () => {
     daemon.handlers.set("thread.move", () => {
       throw refuse("thread s-1 is already moving");
     });
@@ -455,8 +480,65 @@ describe("the picker for a caller's ask", () => {
     pick("web");
     moveNow();
     await waitFor(() => {
-      expect(useMovePickerStore.getState()).toMatchObject({ open: "s-1", asked, askedThread: "s-1" });
+      expect(invocationsOf("thread.move")).toHaveLength(1);
     });
+    await waitFor(() => {
+      expect(shown()?.asked?.asked).toEqual(asked);
+    });
+    expect(invocationsOf("dialog.answered")).toHaveLength(0);
+    daemon.handlers.delete("thread.move");
+    pick("web");
+    moveNow();
+    await waitFor(() => {
+      expect(invocationsOf("thread.move").map((i) => i.args.dialog)).toEqual(["d1", "d1"]);
+    });
+    await frame();
+    await frame();
+    expect(shown()).toBeUndefined();
+    expect(invocationsOf("dialog.answered")).toHaveLength(0);
+  });
+
+  it("the caller gone while its move runs: a refusal opens nothing for it", async () => {
+    let refuseNow: () => void = () => undefined;
+    daemon.handlers.set(
+      "thread.move",
+      () =>
+        new Promise((_, reject) => {
+          refuseNow = () => {
+            reject(refuse("set_cwd refused"));
+          };
+        }),
+    );
+    await openAsked();
+    pick("web");
+    moveNow();
+    await waitFor(() => {
+      expect(invocationsOf("thread.move")).toHaveLength(1);
+    });
+    act(() => {
+      closeAsked(asked);
+    });
+    act(() => {
+      refuseNow();
+    });
+    await waitFor(() => {
+      expect(useMovePickerStore.getState().sending).toEqual({});
+    });
+    await frame();
+    await frame();
+    expect(shown()).toBeUndefined();
+    expect(invocationsOf("dialog.answered")).toHaveLength(0);
+  });
+
+  it("the caller gone before its picker opens: nothing opens", async () => {
+    render(<ThreadCrumb id="s-1" />);
+    act(() => {
+      openMovePicker("s-1", { asked });
+      closeAsked(asked);
+    });
+    await frame();
+    await frame();
+    expect(shown()).toBeUndefined();
     expect(invocationsOf("dialog.answered")).toHaveLength(0);
   });
 });

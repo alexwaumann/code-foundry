@@ -10,7 +10,7 @@ import { canNewLike, canRunElsewhere, worktreeBranch } from "@/lib/threadRow";
 import { isUnplaced, setupUnfinished } from "@/lib/threadSetup";
 import { runCommand, useCommandsStore } from "@/stores/commands";
 import { composeLike } from "@/stores/compose";
-import { openMovePicker } from "@/stores/movePicker";
+import { openMovePicker } from "./openMovePicker";
 import { useProjectsStore } from "@/stores/projects";
 import { openSaveWorkspace, useCanSaveAsWorkspace } from "@/stores/saveWorkspace";
 import { archiveThread, forkThread, markThreadUnread, pinThread, regenerateThreadName, removeThread, runThreadIn, threadContext, unsnoozeThread } from "@/stores/threadActions";
