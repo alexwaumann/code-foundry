@@ -64,7 +64,7 @@ func TestCommands(t *testing.T) {
 				if err := json.Unmarshal([]byte(p.Args["items"]), &items); err != nil || len(items) < 2 {
 					return pluginsdk.InvokeResult{}, fmt.Errorf("items %q: %w", p.Args["items"], err)
 				}
-				return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{JSON: json.RawMessage(`{"item":"` + items[1].ID + `"}`)}}, nil
+				return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{JSON: json.RawMessage(`{"status":"resolved","data":{"item":"` + items[1].ID + `"}}`)}}, nil
 			}
 			return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{Message: "to " + p.Context.ThreadID + ": " + p.Args["text"]}}, nil
 		},

@@ -1921,6 +1921,8 @@ PickedPullRequest.Title string `json:"title"`
 type PickedThread struct
 PickedThread.ID string `json:"id"`
 PickedThread.Name string `json:"name"`
+type PickerChoice struct
+PickerChoice.Item string `json:"item"`
 type PickerItem struct
 PickerItem.Detail string `json:"detail,omitempty"`
 PickerItem.Disabled string `json:"disabled,omitempty"`
@@ -1928,13 +1930,14 @@ PickerItem.Group string `json:"group,omitempty"`
 PickerItem.ID string `json:"id"`
 PickerItem.Icon string `json:"icon,omitempty"`
 PickerItem.Name string `json:"name"`
+type PickerResult struct
+PickerResult.Data *PickerChoice `json:"data,omitempty"`
+PickerResult.Reason DialogCancelReason `json:"reason,omitempty"`
+PickerResult.Status DialogStatus `json:"status"`
 type PickerShowArgs struct
 PickerShowArgs.Items []PickerItem `json:"items"`
 PickerShowArgs.Placeholder string `json:"placeholder,omitempty"`
 PickerShowArgs.Title string `json:"title"`
-type PickerShowResult struct
-PickerShowResult.Closed bool `json:"closed,omitempty"`
-PickerShowResult.Item string `json:"item,omitempty"`
 type PlacedInProject struct
 PlacedInProject.Branch string `json:"branch,omitempty"`
 PlacedInProject.Message string `json:"message,omitempty"`
@@ -4381,7 +4384,7 @@ var PaneFocus = action[PaneFocusArgs, *LayoutChange]("pane.focus", AnyPage)
 var PaneFullscreen = action[PaneFullscreenArgs, *ShownInWindows]("pane.fullscreen", AnyPage)
 var PaneMove = action[PaneMoveArgs, *LayoutChange]("pane.move", AnyPage)
 var PaneResize = action[PaneResizeArgs, *LayoutChange]("pane.resize", AnyPage)
-var PickerShow = action[PickerShowArgs, *PickerShowResult]("picker.show", OwnPlugin)
+var PickerShow = action[PickerShowArgs, *PickerResult]("picker.show", OwnPlugin)
 var PluginEnable = action[PluginEnableArgs, *PluginDetails]("plugin.enable", AnyPage)
 var PluginInstall = action[PluginInstallArgs, *PluginInstalled]("plugin.install", AnyPage)
 var PluginList = watch[PluginListArgs, Plugins]("plugin.list", AnyPage)

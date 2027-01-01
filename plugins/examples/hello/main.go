@@ -144,16 +144,19 @@ func greetPick(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequ
 	if err != nil {
 		return pluginsdk.CommandResult{}, fmt.Errorf("picker.show: %w", err)
 	}
-	var picked pageapi.PickerShowResult
+	var picked pageapi.PickerResult
 	if err := json.Unmarshal(res.JSON, &picked); err != nil {
 		return pluginsdk.CommandResult{}, fmt.Errorf("picker.show's answer: %w", err)
 	}
+	if picked.Status == pageapi.DialogCancelled || picked.Data == nil {
+		return pluginsdk.CommandResult{Message: "nobody greeted (" + string(picked.Reason) + ")"}, nil
+	}
 	for _, p := range people {
-		if p.ID == picked.Item {
+		if p.ID == picked.Data.Item {
 			return greet(ctx, h, pluginsdk.CommandRequest{Args: map[string]string{"name": p.Name}})
 		}
 	}
-	return pluginsdk.CommandResult{Message: "nobody greeted"}, nil
+	return pluginsdk.CommandResult{}, fmt.Errorf("picker.show answered with a row it was not given: %q", picked.Data.Item)
 }
 
 // greetings are the buttons ask offers, left to right: the last is the main one.
@@ -162,25 +165,13 @@ var greetings = []pageapi.DialogButton{{ID: "wave", Label: "Wave"}, {ID: "nod", 
 // ask asks the user how to greet them in the app's dialog (dialog.show) and says which button
 // they pressed. As with greetPick, the user runs it, and its timeoutSeconds is their time to
 // answer; Cancel, or closing the dialog, is an answer too: cancelled, with how they closed it.
-func ask(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-	buttons, err := json.Marshal(greetings)
-	if err != nil {
-		return pluginsdk.CommandResult{}, err
-	}
-	res, err := h.Invoke(ctx, pluginsdk.InvokeParams{
-		Command: "dialog.show",
-		Args: map[string]string{
-			"title": "How should Hello greet you?", "subtitle": "A greeting from the Hello plugin",
-			"text": "Pick one, and the command says which you pressed.", "buttons": string(buttons),
-		},
-		Context: req.Context,
+func ask(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+	answer, err := pluginsdk.Ask(ctx, h, pageapi.DialogShowArgs{
+		Title: "How should Hello greet you?", Subtitle: "A greeting from the Hello plugin",
+		Text: "Pick one, and the command says which you pressed.", Buttons: greetings,
 	})
 	if err != nil {
-		return pluginsdk.CommandResult{}, fmt.Errorf("dialog.show: %w", err)
-	}
-	var answer pageapi.QuestionResult
-	if err := json.Unmarshal(res.JSON, &answer); err != nil {
-		return pluginsdk.CommandResult{}, fmt.Errorf("dialog.show's answer: %w", err)
+		return pluginsdk.CommandResult{}, fmt.Errorf("ask: %w", err)
 	}
 	if answer.Status == pageapi.DialogCancelled || answer.Data == nil {
 		js, _ := json.Marshal(map[string]string{"closed": string(answer.Reason)})

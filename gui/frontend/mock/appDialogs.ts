@@ -10,6 +10,8 @@ import { CallOrigin } from "../src/gen/codefoundry/v1/command_pb";
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
+import { userCancels } from "./questions";
+import type { DialogCancelReason } from "../src/pagelib/operations";
 import { callMs, pageOperations } from "../src/api/pageOperations";
 import { askingThread, byUser, fromWindow, type CallContext, type DialogCaller } from "./invoke";
 import { WindowDialogEnded } from "./windowDialogs";
@@ -33,6 +35,8 @@ export interface MockAppDialog {
   pick?: boolean;
   /** Guarded: the page that asks is checked again at the user's answer: one that changed closes the dialog, and nothing runs. */
   guarded?: boolean;
+  /** The answer when the user closes it, for a dialog whose close is an answer (picker.show's): how they closed it (AppDialog.Closed). */
+  closed?: (reason: DialogCancelReason) => InvokeOut;
 }
 
 /** The pages that wait for a Guarded dialog, by its id: their check at the answer. */
@@ -73,7 +77,7 @@ const pageGone = (d: MockAppDialog, why: string) =>
  * (couldNotShow); with lastRefusal: the user closed it after its last run was refused, as it
  * says. refused: the user answered a guarded dialog after its page went or changed.
  */
-export type DialogAnswer = { result: InvokeOut } | { value: string } | { declined: true; why?: string; lastRefusal?: string } | { busy: true } | { shown: true } | { refused: Error };
+export type DialogAnswer = { result: InvokeOut } | { value: string } | { declined: true; why?: string; lastRefusal?: string; reason?: DialogCancelReason } | { busy: true } | { shown: true } | { refused: Error };
 
 /** threadAckWait: how long a thread's ask waits for the window to say that it showed the dialog. */
 const threadAckMs = 10_000;
@@ -274,6 +278,7 @@ export async function waitDialog(world: World, name: string, d: MockAppDialog, c
   if ("refused" in ans) throw ans.refused;
   // The caller hears what the user saw last: still the user's no, with its reason.
   if ("declined" in ans && ans.lastRefusal) throw failed("declined", `the user closed ${d.name} after its last try was refused: ${ans.lastRefusal}`);
+  if ("declined" in ans && d.closed && !ans.why && !ans.lastRefusal) return d.closed(ans.reason ?? "close");
   if ("declined" in ans && ans.why) throw couldNotShow(d, ans.why);
   if ("declined" in ans) throw failed("declined", `the user closed ${d.name}`);
   if ("busy" in ans) throw busyError(d);
@@ -344,9 +349,13 @@ export function dialogAnswered(world: World): CommandEntry {
         case "stopped":
           world.appDialogs.started(id, window, a.answer === "started");
           return Promise.resolve({ message: "", resultJson: "" });
-        case "declined":
-          world.appDialogs.answered(id, window, { declined: true, ...(a.value?.trim() && { why: a.value.trim() }) });
+        case "declined": {
+          const value = a.value?.trim() ?? "";
+          // For a dialog whose close is an answer, the value is how the user closed it.
+          const reason = shownDialogs.get(id)?.closed ? userCancels.find((r) => r === value) : undefined;
+          world.appDialogs.answered(id, window, { declined: true, ...(reason ? { reason } : value && { why: value }) });
           return Promise.resolve({ message: "", resultJson: "" });
+        }
         case "refused":
           if (!a.value?.trim()) throw new CommandError("invalid", "refused names the refusal the user saw");
           world.appDialogs.answered(id, window, { declined: true, lastRefusal: a.value.trim() });

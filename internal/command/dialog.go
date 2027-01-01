@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -51,6 +52,11 @@ type AppDialog struct {
 	// picks one thing there, which opens nothing, and the window names it (dialog.answered done),
 	// which Resolve turns into the answer from the daemon's own records.
 	Pick bool
+	// Closed is the answer when the user closes the dialog, for one whose close is an answer and
+	// no error (picker.show's, a dialog result): how they closed it, which the window says with
+	// declined (a word of userCancels), close when it says none. Nil: a close is the caller's
+	// Declined error.
+	Closed func(reason pageapi.DialogCancelReason) Result
 }
 
 // DialogCaller is the page that a call with ask comes from, as the window's page act puts it in
@@ -205,6 +211,8 @@ type DialogAnswer struct {
 	Refused error
 	// LastRefusal: the refusal of the dialog's last run that the user saw before they closed it.
 	LastRefusal string
+	// Reason: how the user closed a dialog whose close is an answer (AppDialog.Closed).
+	Reason pageapi.DialogCancelReason
 }
 
 // DialogWords are the errors of the windows' dialogs for `ask` (windowdialog.Words): the
@@ -466,6 +474,8 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 	case ans.Cancelled && ans.Value.LastRefusal != "":
 		// The caller hears what the user saw last: still the user's no, with its reason.
 		return Result{}, Failed(pageapi.Errorf(pageapi.Declined, "the user closed %s after its last try was refused: %s", dlg.Name, ans.Value.LastRefusal))
+	case ans.Cancelled && dlg.Closed != nil && ans.Value.Value == "" && ans.Value.LastRefusal == "":
+		return dlg.Closed(cmp.Or(ans.Value.Reason, pageapi.CancelledByClose)), nil
 	case ans.Cancelled && ans.Value.Value != "":
 		return Result{}, couldNotShow(dlg, ans.Value.Value)
 	case ans.Cancelled:
@@ -660,7 +670,7 @@ func (r *Registry) dialogAnswered() Command {
 			{Name: "dialog", Type: String, Required: true, Description: "The dialog's id, the ShowView's"},
 			{Name: "window", Type: String, Required: true, Description: "The window that answers: its events stream's client id"},
 			{Name: "answer", Type: Enum, Enum: []string{"done", "declined", "refused", "started", "stopped", "busy", "shown"}, Required: true, Description: "What became of the dialog"},
-			{Name: "value", Type: String, Description: "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog, or for a question (dialog.show) how the user closed it (cancel, close, escape, outside); with refused: the refusal the user saw"},
+			{Name: "value", Type: String, Description: "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog, or for a question (dialog.show) or a pick (picker.show) how the user closed it (cancel, close, escape, outside); with refused: the refusal the user saw"},
 		},
 		Run: func(_ context.Context, _ Context, a Args) (Result, error) {
 			id, window := a.String("dialog"), a.String("window")
@@ -684,6 +694,10 @@ func (r *Registry) dialogAnswered() Command {
 			case "declined":
 				ans.Cancelled = true
 				ans.Value.Value = strings.TrimSpace(a.String("value"))
+				// For a dialog whose close is an answer, the value is how the user closed it.
+				if d, _ := r.shown.Load(id); closesWithAnswer(d) && slices.Contains(userCancels, pageapi.DialogCancelReason(ans.Value.Value)) {
+					ans.Value.Reason, ans.Value.Value = pageapi.DialogCancelReason(ans.Value.Value), ""
+				}
 			case "refused":
 				if strings.TrimSpace(a.String("value")) == "" {
 					return Result{}, InvalidArg("value", "refused names the refusal the user saw")
@@ -712,6 +726,12 @@ func (r *Registry) dialogAnswered() Command {
 			return Result{}, nil
 		},
 	}
+}
+
+// closesWithAnswer is whether a shown dialog's close is an answer (AppDialog.Closed).
+func closesWithAnswer(shown any) bool {
+	d, _ := shown.(*AppDialog)
+	return d != nil && d.Closed != nil
 }
 
 // withDialogArgs is c with the arguments of a run from its dialog, for a command whose dialog

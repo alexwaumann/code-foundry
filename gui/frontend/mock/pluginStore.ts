@@ -39,7 +39,7 @@ import {
   type SurfaceActRequest,
   type SurfaceRef,
 } from "../src/gen/codefoundry/v1/plugin_pb";
-import type { Command, QuestionResult } from "../src/pagelib/operations";
+import type { Command, PickerResult, QuestionResult } from "../src/pagelib/operations";
 import { viewRoles } from "../src/api/viewRoles";
 import { bundledPlugin, isBundled } from "./bundled";
 import { formatCall } from "./call";
@@ -2455,9 +2455,10 @@ export class MockPlugins {
     ];
     const call = { ...ctx, origin: CallOrigin.PLUGIN, dialogCaller: { name: "Hello", forUser: true } } as UiContext;
     const out = await this.deps.invoke?.("picker.show", { title: "Say hello to", placeholder: "Name…", items: JSON.stringify(people) }, call);
-    const picked = typeof out === "object" ? (JSON.parse(out.resultJson || "{}") as { item?: string }).item : undefined;
-    const who = people.find((p) => p.id === picked);
-    if (!who) return { message: "nobody greeted", resultJson: "" };
+    const picked = typeof out === "object" ? (JSON.parse(out.resultJson || "{}") as PickerResult) : undefined;
+    if (picked?.status !== "resolved") return { message: `nobody greeted (${picked?.reason ?? ""})`, resultJson: "" };
+    const who = people.find((p) => p.id === picked.data?.item);
+    if (!who) throw new CommandError("unavailable", `picker.show answered with a row it was not given: "${picked.data?.item ?? ""}"`, true);
     return { message: `Hello, ${who.name}!`, resultJson: JSON.stringify({ greeting: `Hello, ${who.name}!` }) };
   }
 

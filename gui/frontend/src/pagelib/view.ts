@@ -22,6 +22,8 @@ export { Mermaid, type MermaidDetails, type MermaidProps } from "./Mermaid";
 export { Sortable, type SortableProps } from "./Sortable";
 export { PluginsMenu, type PluginsMenuProps } from "./PluginsMenu";
 export { usePluginActions, type PluginActionGroup, type PluginActions, type PluginActionsTarget } from "./usePluginActions";
+export { ask, type QuestionOptions } from "./question";
+export { DialogError, type DialogErrorCode, type DialogResult } from "@/lib/dialogResult";
 
 import type { CommandTypes, DiffSource, MergeMethod, PageErrorCode, PullRequestTarget, PrefetchName, ReadTypes, WatchName } from "./operations";
 export type * from "./operations";

@@ -1239,7 +1239,7 @@ export interface CommandTypes {
     /** A pane's share of its split, between 0 and 1; a split's: one share per child, comma separated, which are scaled to sum to 1 */
     size: string;
   }, LayoutChange | null];
-  /** Have the user pick one of the rows given in the app's palette, as Go to Thread and Go to Pull Request list theirs: a title, a placeholder for the search, and up to 500 rows, each with an id, a name and, if given, an icon, muted text, a group and why it cannot be picked now. The answer is the row picked, or closed when the user closed the palette. It answers the user: a plugin's page calls it from the user's click, and its backend while one of its commands runs for the user, which it closes with. With no window open, or the palette or a dialog open already, it is refused at once, and nothing waits. A pick grants nothing: an action run after it asks what it asks. A call waits for the user's answer as long as they take. Changes no watch: the result does not wait. */
+  /** Have the user pick one of the rows given in the app's palette, as Go to Thread and Go to Pull Request list theirs: a title, a placeholder for the search, and up to 500 rows, each with an id, a name and, if given, an icon, muted text, a group and why it cannot be picked now. It is resolved with the row picked, or cancelled with how the user closed the palette, which is no error. It answers the user: a plugin's page calls it from the user's click, and its backend while one of its commands runs for the user, which it closes with. With no window open, or the palette or a dialog open already, it is refused at once, and nothing waits. A pick grants nothing: an action run after it asks what it asks. A call waits for the user's answer as long as they take. Changes no watch: the result does not wait. */
   "picker.show": [{
     /** What is picked, as the palette's chip says it: one line of at most 80 characters */
     title: string;
@@ -1247,7 +1247,7 @@ export interface CommandTypes {
     placeholder?: string;
     /** 1 to 500 rows, in order: [{"id":"main","name":"main","icon":"git-branch","detail":"2 days ago","group":"Local"}]; "disabled": "why" greys a row that cannot be picked now */
     items: PickerItem[];
-  }, PickerShowResult | null];
+  }, PickerResult | null];
   /** Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (yes consents in your own terminal; a thread's call asks you). Updates never ask again. enabled=false stops it and removes its commands; its secrets and the consent given stay. An HTML page calls it, and a plugin's page does not: plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not. A call may take up to 6 minutes. The result waits for the page's watches of command.list, plugin.list, plugin.logs, settings.get. */
   "plugin.enable": [{
     /** Plugin name (code-foundry plugin list) */
@@ -4212,14 +4212,22 @@ export interface PickerItem {
 }
 
 /**
- * PickerShowResult is picker.show's result: the row that the user picked, or that they closed
- * the palette.
+ * PickerResult is picker.show's result, as a question's is: resolved with the row that the user
+ * picked, or cancelled with how they closed the palette, which is no error.
  */
-export interface PickerShowResult {
+export interface PickerResult {
+  /** resolved: the user picked a row, which data names; cancelled: they closed the palette, as reason says. */
+  status: DialogStatus;
+  /** With resolved: the row that the user picked. */
+  data?: PickerChoice;
+  /** With cancelled: how the user closed it: escape, outside, or close for anything else. */
+  reason?: DialogCancelReason;
+}
+
+/** PickerChoice is what the user chose in a pick: the row they picked. */
+export interface PickerChoice {
   /** The id of the row that the user picked. */
-  item?: string;
-  /** The user closed the palette without picking a row. */
-  closed?: boolean;
+  item: string;
 }
 
 /** PluginDetails is an installed plugin. */

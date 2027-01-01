@@ -352,7 +352,8 @@ near the top (`position: "center"`), and Escape or a click outside that does not
 `dismissOnOutsideClick`: Cancel always does). The answer is the result of every dialog: `{status: "resolved", data: {button}}` with
 the button that the user pressed, or `{status: "cancelled", reason}` with how they closed it (`cancel`, `close`, `escape`,
 `outside`), which is no error; what is not the user's (no window, another question open, a refusal) is an error, never cancelled.
-It has no fields: a form is a dialog of the plugin's own. The text draws no image and no HTML, and a link in it opens in the
+A page calls it with `ask(options)` of `@cf/view`, which rejects with a `DialogError` and its code for those, and a backend with
+`pluginsdk.Ask`, which returns an error with its code: the same options and result for both. It has no fields: a form is a dialog of the plugin's own. The text draws no image and no HTML, and a link in it opens in the
 browser only on a click. A title, subtitle, notice or label with a character that the user would not see is refused, as any
 caller's text is. It is drawn as the app's confirmation is: no asker is named, and its main and destructive buttons take no press
 in the first moment. A plugin's backend asks it, and its pages, and a page that the user trusts while it is on screen and just
@@ -378,7 +379,8 @@ where given an icon (a lucide name, as a command's), muted text at the right, a 
 greys the row and says why at its right. It is the palette's go-to list, as Go to Thread and Go to Pull Request draw theirs
 (components/palette/GotoList.tsx): the title in the chip before the field, the rows under their groups' titles, filtered by name
 as Go to Thread is, then by a word of the muted text or the group; Enter or a click takes the highlighted row, and a greyed one is not
-taken; Escape closes it. The answer is the row's id, or `closed`. Its text is checked as a question's is. A pick answers the
+taken; Escape closes it. The answer is a dialog's result, as a question's is: `{status: "resolved", data: {item}}` with the row's
+id, or `{status: "cancelled", reason}` with how the user closed the palette (`escape`, `outside`, or `close` for anything else). Its text is checked as a question's is. A pick answers the
 user, so it never comes up by itself and none of a question's waiting: a page shows it after the user's click in it, a backend
 only while one of its commands runs for the user (that command's `timeoutSeconds` bounds it), else `gesture`. With no window
 open, or the palette or a dialog open already, it is refused at once (`unavailable`, `too-many`), and nothing waits. The pick

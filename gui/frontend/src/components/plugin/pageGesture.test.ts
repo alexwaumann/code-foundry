@@ -128,8 +128,8 @@ it("takes a question's button as a click and its close as the end", () => {
   expect(questionAnswer({ status: "resolved", data: { button: "publish" } })).toBe("agreed");
   expect(questionAnswer({ status: "cancelled", reason: "escape" })).toBe("declined");
   // A pick, picker.show's.
-  expect(questionAnswer({ item: "main" })).toBe("agreed");
-  expect(questionAnswer({ closed: true })).toBe("declined");
+  expect(questionAnswer({ status: "resolved", data: { item: "main" } })).toBe("agreed");
+  expect(questionAnswer({ status: "cancelled", reason: "outside" })).toBe("declined");
   expect(gesture.allows(7)).toBe(true);
   const asked = gesture.start();
   asked.end(questionAnswer({ status: "cancelled", reason: "cancel" }) === "declined");

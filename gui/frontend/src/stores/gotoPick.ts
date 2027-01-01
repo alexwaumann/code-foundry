@@ -11,12 +11,16 @@
 import { create } from "zustand";
 import type { KnownPr } from "@/lib/knownPrs";
 import { parsePickerItems, type PickerRow } from "@/lib/pickerItems";
+import type { DialogCancelReason } from "@/lib/dialogResult";
 import { answerAsked, onAskedClose, type AskedDialog } from "./askedDialog";
 import { appDialogOpen } from "./confirm";
 import { canFindIn } from "./fileFinder";
 import { useUiStore } from "./ui";
 
 export type PickKind = "thread" | "pull request" | "file" | "item";
+
+/** How the user closed the palette on a pick, as a plugin's pick (picker.show) answers it. */
+export type PickCloseReason = Extract<DialogCancelReason, "escape" | "outside" | "close">;
 
 /** Go to Pull Request's sections in a pick: their titles in order, and the one a pull request is in ("" for none). */
 export interface PullRequestSections {
@@ -30,8 +34,8 @@ export interface GotoPick {
   caller: string;
   /** The row picked: a thread's id, a pull request as owner/name#number, a file's absolute path. */
   pick: (value: string) => void;
-  /** The palette closed with no pick. */
-  cancel: () => void;
+  /** The palette closed with no pick: by Escape, a press outside it, or anything else (close). */
+  cancel: (how: PickCloseReason) => void;
   /** What the chip says the pick is for ("Merge a pull request"), in place of "Pick a …". */
   purpose?: string;
   /** Go to Pull Request only: its sections, and why a pull request is dimmed ("" when it is not), for the viewer (their login, "" unknown). */
@@ -58,15 +62,25 @@ function take(): GotoPick | null {
   return p;
 }
 
+/** How the palette is being closed, when the user closed it by Escape or a press outside it (notePaletteClose). */
+let closing: PickCloseReason | null = null;
+
+/** The palette closes for `reason` (its dialog's): what a pick waiting there is cancelled with. */
+export function notePaletteClose(reason: DialogCancelReason | undefined): void {
+  closing = reason === "escape" || reason === "outside" ? reason : "close";
+}
+
 // The palette that closes, or turns to another page, without a pick ends the pick as cancelled.
 useUiStore.subscribe((s, prev) => {
   if (!prev.palette.open || (s.palette.open && s.palette.page === prev.palette.page)) return;
-  take()?.cancel();
+  const how = (!s.palette.open && closing) || "close";
+  closing = null;
+  take()?.cancel(how);
 });
 
 /** Opens a go-to page on `p`: `open` opens the page. A pick still waiting is cancelled first. */
 function startPick(p: GotoPick, open: () => void): void {
-  take()?.cancel();
+  take()?.cancel("close");
   open();
   useGotoPickStore.setState({ pick: p });
 }
@@ -186,9 +200,10 @@ export function pickForCaller(kind: PickKind, params: Readonly<Record<string, st
       stop();
       answerAsked(asked, "done", value);
     },
-    cancel: () => {
+    cancel: (how) => {
       stop();
-      answerAsked(asked, "declined");
+      // A plugin's pick answers with how the user closed it; the others' callers hear a no.
+      answerAsked(asked, "declined", kind === "item" ? how : undefined);
     },
     ...(rows && { items: rows, purpose: params.title ?? "", placeholder: params.placeholder ?? "" }),
   };

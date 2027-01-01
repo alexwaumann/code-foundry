@@ -6,7 +6,7 @@
  * user's click, and hello's greet-pick (pluginStore.ts) as a backend does, from a command the user ran.
  */
 import { CallOrigin } from "../src/gen/codefoundry/v1/command_pb";
-import type { PickerItem, PickerShowResult } from "../src/pagelib/operations";
+import type { PickerItem, PickerResult } from "../src/pagelib/operations";
 import { waitDialog, type MockAppDialog } from "./appDialogs";
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
@@ -79,7 +79,7 @@ function pickerArgs(a: Record<string, string | undefined>): { params: Record<str
   return { params: { title, placeholder, items: JSON.stringify(items) }, items };
 }
 
-const result = (message: string, r: PickerShowResult) => ({ message, resultJson: JSON.stringify(r) });
+const result = (message: string, r: PickerResult) => ({ message, resultJson: JSON.stringify(r) });
 
 /** picker.show: a plugin's pick, for its own pages (and, in the daemon, its backend). */
 export function pickerShow(world: World): CommandEntry {
@@ -103,15 +103,11 @@ export function pickerShow(world: World): CommandEntry {
           const it = items.find((i) => i.id === value);
           if (!it) throw new CommandError("invalid", `the pick has no row "${value}"`);
           if (it.disabled) throw new CommandError("invalid", `row "${value}" cannot be picked now: ${it.disabled}`);
-          return Promise.resolve(result(`the user picked ${it.name}`, { item: it.id }));
+          return Promise.resolve(result(`the user picked ${it.name}`, { status: "resolved", data: { item: it.id } }));
         },
+        closed: (reason) => result(`the user closed the pick (${reason})`, { status: "cancelled", reason }),
       };
-      try {
-        return await waitDialog(world, "picker.show", d, call, { ...params, caller: name });
-      } catch (err) {
-        if (err instanceof CommandError && (err.detail as { why?: string } | undefined)?.why === "declined") return result("the user closed the pick", { closed: true });
-        throw err;
-      }
+      return await waitDialog(world, "picker.show", d, call, { ...params, caller: name });
     },
   });
 }

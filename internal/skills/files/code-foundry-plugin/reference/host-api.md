@@ -63,21 +63,21 @@ res, err := h.Invoke(ctx, pluginsdk.InvokeParams{
   logs each question it skipped with the plugin's name.
 - Other failures keep their code: -32004 not found, -32602 invalid args, -32002 not
   available here. `pluginsdk.ErrorCode(err)` reads it.
-- `dialog.show` asks the user a question of the plugin's own in the app's dialog:
-  `` Args: map[string]string{"title": "Publish v2.1?", "text": "Markdown", "buttons": `[{"id":"publish","label":"Publish"}]`} ``
-  (one to three; the app adds Cancel, and the last is the main one). The rest of `questions.md` is there
-  too, in the command's kebab-case: `subtitle`, `notice-tone` with `notice-text`, `cancel-label`, `position`,
-  `dismiss-on-escape`, `dismiss-on-outside-click`. `res.JSON` is a `pageapi.QuestionResult`:
-  `{"status":"resolved","data":{"button":"publish"}}`, or `{"status":"cancelled","reason":"escape"}` when
-  the user closed it. A failure is an error, never cancelled. It waits as long as the user takes, for a window too, so give it a
-  context you cancel when the answer no longer matters: that takes the question back, as stopping the plugin
-  does. One question at a time: a second call fails while the first is open. Cancelled means no: do not ask again. A
-  question within a minute of a close fails (-32002), unless the user has run one of your commands since. A button
-  grants nothing: what you run after it asks what it asks.
+- `pluginsdk.Ask(ctx, h, pageapi.DialogShowArgs{Title: "Publish v2.1?", Text: "Markdown", Buttons: []pageapi.DialogButton{{ID: "publish", Label: "Publish"}}})`
+  asks the user a question of the plugin's own in the app's dialog (`dialog.show`), with the options of
+  `questions.md` (one to three buttons; the app adds Cancel, and the last is the main one). It returns a
+  `pageapi.QuestionResult`: `Status` `resolved` with `Data.Button`, or `cancelled` with `Reason` (`escape`, …)
+  when the user closed it. What kept it from the user is an error with a code (`pageapi.CodeOf`), never
+  cancelled. It waits as long as the user takes, for a window too, so give it a context you cancel when the
+  answer no longer matters: that takes the question back, as stopping the plugin does, and Ask returns the
+  context's error. One question at a time: a second fails (`too-many`) while the first is open. Cancelled means
+  no: do not ask again. A question within a minute of a close fails (`unavailable`), unless the user has run
+  one of your commands since. A button grants nothing: what you run after it asks what it asks.
 - `picker.show` has the user pick one of your rows in the palette (`questions.md`), but only from a command
-  the user runs: call it with that command's `req.Context`, before it returns. `res.JSON` is `{"item":"main"}` or
-  `{"closed":true}`. Outside such a command it fails (-32002, `gesture`), as it does at once with no window
-  or with the palette or a dialog open. The command's end closes the pick.
+  the user runs: call it with that command's `req.Context`, before it returns. `res.JSON` is a
+  `pageapi.PickerResult`: `{"status":"resolved","data":{"item":"main"}}`, or `{"status":"cancelled","reason":"escape"}`.
+  Outside such a command it fails (-32002, `gesture`), as it does at once with no window or with the palette or
+  a dialog open. The command's end closes the pick.
 
 Useful commands: `thread.send` (a message into a thread: `"Send failure to Claude"`; with a
 context thread and another `thread` it is that thread's message and needs `reply`:
