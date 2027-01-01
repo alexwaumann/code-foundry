@@ -393,6 +393,8 @@ static char fullscreenContext;
 @property(retain) id monitor;
 @property(retain) WKWebsiteDataStore *pageStore;
 @property NSTimeInterval tabAt;
+// The key presses the monitor saw in the last seconds, as [time, key] (firstKeyDown:).
+@property(retain) NSMutableArray<NSArray *> *keyDowns;
 @property BOOL tabBackwards;
 // The page whose tab was told that cmd is held alone in it (hold:), until that ends.
 @property(copy) NSString *holdID;
@@ -460,6 +462,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         if (page.fullscreenable) [page removeObserver:self forKeyPath:@"fullscreenState" context:&fullscreenContext];
     }
     [_monitor release];
+    [_keyDowns release];
     [_handoff release];
     [_pageStore release];
     [_pages release];
@@ -529,6 +532,22 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     if (page) [self tellShell:page packet:@{@"type":@"hold", @"cmd":@NO}];
 }
 
+// Whether the monitor sees this key press for the first time, not handed back by WebKit (watchInput).
+- (BOOL)firstKeyDown:(NSEvent *)event {
+    if (!self.keyDowns) self.keyDowns = [NSMutableArray array];
+    NSTimeInterval at = event.timestamp;
+    for (NSArray *seen in self.keyDowns) {
+        if ([seen[0] doubleValue] == at && [seen[1] unsignedShortValue] == event.keyCode) return NO;
+    }
+    // A document answers within moments: older presses come back no more.
+    [self.keyDowns filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSArray *seen, NSDictionary *bindings) {
+        return at - [seen[0] doubleValue] < 5;
+    }]];
+    if (self.keyDowns.count >= 16) [self.keyDowns removeObjectAtIndex:0];
+    [self.keyDowns addObject:@[@(at), @(event.keyCode)]];
+    return YES;
+}
+
 - (void)watchInput {
     // User presence for bridge operations comes from real input. Taking
     // focus from script alone must not grant a page permission to act.
@@ -569,6 +588,11 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             }
             [router endHold];
             if (event.type == NSEventTypeKeyDown) {
+                // WebKit gives a key that its document left alone back to the app, for the menus, through
+                // -[NSApplication sendEvent:], where AppKit calls this monitor again (WebViewImpl's
+                // doneWithKeyEvent): the same event, its time and key, once its document has answered,
+                // which may be after the next press. A second press or a repeat has a time of its own.
+                if (![router firstKeyDown:event]) return event;
                 NSEventModifierFlags held = event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl |
                                                                    NSEventModifierFlagOption);
                 for (CFPageView *page in router.pages.allValues) {

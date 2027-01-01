@@ -1,0 +1,259 @@
+package main
+
+/*
+#cgo CFLAGS: -x objective-c
+#cgo LDFLAGS: -framework Cocoa -framework WebKit
+#import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
+#import <objc/runtime.h>
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
+
+// pageview_darwin.m's.
+extern BOOL cfIgnoreOcclusion(WKWebView *view);
+
+// The harness's window: never on screen, and the key window of an active app all the same, as a
+// user's window in front is (drive_darwin.m's simulated focus does the same for a drive build). A
+// page may open a dialog only in the key window (pageview_darwin.m, mayOpenDialog).
+@interface CFHarnessWindow : NSWindow
+@end
+@implementation CFHarnessWindow
+- (BOOL)isKeyWindow { return YES; }
+- (BOOL)isMainWindow { return YES; }
+- (BOOL)canBecomeKeyWindow { return YES; }
+@end
+
+// cfHarnessTurn turns the main run loop for seconds, handing AppKit's events on as the app does:
+// the router's monitor (pageview_darwin.m, watchInput) sees them as it sees a user's.
+static void cfHarnessTurn(double seconds) {
+	NSDate *until = [NSDate dateWithTimeIntervalSinceNow:seconds];
+	while (until.timeIntervalSinceNow > 0) {
+		@autoreleasepool {
+			NSEvent *event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]
+			                                       inMode:NSDefaultRunLoopMode dequeue:YES];
+			if (event) [NSApp sendEvent:event];
+		}
+	}
+}
+
+// AppKit hands a key to the window it holds as key itself, which a window never ordered in is not:
+// name it there, as drive_darwin.m does for a drive build behind the user's windows.
+static bool cfHarnessNameKey(NSWindow *win) {
+	Ivar ivar = class_getInstanceVariable(NSApplication.class, "_keyWindow");
+	if (!ivar || strcmp(ivar_getTypeEncoding(ivar), "@\"NSWindow\"")) return false;
+	object_setIvar(NSApp, ivar, win);
+	return true;
+}
+
+static WKWebView *cfHarnessShellOf(NSWindow *win) {
+	for (NSView *child in win.contentView.subviews) {
+		if ([child isKindOfClass:WKWebView.class] && ![child isKindOfClass:NSClassFromString(@"CFPageView")] &&
+		    ![child isKindOfClass:NSClassFromString(@"CFDialogView")]) return (WKWebView *)child;
+	}
+	return nil;
+}
+
+// The view named: "shell", "page" (the one page), "dialog" (the top dialog's view), or nil.
+static WKWebView *cfHarnessView(NSWindow *win, const char *which) {
+	if (!strcmp(which, "shell")) return cfHarnessShellOf(win);
+	WKWebView *found = nil;
+	for (NSView *child in win.contentView.subviews) {
+		if (!strcmp(which, "page") && [child isKindOfClass:NSClassFromString(@"CFPageView")]) found = (WKWebView *)child;
+		if (!strcmp(which, "dialog") && [child isKindOfClass:NSClassFromString(@"CFDialogView")]) found = (WKWebView *)child;
+	}
+	return found;
+}
+
+static char *cfHarnessCopy(NSString *s) { return strdup((s ?: @"").UTF8String); }
+
+// cfHarnessEval runs js (an expression) in the view's page world and gives back its value as
+// JSON, or "error: …"; "" if no answer came in five seconds.
+static char *cfHarnessEval(void *window, const char *which, const char *js) {
+	@autoreleasepool {
+		WKWebView *view = cfHarnessView((__bridge NSWindow *)window, which);
+		if (!view) return cfHarnessCopy(@"error: no such view");
+		__block NSString *out = nil;
+		NSString *body = [NSString stringWithFormat:@"return JSON.stringify(await (async () => (%s))())", js];
+		[view callAsyncJavaScript:body arguments:@{} inFrame:nil inContentWorld:WKContentWorld.pageWorld
+		        completionHandler:^(id value, NSError *error) {
+			out = [(error ? [@"error: " stringByAppendingString:error.localizedDescription] : [NSString stringWithFormat:@"%@", value]) retain];
+		}];
+		NSDate *until = [NSDate dateWithTimeIntervalSinceNow:5];
+		while (!out && until.timeIntervalSinceNow > 0) cfHarnessTurn(0.01);
+		char *copy = cfHarnessCopy(out);
+		[out release];
+		return copy;
+	}
+}
+
+// cfHarnessOpen makes the window and its shell, whose document posts to the router (post) and
+// keeps what the router tells it (said). The router is installed by the caller (installPageRouter).
+static void *cfHarnessOpen(void) {
+	@autoreleasepool {
+		[NSApplication sharedApplication];
+		[NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+		[NSApp finishLaunching];
+		NSWindow *win = [[CFHarnessWindow alloc] initWithContentRect:NSMakeRect(0, 0, 900, 700) styleMask:NSWindowStyleMaskBorderless
+		                                                    backing:NSBackingStoreBuffered defer:NO];
+		win.releasedWhenClosed = NO;
+		WKWebViewConfiguration *config = [[[WKWebViewConfiguration alloc] init] autorelease];
+		config.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
+		WKWebView *shell = [[[WKWebView alloc] initWithFrame:win.contentView.bounds configuration:config] autorelease];
+		shell.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+		[shell setValue:@NO forKey:@"drawsBackground"];
+		cfIgnoreOcclusion(shell);
+		[win.contentView addSubview:shell];
+		[shell loadHTMLString:@"<!doctype html><html><body><input id=shellfield><script>"
+			"window.said = []; window.shellKeys = [];"
+			"addEventListener('keydown', (e) => { shellKeys.push((e.metaKey ? 'cmd+' : '') + e.key) }, true);"
+			"addEventListener('cf-page-view', (e) => { said.push(e.detail.packet) });"
+			"window.post = (p) => { webkit.messageHandlers.pageViews.postMessage(p); return true };"
+			"</script></body></html>" baseURL:nil];
+		for (int i = 0; i < 500; i++) {
+			cfHarnessTurn(0.01);
+			char *ready = cfHarnessEval((__bridge void *)win, "shell", "typeof window.post");
+			bool ok = !strcmp(ready, "\"function\"");
+			free(ready);
+			if (ok) break;
+		}
+		if (!cfHarnessNameKey(win)) return NULL;
+		[win makeFirstResponder:shell];
+		return (__bridge void *)win;
+	}
+}
+
+// cfHarnessQuiet keeps the document of every view of the window drawing, though the window is not
+// on screen: without it WebKit holds a hidden document's frames and timers.
+static void cfHarnessQuiet(void *window) {
+	for (NSView *child in ((__bridge NSWindow *)window).contentView.subviews) {
+		if ([child isKindOfClass:WKWebView.class]) cfIgnoreOcclusion((WKWebView *)child);
+	}
+}
+
+// cfHarnessKey presses and lets go of a key in the window, presses times, through NSApp as a
+// user's key comes, and returns once AppKit and WebKit have had them.
+static void cfHarnessKey(void *window, const char *chars, unsigned short code, unsigned long flags, int presses) {
+	@autoreleasepool {
+		NSWindow *win = (__bridge NSWindow *)window;
+		NSString *s = [NSString stringWithUTF8String:chars];
+		// All of them queued before AppKit hands on the first: presses as quick as can be.
+		for (int i = 0; i < 2 * presses; i++) {
+			NSEvent *event = [NSEvent keyEventWithType:i % 2 == 0 ? NSEventTypeKeyDown : NSEventTypeKeyUp location:NSZeroPoint
+			                             modifierFlags:(NSEventModifierFlags)flags timestamp:NSProcessInfo.processInfo.systemUptime
+			                              windowNumber:win.windowNumber context:nil characters:s charactersIgnoringModifiers:s
+			                                 isARepeat:NO keyCode:code];
+			[NSApp postEvent:event atStart:NO];
+		}
+		cfHarnessTurn(0.15);
+		// What WebKit queued from the key has run once the documents answer.
+		const char *views[] = {"shell", "page", "dialog"};
+		for (int i = 0; i < 3; i++) {
+			if (cfHarnessView(win, views[i])) free(cfHarnessEval(window, views[i], "0"));
+		}
+	}
+}
+
+// cfHarnessResponder says which view has the keyboard: shell, page, dialog, window (nobody) or other.
+static char *cfHarnessResponder(void *window) {
+	NSWindow *win = (__bridge NSWindow *)window;
+	NSResponder *first = win.firstResponder;
+	if (first == win || !first) return cfHarnessCopy(@"window");
+	const char *views[] = {"shell", "page", "dialog"};
+	for (int i = 0; i < 3; i++) {
+		NSView *view = cfHarnessView(win, views[i]);
+		if (view && [first isKindOfClass:NSView.class] && [(NSView *)first isDescendantOf:view]) return cfHarnessCopy([NSString stringWithUTF8String:views[i]]);
+	}
+	return cfHarnessCopy(@"other");
+}
+
+// cfHarnessHit says which of the window's views a press at (x, y) reaches, in the shell's CSS
+// pixels from its top left: shell, page, dialog, or other.
+static char *cfHarnessHit(void *window, double x, double y) {
+	NSWindow *win = (__bridge NSWindow *)window;
+	NSView *content = win.contentView;
+	NSPoint at = NSMakePoint(x, content.isFlipped ? y : NSHeight(content.bounds) - y);
+	NSView *hit = [content hitTest:at];
+	const char *views[] = {"dialog", "page", "shell"};
+	for (int i = 0; i < 3; i++) {
+		NSView *view = cfHarnessView(win, views[i]);
+		if (view && [hit isDescendantOf:view]) return cfHarnessCopy([NSString stringWithUTF8String:views[i]]);
+	}
+	return cfHarnessCopy(@"other");
+}
+
+static void cfHarnessTurnFor(double seconds) { cfHarnessTurn(seconds); }
+
+
+static void cfHarnessClose(void *window) {
+	NSWindow *win = (__bridge NSWindow *)window;
+	for (NSView *child in [[win.contentView.subviews copy] autorelease]) [child removeFromSuperview];
+	[win close];
+	[win release];
+}
+*/
+import "C"
+
+import (
+	"unsafe"
+)
+
+// dialogHarness is a window that is never on screen, with the app's real page views in it
+// (pageview_darwin.m): a shell document that posts to the router as the app's does and keeps what
+// the router tells it, and the plugin pages and dialogs it mounts. Keys go through NSApp as a
+// user's do. Main thread only (runOnMainThread).
+type dialogHarness struct{ win unsafe.Pointer }
+
+func openDialogHarness() (*dialogHarness, bool) {
+	win := C.cfHarnessOpen()
+	if win == nil || !installPageRouter(win, false) {
+		return nil, false
+	}
+	return &dialogHarness{win: win}, true
+}
+
+// eval runs a JavaScript expression in "shell", "page" or "dialog" and returns its value as JSON.
+func (h *dialogHarness) eval(view, js string) string {
+	v := C.CString(view)
+	defer C.free(unsafe.Pointer(v))
+	s := C.CString(js)
+	defer C.free(unsafe.Pointer(s))
+	out := C.cfHarnessEval(h.win, v, s)
+	defer C.free(unsafe.Pointer(out))
+	return C.GoString(out)
+}
+
+// quiet keeps every view's document drawing, though the window is not on screen.
+func (h *dialogHarness) quiet() { C.cfHarnessQuiet(h.win) }
+
+func (h *dialogHarness) key(chars string, code uint16, flags uint64) { h.keys(chars, code, flags, 1) }
+
+// keys presses a key n times, each press queued before AppKit hands on the first.
+func (h *dialogHarness) keys(chars string, code uint16, flags uint64, n int) {
+	s := C.CString(chars)
+	defer C.free(unsafe.Pointer(s))
+	C.cfHarnessKey(h.win, s, C.ushort(code), C.ulong(flags), C.int(n))
+}
+
+func (h *dialogHarness) responder() string {
+	out := C.cfHarnessResponder(h.win)
+	defer C.free(unsafe.Pointer(out))
+	return C.GoString(out)
+}
+
+func (h *dialogHarness) hit(x, y float64) string {
+	out := C.cfHarnessHit(h.win, C.double(x), C.double(y))
+	defer C.free(unsafe.Pointer(out))
+	return C.GoString(out)
+}
+
+func (h *dialogHarness) turn(seconds float64) { C.cfHarnessTurnFor(C.double(seconds)) }
+
+func (h *dialogHarness) close() { C.cfHarnessClose(h.win) }
+
+// The key codes that the tests press (the modifier flags are althold.go's).
+const (
+	keyTab    = 48
+	keyEscape = 53
+	keyK      = 40
+)
