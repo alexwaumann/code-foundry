@@ -17,6 +17,9 @@ test("Reply on Ember's message and on a result card puts a quote chip in the com
   const message = chat.locator('.cf-ember-entry[data-speaker="ember"]').filter({ hasText: "The release notes are up" });
   const reply = message.getByRole("button", { name: "Reply", exact: true });
   await expect(message).toBeVisible();
+  // The last result's saved screenshot comes after its reads, and the list, following the bottom,
+  // moves up by its height: the message would leave the pointer, which stays where it was.
+  await expect(chat.locator('img[alt^="Preview v"]')).toBeVisible();
   await expect(reply).toHaveCSS("opacity", "0");
   await message.hover();
   await expect(reply).toHaveCSS("opacity", "1");
