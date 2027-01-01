@@ -25,7 +25,7 @@ test("Comment on #139 from its page: Preview keeps the text, the cursor and undo
   await frame.getByRole("menuitem", { name: "Comment" }).click();
   await expect(dialog(page)).toBeVisible();
   await expect(page.getByTestId("pr-comment-dialog-repo")).toContainText("#139");
-  // The closing menu gives its button the focus back; the dialog keeps the keyboard (browserPageViews.ts).
+  // The page's menu, fading out, focuses nothing while the dialog has the keyboard (menuCloseFocus.ts).
   await expect(input(page)).toBeFocused();
   await page.keyboard.type("Rename the flag");
   await page.keyboard.press("Enter");

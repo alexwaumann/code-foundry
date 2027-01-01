@@ -2,8 +2,9 @@ import * as React from "react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 import { CheckIcon, ChevronRightIcon, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { itemLeaveWhileClosing } from "@/components/ui/menuItemLeave"
+import { itemLeaveWhileClosing, itemMoveWhileClosing } from "@/components/ui/menuItemLeave"
 import { usePortalContainer } from "@/lib/portalContainer"
+import { closeFocusWhileAway } from "@/components/ui/menuCloseFocus"
 
 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
@@ -17,7 +18,7 @@ function DropdownMenuTrigger({ ...props }: React.ComponentProps<typeof DropdownM
  * `container`: where the menu is portalled (default the body). An element in full screen
  * passes itself, since nothing outside the full-screen element is drawn.
  */
-function DropdownMenuContent({ className, sideOffset = 4, alignOffset, collisionPadding, container, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & { container?: HTMLElement | null }) {
+function DropdownMenuContent({ className, sideOffset = 4, alignOffset, collisionPadding, container, onCloseAutoFocus, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & { container?: HTMLElement | null }) {
   // In a page's dialog over the whole app: that dialog's document (lib/portalContainer.ts).
   const portal = usePortalContainer()
   return (
@@ -27,6 +28,7 @@ function DropdownMenuContent({ className, sideOffset = 4, alignOffset, collision
         sideOffset={sideOffset}
         alignOffset={alignOffset}
         collisionPadding={collisionPadding}
+        onCloseAutoFocus={closeFocusWhileAway(onCloseAutoFocus)}
         className={cn(
           "z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg cf-menu-fade",
           className
@@ -37,7 +39,7 @@ function DropdownMenuContent({ className, sideOffset = 4, alignOffset, collision
   )
 }
 
-function DropdownMenuItem({ className, variant = "default", onPointerLeave, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & { variant?: "default" | "destructive" }) {
+function DropdownMenuItem({ className, variant = "default", onPointerLeave, onPointerMove, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & { variant?: "default" | "destructive" }) {
   return (
     <DropdownMenuPrimitive.Item
       data-slot="dropdown-menu-item"
@@ -47,6 +49,7 @@ function DropdownMenuItem({ className, variant = "default", onPointerLeave, ...p
         className
       )}
       onPointerLeave={itemLeaveWhileClosing(onPointerLeave)}
+      onPointerMove={itemMoveWhileClosing(onPointerMove)}
       {...props}
     />
   )
@@ -72,7 +75,7 @@ export function DropdownMenuItemContent({ title, hint, busy, children, ...own }:
   );
 }
 
-function DropdownMenuCheckboxItem({ className, children, checked, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
+function DropdownMenuCheckboxItem({ className, children, checked, onPointerLeave, onPointerMove, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
   return (
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
@@ -81,6 +84,8 @@ function DropdownMenuCheckboxItem({ className, children, checked, ...props }: Re
         className
       )}
       checked={checked}
+      onPointerLeave={itemLeaveWhileClosing(onPointerLeave)}
+      onPointerMove={itemMoveWhileClosing(onPointerMove)}
       {...props}
     >
       <span className="pointer-events-none absolute left-2 flex size-4 items-center justify-center rounded-sm border border-input data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground" data-state={checked ? "checked" : "unchecked"}>
@@ -98,7 +103,7 @@ function DropdownMenuRadioGroup({ ...props }: React.ComponentProps<typeof Dropdo
 }
 
 /** A one-pick item: a check at the left marks the picked one (its group's value). */
-function DropdownMenuRadioItem({ className, children, onPointerLeave, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
+function DropdownMenuRadioItem({ className, children, onPointerLeave, onPointerMove, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
   return (
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
@@ -107,6 +112,7 @@ function DropdownMenuRadioItem({ className, children, onPointerLeave, ...props }
         className
       )}
       onPointerLeave={itemLeaveWhileClosing(onPointerLeave)}
+      onPointerMove={itemMoveWhileClosing(onPointerMove)}
       {...props}
     >
       <span className="pointer-events-none absolute left-2 flex size-4 items-center justify-center">
