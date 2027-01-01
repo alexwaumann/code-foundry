@@ -67,7 +67,8 @@ const classNames: NonNullable<ToasterProps["toastOptions"]>["classNames"] = {
 function Toaster({ toastOptions, ...props }: ToasterProps) {
   return (
     // A box for the handler alone: `contents` draws none, so the toaster places itself as before.
-    <div className="contents" onMouseDownCapture={keepKeyboard}>
+    // Its slot: what hides the rest of the app from VoiceOver leaves the toasts within reach (PageDialogs.tsx).
+    <div className="contents" data-slot="toaster" onMouseDownCapture={keepKeyboard}>
       <Sonner
         className="toaster group"
         icons={{

@@ -16,9 +16,15 @@ import { hideOthers } from "aria-hidden";
 import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { mainPress } from "@/lib/dialogFrame";
+import { floating, followFloating } from "@/components/page/floating";
 import { topModal } from "@/lib/modalFocus";
 import { cn } from "@/lib/utils";
 import { usePageDialogsStore, type PageDialog } from "@/stores/pageDialogs";
+
+function rect(el: Element) {
+  const { x, y, width: w, height: h } = el.getBoundingClientRect();
+  return { x, y, w, h };
+}
 
 export function PageDialogs() {
   const list = usePageDialogsStore((s) => s.list);
@@ -44,31 +50,45 @@ function PageDialogLayer({ dialog }: { dialog: PageDialog }) {
   const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const top = useOnTop(layer);
   const { native, key, drawn, request, inPane } = dialog;
-  // The window lays its view over the whole app, wherever that is now (zoom, a resize of the window).
+  // The window lays its view over the whole app, wherever that is now (zoom, a resize of the window),
+  // with a hole where a toast floats over it (floating.ts): there the app's view under it draws and
+  // takes the press, the way out's "Close it" among them, and the page neither draws nor hears.
   useLayoutEffect(() => {
     const el = layer;
     if (!el) return;
     let last = "";
-    const send = () => {
-      const { x, y, width: w, height: h } = el.getBoundingClientRect();
-      const packet = { type: "dialog-layout", key, x, y, w, h, top, shown: drawn };
-      const json = JSON.stringify(packet);
-      if (json === last) return;
-      last = json;
-      native(packet);
-    };
-    send();
     let frame = 0;
+    let covers: Element[] = [];
+    const send = () => {
+      frame = 0;
+      const next = Array.from(document.querySelectorAll(floating));
+      for (const cover of covers) if (!next.includes(cover)) resize.unobserve(cover);
+      for (const cover of next) if (!covers.includes(cover)) resize.observe(cover);
+      covers = next;
+      const { x, y, width: w, height: h } = el.getBoundingClientRect();
+      const packet = { type: "dialog-layout", key, x, y, w, h, top, shown: drawn, exclude: covers.map(rect) };
+      const json = JSON.stringify(packet);
+      if (json !== last) {
+        last = json;
+        native(packet);
+      }
+      if (moves.moving()) later();
+    };
     const later = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(send);
+      if (!frame) frame = requestAnimationFrame(send);
     };
     const resize = new ResizeObserver(later);
     resize.observe(el);
+    const changes = new MutationObserver(later);
+    changes.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "data-state", "data-page-input"] });
+    const moves = followFloating(later);
     window.addEventListener("resize", later);
+    send();
     return () => {
       cancelAnimationFrame(frame);
       resize.disconnect();
+      changes.disconnect();
+      moves.stop();
       window.removeEventListener("resize", later);
     };
   }, [layer, native, key, top, drawn]);
@@ -77,9 +97,11 @@ function PageDialogLayer({ dialog }: { dialog: PageDialog }) {
   // Radix resolves (one in bun.lock), so that the two count together: one of the app's dialogs that
   // opens over this one and closes, or this one closing under it, leaves the app hidden for the other.
   // Not in a browser, where the page's dialog is in its frame in this document.
+  // The toasts stay within its reach: the way out is one.
   useLayoutEffect(() => {
     if (!layer || inPane) return;
-    return hideOthers(layer);
+    const toasts = document.querySelector("[data-slot=toaster]");
+    return hideOthers(toasts ? [layer, toasts] : layer);
   }, [layer, inPane]);
   // Escape while the app has the keyboard (the page's dialog takes its own in its document).
   useLayoutEffect(() => {

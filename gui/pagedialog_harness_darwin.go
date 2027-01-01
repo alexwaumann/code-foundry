@@ -166,6 +166,27 @@ static void cfHarnessKey(void *window, const char *chars, unsigned short code, u
 	}
 }
 
+// cfHarnessHold holds a key down for repeats of its repeat, then lets go, as a user's held key comes.
+static void cfHarnessHold(void *window, const char *chars, unsigned short code, int repeats) {
+	@autoreleasepool {
+		NSWindow *win = (__bridge NSWindow *)window;
+		NSString *s = [NSString stringWithUTF8String:chars];
+		for (int i = 0; i < repeats + 2; i++) {
+			BOOL up = i == repeats + 1;
+			NSEvent *event = [NSEvent keyEventWithType:up ? NSEventTypeKeyUp : NSEventTypeKeyDown location:NSZeroPoint
+			                             modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+			                              windowNumber:win.windowNumber context:nil characters:s charactersIgnoringModifiers:s
+			                                 isARepeat:i > 0 && !up keyCode:code];
+			[NSApp postEvent:event atStart:NO];
+		}
+		cfHarnessTurn(0.15);
+		const char *views[] = {"shell", "page", "dialog"};
+		for (int i = 0; i < 3; i++) {
+			if (cfHarnessView(win, views[i])) free(cfHarnessEval(window, views[i], "0"));
+		}
+	}
+}
+
 // cfHarnessResponder says which view has the keyboard: shell, page, dialog, window (nobody) or other.
 static char *cfHarnessResponder(void *window) {
 	NSWindow *win = (__bridge NSWindow *)window;
@@ -300,6 +321,13 @@ func (h *dialogHarness) eval(view, js string) string {
 func (h *dialogHarness) quiet() { C.cfHarnessQuiet(h.win) }
 
 func (h *dialogHarness) key(chars string, code uint16, flags uint64) { h.keys(chars, code, flags, 1) }
+
+// hold holds a key down while it repeats, then lets go.
+func (h *dialogHarness) hold(chars string, code uint16, repeats int) {
+	s := C.CString(chars)
+	defer C.free(unsafe.Pointer(s))
+	C.cfHarnessHold(h.win, s, C.ushort(code), C.int(repeats))
+}
 
 // keys presses a key n times, each press queued before AppKit hands on the first.
 func (h *dialogHarness) keys(chars string, code uint16, flags uint64, n int) {

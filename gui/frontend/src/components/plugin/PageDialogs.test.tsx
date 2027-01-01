@@ -50,6 +50,21 @@ describe("PageDialogs", () => {
     expect(layouts().at(-1)).toMatchObject({ top: true, shown: true });
   });
 
+  it("has the window cut a hole where a toast floats over it, and the dialog whole again once it went", async () => {
+    render(<PageDialogs />);
+    const { layouts } = dialog({ drawn: true });
+    expect(layouts().at(-1)).toMatchObject({ exclude: [] });
+    const toast = document.createElement("li");
+    toast.dataset.sonnerToast = "";
+    toast.getBoundingClientRect = () => ({ x: 900, y: 700, width: 356, height: 64 }) as DOMRect;
+    act(() => { document.body.append(toast); });
+    await act(async () => { await new Promise((done) => { requestAnimationFrame(done); }); });
+    expect(layouts().at(-1)).toMatchObject({ exclude: [{ x: 900, y: 700, w: 356, h: 64 }] });
+    act(() => { toast.remove(); });
+    await act(async () => { await new Promise((done) => { requestAnimationFrame(done); }); });
+    expect(layouts().at(-1)).toMatchObject({ exclude: [] });
+  });
+
   it("goes under one of the app's questions and takes no input meanwhile, and comes on top after it", async () => {
     render(<PageDialogs />);
     const { layouts, request } = dialog({ drawn: true });
@@ -134,6 +149,17 @@ describe("PageDialogs", () => {
       expect(hidden()).toBe(true);
       show(false);
       expect(hidden()).toBe(false);
+    });
+
+    it("but the toasts, of which the way out is one", () => {
+      const { hidden } = app();
+      const toaster = document.createElement("div");
+      toaster.dataset.slot = "toaster";
+      document.body.append(toaster);
+      render(<PageDialogs />);
+      dialog();
+      expect(hidden()).toBe(true);
+      expect(toaster.hasAttribute("aria-hidden")).toBe(false);
     });
 
     it("not in a browser, where the page's dialog is in its frame in the app's document", () => {

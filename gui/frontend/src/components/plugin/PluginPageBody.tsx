@@ -623,7 +623,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     }
     if (ready !== port) return;
     if (msg.type === "cf:view:window") {
-      pageDialogMessage(msg, port, { capture: !!capture, hidden, inPane: !!pagePort()?.documentsOnly });
+      pageDialogMessage(msg, port, { capture: !!capture, hidden, inPane: !!pagePort()?.documentsOnly, tabId });
       return;
     }
     if (msg.type === "cf:view:watchResources") {

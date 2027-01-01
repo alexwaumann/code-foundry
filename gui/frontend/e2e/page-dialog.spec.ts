@@ -133,6 +133,21 @@ test("a question from its dialog comes over it at once, and the dialog is there 
   await expect(dialog(page).getByRole("textbox", { name: "Notes" })).toHaveValue("Draft");
 });
 
+// The page answers every Escape and keeps its dialog open: at the third the app offers the way out, a
+// toast over the page's dialog, whose button closes it as the page's owner going would.
+test("offers the way out when the page keeps its dialog open against three Escapes, and closes it from the toast", async ({ page }) => {
+  await opened(page);
+  await page.keyboard.type("Draft");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Escape");
+  await expect(said(page)).toHaveText("close:escape;close:escape;close:escape");
+  const toast = page.locator("[data-sonner-toast]", { hasText: "Releases keeps its dialog open." });
+  await expect(toast).toBeVisible();
+  await toast.getByRole("button", { name: "Close it" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(said(page)).toHaveText("close:escape;close:escape;close:escape;close:owner-gone");
+  await expect(toast).toHaveCount(0);
+});
+
 test("closes on a press beside its pane once the page lets it", async ({ page }) => {
   await opened(page);
   await page.mouse.click(5, 300);
@@ -153,6 +168,15 @@ for (const scheme of ["dark", "light"] as const) {
       await expect(page.getByRole("dialog", { name: "Keep the draft?" })).toBeVisible();
       await page.waitForTimeout(300);
       await page.screenshot({ path: `${String(process.env.SHOTS)}/page-question-${scheme}.png` });
+    });
+
+    test("the way out over a page's dialog that keeps refusing", async ({ page }) => {
+      await opened(page);
+      await page.keyboard.type("Draft");
+      for (let i = 0; i < 3; i++) await page.keyboard.press("Escape");
+      await expect(page.locator("[data-sonner-toast]", { hasText: "keeps its dialog open." })).toBeVisible();
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: `${String(process.env.SHOTS)}/page-dialog-way-out-${scheme}.png` });
     });
   });
 }

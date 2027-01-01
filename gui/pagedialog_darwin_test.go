@@ -239,9 +239,15 @@ func init() {
 				return fmt.Errorf("%s, Escape: the document heard %s, want Escape", tc.name, k)
 			}
 		}
-		h.keys("\x1b", keyEscape, 0, 2)
-		if esc := saidType(shellHeard(h), "dialog-escape"); len(esc) != 2 {
-			return fmt.Errorf("two quick Escapes: the shell heard %v, want two dialog-escape", esc)
+		// The way out comes at the third: three presses as quick as can be are three.
+		h.keys("\x1b", keyEscape, 0, 3)
+		if esc := saidType(shellHeard(h), "dialog-escape"); len(esc) != 3 {
+			return fmt.Errorf("three quick Escapes: the shell heard %v, want three dialog-escape", esc)
+		}
+		// A held key is one press, however long it repeats.
+		h.hold("\x1b", keyEscape, 3)
+		if esc := saidType(shellHeard(h), "dialog-escape"); len(esc) != 1 {
+			return fmt.Errorf("Escape held: the shell heard %v, want one dialog-escape", esc)
 		}
 		h.key("\x1b", keyEscape, flagCommand)
 		if esc := saidType(shellHeard(h), "dialog-escape"); len(esc) != 0 {

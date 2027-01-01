@@ -402,6 +402,12 @@ export function installBrowserPageViews(): void {
       case "leave":
         tell(doc, { type: e.data.type });
         break;
+      // Escape in it while its dialog on top has the keyboard, as the window tells of it (pageview_darwin.m).
+      case "escape": {
+        const top = [...doc.dialogs].filter(([, onTop]) => onTop).at(-1)?.[0];
+        if (top !== undefined && !doc.blocked && document.activeElement === doc.frame) tell(doc, { type: "dialog-escape", key: top });
+        break;
+      }
       // cmd held alone in it while it has the keyboard, or what ended that (pageview_darwin.m: hold:).
       case "hold":
         tell(doc, { type: "hold", cmd: e.data.cmd === true && doc.shown && !doc.blocked && document.activeElement === doc.frame });
