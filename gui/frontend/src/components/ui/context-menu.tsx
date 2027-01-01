@@ -2,8 +2,9 @@ import * as React from "react"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 import { CheckIcon, ChevronRightIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { itemLeaveWhileClosing } from "@/components/ui/menuItemLeave"
+import { itemLeaveWhileClosing, itemMoveWhileClosing } from "@/components/ui/menuItemLeave"
 import { usePortalContainer } from "@/lib/portalContainer"
+import { closeFocusWhileAway } from "@/components/ui/menuCloseFocus"
 
 const contentClass =
   "z-50 max-h-[var(--radix-context-menu-content-available-height)] min-w-[10rem] overflow-x-hidden overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg cf-menu-fade"
@@ -19,18 +20,18 @@ function ContextMenuTrigger({ ...props }: React.ComponentProps<typeof ContextMen
   return <ContextMenuPrimitive.Trigger data-slot="context-menu-trigger" {...props} />
 }
 
-function ContextMenuContent({ className, alignOffset, collisionPadding, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
+function ContextMenuContent({ className, alignOffset, collisionPadding, onCloseAutoFocus, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
   // In a page's dialog over the whole app: that dialog's document (lib/portalContainer.ts).
   const portal = usePortalContainer()
   return (
     <ContextMenuPrimitive.Portal container={portal}>
-      <ContextMenuPrimitive.Content data-slot="context-menu-content" className={cn(contentClass, className)} alignOffset={alignOffset} collisionPadding={collisionPadding} {...props} />
+      <ContextMenuPrimitive.Content data-slot="context-menu-content" className={cn(contentClass, className)} alignOffset={alignOffset} collisionPadding={collisionPadding} onCloseAutoFocus={closeFocusWhileAway(onCloseAutoFocus)} {...props} />
     </ContextMenuPrimitive.Portal>
   )
 }
 
-function ContextMenuItem({ className, variant = "default", onPointerLeave, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Item> & { variant?: "default" | "destructive" }) {
-  return <ContextMenuPrimitive.Item data-slot="context-menu-item" data-variant={variant} className={cn(itemClass, className)} onPointerLeave={itemLeaveWhileClosing(onPointerLeave)} {...props} />
+function ContextMenuItem({ className, variant = "default", onPointerLeave, onPointerMove, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Item> & { variant?: "default" | "destructive" }) {
+  return <ContextMenuPrimitive.Item data-slot="context-menu-item" data-variant={variant} className={cn(itemClass, className)} onPointerLeave={itemLeaveWhileClosing(onPointerLeave)} onPointerMove={itemMoveWhileClosing(onPointerMove)} {...props} />
 }
 
 function ContextMenuRadioGroup({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.RadioGroup>) {
@@ -38,9 +39,9 @@ function ContextMenuRadioGroup({ ...props }: React.ComponentProps<typeof Context
 }
 
 /** A one-pick item: a check at the left marks the picked one (its group's value). */
-function ContextMenuRadioItem({ className, children, onPointerLeave, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.RadioItem>) {
+function ContextMenuRadioItem({ className, children, onPointerLeave, onPointerMove, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.RadioItem>) {
   return (
-    <ContextMenuPrimitive.RadioItem data-slot="context-menu-radio-item" className={cn(itemClass, "pl-7.5", className)} onPointerLeave={itemLeaveWhileClosing(onPointerLeave)} {...props}>
+    <ContextMenuPrimitive.RadioItem data-slot="context-menu-radio-item" className={cn(itemClass, "pl-7.5", className)} onPointerLeave={itemLeaveWhileClosing(onPointerLeave)} onPointerMove={itemMoveWhileClosing(onPointerMove)} {...props}>
       <span className="pointer-events-none absolute left-2 flex size-4 items-center justify-center">
         <ContextMenuPrimitive.ItemIndicator>
           <CheckIcon className="size-3.5" />
@@ -52,9 +53,9 @@ function ContextMenuRadioItem({ className, children, onPointerLeave, ...props }:
 }
 
 /** An on/off item: a check at the left while it is on (shadcn's checkbox item, drawn as the radio item's check). */
-function ContextMenuCheckboxItem({ className, children, onPointerLeave, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.CheckboxItem>) {
+function ContextMenuCheckboxItem({ className, children, onPointerLeave, onPointerMove, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.CheckboxItem>) {
   return (
-    <ContextMenuPrimitive.CheckboxItem data-slot="context-menu-checkbox-item" className={cn(itemClass, "pl-7.5", className)} onPointerLeave={itemLeaveWhileClosing(onPointerLeave)} {...props}>
+    <ContextMenuPrimitive.CheckboxItem data-slot="context-menu-checkbox-item" className={cn(itemClass, "pl-7.5", className)} onPointerLeave={itemLeaveWhileClosing(onPointerLeave)} onPointerMove={itemMoveWhileClosing(onPointerMove)} {...props}>
       <span className="pointer-events-none absolute left-2 flex size-4 items-center justify-center">
         <ContextMenuPrimitive.ItemIndicator>
           <CheckIcon className="size-3.5" />

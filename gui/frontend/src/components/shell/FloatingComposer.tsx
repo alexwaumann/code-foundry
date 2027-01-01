@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Kbd } from "@/components/ui/kbd";
 import { useThreadActivity } from "@/components/thread/activity";
 import { ThreadContext } from "@/components/thread/context";
@@ -139,8 +139,10 @@ export function FloatingComposer({ threadId, paneId }: { threadId: string; paneI
 
   // ⌘L: expand, or put the keyboard back in the prompt. Ahead of a focused terminal (capture).
   // Not under a dialog or the palette, not in a keybinding recorder, and not when a command the
-  // user bound to ⌘L already took it (the keymap's listener runs first).
-  useEffect(() => {
+  // user bound to ⌘L already took it (the keymap's listener runs first). Listening from the commit
+  // that draws the pill: a passive effect may run after paint, and a ⌘L pressed as the pill
+  // showed was lost.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== "l" || e.isComposing || e.defaultPrevented) return;
       if ((e.target instanceof Element && e.target.closest("[data-key-recorder]")) || topModal() !== null) return;

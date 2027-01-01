@@ -99,15 +99,15 @@ declare module "@cf/ui" {
   export function CommandShortcut({ className, ...props }: React.ComponentProps<"span">): React.JSX.Element;
   export function ContextMenu({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Root>): React.JSX.Element;
   export function ContextMenuTrigger({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Trigger>): React.JSX.Element;
-  export function ContextMenuContent({ className, alignOffset, collisionPadding, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Content>): React.JSX.Element;
-  export function ContextMenuItem({ className, variant, onPointerLeave, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Item> & {
+  export function ContextMenuContent({ className, alignOffset, collisionPadding, onCloseAutoFocus, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Content>): React.JSX.Element;
+  export function ContextMenuItem({ className, variant, onPointerLeave, onPointerMove, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Item> & {
       variant?: "default" | "destructive";
   }): React.JSX.Element;
   export function ContextMenuRadioGroup({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.RadioGroup>): React.JSX.Element;
   /** A one-pick item: a check at the left marks the picked one (its group's value). */
-  export function ContextMenuRadioItem({ className, children, onPointerLeave, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.RadioItem>): React.JSX.Element;
+  export function ContextMenuRadioItem({ className, children, onPointerLeave, onPointerMove, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.RadioItem>): React.JSX.Element;
   /** An on/off item: a check at the left while it is on (shadcn's checkbox item, drawn as the radio item's check). */
-  export function ContextMenuCheckboxItem({ className, children, onPointerLeave, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.CheckboxItem>): React.JSX.Element;
+  export function ContextMenuCheckboxItem({ className, children, onPointerLeave, onPointerMove, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.CheckboxItem>): React.JSX.Element;
   export function ContextMenuSub({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Sub>): React.JSX.Element;
   /** `chevron={false}` leaves the trailing chevron to the caller (a split item draws it in its own block). */
   export function ContextMenuSubTrigger({ className, children, chevron, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.SubTrigger> & {
@@ -131,10 +131,10 @@ declare module "@cf/ui" {
    * `container`: where the menu is portalled (default the body). An element in full screen
    * passes itself, since nothing outside the full-screen element is drawn.
    */
-  export function DropdownMenuContent({ className, sideOffset, alignOffset, collisionPadding, container, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & {
+  export function DropdownMenuContent({ className, sideOffset, alignOffset, collisionPadding, container, onCloseAutoFocus, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & {
       container?: HTMLElement | null;
   }): React.JSX.Element;
-  export function DropdownMenuItem({ className, variant, onPointerLeave, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {
+  export function DropdownMenuItem({ className, variant, onPointerLeave, onPointerMove, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {
       variant?: "default" | "destructive";
   }): React.JSX.Element;
   export function DropdownMenuItemContent({ title, hint, busy, children, ...own }: {
@@ -143,10 +143,10 @@ declare module "@cf/ui" {
       busy?: boolean;
       children?: React.ReactNode;
   }): React.JSX.Element;
-  export function DropdownMenuCheckboxItem({ className, children, checked, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>): React.JSX.Element;
+  export function DropdownMenuCheckboxItem({ className, children, checked, onPointerLeave, onPointerMove, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>): React.JSX.Element;
   export function DropdownMenuRadioGroup({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>): React.JSX.Element;
   /** A one-pick item: a check at the left marks the picked one (its group's value). */
-  export function DropdownMenuRadioItem({ className, children, onPointerLeave, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>): React.JSX.Element;
+  export function DropdownMenuRadioItem({ className, children, onPointerLeave, onPointerMove, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>): React.JSX.Element;
   export function DropdownMenuLabel({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Label>): React.JSX.Element;
   export function DropdownMenuSeparator({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Separator>): React.JSX.Element;
   export function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<"span">): React.JSX.Element;
