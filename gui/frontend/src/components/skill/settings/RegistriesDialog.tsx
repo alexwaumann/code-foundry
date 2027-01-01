@@ -2,7 +2,6 @@ import { useShallow } from "zustand/react/shallow";
 import { CatalogNotice } from "@/components/settings/catalog/CatalogList";
 import { readWords } from "@/components/settings/catalog/model";
 import {
-  Dialog,
   DialogBody,
   DialogButton,
   DialogButtons,
@@ -12,6 +11,7 @@ import {
   DialogSubtitle,
   DialogTitle,
 } from "@/components/ui/dialog";
+import type { DialogRenderProps } from "@/lib/openDialog";
 import { Tip } from "@/components/ui/tooltip";
 import { useNow } from "@/lib/clock";
 import { refreshSkillMarketplaces, useSkillMarketplaceStore, useSkillRefreshing, useSkillRegistriesError } from "@/stores/skill";
@@ -62,7 +62,7 @@ function RegistryRow({ name }: { name: string }) {
  * field to add one: Claude Code owns the list, so the empty state says how. Refresh is the
  * page menu's Refresh marketplaces.
  */
-export function RegistriesDialog({ onClose }: { onClose: () => void }) {
+export function RegistriesDialog({ cancel }: DialogRenderProps<void, void>) {
   const names = useSkillMarketplaceStore(useShallow((s) => s.registries?.registries.map((r) => r.name) ?? []));
   const loaded = useSkillMarketplaceStore((s) => s.registries !== null);
   const listError = useSkillMarketplaceStore((s) => s.registries?.error ?? "");
@@ -70,54 +70,47 @@ export function RegistriesDialog({ onClose }: { onClose: () => void }) {
   const error = useSkillRegistriesError();
   const refreshing = useSkillRefreshing();
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DialogContent width="md" data-testid="skill-registries">
-        <DialogHeader>
-          <DialogTitle>Skill marketplaces</DialogTitle>
-          <DialogSubtitle>
-            <DialogDescription>The ones Claude Code knows</DialogDescription>
-          </DialogSubtitle>
-        </DialogHeader>
-        <DialogBody>
-          {error && (
-            <CatalogNotice tone="error" testId="skill-registries-error">
-              Cannot read the marketplaces: {error}
-            </CatalogNotice>
-          )}
-          {listError && (
-            <CatalogNotice tone="warning" testId="skill-registries-list-error">
-              claude plugin marketplace list failed, so these are the last ones read: {listError}
-            </CatalogNotice>
-          )}
-          {!loaded && !error && <p className="text-caption">Loading…</p>}
-          {loaded && names.length === 0 && (
-            <p className="text-caption" data-testid="skill-registries-none">
-              No marketplace is configured. Add your organization&apos;s with <code className="text-code">claude plugin marketplace add &lt;owner/repo&gt;</code> (for example {expected}) and Refresh.
-            </p>
-          )}
-          {names.length > 0 && (
-            <ul className="grid gap-2">
-              {names.map((n) => (
-                <RegistryRow key={n} name={n} />
-              ))}
-            </ul>
-          )}
-        </DialogBody>
-        <DialogButtons
-          start={
-            <DialogButton pending={refreshing} pendingLabel="Refreshing…" onClick={() => void refreshSkillMarketplaces()} data-testid="skill-registries-refresh">
-              Refresh
-            </DialogButton>
-          }
-        >
-          <DialogButton onClick={onClose} data-testid="skill-registries-close">Close</DialogButton>
-        </DialogButtons>
-      </DialogContent>
-    </Dialog>
+    <DialogContent width="md" data-testid="skill-registries">
+      <DialogHeader>
+        <DialogTitle>Skill marketplaces</DialogTitle>
+        <DialogSubtitle>
+          <DialogDescription>The ones Claude Code knows</DialogDescription>
+        </DialogSubtitle>
+      </DialogHeader>
+      <DialogBody>
+        {error && (
+          <CatalogNotice tone="error" testId="skill-registries-error">
+            Cannot read the marketplaces: {error}
+          </CatalogNotice>
+        )}
+        {listError && (
+          <CatalogNotice tone="warning" testId="skill-registries-list-error">
+            claude plugin marketplace list failed, so these are the last ones read: {listError}
+          </CatalogNotice>
+        )}
+        {!loaded && !error && <p className="text-caption">Loading…</p>}
+        {loaded && names.length === 0 && (
+          <p className="text-caption" data-testid="skill-registries-none">
+            No marketplace is configured. Add your organization&apos;s with <code className="text-code">claude plugin marketplace add &lt;owner/repo&gt;</code> (for example {expected}) and Refresh.
+          </p>
+        )}
+        {names.length > 0 && (
+          <ul className="grid gap-2">
+            {names.map((n) => (
+              <RegistryRow key={n} name={n} />
+            ))}
+          </ul>
+        )}
+      </DialogBody>
+      <DialogButtons
+        start={
+          <DialogButton pending={refreshing} pendingLabel="Refreshing…" onClick={() => void refreshSkillMarketplaces()} data-testid="skill-registries-refresh">
+            Refresh
+          </DialogButton>
+        }
+      >
+        <DialogButton onClick={cancel} data-testid="skill-registries-close">Close</DialogButton>
+      </DialogButtons>
+    </DialogContent>
   );
 }

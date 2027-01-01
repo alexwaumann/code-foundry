@@ -1,6 +1,5 @@
 import { useId, useState } from "react";
 import {
-  Dialog,
   DialogBody,
   DialogButton,
   DialogButtons,
@@ -14,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { uninstallPlugin } from "@/stores/pluginRegistry";
 import { usePlugin } from "@/stores/plugins";
 import { useThreadsStore } from "@/stores/threads";
+import type { DialogRenderProps } from "@/lib/openDialog";
 
 /**
  * Asks before uninstalling a plugin, with the choice to delete what it keeps too (plugin
@@ -21,7 +21,7 @@ import { useThreadsStore } from "@/stores/threads";
  * consent given). The command is then run without asking again. The plugin's own threads
  * are removed either way, and the dialog says how many.
  */
-export function UninstallDialog({ name, onClose }: { name: string; onClose: () => void }) {
+export function UninstallDialog({ props: { name }, resolve, cancel }: DialogRenderProps<{ name: string }, void>) {
   const p = usePlugin(name);
   const [purge, setPurge] = useState(false);
   const purgeId = useId();
@@ -34,46 +34,39 @@ export function UninstallDialog({ name, onClose }: { name: string; onClose: () =
       : "You can install it again later.";
   const threads = useThreadsStore((s) => ownedBy(s.owned, s.byId, name));
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DialogContent data-testid="uninstall-dialog">
-        <DialogHeader>
-          <DialogTitle className="break-words">Uninstall {displayName}?</DialogTitle>
-        </DialogHeader>
-        <DialogBody>
-          <DialogDescription>{again}</DialogDescription>
-          {/* The switch at the right, centred on its two lines. */}
-          <div className="flex items-center gap-4">
-            <label htmlFor={purgeId} className="min-w-0 flex-1">
-              <span className="block text-body-sm">Also delete its data</span>
-              <span className="block text-caption">
-                {bundled ? "Its data and logs." : "Its data, secrets and logs."} This cannot be undone.
-              </span>
-            </label>
-            <Switch id={purgeId} checked={purge} onCheckedChange={setPurge} data-testid="uninstall-purge" />
-          </div>
-        </DialogBody>
-        {threads > 0 && <DialogNotice data-testid="uninstall-threads">It removes its {threads === 1 ? "1 thread" : `${String(threads)} threads`}.</DialogNotice>}
-        <DialogButtons>
-          <DialogButton onClick={onClose} data-testid="uninstall-cancel">Cancel</DialogButton>
-          <DialogButton
-            main
-            destructive
-            onClick={() => {
-              onClose();
-              void uninstallPlugin(name, purge);
-            }}
-            data-testid="uninstall-confirm"
-          >
-            Uninstall
-          </DialogButton>
-        </DialogButtons>
-      </DialogContent>
-    </Dialog>
+    <DialogContent data-testid="uninstall-dialog">
+      <DialogHeader>
+        <DialogTitle className="break-words">Uninstall {displayName}?</DialogTitle>
+      </DialogHeader>
+      <DialogBody>
+        <DialogDescription>{again}</DialogDescription>
+        {/* The switch at the right, centred on its two lines. */}
+        <div className="flex items-center gap-4">
+          <label htmlFor={purgeId} className="min-w-0 flex-1">
+            <span className="block text-body-sm">Also delete its data</span>
+            <span className="block text-caption">
+              {bundled ? "Its data and logs." : "Its data, secrets and logs."} This cannot be undone.
+            </span>
+          </label>
+          <Switch id={purgeId} checked={purge} onCheckedChange={setPurge} data-testid="uninstall-purge" />
+        </div>
+      </DialogBody>
+      {threads > 0 && <DialogNotice data-testid="uninstall-threads">It removes its {threads === 1 ? "1 thread" : `${String(threads)} threads`}.</DialogNotice>}
+      <DialogButtons>
+        <DialogButton onClick={cancel} data-testid="uninstall-cancel">Cancel</DialogButton>
+        <DialogButton
+          main
+          destructive
+          onClick={() => {
+            resolve();
+            void uninstallPlugin(name, purge);
+          }}
+          data-testid="uninstall-confirm"
+        >
+          Uninstall
+        </DialogButton>
+      </DialogButtons>
+    </DialogContent>
   );
 }
 

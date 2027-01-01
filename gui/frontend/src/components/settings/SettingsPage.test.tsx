@@ -23,6 +23,7 @@ const { SettingsSheet } = await import("./SettingsSheet");
 // Ember adds its page's flame, its reset and its editors when it loads, as the app does.
 await import("@/ember");
 const { TooltipProvider } = await import("@/components/ui/tooltip");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 const { useSettingsStore } = await import("@/stores/settings");
 const { useSettingsPrefsStore } = await import("@/stores/settingsPrefs");
 const { useViewsStore } = await import("@/stores/views");
@@ -117,9 +118,11 @@ function setValues(values: Record<string, string>, extra: { loadError?: string; 
 
 function open(page = "general") {
   useViewsStore.setState({ settingsOpen: true, settingsPage: page, themesOpen: false, usageOpen: false, helpOpen: false });
+  // The app's outlet, as in App.tsx: a page opens some of its dialogs with openDialog.
   return render(
     <TooltipProvider>
       <SettingsSheet />
+      <AppDialogOutlet />
     </TooltipProvider>,
   );
 }

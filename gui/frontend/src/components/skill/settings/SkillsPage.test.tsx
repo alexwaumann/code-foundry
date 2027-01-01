@@ -41,6 +41,8 @@ vi.mock("@/stores/skill", async (orig) => ({
 }));
 
 const { SkillsPage, SEARCH_DEBOUNCE_MS } = await import("./SkillsPage");
+const { ConfirmDialog } = await import("@/components/confirm/ConfirmDialog");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 
 const RESTART = "Threads that are running keep it until they restart. New threads pick this up at once.";
 
@@ -188,7 +190,15 @@ function answered(text: string, entries: SkillEntryView[], total = entries.lengt
   });
 }
 
-const show = (section?: string) => render(<SkillsPage schema={schema} page={page} section={section} />);
+// Uninstall asks with the app's question (requestConfirm), drawn by its renderer; Marketplaces opens in the app's outlet.
+const show = (section?: string) =>
+  render(
+    <>
+      <SkillsPage schema={schema} page={page} section={section} />
+      <ConfirmDialog />
+      <AppDialogOutlet />
+    </>,
+  );
 const type = (text: string) => {
   fireEvent.change(screen.getByTestId("skill-search"), { target: { value: text } });
 };
@@ -271,7 +281,7 @@ describe("the switch", () => {
   it("disabling flips with no confirm and warns in a toast", async () => {
     show();
     fireEvent.click(sw("pr-review"));
-    expect(screen.queryByTestId("skill-confirm")).toBeNull();
+    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
     await act(async () => {
       await Promise.resolve();
     });
@@ -329,13 +339,13 @@ describe("a row's menu", () => {
     show();
     openMenu(within(installedRow("pr-review")).getByTestId("skill-row-menu"));
     fireEvent.click(await screen.findByTestId("skill-menu-uninstall"));
-    const dialog = await screen.findByTestId("skill-confirm");
-    expect(dialog.dataset.action).toBe("uninstall");
+    const dialog = await screen.findByTestId("confirm-dialog");
+    expect(dialog.textContent).toContain("Uninstall pr-review?");
     expect(dialog.textContent).toContain("Threads that are running keep it until they restart. You can install it again later.");
-    expect(within(dialog).getByTestId("skill-confirm-ok").hasAttribute("data-destructive")).toBe(true);
+    expect(within(dialog).getByTestId("confirm-ok").hasAttribute("data-destructive")).toBe(true);
     // No button has the keyboard when it opens.
     expect(document.activeElement?.tagName).not.toBe("BUTTON");
-    fireEvent.click(within(dialog).getByTestId("skill-confirm-ok"));
+    fireEvent.click(within(dialog).getByTestId("confirm-ok"));
     await act(async () => {
       await Promise.resolve();
     });

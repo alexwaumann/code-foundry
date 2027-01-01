@@ -3,7 +3,6 @@ import { Plus, X } from "lucide-react";
 import { readWords } from "@/components/settings/catalog/model";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
   DialogBody,
   DialogButton,
   DialogButtons,
@@ -14,6 +13,7 @@ import {
   DialogSubtitle,
   DialogTitle,
 } from "@/components/ui/dialog";
+import type { DialogRenderProps } from "@/lib/openDialog";
 import { Input } from "@/components/ui/input";
 import { Tip } from "@/components/ui/tooltip";
 import { useNow } from "@/lib/clock";
@@ -64,7 +64,7 @@ function RegistryRow({ item, busy, onRemove }: { item: string; busy: boolean; on
  * plugins.registries setting as a list in its order, each registry as last read, with a field
  * to add one. Each change is saved at once; the daemon refuses one it cannot read, in words.
  */
-export function RegistriesDialog({ onClose }: { onClose: () => void }) {
+export function RegistriesDialog({ cancel }: DialogRenderProps<void, void>) {
   const items = settingList(useSettingValue(REGISTRIES_SETTING));
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
@@ -89,61 +89,54 @@ export function RegistriesDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DialogContent width="md" data-testid="plugin-registries">
-        <DialogHeader>
-          <DialogTitle>Plugin registries</DialogTitle>
-          <DialogSubtitle>
-            <DialogDescription>Where “Browse all” looks, in this order</DialogDescription>
-          </DialogSubtitle>
-        </DialogHeader>
-        <DialogBody>
-          {items.length > 0 ? (
-            <ul className="grid gap-2" data-testid="plugin-registries-list">
-              {items.map((item) => (
-                <RegistryRow key={item} item={item} busy={saving} onRemove={() => void save(items.filter((x) => x !== item))} />
-              ))}
-            </ul>
-          ) : (
-            <p className="text-caption" data-testid="plugin-registries-none">None yet: Browse all lists the built-in plugins alone.</p>
-          )}
-          {/* data-setting: where a link to the setting puts the caret (focusSetting). */}
-          <div className="relative" data-setting={REGISTRIES_SETTING}>
-            <Plus aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-cf-text-muted" />
-            <Input
-              className="pl-8"
-              aria-label="Add a registry"
-              placeholder="owner/repository or an address"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={draft}
-              disabled={saving}
-              aria-invalid={error ? true : undefined}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                setError("");
-              }}
-              onKeyDown={(e) => {
-                // The field's own Enter adds what it holds; the dialog has no main button for it to press.
-                if (e.key === "Enter" && !e.metaKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void add();
-                }
-              }}
-              data-testid="registry-add"
-            />
-          </div>
-        </DialogBody>
-        {error && <DialogNotice tone="error" data-testid="registry-add-error">{error}</DialogNotice>}
-        <DialogButtons note="Saved as you change it">
-          <DialogButton onClick={onClose} data-testid="plugin-registries-close">Close</DialogButton>
-        </DialogButtons>
-      </DialogContent>
-    </Dialog>
+    <DialogContent width="md" data-testid="plugin-registries">
+      <DialogHeader>
+        <DialogTitle>Plugin registries</DialogTitle>
+        <DialogSubtitle>
+          <DialogDescription>Where “Browse all” looks, in this order</DialogDescription>
+        </DialogSubtitle>
+      </DialogHeader>
+      <DialogBody>
+        {items.length > 0 ? (
+          <ul className="grid gap-2" data-testid="plugin-registries-list">
+            {items.map((item) => (
+              <RegistryRow key={item} item={item} busy={saving} onRemove={() => void save(items.filter((x) => x !== item))} />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-caption" data-testid="plugin-registries-none">None yet: Browse all lists the built-in plugins alone.</p>
+        )}
+        {/* data-setting: where a link to the setting puts the caret (focusSetting). */}
+        <div className="relative" data-setting={REGISTRIES_SETTING}>
+          <Plus aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-cf-text-muted" />
+          <Input
+            className="pl-8"
+            aria-label="Add a registry"
+            placeholder="owner/repository or an address"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={draft}
+            disabled={saving}
+            aria-invalid={error ? true : undefined}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setError("");
+            }}
+            onKeyDown={(e) => {
+              // The field's own Enter adds what it holds; the dialog has no main button for it to press.
+              if (e.key === "Enter" && !e.metaKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void add();
+              }
+            }}
+            data-testid="registry-add"
+          />
+        </div>
+      </DialogBody>
+      {error && <DialogNotice tone="error" data-testid="registry-add-error">{error}</DialogNotice>}
+      <DialogButtons note="Saved as you change it">
+        <DialogButton onClick={cancel} data-testid="plugin-registries-close">Close</DialogButton>
+      </DialogButtons>
+    </DialogContent>
   );
 }

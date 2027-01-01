@@ -11,6 +11,7 @@ import { queryWords } from "@/components/settings/model";
 import { PageHead } from "@/components/settings/PageHead";
 import type { SettingPageView, SettingsSchemaView } from "@/api/settings";
 import { useNow } from "@/lib/clock";
+import { openDialog } from "@/lib/openDialog";
 import {
   loadMoreSkills,
   openSkillMarketplace,
@@ -23,10 +24,12 @@ import {
   useSkillSearchError,
   useSkillSearching,
 } from "@/stores/skill";
+import { requestConfirm } from "@/stores/confirm";
+import { runConfirmedSkill } from "@/stores/skillConfirm";
 import { forgetUpdated, useUpdateRunStore } from "@/stores/updateRun";
-import { ConfirmSkillDialog } from "./ConfirmSkillDialog";
 import {
   chipValue,
+  confirmCopy,
   GROUP_LABELS,
   groupedIds,
   kindLabel,
@@ -41,7 +44,7 @@ import {
   updatableRows,
   type ConfirmAction,
 } from "./model";
-import { RegistriesDialog } from "./RegistriesDialog";
+import { SkillMarketplaces } from "./openSkillDialogs";
 import { InstalledRow, MarketRow } from "./SkillRows";
 
 /** How long typing waits before it searches the marketplace (the Installed group filters at once). */
@@ -185,6 +188,15 @@ function Notices({ searching }: { searching: boolean }) {
 }
 
 /**
+ * Asks before Uninstall with the restart warning, a plain yes or no, then runs the command without
+ * the daemon asking again (stores/skillConfirm.ts).
+ */
+async function confirmThen(action: ConfirmAction, row: InstalledSkillView): Promise<void> {
+  const copy = confirmCopy(action, row);
+  if (await requestConfirm({ title: copy.title, message: copy.body, confirmLabel: copy.label })) await runConfirmedSkill(action, row);
+}
+
+/**
  * Settings → Skills: Claude Code plugins and standalone skills from the marketplaces Claude
  * Code has, on the catalog layout Settings → Plugins shares. By default what is installed,
  * grouped (Needs you, Enabled, Disabled); typing adds the marketplace's hits after the
@@ -195,10 +207,17 @@ export function SkillsPage({ page, section }: { schema: SettingsSchemaView; page
   const { text, tiers, kinds, type, pickTier, pickKind } = useSkillQueryState();
   // A settings search hit lands here (the page mounts with it): its section is a mode or the dialog, not a place on the page.
   const [browse, setBrowse] = useState(section === "browse");
-  const [registriesOpen, setRegistriesOpen] = useState(section === "registries");
-  const [confirm, setConfirm] = useState<{ action: ConfirmAction; row: InstalledSkillView } | null>(null);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => openSkillMarketplace(), []);
+  useEffect(() => {
+    if (section !== "registries") return;
+    // Marketplaces from a search hit goes with the page.
+    const gone = new AbortController();
+    openDialog(SkillMarketplaces, undefined, { signal: gone.signal }).catch(() => undefined);
+    return () => {
+      gone.abort();
+    };
+  }, [section]);
   useEffect(() => {
     forgetUpdated("skills");
   }, []);
@@ -262,14 +281,16 @@ export function SkillsPage({ page, section }: { schema: SettingsSchemaView; page
     });
   }, []);
 
+  const openMarketplaces = () => {
+    openDialog(SkillMarketplaces, undefined).catch(() => undefined);
+  };
+
   const menu: OverflowItem[] = [
     { label: "Refresh marketplaces", hint: refreshing ? "Refreshing…" : readLine, disabled: refreshing, onSelect: () => void refreshSkillMarketplaces(), testId: "skill-refresh" },
     {
       label: "Marketplaces",
       hint: registriesLine,
-      onSelect: () => {
-        setRegistriesOpen(true);
-      },
+      onSelect: openMarketplaces,
       testId: "skill-registries-open",
     },
   ];
@@ -278,9 +299,7 @@ export function SkillsPage({ page, section }: { schema: SettingsSchemaView; page
     <button
       type="button"
       className="text-link hover:underline"
-      onClick={() => {
-        setRegistriesOpen(true);
-      }}
+      onClick={openMarketplaces}
       data-testid="skill-registries-link"
     >
       see Marketplaces
@@ -323,7 +342,7 @@ export function SkillsPage({ page, section }: { schema: SettingsSchemaView; page
               toggle(it.key);
             }}
             onConfirm={(action, row) => {
-              setConfirm({ action, row });
+              void confirmThen(action, row);
             }}
           />
         );
@@ -402,22 +421,6 @@ export function SkillsPage({ page, section }: { schema: SettingsSchemaView; page
         menu={{ label: "Marketplace options", items: menu, busy: refreshing }}
       />
       <CatalogCard testId="skill-catalog" notices={<Notices searching={showMarket} />} items={items} itemKey={itemKey} render={renderItem} />
-      {registriesOpen && (
-        <RegistriesDialog
-          onClose={() => {
-            setRegistriesOpen(false);
-          }}
-        />
-      )}
-      {confirm && (
-        <ConfirmSkillDialog
-          action={confirm.action}
-          row={confirm.row}
-          onClose={() => {
-            setConfirm(null);
-          }}
-        />
-      )}
     </>
   );
 }

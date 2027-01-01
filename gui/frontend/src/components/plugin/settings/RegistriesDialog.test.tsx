@@ -1,13 +1,16 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RegistryView } from "@/api/plugin";
+import type { DialogResult } from "@/lib/dialogResult";
 import { usePluginRegistryStore } from "@/stores/pluginRegistry";
 import { useSettingsStore } from "@/stores/settings";
 
 const m = vi.hoisted(() => ({ save: vi.fn() }));
 vi.mock("@/stores/settings", async (orig) => ({ ...(await orig<typeof import("@/stores/settings")>()), saveSettings: m.save }));
 
-const { RegistriesDialog } = await import("./RegistriesDialog");
+const { PluginRegistries } = await import("./openPluginDialogs");
+const { openDialog } = await import("@/lib/openDialog");
+const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 const { registryUrl } = await import("./registry");
 
 const KEY = "plugins.registries";
@@ -35,9 +38,19 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+/** Opens it as the page does, in the app's outlet, with its result. */
+function show(): { result: Promise<DialogResult<void>> } {
+  render(<AppDialogOutlet />);
+  let result = Promise.resolve<DialogResult<void>>({ status: "cancelled", reason: "aborted" });
+  act(() => {
+    result = openDialog(PluginRegistries, undefined);
+  });
+  return { result };
+}
+
 describe("RegistriesDialog", () => {
   it("lists the setting in its order, each as last read, a failure in words, and the add field has the keyboard", () => {
-    render(<RegistriesDialog onClose={() => undefined} />);
+    show();
     const rows = screen.getAllByTestId("registry-status");
     expect(rows.map((r) => within(r).getByTestId("registry-name").textContent)).toEqual(["acme/plugins", "plugins.example.com/index.json"]);
     // When it was read at the right of its name, what it lists on a line of its own: no dot between them.
@@ -53,7 +66,7 @@ describe("RegistriesDialog", () => {
   });
 
   it("Enter in the field adds the registry at the end and empties the field", async () => {
-    render(<RegistriesDialog onClose={() => undefined} />);
+    show();
     const field = screen.getByTestId<HTMLInputElement>("registry-add");
     fireEvent.change(field, { target: { value: " octo/more " } });
     fireEvent.keyDown(field, { key: "Enter" });
@@ -65,7 +78,7 @@ describe("RegistriesDialog", () => {
 
   it("one the daemon refuses keeps its text and says why in the error colour", async () => {
     m.save.mockResolvedValue({ ok: false, error: "invalid settings", issues: { [KEY]: "registry \"http://x\": plain http only for localhost; use https" } });
-    render(<RegistriesDialog onClose={() => undefined} />);
+    show();
     const field = screen.getByTestId<HTMLInputElement>("registry-add");
     fireEvent.change(field, { target: { value: "http://x" } });
     fireEvent.keyDown(field, { key: "Enter" });
@@ -76,7 +89,7 @@ describe("RegistriesDialog", () => {
   });
 
   it("one that is there already is not added twice", () => {
-    render(<RegistriesDialog onClose={() => undefined} />);
+    show();
     const field = screen.getByTestId<HTMLInputElement>("registry-add");
     fireEvent.change(field, { target: { value: "https://github.com/acme/plugins.git" } });
     fireEvent.keyDown(field, { key: "Enter" });
@@ -84,18 +97,17 @@ describe("RegistriesDialog", () => {
     expect(field.value).toBe("");
   });
 
-  it("× removes a registry; Close closes", () => {
-    const onClose = vi.fn();
-    render(<RegistriesDialog onClose={onClose} />);
+  it("× removes a registry; Close closes", async () => {
+    const { result } = show();
     fireEvent.click(screen.getByRole("button", { name: "Remove acme/plugins" }));
     expect(m.save).toHaveBeenCalledWith({ [KEY]: JSON.stringify(["https://plugins.example.com/index.json"]) });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(onClose).toHaveBeenCalled();
+    await expect(result).resolves.toEqual({ status: "cancelled", reason: "cancel" });
   });
 
   it("with none, it says what Browse all lists then", () => {
     setItems([]);
-    render(<RegistriesDialog onClose={() => undefined} />);
+    show();
     expect(screen.getByTestId("plugin-registries-none").textContent).toBe("None yet: Browse all lists the built-in plugins alone.");
   });
 });
