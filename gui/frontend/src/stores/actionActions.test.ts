@@ -12,10 +12,12 @@ const focusTerminalTab = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const closeTerminal = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const showTerminal = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 vi.mock("@/shell/terminalActions", async (orig) => ({ ...(await orig<typeof import("@/shell/terminalActions")>()), focusTerminalTab, closeTerminal, showTerminal }));
+// The run's output dialog, which ActionRunDialog.test.tsx opens through the app's outlet.
+const openActionRunOutput = vi.hoisted(() => vi.fn());
+vi.mock("@/components/actions/openActionDialog", async (orig) => ({ ...(await orig<typeof import("@/components/actions/openActionDialog")>()), openActionRunOutput }));
 
 const { onActionRunFinished, openFailedRun, ownerOfTerminal, rerunAction, stopActionRun } = await import("./actionActions");
 const { useActionsStore } = await import("./actions");
-const { useActionDialogStore } = await import("./actionDialog");
 const { useActionStopsStore } = await import("./actionStops");
 const { useTerminalsStore } = await import("./terminals");
 const { useThreadsStore } = await import("./threads");
@@ -62,24 +64,22 @@ describe("openFailedRun", () => {
     useThreadsStore.setState({ byId: { "s-1": { id: "s-1" } as never }, order: ["s-1"] });
     openFailedRun(finished({}));
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-1" });
-    expect(useActionDialogStore.getState()).toMatchObject({ runId: "r-1", runName: "Install deps" });
+    expect(openActionRunOutput).toHaveBeenCalledExactlyOnceWith("r-1", "Install deps");
     useUiStore.getState().select({ kind: "view", name: "projects" });
   });
 
   it("a terminal run: its tab (terminal.open), the keyboard in it", () => {
     useTerminalsStore.setState({ byId: { "t-1": { id: "t-1", labels: { kind: "action" } } as never }, order: ["t-1"] });
-    useActionDialogStore.setState({ runId: null });
     openFailedRun(finished({ terminalId: "t-1" }));
     expect(showTerminal).toHaveBeenCalledWith("t-1");
-    expect(useActionDialogStore.getState().runId).toBeNull();
+    expect(openActionRunOutput).not.toHaveBeenCalled();
   });
 
   it("a terminal run whose terminal is gone: the captured output", () => {
     useTerminalsStore.setState({ byId: {}, order: [] });
-    useActionDialogStore.setState({ runId: null });
     openFailedRun(finished({ terminalId: "t-gone" }));
     expect(showTerminal).not.toHaveBeenCalled();
-    expect(useActionDialogStore.getState()).toMatchObject({ runId: "r-1", runName: "Install deps" });
+    expect(openActionRunOutput).toHaveBeenCalledExactlyOnceWith("r-1", "Install deps");
   });
 });
 

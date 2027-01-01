@@ -24,10 +24,9 @@ import { presentTerminalFind } from "@/stores/terminalFind";
 import { presentThreadFind } from "./threadFind";
 import { presentDictationHold, presentDictationToggle } from "./dictation";
 import { setAddingTerm } from "./dictationVocabulary";
-import { openActionEditor, useActionDialogStore, type GivenAction } from "./actionDialog";
+import { presentAskedActionEditor } from "@/components/actions/openActionDialog";
 import { closeAsked, openAsked } from "./askedDialog";
 import { showQuestion } from "./pluginQuestion";
-import { ACTION_ICONS } from "@/api/actions";
 import { moveQuery, openThreadPicker, threadPickerOpen, whyNoThreadPicker } from "./movePicker";
 import { openSnoozeDialogFor, useSnoozeDialogStore } from "./snoozeDialog";
 import { openAskedRemoveWorktree, useRemoveWorktreeStore } from "./removeWorktree";
@@ -258,19 +257,10 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       presentAskedNewWorkspace(params);
       return true;
     case "action.add":
-    case "action.edit": {
+    case "action.edit":
       // action.add or action.edit with ask: the action editor, with what the call gave.
-      const projectId = params?.project ?? "";
-      const actionId = params?.action ?? "";
-      const given = givenAction(params);
-      openAsked(params, () => useActionDialogStore.getState().editor !== null, (asked) => {
-        // The daemon names both; a ShowView without them is no ask that the editor can take.
-        if (!projectId || (name === "action.edit" && !actionId)) return "the call named no project or action for the editor";
-        openActionEditor(name === "action.add" ? { mode: "new", projectId, from: "projects", given } : { mode: "edit", actionId, projectId, from: "projects", given }, asked);
-        return null;
-      });
+      presentAskedActionEditor(name, params);
       return true;
-    }
     case "dialog.close":
       // The caller of an ask or a question went before the user answered: its dialog closes.
       closeAsked(params);
@@ -423,18 +413,6 @@ function requestPromptFocus(): void {
 /** Opens the settings page on one of its pages (SettingPageView.id), over any other window page. */
 export function openSettingsPage(page: string): void {
   setPages({ settingsOpen: true, settingsPage: page, usageOpen: false, themesOpen: false, helpOpen: false });
-}
-
-/** What a call of action.add or action.edit with ask gave (ShowView params), for the editor. */
-function givenAction(params: Readonly<Record<string, string>> | undefined): GivenAction {
-  const given: GivenAction = {};
-  if (params?.name !== undefined) given.name = params.name;
-  if (params?.command !== undefined) given.command = params.command;
-  const icon = ACTION_ICONS.find((n) => n === params?.icon);
-  if (icon) given.icon = icon;
-  if (params?.["on-worktree-create"] !== undefined) given.onWorktreeCreate = params["on-worktree-create"] === "true";
-  if (params?.mode) given.mode = params.mode;
-  return given;
 }
 
 /** ShowView param of settings.open --setting: the key of the row to bring into view (internal/command ViewSettingParam). */

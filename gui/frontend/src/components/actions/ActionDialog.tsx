@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { ACTION_ICONS } from "@/api/actions";
 import {
-  Dialog,
   DialogBody,
   DialogButton,
   DialogButtons,
@@ -19,11 +18,31 @@ import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { draftOf, draftProblem, NEW_ACTION_DRAFT, type ActionDraft } from "@/lib/actions";
+import type { DialogRenderProps } from "@/lib/openDialog";
 import { deleteAction, saveAction } from "@/stores/actionActions";
-import { closeActionEditor, useActionDialogStore, type ActionEditorTarget, type GivenAction } from "@/stores/actionDialog";
 import { useActionsStore } from "@/stores/actions";
+import type { AskedAnswer } from "@/stores/askedOpenDialog";
 import { useProjectsStore } from "@/stores/projects";
 import { ACTION_ICON, ACTION_ICON_LABEL } from "./actionIcons";
+
+/**
+ * What a call of action.add or action.edit with ask gave, which the editor starts with. The
+ * editor does not show the mode (it makes terminal runs), and saves the one given as it is.
+ */
+export type GivenAction = Partial<ActionDraft> & { mode?: string };
+
+export type ActionEditorTarget = (
+  /** A new action for project `projectId`; `from` words the description (a thread's header or the Projects page). */
+  | { mode: "new"; projectId: string; from: "thread" | "projects" }
+  /** An existing action. */
+  | { mode: "edit"; actionId: string; projectId: string; from: "thread" | "projects" }
+) & { given?: GivenAction };
+
+/** What the editor is opened with (./openActionDialog.ts): what it edits, and the caller's ask that waits for it. */
+export interface ActionEditorProps {
+  target: ActionEditorTarget;
+  asked: AskedAnswer | null;
+}
 
 /** The six icon tiles (T3's look, in a row); one is picked, one tab stop, arrows move it. */
 function IconTiles({ value, onChange, disabled }: { value: ActionDraft["icon"]; onChange: (v: ActionDraft["icon"]) => void; disabled?: boolean }) {
@@ -66,7 +85,7 @@ function draftGiven(given: GivenAction | undefined): Partial<ActionDraft> {
  * and Back / Delete. Save and Delete go through action.add / action.edit / action.remove; the
  * daemon's refusal shows above the buttons and the form stays as it was.
  */
-function ActionForm({ target }: { target: ActionEditorTarget }) {
+function ActionForm({ target, asked, onSaved, onCancel }: ActionEditorProps & { onSaved: () => void; onCancel: () => void }) {
   const project = useProjectsStore((s) => s.byId[target.projectId]?.name ?? target.projectId);
   const existing = useActionsStore((s) => (target.mode === "edit" ? s.byId[target.actionId] : undefined));
   // What a caller's ask gave goes over the action as it is.
@@ -93,9 +112,9 @@ function ActionForm({ target }: { target: ActionEditorTarget }) {
     if (problem !== null || busy || gone) return;
     setBusy(true);
     setError(null);
-    const err = await saveAction(target.mode === "edit" ? { projectId: target.projectId, actionId: target.actionId } : { projectId: target.projectId }, draft);
+    const err = await saveAction(target.mode === "edit" ? { projectId: target.projectId, actionId: target.actionId } : { projectId: target.projectId }, draft, asked, target.given?.mode);
     setBusy(false);
-    if (err === null) closeActionEditor();
+    if (err === null) onSaved();
     else setError(err);
   };
 
@@ -106,7 +125,8 @@ function ActionForm({ target }: { target: ActionEditorTarget }) {
     setError(null);
     const err = await deleteAction(target.actionId, target.projectId);
     setBusy(false);
-    if (err === null) closeActionEditor();
+    // Deleted, it has nothing to give a caller that waits for a save: it closes as Cancel does (declined).
+    if (err === null) onCancel();
     else {
       setRemoving(false);
       setDeleting(false);
@@ -226,7 +246,7 @@ function ActionForm({ target }: { target: ActionEditorTarget }) {
             )
           }
         >
-          <DialogButton disabled={busy} data-testid="action-cancel" onClick={closeActionEditor}>
+          <DialogButton disabled={busy} data-testid="action-cancel" onClick={onCancel}>
             Cancel
           </DialogButton>
           <DialogButton main disabled={problem !== null || busy || gone} data-testid="action-save" onClick={() => void save()}>
@@ -272,20 +292,14 @@ function ActionForm({ target }: { target: ActionEditorTarget }) {
   );
 }
 
-/** The action editor: New action (a header menu, a Projects row or project menu) or Edit action (a pencil). */
-export function ActionDialog() {
-  const target = useActionDialogStore((s) => s.editor);
-  const seq = useActionDialogStore((s) => s.seq);
+/**
+ * The action editor (ActionEditor, ./openActionDialog.ts): New action (a header menu, a Projects row
+ * or project menu) or Edit action (a pencil). A caller's ask hears its Save, else declined.
+ */
+export function ActionEditorDialog({ props, resolve, cancel }: DialogRenderProps<ActionEditorProps, void>) {
   return (
-    <Dialog
-      open={target !== null}
-      onOpenChange={(o) => {
-        if (!o) closeActionEditor();
-      }}
-    >
-      <DialogContent width="md" data-testid="action-dialog" data-mode={target?.mode}>
-        {target !== null && <ActionForm key={seq} target={target} />}
-      </DialogContent>
-    </Dialog>
+    <DialogContent width="md" data-testid="action-dialog" data-mode={props.target.mode}>
+      <ActionForm {...props} onSaved={resolve} onCancel={cancel} />
+    </DialogContent>
   );
 }

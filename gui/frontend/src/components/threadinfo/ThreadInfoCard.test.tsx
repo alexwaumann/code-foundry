@@ -10,7 +10,9 @@ import { layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { tooltipText } from "@/test/tooltip";
 import { dashboardView } from "@/test/pullRequests";
 import type { McpServerView } from "@/api/mcp";
-import { useActionDialogStore } from "@/stores/actionDialog";
+import { AppDialogOutlet } from "@/components/dialog/AppDialogOutlet";
+import { ActionEditor } from "@/components/actions/openActionDialog";
+import { openedDialogs } from "@/lib/openDialog";
 import { branchKey, branchPullRequestsResource, DASHBOARD_KEY, dashboardResource, pullRequestDetailResource } from "@/stores/gh";
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
@@ -87,6 +89,7 @@ async function renderCard(id: string) {
   const r = render(
     <>
       <ThreadInfoContent threadId={id} />
+      <AppDialogOutlet />
       <Toaster />
     </>,
   );
@@ -395,7 +398,7 @@ describe("ThreadInfoCard: one project", () => {
 
     await pick(gear("Test"));
     await waitFor(() => {
-      expect(useActionDialogStore.getState().editor).toEqual({ mode: "edit", actionId: "a-cf-test", projectId: "repo-cf", from: "thread" });
+      expect(openedDialogs.getState().find((e) => e.open && e.definition === (ActionEditor as unknown))?.props).toEqual({ target: { mode: "edit", actionId: "a-cf-test", projectId: "repo-cf", from: "thread" }, asked: null });
     });
     expect(screen.queryByTestId("ti-action-menu")).toBeNull();
     expect(invocationsOf("action.run")).toEqual([]);

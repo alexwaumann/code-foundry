@@ -12,8 +12,8 @@ import { errorMessage } from "@/api/stream";
 import { addArgs, editArgs, type ActionDraft } from "@/lib/actions";
 import { ACTION_LABEL, ACTION_RUN_LABEL, PROJECT_LABEL, THREAD_LABEL, WORKTREE_LABEL } from "@/lib/termlabel";
 import { useActionsStore } from "./actions";
-import { answeredActionAsk, openActionRunOutput, useActionDialogStore } from "./actionDialog";
-import { askedArgs } from "./askedDialog";
+import { openActionRunOutput } from "@/components/actions/openActionDialog";
+import type { AskedAnswer } from "./askedOpenDialog";
 import { clearStopRequested, markStopRequested } from "./actionStops";
 import { closeTerminal, focusTerminalTab, showTerminal } from "@/shell/terminalActions";
 import { refreshCommands, runCommandForResult, useCommandsStore } from "./commands";
@@ -110,9 +110,10 @@ export async function rerunAction(terminalId: string): Promise<string | null> {
 /**
  * Save in the editor: action.add for a new action of `projectId`, action.edit (changed
  * fields only) for an existing one. Resolves to null on success (also when nothing
- * changed) or the daemon's refusal, which the editor shows in place (no toast).
+ * changed) or the daemon's refusal, which the editor shows in place (no toast). With the ask
+ * of a caller that waits, this run is its answer, with the mode the call gave.
  */
-export async function saveAction(target: { projectId: string; actionId?: string }, draft: ActionDraft): Promise<string | null> {
+export async function saveAction(target: { projectId: string; actionId?: string }, draft: ActionDraft, asked: AskedAnswer | null = null, mode?: string): Promise<string | null> {
   let args: Record<string, string> | null;
   let name: string;
   if (target.actionId === undefined) {
@@ -124,14 +125,11 @@ export async function saveAction(target: { projectId: string; actionId?: string 
     name = "action.edit";
     args = editArgs(a, draft);
     // A caller that waits gets the action as it is: its name again changes nothing.
-    if (args === null && useActionDialogStore.getState().asked) args = { action: a.id, name: a.name, project: a.projectId };
+    if (args === null && asked) args = { action: a.id, name: a.name, project: a.projectId };
     if (args === null) return null;
   }
   const failed = { message: "Could not save the action." };
-  // With the ask of a caller that waits, this run is its answer.
-  const { asked, editor } = useActionDialogStore.getState();
-  const mode = asked && editor?.given?.mode;
-  const res = await runCommandForResult(name, { ...args, ...(mode && { mode }), ...askedArgs(asked) }, {
+  const res = await runCommandForResult(name, { ...args, ...(asked && mode && { mode }), ...asked?.args }, {
     ctx: projectContext(target.projectId),
     quiet: true,
     onError: (m) => {
@@ -139,7 +137,7 @@ export async function saveAction(target: { projectId: string; actionId?: string 
     },
     expected: () => true,
   });
-  if (res !== null) answeredActionAsk(asked);
+  if (res !== null) asked?.done();
   return res === null ? failed.message : null;
 }
 

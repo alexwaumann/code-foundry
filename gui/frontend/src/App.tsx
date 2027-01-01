@@ -1,6 +1,4 @@
 import { useEffect } from "react";
-import { ActionDialog } from "@/components/actions/ActionDialog";
-import { ActionRunDialog } from "@/components/actions/ActionRunDialog";
 import { CleanupWorktreesDialog } from "@/components/worktrees/CleanupWorktreesDialog";
 import { RemoveWorktreeDialog } from "@/components/worktrees/RemoveWorktreeDialog";
 import { SnoozeDialog } from "@/components/snooze/SnoozeDialog";
@@ -154,8 +152,6 @@ export function App() {
         <UpdateDialog />
         <SnoozeDialog />
         <SnoozeEventPicker />
-        <ActionDialog />
-        <ActionRunDialog />
         <AppDialogOutlet />
         <PageDialogs />
         {/* left: the put-away Undo toast's corner (bottom-left); the rest show bottom right. */}

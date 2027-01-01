@@ -5,7 +5,7 @@ import { ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubCo
 import { BADGE_WORD } from "@/lib/thread";
 import { cn } from "@/lib/utils";
 import { runAction } from "@/stores/actionActions";
-import { openActionEditor } from "@/stores/actionDialog";
+import { openActionEditor } from "@/components/actions/openActionDialog";
 import { useAction, useProjectActionIds } from "@/stores/actions";
 import { StatusDot } from "./bits";
 import type { CheckoutMenuPart, LeftoverMenuPart } from "./menus";

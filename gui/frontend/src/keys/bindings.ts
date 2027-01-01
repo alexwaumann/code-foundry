@@ -14,7 +14,7 @@ import { canMoveThread, openThreadPicker } from "@/stores/movePicker";
 import { openPublishDialog } from "@/components/publish/openPublishDialog";
 import { openNewWorkspaceDialog } from "@/components/workspaces/openNewWorkspace";
 import { presentRemoveSpace } from "@/components/shell/openRemoveSpace";
-import { openActionEditor } from "@/stores/actionDialog";
+import { openActionEditor } from "@/components/actions/openActionDialog";
 import { allSurfaces } from "@/stores/plugins";
 import { presentPromptHistory } from "@/stores/historyComposers";
 import { canSaveFile } from "@/stores/fileEdit";

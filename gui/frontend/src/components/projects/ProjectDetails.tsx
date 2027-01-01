@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { tildify } from "@/lib/path";
 import { actionsDetail, remoteDetail, worktreesDetail } from "@/lib/projects";
-import { openActionEditor } from "@/stores/actionDialog";
+import { openActionEditor } from "@/components/actions/openActionDialog";
 import { useAction, useActionsStore, useProjectActionIds } from "@/stores/actions";
 import { mainWorktreePath, useProjectsStore } from "@/stores/projects";
 import { SectionHeader } from "./bits";
