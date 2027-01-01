@@ -4,8 +4,6 @@
  * CLI reach the same code; opening the instructions file is a File tab (GUI state, like a path chip).
  */
 import { FINDER_BUNDLE_ID } from "@/api/gitops";
-import { create } from "zustand";
-import { registerOwnDialog } from "./confirm";
 import type { UiContextView } from "@/api/command";
 import type { WorkspaceView } from "@/api/workspace";
 import { createdThreadId } from "@/lib/compose";
@@ -14,7 +12,6 @@ import { editInstructionsPrompt, instructionsStep, workspaceFolder } from "@/lib
 import { notify } from "@/lib/notify";
 import { projectRef } from "@/lib/projects";
 import { newTerminalWith } from "@/shell/terminalActions";
-import { answerAsked, askedArgs, onAskedClose, type AskedDialog } from "./askedDialog";
 import { runCommand, runCommandForResult, type CommandSource } from "./commands";
 import { emptyContext } from "./context";
 import { openFileInPanel } from "./filePanel";
@@ -171,13 +168,12 @@ export async function editWorkspaceInstructions(workspaceId: string): Promise<bo
  * workspace.new with its members (the New workspace dialog). Resolves with the daemon's
  * error message on failure (shown in the dialog), "" on success.
  */
-export async function createWorkspace(name: string, projectIds: readonly string[]): Promise<string> {
+export async function createWorkspace(name: string, projectIds: readonly string[], args?: Record<string, string>): Promise<string> {
   let error = "";
-  const asked = useNewWorkspaceDialogStore.getState().asked;
   const res = await runCommandForResult(
     "workspace.new",
-    // With the ask of a caller that waits, this run is its answer.
-    { name: name.trim(), projects: projectIds.map(ref).join(","), ...askedArgs(asked) },
+    // With the ask of a caller that waits (AskedAnswer.args), this run is its answer.
+    { name: name.trim(), projects: projectIds.map(ref).join(","), ...args },
     {
       ctx: { ...emptyContext, activeView: "projects" },
       quiet: true,
@@ -187,65 +183,5 @@ export async function createWorkspace(name: string, projectIds: readonly string[
       expected: () => true,
     },
   );
-  if (res && useNewWorkspaceDialogStore.getState().asked === asked) useNewWorkspaceDialogStore.setState({ asked: null });
   return res ? "" : error || "cancelled";
-}
-
-interface NewWorkspaceDialogState {
-  open: boolean;
-  /** Incremented on every open, so the dialog's body starts fresh. */
-  seq: number;
-  /** What the call that opened it gave: the name, and the projects by id. */
-  name: string;
-  projectIds: readonly string[];
-  /** The caller's ask that waits for the dialog (stores/askedDialog). */
-  asked: AskedDialog | null;
-  /** The thread whose projects it saves (Save as workspace), "" for a new one. */
-  threadId: string;
-}
-
-export const useNewWorkspaceDialogStore = create<NewWorkspaceDialogState>()(() => ({ open: false, seq: 0, name: "", projectIds: [], asked: null, threadId: "" }));
-// A page's guarded question waits while it is open, as for the app's other dialogs.
-registerOwnDialog(useNewWorkspaceDialogStore, (s) => s.open);
-
-/** What a call of workspace.new with ask gave, which the dialog starts with. */
-export interface GivenWorkspace {
-  name?: string;
-  /** workspace.new's projects: ids, names or paths, comma-separated. */
-  projects?: string;
-}
-
-/**
- * workspace.new's presenter (the page's New workspace button, the palette, a caller's ask): the
- * dialog. Deferred like openPublishDialog. With a thread, it saves that thread's projects (Save as
- * workspace): see components/workspaces/NewWorkspaceDialog.
- */
-export function openNewWorkspaceDialog(given: GivenWorkspace = {}, asked: AskedDialog | null = null, threadId = ""): boolean {
-  queueMicrotask(() => {
-    declineWorkspaceAsk();
-    const projects = useProjectsStore.getState();
-    const projectIds = (given.projects ?? "")
-      .split(",")
-      .map((r) => r.trim().toLowerCase())
-      .filter(Boolean)
-      .flatMap((r) => projects.order.filter((id) => id.toLowerCase() === r || projects.byId[id]?.name.toLowerCase() === r || projects.byId[id]?.path.toLowerCase() === r));
-    useNewWorkspaceDialogStore.setState((s) => ({ open: true, seq: s.seq + 1, name: given.name ?? "", projectIds, asked, threadId }));
-    onAskedClose(asked, () => {
-      if (useNewWorkspaceDialogStore.getState().asked === asked) useNewWorkspaceDialogStore.setState({ open: false, asked: null });
-    });
-  });
-  return true;
-}
-
-/** Closes the dialog; a caller that waits for it hears that the user closed it (declined). */
-export function closeNewWorkspaceDialog(): void {
-  declineWorkspaceAsk();
-  useNewWorkspaceDialogStore.setState({ open: false });
-}
-
-function declineWorkspaceAsk(): void {
-  const { asked } = useNewWorkspaceDialogStore.getState();
-  if (!asked) return;
-  useNewWorkspaceDialogStore.setState({ asked: null });
-  answerAsked(asked, "declined");
 }

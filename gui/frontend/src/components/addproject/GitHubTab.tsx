@@ -8,8 +8,9 @@ import { parseGitHubInput } from "@/lib/githubRef";
 import { tildify } from "@/lib/path";
 import { projectsDirFrom } from "@/lib/publish";
 import { cn } from "@/lib/utils";
-import { askedWork, closeAddProject, finishAddProject, noticeAdded, registerFolder, selectAddedProject, useAddProjectStore } from "@/stores/addProject";
+import { registerFolder } from "@/stores/addProject";
 import { useSettingsStore } from "@/stores/settings";
+import { useAddProjectSession } from "./session";
 
 /** What the tab shows under the input. */
 type View =
@@ -100,8 +101,9 @@ async function showLookup(owner: string, name: string, signal: AbortSignal, setV
  */
 export function GitHubTab({ active }: { active: boolean }) {
   // project.add with a repository opens the tab on it, looked up: Clone stays the user's click.
-  // The tab is keyed by the opening (AddProjectDialog), so this is that opening's repository.
-  const [given] = useState(() => useAddProjectStore.getState().repo);
+  // Each opening draws the tab afresh (AddProjectDialog), so this is that opening's repository.
+  const session = useAddProjectSession();
+  const [given] = useState(() => session.repo);
   const [givenRepo] = useState(() => {
     const parsed = parseGitHubInput(given ?? "");
     return parsed.kind === "repo" ? parsed : null;
@@ -186,7 +188,7 @@ export function GitHubTab({ active }: { active: boolean }) {
     cloneCtl.current = ac;
     let lines: CloneProgressView[] = [];
     setClone({ state: "running", lines });
-    askedWork(true);
+    session.working(true);
     try {
       const added = await cloneRepo(
         repo.owner,
@@ -198,11 +200,9 @@ export function GitHubTab({ active }: { active: boolean }) {
         undefined,
         ac.signal,
       );
-      noticeAdded({ title: `Cloned ${repo.slug}` });
-      finishAddProject({ project: added.id });
-      selectAddedProject(added.id);
+      session.added({ project: added.id }, { title: `Cloned ${repo.slug}` });
     } catch (err) {
-      askedWork(false);
+      session.working(false);
       if (isAbort(err) || ac.signal.aborted) return;
       setClone({ state: "failed", lines, error: errorMessage(err) });
     }
@@ -213,9 +213,7 @@ export function GitHubTab({ active }: { active: boolean }) {
     setAdding(true);
     try {
       const added = await registerFolder(repo.clonePath);
-      noticeAdded({ title: `Added ${added.name}` });
-      finishAddProject({ project: added.id });
-      selectAddedProject(added.id);
+      session.added({ project: added.id }, { title: `Added ${added.name}` });
     } catch (err) {
       setClone({ state: "failed", lines: [], error: errorMessage(err) });
       setAdding(false);
@@ -301,7 +299,7 @@ export function GitHubTab({ active }: { active: boolean }) {
         </DialogNotice>
       )}
       <DialogButtons>
-        <DialogButton onClick={closeAddProject} data-testid="add-project-github-cancel">
+        <DialogButton onClick={session.close} data-testid="add-project-github-cancel">
           Cancel
         </DialogButton>
         <DialogButton

@@ -1,7 +1,11 @@
+import { cleanup, render } from "@testing-library/react";
+import { createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AppDialogOutlet } from "@/components/dialog/AppDialogOutlet";
+import { AddProject } from "@/components/addproject/openAddProject";
+import { NewWorkspace } from "@/components/workspaces/openNewWorkspace";
+import { openedDialogs, type DialogDefinition } from "@/lib/openDialog";
 import { useActionDialogStore } from "./actionDialog";
-import { useAddProjectStore } from "./addProject";
-import { useNewWorkspaceDialogStore } from "./workspaceActions";
 import { useUiStore } from "./ui";
 import { closeUsage, setSettingsPage, showView, startViewSync, toggleView, useViewsStore } from "./views";
 import { requestPaneFocus, requestPaneFocusOverSheets } from "./shellView";
@@ -10,6 +14,12 @@ import { requestPaneFocus, requestPaneFocusOverSheets } from "./shellView";
 vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 const { invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
+
+// jsdom has no scrollIntoView, which the Add Project dialog's folder list (cmdk) calls as it draws.
+if (typeof Element.prototype.scrollIntoView !== "function") Element.prototype.scrollIntoView = () => undefined;
+
+/** The props of the dialog of `definition` that shows, as a call opened it (lib/openDialog.ts); undefined for none. */
+const shownWith = (definition: DialogDefinition<never, void>) => openedDialogs.getState().find((e) => e.open && e.definition === (definition as unknown))?.props;
 
 const closedPalette = { open: false, query: "", commandName: null, page: "commands" as const, returnTo: "content" as const };
 
@@ -69,30 +79,34 @@ describe("showView", () => {
   });
 
   it("\"project.add\" opens the Add Project dialog on On this Mac, to stay where the window is", async () => {
-    useAddProjectStore.setState({ open: false, tab: "github", stay: false });
+    render(createElement(AppDialogOutlet));
     expect(showView("project.add")).toBe(true);
     await vi.waitFor(() => {
-      expect(useAddProjectStore.getState()).toMatchObject({ open: true, tab: "local", stay: true });
+      expect(shownWith(AddProject)).toMatchObject({ tab: "local", stay: true, asked: null });
     });
+    cleanup();
   });
 
   it("\"project.add\" from a page's click opens on the tab asked, only in the window named, which answers the page", async () => {
-    useAddProjectStore.setState({ open: false, tab: "local", stay: false, asked: null });
+    render(createElement(AppDialogOutlet));
     expect(showView("project.add", { tab: "github", id: "d1", window: "w2" })).toBe(true);
     await Promise.resolve();
-    expect(useAddProjectStore.getState().open).toBe(false);
+    expect(shownWith(AddProject)).toBeUndefined();
     expect(showView("project.add", { tab: "github", id: "d1", window: "w1" })).toBe(true);
-    await Promise.resolve();
-    expect(useAddProjectStore.getState()).toMatchObject({ open: true, tab: "github", stay: true, asked: { id: "d1", window: "w1" } });
+    await vi.waitFor(() => {
+      expect(shownWith(AddProject)).toMatchObject({ tab: "github", stay: true, asked: { asked: { id: "d1", window: "w1" } } });
+    });
+    cleanup();
   });
 
   it("\"workspace.new\" and \"action.add\" and \"action.edit\" open their dialogs", async () => {
-    useNewWorkspaceDialogStore.setState({ open: false });
+    render(createElement(AppDialogOutlet));
     useActionDialogStore.setState({ editor: null });
     expect(showView("workspace.new", { name: "shop" })).toBe(true);
     await vi.waitFor(() => {
-      expect(useNewWorkspaceDialogStore.getState()).toMatchObject({ open: true, name: "shop", asked: null });
+      expect(shownWith(NewWorkspace)).toMatchObject({ name: "shop", asked: null });
     });
+    cleanup();
     expect(showView("action.add", { project: "r1", name: "Lint", icon: "lint", "on-worktree-create": "true" })).toBe(true);
     await vi.waitFor(() => {
       expect(useActionDialogStore.getState().editor).toEqual({ mode: "new", projectId: "r1", from: "projects", given: { name: "Lint", icon: "lint", onWorktreeCreate: true } });

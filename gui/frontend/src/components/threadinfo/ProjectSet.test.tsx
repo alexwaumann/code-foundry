@@ -4,7 +4,7 @@ import { dismissNotice } from "@/lib/notify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
-import { NewWorkspaceDialog } from "@/components/workspaces/NewWorkspaceDialog";
+import { AppDialogOutlet } from "@/components/dialog/AppDialogOutlet";
 import { ThreadCrumb } from "@/components/thread/ThreadParts";
 import { useThreadsStore } from "@/stores/threads";
 import { card } from "@/test/cardFakes";
@@ -85,7 +85,7 @@ async function renderPlace(): Promise<void> {
     <>
       <ThreadCrumb id={ID} />
       <PlaceGroup threadId={ID} />
-      <NewWorkspaceDialog />
+      <AppDialogOutlet />
       <ConfirmDialog />
       <Toaster />
     </>,

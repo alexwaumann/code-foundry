@@ -1,8 +1,7 @@
-import { useId, useState } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Dialog,
   DialogBody,
   DialogButton,
   DialogButtons,
@@ -15,10 +14,14 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DialogRootContext } from "@/lib/dialogFrame";
+import { notify } from "@/lib/notify";
+import type { DialogRenderProps } from "@/lib/openDialog";
 import { workspaceNameError } from "@/lib/workspaceCard";
+import type { AskedAnswer } from "@/stores/askedOpenDialog";
 import { useProjectsStore } from "@/stores/projects";
 import { saveThreadAsWorkspace } from "@/stores/saveWorkspace";
-import { closeNewWorkspaceDialog, createWorkspace, useNewWorkspaceDialogStore } from "@/stores/workspaceActions";
+import { createWorkspace } from "@/stores/workspaceActions";
 import { useThreadsStore } from "@/stores/threads";
 import { useWorkspacesStore } from "@/stores/workspaces";
 
@@ -43,6 +46,16 @@ function ProjectOption({ projectId, checked, disabled, onChange }: { projectId: 
   );
 }
 
+export interface NewWorkspaceProps {
+  /** What the call gave: the name, and the projects by id. */
+  name: string;
+  projectIds: readonly string[];
+  /** The thread whose projects it saves (Save as workspace), "" for a new one. */
+  threadId: string;
+  /** The caller's ask that waits for it (stores/askedOpenDialog.ts), which its run answers; null for none. */
+  asked: AskedAnswer | null;
+}
+
 /** Whether `a` and `b` hold the same ids. */
 function sameSet(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id) => b.includes(id));
@@ -52,12 +65,12 @@ function sameSet(a: readonly string[], b: readonly string[]): boolean {
  * The dialog's body: a name and the projects (at least one), then workspace.new. Opened for a thread
  * (Save as workspace), its projects are picked and the name is left to the user; when the projects
  * are still the thread's own, the thread follows the new workspace. A refusal shows the daemon's words.
+ * Closed while it creates, the run goes on: a caller that waits hears how it ended, and a refusal
+ * that nothing shows any more is toasted.
  */
-function NewWorkspaceBody() {
+function NewWorkspaceBody({ opened, onDone, onCancel }: { opened: NewWorkspaceProps; onDone: () => void; onCancel: () => void }) {
   const projects = useProjectsStore(useShallow((s) => [...s.order]));
   const names = useWorkspacesStore(useShallow((s) => s.order.map((id) => s.byId[id]?.name ?? "")));
-  // The body is keyed by the opening, so what the call gave is read once.
-  const [opened] = useState(() => useNewWorkspaceDialogStore.getState());
   const threadSet = useThreadsStore(useShallow((s) => (opened.threadId ? (s.byId[opened.threadId]?.projectIds ?? []) : [])));
   const [name, setName] = useState(opened.name);
   const [picked, setPicked] = useState<readonly string[]>(opened.projectIds);
@@ -66,21 +79,50 @@ function NewWorkspaceBody() {
   const nameId = useId();
   const nameError = name.trim() === "" ? "" : workspaceNameError(name, names);
   const ready = name.trim() !== "" && !nameError && picked.length > 0 && !busy;
+  // Whether it still shows: false from the moment it has its result, not only once it has gone.
+  const open = useContext(DialogRootContext)?.open ?? false;
+  const shown = useRef(open);
+  useLayoutEffect(() => {
+    shown.current = open;
+  }, [open]);
+  useEffect(
+    () => () => {
+      shown.current = false;
+    },
+    [],
+  );
   const submit = async () => {
     if (!ready) return;
     setBusy(true);
     setError("");
+    const { asked } = opened;
+    // Its end answers the caller, also once the dialog has closed.
+    asked?.hold(true);
     const err =
       opened.threadId && sameSet(picked, threadSet)
         ? ((await saveThreadAsWorkspace(opened.threadId, name)) ?? "")
         : // In the page order (by name): the daemon makes the first one given the default primary.
-          await createWorkspace(name, projects.filter((p) => picked.includes(p)));
-    if (err) {
+          await createWorkspace(name, projects.filter((p) => picked.includes(p)), asked?.args);
+    asked?.hold(false);
+    if (!err) {
+      // The run was the answer of a caller that waits (asked.args): closing after it says nothing.
+      asked?.done();
+      if (shown.current) onDone();
+      return;
+    }
+    if (shown.current) {
+      // It stays, with why; a close then declines.
       setError(err === "cancelled" ? "" : err);
       setBusy(false);
       return;
     }
-    closeNewWorkspaceDialog();
+    // Closed while it ran: nothing shows the refusal now but the toast, and the caller hears it.
+    if (err === "cancelled") {
+      asked?.answer("declined");
+      return;
+    }
+    asked?.answer("refused", err);
+    notify({ level: "error", title: "Could not create the workspace", description: err });
   };
   return (
     <>
@@ -136,7 +178,7 @@ function NewWorkspaceBody() {
         </DialogNotice>
       )}
       <DialogButtons>
-        <DialogButton disabled={busy} onClick={closeNewWorkspaceDialog}>
+        <DialogButton disabled={busy} onClick={onCancel}>
           Cancel
         </DialogButton>
         <DialogButton main disabled={!ready && !busy} pending={busy} pendingLabel="Creating…" data-testid="new-workspace-submit" onClick={() => void submit()}>
@@ -148,22 +190,14 @@ function NewWorkspaceBody() {
 }
 
 /**
- * New workspace: workspace.new's presenter (the Projects page's button, the palette, a caller's ask),
- * and Save as workspace from a thread, which opens it with the thread's projects picked.
+ * New workspace, as openDialog draws it (components/workspaces/openNewWorkspace.ts): workspace.new's
+ * presenter (the Projects page's button, the palette, a caller's ask), and Save as workspace from a
+ * thread, which opens it with the thread's projects picked.
  */
-export function NewWorkspaceDialog() {
-  const open = useNewWorkspaceDialogStore((s) => s.open);
-  const seq = useNewWorkspaceDialogStore((s) => s.seq);
+export function NewWorkspaceDialog({ props, resolve, cancel }: DialogRenderProps<NewWorkspaceProps, void>) {
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) closeNewWorkspaceDialog();
-      }}
-    >
-      <DialogContent data-testid="new-workspace-dialog">
-        {open && <NewWorkspaceBody key={seq} />}
-      </DialogContent>
-    </Dialog>
+    <DialogContent data-testid="new-workspace-dialog">
+      <NewWorkspaceBody opened={props} onDone={resolve} onCancel={cancel} />
+    </DialogContent>
   );
 }

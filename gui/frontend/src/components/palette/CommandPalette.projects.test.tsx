@@ -9,7 +9,8 @@ const { CommandPalette } = await import("./CommandPalette");
 const { daemon, lastInvocation, resetDaemon } = await import("@/test/daemonFakes");
 const { resetAddProjectFakes } = await import("@/test/addProjectFakes");
 const { seedWorld } = await import("@/test/projectsWorld");
-const { useAddProjectStore } = await import("@/stores/addProject");
+const { AddProject } = await import("@/components/addproject/openAddProject");
+const { openedDialogs } = await import("@/lib/openDialog");
 const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 const { useCommandsStore } = await import("@/stores/commands");
 const { useUiStore } = await import("@/stores/ui");
@@ -59,7 +60,6 @@ beforeEach(() => {
   seedWorld();
   daemon.commands = COMMANDS;
   useCommandsStore.setState({ commands: [], contextKey: "", loading: false, error: null });
-  useAddProjectStore.setState({ open: false });
 });
 afterEach(() => {
   act(() => {
@@ -88,10 +88,11 @@ describe("the palette's project commands", () => {
       useUiStore.getState().select({ kind: "thread", id: "s-1" });
     });
     await openPalette();
+    render(<AppDialogOutlet />);
     expect(row("project.publish")).toBeNull();
     fireEvent.click(row("project.new") as HTMLElement);
     await settle();
-    expect(useAddProjectStore.getState()).toMatchObject({ open: true, tab: "new" });
+    expect(openedDialogs.getState().find((e) => e.open && e.definition === (AddProject as unknown))?.props).toMatchObject({ tab: "new" });
     // The dialog reads who may own the repository (project.publish-owners); neither runs.
     expect(daemon.invocations.filter((i) => i.name === "project.publish" || i.name === "project.new")).toEqual([]);
   });

@@ -13,7 +13,6 @@ vi.mock("@/api/publish", async (orig) => ({ ...(await orig<typeof import("@/api/
 // This window's events stream, which a caller's ask names.
 vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 
-const { AddProjectDialog } = await import("./AddProjectDialog");
 const { ConfirmDialog } = await import("@/components/confirm/ConfirmDialog");
 const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 const { resetPublishOwnersCache } = await import("@/components/publish/usePublishOwners");
@@ -21,7 +20,7 @@ const { ProjectsPage } = await import("@/components/projects/ProjectsPage");
 const { daemon, invocationsOf, lastInvocation, resetDaemon } = await import("@/test/daemonFakes");
 const { fakeDaemon, GH_NAME_TAKEN, PROJECTS, resetAddProjectFakes } = await import("@/test/addProjectFakes");
 const { addWorkspace, removeProject, seedWorld, texts, updateProject } = await import("@/test/projectsWorld");
-const { openAddProject, useAddProjectStore } = await import("@/stores/addProject");
+const { openAddProject, presentAskedAddProject } = await import("./openAddProject");
 const { openPublishDialog, presentAskedPublish } = await import("@/components/publish/openPublishDialog");
 const { useProjectsStore } = await import("@/stores/projects");
 const { useUiStore } = await import("@/stores/ui");
@@ -66,7 +65,6 @@ async function open(tab: "new" | "local" | "github" = "local", repo?: string) {
     <>
       <ProjectsPage />
       <ConfirmDialog />
-      <AddProjectDialog />
       <AppDialogOutlet />
     </>,
   );
@@ -186,7 +184,6 @@ beforeEach(() => {
       useProjectsStore.setState((s) => ({ byId: { ...s.byId, [p.id]: p }, order: [...s.order, p.id] }));
     });
   };
-  useAddProjectStore.setState({ open: false, created: null, busy: null, refused: null, folderChoice: null, stay: false });
 });
 afterEach(() => {
   cleanup();
@@ -216,8 +213,9 @@ describe("the Add Project dialog", () => {
     await open("github");
     expect(within(dialog()).getByRole("tab", { selected: true }).textContent).toContain("GitHub");
     expect(document.activeElement).toBe(screen.getByTestId("add-project-github-input"));
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    await settle();
     act(() => {
-      useAddProjectStore.setState({ open: false });
       openAddProject("new");
     });
     await settle();
@@ -250,6 +248,22 @@ describe("the On this Mac tab", () => {
     // project.add with the path (registerProject), the trailing slash dropped, and no other command.
     expect(register()).toEqual(["register ~/src/new-app"]);
     expect(daemon.invocations.filter((i) => i.name.startsWith("project."))).toEqual([]);
+    await expectRevealed("new-app");
+  });
+
+  it("closed while it adds, the project it added still opens", async () => {
+    let add!: () => void;
+    fakeDaemon.registerWaits = new Promise((r) => {
+      add = r;
+    });
+    await open();
+    await typePath("src/new-app");
+    cmdEnter(localInput());
+    await settle();
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    await settle();
+    expect(screen.queryByTestId("add-project-dialog")).toBeNull();
+    add();
     await expectRevealed("new-app");
   });
 
@@ -560,8 +574,9 @@ describe("the GitHub tab", () => {
     expect(picked()).toEqual(["alexwaumann/dotfiles"]);
     expect(clone().disabled).toBe(false);
     expect(github()).toEqual(["lookup alexwaumann/dotfiles"]);
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    await settle();
     act(() => {
-      useAddProjectStore.setState({ open: false });
       openAddProject("github");
     });
     await settle();
@@ -787,7 +802,6 @@ describe("the New tab", () => {
     await settle();
     expect(dialog().getAttribute("data-step")).toBe("tabs");
     expect(screen.getByTestId("add-project-new").getAttribute("data-created")).toBe("");
-    expect(useAddProjectStore.getState()).toMatchObject({ created: null, refused: null });
   });
 
   it("published under another name, the dialog closes on the project", async () => {
@@ -836,7 +850,7 @@ describe("the New tab", () => {
     await expectRevealed("taken");
   });
 
-  it("reopened while a create runs, the new dialog starts fresh and closable; the earlier create's answer does not reach it", async () => {
+  it("opened again while a create runs, the one open stays as it is, and cannot close until it is done", async () => {
     const created = daemon.handlers.get("project.new");
     let answer!: () => void;
     daemon.handlers.set(
@@ -857,22 +871,118 @@ describe("the New tab", () => {
     await settle();
     expect(create().textContent).toBe("Creating…");
     expect(cancel().disabled).toBe(true);
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    clickBackdrop();
+    await settle();
+    expect(create().textContent).toBe("Creating…");
 
+    // The same dialog opened again is busy: the one open keeps its create.
     act(() => {
-      openAddProject("new");
+      openAddProject("local");
     });
     await settle();
-    expect(create().textContent).toBe("Create project");
-    expect(cancel().disabled).toBe(false);
+    expect(dialog().getAttribute("data-tab")).toBe("new");
+    expect(create().textContent).toBe("Creating…");
 
-    // The earlier tab's create answers, and its publish is refused: none of it shows here.
+    // Its create answers, and its publish is refused: the step shows in the same dialog.
     answer();
     await settle();
     expect(invocationsOf("project.publish")).toHaveLength(1);
-    expect(screen.getByTestId("add-project-new").getAttribute("data-created")).toBe("");
-    expect(useAddProjectStore.getState()).toMatchObject({ created: null, busy: null, refused: null });
-    expect(dialog().getAttribute("data-step")).toBe("tabs");
-    expect(cancel().disabled).toBe(false);
+    expect(screen.getByTestId("add-project-new").getAttribute("data-created")).toBe("repo-taken");
+    expect(dialog().getAttribute("data-step")).toBe("refused");
+  });
+});
+
+describe("what it shows once something is added, and what a caller that waits hears", () => {
+  const answers = () => invocationsOf("dialog.answered").map((i) => i.args);
+  async function asked(params: Record<string, string>) {
+    render(
+      <>
+        <ProjectsPage />
+        <AppDialogOutlet />
+        <Toaster />
+      </>,
+    );
+    act(() => {
+      presentAskedAddProject({ id: "d1", window: "w1", ...params });
+    });
+    await settle();
+    await nextFrame();
+  }
+
+  it("a caller's ask: the window stays where it is, a toast says what was added, and the caller hears it once", async () => {
+    await asked({});
+    await typePath("src/new-app");
+    cmdEnter(localInput());
+    await settle();
+    expect(screen.queryByTestId("add-project-dialog")).toBeNull();
+    expect(screen.getByText("Added new-app")).toBeTruthy();
+    expect(page().getAttribute("data-page")).toBe("index");
+    const id = Object.values(useProjectsStore.getState().byId).find((p) => p.name === "new-app")?.id ?? "";
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "done", value: `project:${id}` }]);
+  });
+
+  it("closed while On this Mac adds: the caller hears declined, and the toast still says what was added", async () => {
+    let add!: () => void;
+    fakeDaemon.registerWaits = new Promise((r) => {
+      add = r;
+    });
+    await asked({});
+    await typePath("src/new-app");
+    cmdEnter(localInput());
+    await settle();
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+    // What the daemon adds after the close is shown all the same; the caller had its answer.
+    add();
+    await settle();
+    expect(screen.getByText("Added new-app")).toBeTruthy();
+    expect(page().getAttribute("data-page")).toBe("index");
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+  });
+
+  it("a folder of repositories added as a workspace: the caller hears the workspace", async () => {
+    await asked({});
+    await typePath("product");
+    cmdEnter(localInput());
+    await settle();
+    await nextFrame();
+    fireEvent.click(screen.getByTestId("add-project-choice-add"));
+    await settle();
+    expect(screen.queryByTestId("add-project-dialog")).toBeNull();
+    const w = Object.values(useWorkspacesStore.getState().byId).find((x) => x.name === "product");
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "done", value: `workspace:${w?.id ?? ""}` }]);
+  });
+
+  it("closed by the user: declined; asked again while it shows: busy, and the one open stays as the user left it", async () => {
+    await asked({ tab: "github", repo: "alexwaumann/dotfiles" });
+    expect(dialog().getAttribute("data-tab")).toBe("github");
+    act(() => {
+      presentAskedAddProject({ id: "d2", window: "w1", tab: "new" });
+    });
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d2", window: "w1", answer: "busy" }]);
+    expect(dialog().getAttribute("data-tab")).toBe("github");
+    expect(screen.getByTestId<HTMLInputElement>("add-project-github-input").value).toBe("alexwaumann/dotfiles");
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    await settle();
+    expect(screen.queryByTestId("add-project-dialog")).toBeNull();
+    expect(answers()).toEqual([
+      { dialog: "d2", window: "w1", answer: "busy" },
+      { dialog: "d1", window: "w1", answer: "declined" },
+    ]);
+  });
+
+  it("a clone tells the caller that its work started, and the project it added is the answer", async () => {
+    await asked({ tab: "github", repo: "alexwaumann/dotfiles" });
+    fireEvent.click(screen.getByTestId("add-project-clone"));
+    await settle(50);
+    expect(answers()[0]).toEqual({ dialog: "d1", window: "w1", answer: "started" });
+    await waitFor(() => {
+      expect(screen.queryByTestId("add-project-dialog")).toBeNull();
+    });
+    expect(answers().map((a) => a.answer)).toEqual(["started", "done"]);
   });
 });
 

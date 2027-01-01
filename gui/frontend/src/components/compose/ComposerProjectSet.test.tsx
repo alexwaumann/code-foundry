@@ -13,7 +13,7 @@ import { addThreads, addWorkspace, addWorktrees, HOME, removeWorkspace, seedWorl
 import { ThreadHeader } from "@/components/thread/ThreadHeader";
 import { resetLayout } from "@/stores/layout";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
-import { NewWorkspaceDialog } from "@/components/workspaces/NewWorkspaceDialog";
+import { AppDialogOutlet } from "@/components/dialog/AppDialogOutlet";
 import { RowMenu } from "@/components/sidebar/RowMenu";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { useCommandsStore } from "@/stores/commands";
@@ -460,7 +460,7 @@ async function renderThreadChrome(id: string): Promise<void> {
     <>
       <ThreadHeader threadId={id} paneId="p-1" />
       <ComposeHost />
-      <NewWorkspaceDialog />
+      <AppDialogOutlet />
       <Toaster />
     </>,
   );
