@@ -347,6 +347,37 @@ test("Close acts at once, and the toast's Reopen, the page's own button, opens i
   await expect(frame.locator(".review-header .status")).not.toContainText("Closed");
 });
 
+test("a toast's button over the page takes a click at every frame of its slide in", async ({ page }) => {
+  const frame = await openPrPageBeside(page, 145);
+  // At each frame from the toast's first: whether its button's middle is over the page, whether it
+  // moved, and whether a click there reaches the button rather than the page (NativePage watchLayout).
+  type Frame = { over: boolean; moved: boolean; hit: boolean };
+  const sampled = page.evaluate(() => new Promise<Frame[]>((resolve) => {
+    const out: Frame[] = [];
+    let last = "";
+    const tick = () => {
+      const button = document.querySelector("[data-sonner-toast] button[data-action]");
+      if (button) {
+        const b = button.getBoundingClientRect();
+        const x = b.x + b.width / 2;
+        const y = b.y + b.height / 2;
+        const docs = Array.from(document.querySelectorAll<HTMLElement>("[data-testid=native-page]")).filter((f) => f.style.zIndex !== "-1").map((f) => f.getBoundingClientRect());
+        const over = y < innerHeight && docs.some((f) => x > f.left && x < f.right && y > f.top && y < f.bottom);
+        out.push({ over, moved: `${String(x)},${String(y)}` !== last, hit: button.contains(document.elementFromPoint(x, y)) });
+        last = `${String(x)},${String(y)}`;
+      }
+      if (out.length < 45) requestAnimationFrame(tick);
+      else resolve(out);
+    };
+    requestAnimationFrame(tick);
+  }));
+  await frame.getByRole("button", { name: "Pull request actions" }).click();
+  await frame.getByRole("menuitem", { name: "Close pull request" }).click();
+  const frames = await sampled;
+  expect(frames.filter((f) => f.over && f.moved).length).toBeGreaterThan(5);
+  expect(frames.filter((f) => f.over).map((f) => f.hit)).not.toContain(false);
+});
+
 test("Revert acts at once, the page stays, and the toast's Open shows the new pull request", async ({ page }) => {
   const frame = await openPrPageBeside(page, 138);
   await frame.locator(".review-header .decisions").getByRole("button", { name: "Revert" }).click();
