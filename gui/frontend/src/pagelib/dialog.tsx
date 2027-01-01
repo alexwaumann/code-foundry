@@ -31,8 +31,9 @@
  */
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { DismissableDialogLayer } from "@/components/ui/dialog-layer";
 import { DialogX } from "@/lib/DialogX";
-import { ArmedContext, dialogDismiss, DialogRootContext, focusFirstField, FrameContext, frameKeys, frameTakes, newDialogFrame, useShownTitle, type DialogDismiss } from "@/lib/dialogFrame";
+import { ArmedContext, DialogRootContext, focusFirstField, FrameContext, frameKeys, frameTakes, newDialogFrame, useContentDismiss, useShownTitle } from "@/lib/dialogFrame";
 import { DIALOG_BACKDROP, DIALOG_BOUNDS, DIALOG_BOX, DIALOG_FRAME, DIALOG_POSITIONS, dialogBox, dialogWidthPx, type DialogHeight, type DialogWidth } from "@/lib/dialogPolicy";
 import { PortalContainerContext } from "@/lib/portalContainer";
 import { useArmed } from "@/lib/useArmed";
@@ -67,6 +68,12 @@ interface DialogWindows {
 function dialogWindows(): DialogWindows | undefined {
   return (window as unknown as { cfView?: { dialogWindows?: DialogWindows } }).cfView?.dialogWindows;
 }
+/** A page with no windows of its own (an HTML page, an artifact) has its dialog over the page itself. */
+const NO_WINDOWS: DialogWindows = {
+  open: () => Promise.resolve({ ok: true, key: "", window: null }),
+  drawn: () => {},
+  close: () => {},
+};
 
 interface Target { key: string; win: Window; root: HTMLElement; stop: () => void }
 
@@ -97,36 +104,19 @@ export function DialogContent({ width = "sm", height = "auto", className, childr
   // Called from listeners and handlers only, never while rendering.
   const at = useRef(() => ({ frame, content: frameEl.current }));
   const closing = useRef((reason: "escape" | "outside") => { request.current?.(reason, at.current()); });
-  // The dismiss handlers its listeners call (dialogDismiss), made at each call: they read the frame,
-  // which is not there while rendering.
-  const dismiss = useRef<DialogDismiss>({
-    escape: (e) => { dialogDismiss((reason, where) => { request.current?.(reason, where); }, () => at.current()).escape(e); },
-    outside: (e) => { dialogDismiss((reason, where) => { request.current?.(reason, where); }, () => at.current()).outside(e); },
-  });
   // The window opens with `open`, and closes with it.
   useEffect(() => {
     if (!open) return;
-    const api = dialogWindows();
+    const api = dialogWindows() ?? NO_WINDOWS;
     // Where the page's keyboard was, to give it back there as the dialog closes.
     const before = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
-    if (!api) {
-      // A page with no windows of its own (an HTML page, an artifact) has it over the page.
-      const own = inPage(dismiss.current);
-      setTarget({ key: "", win: window, root: own.root, stop: own.stop });
-      return () => {
-        own.stop();
-        own.root.remove();
-        setTarget(null);
-        if (before?.isConnected) before.focus({ preventScroll: true });
-      };
-    }
     let ended = false;
     let opened: Target | null = null;
     void api.open({
       request: (reason) => {
-        // A press on the app's backdrop is outside an open select, menu or popover too: it closes
-        // that, as a press elsewhere in the dialog does, and leaves the dialog.
-        if (reason === "outside" && opened && pressOutsideLayers(opened.win)) return;
+        // A press on the app's backdrop is one outside the dialog's top layer, as a press on its own
+        // backdrop is: an open select, menu or popover closes, else the dialog asks (its Content).
+        if (reason === "outside" && opened && pressOutside(opened.win)) return;
         closing.current(reason === "outside" ? "outside" : "escape");
       },
       gone: () => {
@@ -148,12 +138,12 @@ export function DialogContent({ width = "sm", height = "auto", className, childr
         return;
       }
       if (!result.window) {
-        const own = inPage(dismiss.current);
+        const own = inPage();
         opened = { key: result.key, win: window, root: own.root, stop: () => { own.stop(); own.root.remove(); } };
         setTarget(opened);
         return;
       }
-      const prepared = prepare(result.window, dismiss.current);
+      const prepared = prepare(result.window);
       opened = { key: result.key, win: result.window, root: prepared.root, stop: prepared.stop };
       const own = opened;
       // Drawn only once the page's stylesheets apply in it: a frame laid out without them has another size.
@@ -207,22 +197,26 @@ export function DialogContent({ width = "sm", height = "auto", className, childr
   // Its name is the title of the step that shows.
   useShownTitle(frameEl);
 
+  // Escape and a press outside, as the app's dialog has them: Radix's layer, in the dialog's document.
+  const dismiss = useContentDismiss(state?.request, () => at.current(), target ? target.root.ownerDocument : null);
+
   if (!target) return null;
-  const outside = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
-    // A press outside an open select, menu or popover closes that, and leaves the dialog.
-    dismiss.current.outside(e);
-  };
   return createPortal(
     <PortalContainerContext.Provider value={target.root}>
       <FrameContext.Provider value={frame}>
         <ArmedContext.Provider value={armed}>
-          <div data-dialog-backdrop="" className={DIALOG_BACKDROP} onPointerDown={outside} />
-          <div
+          <div data-dialog-backdrop="" aria-hidden className={DIALOG_BACKDROP} />
+          {/* Radix's Content as the dismissable layer only (the root is not modal, page-dialog.tsx): ordered
+              with the selects, menus and dialogs in it. */}
+          <DismissableDialogLayer
             ref={frameEl}
-            role="dialog"
             aria-modal
-            tabIndex={-1}
+            // Named by the title of the step that shows (useShownTitle), not Radix's one id for every title.
+            aria-labelledby={undefined}
+            // Its first field has the keyboard (below), and the page's is given back where it was (above).
+            onOpenAutoFocus={(e) => { e.preventDefault(); }}
+            onCloseAutoFocus={(e) => { e.preventDefault(); }}
+            {...dismiss}
             // The frame's own mark: its steps keep their scroll in it and give the keyboard to it.
             data-slot="dialog-content"
             data-framed=""
@@ -243,7 +237,7 @@ export function DialogContent({ width = "sm", height = "auto", className, childr
           >
             {children}
             {state?.settings.closeButton && <DialogX />}
-          </div>
+          </DismissableDialogLayer>
         </ArmedContext.Provider>
       </FrameContext.Provider>
     </PortalContainerContext.Provider>,
@@ -262,10 +256,30 @@ function focusables(root: HTMLElement): HTMLElement[] {
 }
 
 /**
+ * What Tab reaches with the Mac's Keyboard navigation off, as WebKit has it: text fields, lists, and
+ * what takes Tab without being a control (tabindex); no button, link, checkbox or radio.
+ */
+const FIELDS =
+  'input:not([type=button]):not([type=submit]):not([type=reset]):not([type=image]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), textarea, select, [contenteditable="true"], [tabindex]:not([tabindex="-1"]):not(a, button, input, select, textarea)';
+
+/** What the window asks for as Tab would leave the dialog's document (pageview_darwin.m, takeFocus). */
+interface DialogWrap {
+  backward: boolean;
+  /** The Mac's Keyboard navigation: on, Tab reaches every control; off, only FIELDS. */
+  keyboardNavigation: boolean;
+}
+
+/** Where the keyboard goes as Tab comes round: the control at the other end that Tab reaches. */
+function wrapTarget(root: HTMLElement, wrap: DialogWrap): HTMLElement | undefined {
+  const list = focusables(root).filter((el) => wrap.keyboardNavigation || el.matches(FIELDS));
+  return wrap.backward ? list.at(-1) : list[0];
+}
+
+/**
  * Makes the window's document the page's: its stylesheets, the attributes of its root (theme, colour
  * scheme) as they change, and the dialog's keys. Returns where to portal to.
  */
-function prepare(win: Window, dismiss: DialogDismiss): { root: HTMLElement; styled: Promise<void>; stop: () => void } {
+function prepare(win: Window): { root: HTMLElement; styled: Promise<void>; stop: () => void } {
   const doc = win.document;
   const unshare = shareRealm(win);
   // Written, so that it is in standards mode (an about:blank document is in quirks mode).
@@ -335,7 +349,7 @@ function prepare(win: Window, dismiss: DialogDismiss): { root: HTMLElement; styl
   rootChanges.observe(document.documentElement, { attributes: true });
   const headChanges = new MutationObserver(sheets);
   headChanges.observe(document.head, { childList: true, subtree: true, characterData: true });
-  const stopKeys = keyboard(win, root, dismiss);
+  const stopKeys = keyboard(win, root);
   return {
     root,
     styled,
@@ -349,28 +363,25 @@ function prepare(win: Window, dismiss: DialogDismiss): { root: HTMLElement; styl
 }
 
 /** The dialog in the page's own document, over the page: in a browser, or a page with no windows of its own. */
-function inPage(dismiss: DialogDismiss): { root: HTMLElement; stop: () => void } {
+function inPage(): { root: HTMLElement; stop: () => void } {
   const root = document.createElement("div");
   root.dataset.dialogRoot = "";
   // Over whatever the page lays over its own content.
   root.style.cssText = "position:relative;z-index:2147483647";
   document.body.append(root);
-  const stop = keyboard(window, root, dismiss);
+  const stop = keyboard(window, root);
   return { root, stop };
 }
 
 /**
- * The dialog's keys in its document: Escape, and Tab kept inside (⌘Enter is the frame's, frameKeys);
+ * The dialog's keys in its document: Tab kept inside (Escape is Radix's layer's, ⌘Enter the frame's);
  * and the keyboard back where it was in it as its window comes back. Returns the way to stop.
  */
-function keyboard(win: Window, root: HTMLElement, dismiss: DialogDismiss): () => void {
+function keyboard(win: Window, root: HTMLElement): () => void {
   const doc = root.ownerDocument;
   const onKey = (e: KeyboardEvent) => {
     if (e.isComposing) return;
-    // A menu or a select in the dialog takes its own Escape first (Radix prevents it).
-    if (e.key === "Escape" && !e.defaultPrevented) {
-      dismiss.escape(e);
-    } else if (e.key === "Tab" && !e.defaultPrevented) {
+    if (e.key === "Tab" && !e.defaultPrevented) {
       // The platform moves the focus, as anywhere: which controls Tab reaches is the Mac's setting
       // (text fields only, unless Keyboard navigation is on). When it would leave the controls, for
       // the document's body, it comes round to the other end instead.
@@ -389,7 +400,7 @@ function keyboard(win: Window, root: HTMLElement, dismiss: DialogDismiss): () =>
       }
     }
   };
-  // Bubbling: a select or a menu open in the dialog takes its Escape first (Radix's, in the capture phase).
+  // Bubbling: what is in the dialog takes its own Tab first.
   doc.addEventListener("keydown", onKey);
   // A dialog that one of the app's covered has its keyboard back where it was as it comes on top
   // (WebKit leaves it on the body of a view that it hid).
@@ -405,8 +416,8 @@ function keyboard(win: Window, root: HTMLElement, dismiss: DialogDismiss): () =>
   // The window keeps the keyboard in the dialog when Tab would take it out of the document, and asks
   // for this (pageview_darwin.m, takeFocus).
   const onWrap = (e: Event) => {
-    const list = focusables(root);
-    ((e as CustomEvent<string>).detail === "backward" ? list.at(-1) : list[0])?.focus();
+    const { detail } = e as CustomEvent<Partial<DialogWrap> | null>;
+    wrapTarget(root, { backward: !!detail?.backward, keyboardNavigation: detail?.keyboardNavigation !== false })?.focus();
   };
   doc.addEventListener("focusin", onFocusIn);
   doc.addEventListener("cf:dialog-wrap", onWrap);
@@ -455,9 +466,12 @@ function shareRealm(win: Window): () => void {
   return () => { realms.delete(win); };
 }
 
-/** A press outside the dialog's own select, menu or popover (on the app's backdrop), given to it as one
- * on the dialog's empty space. True when one took it: it closes, and the dialog stays. */
-function pressOutsideLayers(win: Window): boolean {
+/**
+ * A press on the app's backdrop, given to the dialog's document as one on its empty space: Radix's top
+ * layer takes it, a select, menu or popover that closes, or the dialog itself, which asks to close. True
+ * when a layer took it; not yet in the moment after the dialog opened, before its layer listens.
+ */
+function pressOutside(win: Window): boolean {
   const html = win.document.documentElement;
   let taken = false;
   // Radix tells its layer of a press outside with this event, on the pressed node.

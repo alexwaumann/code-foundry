@@ -593,6 +593,30 @@ declare module "@cf/ui" {
    */
   function dialogDismiss(request: DialogRoot["request"], at: () => CloseAt, layerAtPress?: () => boolean): DialogDismiss;
   /**
+   * What Radix's dialog Content tells of the user's ways out: Escape, a press outside, focus going out.
+   * Its own event types, written out: Radix is imported only by components/ui.
+   */
+  interface ContentDismiss {
+      onEscapeKeyDown: (e: KeyboardEvent) => void;
+      onFocusOutside: (e: CustomEvent<{
+          originalEvent: FocusEvent;
+      }>) => void;
+      onInteractOutside: (e: CustomEvent<{
+          originalEvent: PointerEvent;
+      }> | CustomEvent<{
+          originalEvent: FocusEvent;
+      }>) => void;
+  }
+  /**
+   * The handlers of Radix's dialog Content for both hosts: Escape and a press outside go to the close
+   * path with their reason (dialogDismiss), focus going out closes nothing, and Radix's own dismiss never
+   * runs. A caller's own handlers (`own`) come first and may prevent it. `doc` is the document the content
+   * is in while it is open (a page's dialog is in a window of its own), null while it is not: Radix tells
+   * of a press outside at its click, by when a popover that the press closed has gone, so whether one was
+   * open is noted as the press begins.
+   */
+  function useContentDismiss(request: DialogRoot["request"] | undefined, at: () => CloseAt, doc: Document | null, own?: Partial<ContentDismiss>): ContentDismiss;
+  /**
    * Names the dialog by the title of the step that shows: each DialogTitle has an id of its own, and the
    * others are in an inert step.
    */

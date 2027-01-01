@@ -29,11 +29,10 @@ window.openDialog = () => {
   d.open();
   d.write('<!doctype html><html><body><input id=a><button id=b1>One</button><button id=b2>Two</button><input id=z><button id=close>Close</button></body></html>');
   d.close();
-  const focusable = () => Array.from(d.querySelectorAll("input, button"));
   d.addEventListener("cf:dialog-wrap", (e) => {
     wraps.push(e.detail);
-    const list = focusable();
-    (e.detail === "backward" ? list.at(-1) : list[0]).focus();
+    const list = Array.from(d.querySelectorAll(e.detail.keyboardNavigation ? "input, button" : "input"));
+    (e.detail.backward ? list.at(-1) : list[0]).focus();
   });
   d.addEventListener("keydown", (e) => {
     keys.push((e.metaKey ? "cmd+" : "") + e.key);
@@ -160,9 +159,9 @@ func TestPageDialogTabStaysInTheDialog(t *testing.T) {
 }
 
 func init() {
-	for mode, walk := range map[string]string{
-		"2": "a b1 b2 z close a b1 b2 z close a",
-		"0": "a z a z a z a z a z a",
+	for mode, want := range map[string]struct{ walk, back, wrap string }{
+		"2": {"a b1 b2 z close a b1 b2 z close a", "close", `[{"backward":true,"keyboardNavigation":true}]`},
+		"0": {"a z a z a z a z a z a", "z", `[{"backward":true,"keyboardNavigation":false}]`},
 	} {
 		onMainThread["page-dialog-tab-"+mode] = func() error {
 			h, err := openHarnessDialog()
@@ -178,8 +177,8 @@ func init() {
 					return fmt.Errorf("Tab after %s: the keyboard is with the %s, want the dialog", strings.Join(got, " "), r)
 				}
 			}
-			if strings.Join(got, " ") != walk {
-				return fmt.Errorf("Tab went %s, want %s", strings.Join(got, " "), walk)
+			if strings.Join(got, " ") != want.walk {
+				return fmt.Errorf("Tab went %s, want %s", strings.Join(got, " "), want.walk)
 			}
 			h.eval("page", "wraps.splice(0).length")
 			h.eval("dialog", `document.getElementById("a").focus(), 0`)
@@ -187,8 +186,13 @@ func init() {
 			if r := h.responder(); r != "dialog" {
 				return fmt.Errorf("Shift-Tab from the first field: the keyboard is with the %s, want the dialog", r)
 			}
-			if w := h.eval("page", "wraps"); w != `["backward"]` {
-				return fmt.Errorf("Shift-Tab from the first field: the document heard %s, want one backward wrap", w)
+			// The window says which controls Tab reaches, so that the document comes round to the last of
+			// those: with Keyboard navigation off a field, never the button Tab does not reach.
+			if w := h.eval("page", "wraps"); w != want.wrap {
+				return fmt.Errorf("Shift-Tab from the first field: the document heard %s, want %s", w, want.wrap)
+			}
+			if a := activeID(h); a != want.back {
+				return fmt.Errorf("Shift-Tab from the first field went to %s, want %s", a, want.back)
 			}
 			return nil
 		}

@@ -243,6 +243,30 @@ describe.each([app, page])("$name", (host) => {
     });
   });
 
+  describe("layers in it", () => {
+    // Both hosts are a layer in Radix's stack: the one on top takes Escape.
+    it("Escape with a popover open in it closes the popover only", async () => {
+      const onClose = vi.fn();
+      render(
+        <Form onClose={onClose}>
+          <Popover>
+            <PopoverTrigger asChild><button type="button">Branch</button></PopoverTrigger>
+            <PopoverContent>main</PopoverContent>
+          </Popover>
+        </Form>,
+      );
+      await host.shown();
+      fireEvent.click(button("Branch"));
+      await waitFor(() => { expect(document.querySelector('[data-slot="popover-content"]')).not.toBeNull(); });
+      key({ key: "Escape" });
+      await waitFor(() => { expect(document.querySelector('[data-slot="popover-content"]')).toBeNull(); });
+      expect(onClose).not.toHaveBeenCalled();
+      key({ key: "Escape" });
+      await waitFor(() => { expect(gone()).toBe(true); });
+      expect(onClose).toHaveBeenCalledExactlyOnceWith("escape");
+    });
+  });
+
   describe("the options", () => {
     it("stays on a press outside with dismissOnOutsideClick off; Escape still closes", async () => {
       const onClose = vi.fn();

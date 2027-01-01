@@ -1146,10 +1146,13 @@ static BOOL mayOpenDialog(CFPageView *page) {
     }
     if (window.firstResponder == webView) [window makeFirstResponder:window];
     [window makeFirstResponder:webView];
-    [webView evaluateJavaScript:direction == 0
-        ? @"document.dispatchEvent(new CustomEvent('cf:dialog-wrap', { detail: 'backward' })), 0"
-        : @"document.dispatchEvent(new CustomEvent('cf:dialog-wrap', { detail: 'forward' })), 0"
-        completionHandler:nil];
+    // Which controls Tab reaches at the other end is the Mac's Keyboard navigation, read where WebKit
+    // reads it: on, every control; off, text fields and lists only.
+    BOOL navigation = ([NSUserDefaults.standardUserDefaults integerForKey:@"AppleKeyboardUIMode"] & 2) != 0;
+    NSString *wrap = [NSString stringWithFormat:@"document.dispatchEvent(new CustomEvent('cf:dialog-wrap', "
+        "{ detail: { backward: %@, keyboardNavigation: %@ } })), 0",
+        direction == 0 ? @"true" : @"false", navigation ? @"true" : @"false"];
+    [webView evaluateJavaScript:wrap completionHandler:nil];
 }
 
 // The page closed its dialog's window itself (window.close()).

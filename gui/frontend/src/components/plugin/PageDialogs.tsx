@@ -12,6 +12,7 @@
  * closes at once, with no animation: one on its way out would still block the page that has the
  * keyboard back.
  */
+import { hideOthers } from "aria-hidden";
 import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { topModal } from "@/lib/modalFocus";
@@ -70,6 +71,15 @@ function PageDialogLayer({ dialog }: { dialog: PageDialog }) {
       window.removeEventListener("resize", later);
     };
   }, [layer, native, key, top, drawn]);
+  // VoiceOver stays in the page's dialog, which is another view over this document: the rest of the app
+  // is hidden from it, as the app's own dialogs hide it (Radix's modal). aria-hidden is the copy that
+  // Radix resolves (one in bun.lock), so that the two count together: one of the app's dialogs that
+  // opens over this one and closes, or this one closing under it, leaves the app hidden for the other.
+  // Not in a browser, where the page's dialog is in its frame in this document.
+  useLayoutEffect(() => {
+    if (!layer || inPane) return;
+    return hideOthers(layer);
+  }, [layer, inPane]);
   // Escape while the app has the keyboard (the page's dialog takes its own in its document).
   useLayoutEffect(() => {
     if (!top) return;

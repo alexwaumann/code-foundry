@@ -8,9 +8,10 @@ import { appTheme, cfColours, documentStyles, pageSafelist, typeRoleNames } from
 
 /** Every component module in components/ui, by file (tests left out). */
 // The app's Dialog and DialogContent are left out: a page's are its own, over the whole app (./dialog.tsx),
-// around the same parts (components/ui/dialog-frame.tsx).
+// around the same parts (components/ui/dialog-frame.tsx). So is the Radix layer that a page's DialogContent
+// draws itself as (dialog-layer.tsx): not a part that a page puts together.
 const components = import.meta.glob<Record<string, unknown>>(
-  ["../components/ui/*.tsx", "!../components/ui/*.test.tsx", "!../components/ui/dialog.tsx"],
+  ["../components/ui/*.tsx", "!../components/ui/*.test.tsx", "!../components/ui/dialog.tsx", "!../components/ui/dialog-layer.tsx"],
   { eager: true },
 );
 
