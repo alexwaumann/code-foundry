@@ -51,8 +51,6 @@ var pluginExamples = []string{"ci", "gh-actions", "notes", "minimal", "changes",
 var notVerbs = []string{
 	// Fields of an answer's data (reference/host-api.md, navigation.md, protocol.md).
 	"data.args", "data.existing", "data.focused", "data.message", "data.retained", "data.state",
-	// A member of the page SDK's view (plugins/bundled/README.md, plugins/examples/pulse).
-	"view.dialogs",
 }
 
 // otherTools are registry domains that are also real programs: a span starting with one

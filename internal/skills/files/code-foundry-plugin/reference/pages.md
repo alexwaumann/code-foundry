@@ -340,8 +340,17 @@ the release directory.
 
 ## Dialogs
 
-A form or a confirmation of the page's own is a `Dialog` of `@cf/ui` (the code-foundry-pages skill),
-and a question in the app's own dialog is `dialog.show` (`questions.md`). `cfView.dialogs` is gone.
+Each lies over the whole app, in the app's frame, and gives a result of one shape:
+`{ status: "resolved", data }`, or `{ status: "cancelled", reason }` when the user closed it, which is
+their no and no error. What kept one from the user rejects with a `DialogError` and its `code`.
+
+- A question with one to three buttons: `ask` of `@cf/view` (`questions.md`).
+- A dialog that a click opens and that answers it, such as a form: `defineDialog` and `openDialog` of
+  `@cf/ui`. The page holds no `open` state for it.
+- A dialog over the page's own state, open while that says so: `Dialog` of `@cf/ui`, with
+  `open` and `onOpenChange`.
+
+The parts, the options and an example of each: `components.md` of the code-foundry-pages skill.
 
 ## Pair a packaged frontend with a Go backend
 

@@ -60,7 +60,7 @@ fix findings, or link the pull request to a thread open in this space: **Link to
 lists them, "Linked" beside those linked already. The palette's **Link #142 to a
 Thread** lists every thread instead. Explain and Fix findings start a thread
 at once; Ask takes your question in this page's own dialog (`src/ask.tsx`,
-the SDK's `Dialog`), which keeps it until a thread starts with it, and stays
+opened with the SDK's `openDialog`), which keeps it until a thread starts with it, and stays
 open with it when the start fails. The status rows offer
 an agent task for a specific issue or a read-only review: the button hands
 it over at once, and the arrow beside it picks another thread. A toast says

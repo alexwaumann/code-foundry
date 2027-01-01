@@ -244,6 +244,31 @@ What both have in common:
 Some decisions are still made here though they are not about drawing. They move to the daemon: see
 [the gaps](#what-closes-before-what).
 
+### Dialogs
+
+Every dialog, the app's and a plugin page's, is built on one foundation in `gui/frontend/src/lib`, so
+that none drifts from the others and a change to all of them is made once.
+
+- `dialogPolicy.ts`: the backdrop, places, widths, bounds and animation. `dialogFrame.ts`: the close path
+  that every close takes, with its six reasons (cancel, close, escape, outside, owner-gone, aborted),
+  the dialog's own check (`useBeforeClose`) before its caller's (`onBeforeClose`). `dialogResult.ts`:
+  `DialogResult`, resolved with data or cancelled with the reason, and `DialogError`, whose code says
+  what kept a dialog from the user. `dialogDefinition.ts` and `openDialog.ts`: `defineDialog` and
+  `openDialog`.
+- Two hosts draw them: `components/ui/dialog.tsx` in the app, and `pagelib/dialog.tsx` in a plugin's
+  page, into a window of its own over the app. `DialogOutlet.tsx` draws what `openDialog` opened, in
+  the app's outlet (`components/dialog/AppDialogOutlet.tsx`) or in the one a page's `openDialog`
+  mounts. `src/lib/dialogContract.test.tsx` holds both hosts to one contract.
+- Which to use. A question, a title and one to three buttons: `ask`, or `requestConfirm` for a yes or
+  a no (`stores/confirm.ts`), drawn by one renderer for the app's, a command's, a page's and a
+  plugin's. A dialog that a call opens and that answers it: `defineDialog` and `openDialog`; one that
+  shows counts as the app's own, so that a guarded question waits for it, and one that a caller
+  asked for answers it through `runAsked` (`stores/askedOpenDialog.ts`). A `Dialog` with an `open` of
+  its own only where that state is something else's, such as a sheet or the palette.
+- A feature builds on the foundation, never the other way: it imports no feature.
+  `src/design/dialogFoundation.test.ts` checks that, and lists with their reasons the few dialogs out
+  of the frame, those that mount their own `Dialog`, and the runs that hold a caller by hand.
+
 ### The layout
 
 The window has **spaces**; a space is a tree of **panes**; a pane has **tabs**; a tab shows a thread

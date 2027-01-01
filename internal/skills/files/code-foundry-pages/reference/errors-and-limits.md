@@ -56,7 +56,8 @@ get the same object as `data`: do not change it in place. So let each row of a l
   user's browser (after a click; the page stays). A POST form or a script's `location` to another
   site goes nowhere: send it with `cf.fetch`. Another file of the page, by a link, loads in the frame, bridge and all.
 - **No dialogs, no downloads.** `alert()` shows nothing, `confirm()` answers false and `prompt()`
-  null: ask in the page (`Dialog` from `@cf/ui`). A `download` link or a file made in script saves
+  null: ask with `cf.invoke("dialog.show")` (a question, `verbs.md`) or a dialog that `openDialog` of
+  `@cf/ui` opens (`components.md`). A `download` link or a file made in script saves
   nothing: write it with `cf.invoke("file.write")` from the click (`verbs.md`) and show the path it
   answers.
   Each one shows in the page's error badge.
