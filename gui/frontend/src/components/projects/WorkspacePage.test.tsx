@@ -803,6 +803,54 @@ describe("the New workspace dialog", () => {
     expect(invocationsOf("dialog.answered")).toHaveLength(0);
   });
 
+  describe("closed by the user while a caller's workspace.new runs", () => {
+    /** The caller's ask opened, Create pressed with workspace.new held, then Escape; `end` lets the run end. */
+    async function closeWhileItRuns(end: () => unknown) {
+      notify.mockClear();
+      let release!: () => void;
+      const released = new Promise<void>((r) => {
+        release = r;
+      });
+      daemon.handlers.set("workspace.new", async () => {
+        await released;
+        return end() as never;
+      });
+      render(<AppDialogOutlet />);
+      act(() => {
+        presentAskedNewWorkspace({ id: "d-1", window: "w1", name: "payments", projects: "repo-cf" });
+      });
+      await settle();
+      fireEvent.click(submit());
+      await settle();
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      await settle();
+      expect(screen.queryByTestId("new-workspace-dialog")).toBeNull();
+      // Its run answers the caller, not the close.
+      expect(invocationsOf("dialog.answered")).toHaveLength(0);
+      release();
+      await settle();
+    }
+
+    it("created: the daemon's run was the caller's answer, and nothing more is said", async () => {
+      await closeWhileItRuns(() => {
+        addWorkspace("payments", ["repo-cf"]);
+        return { message: "", resultJson: "" };
+      });
+      expect(invocationsOf("dialog.answered")).toHaveLength(0);
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it("refused: the caller hears the refusal, and a toast says it", async () => {
+      await closeWhileItRuns(() => {
+        throw refuse("a workspace named payments exists in the config");
+      });
+      expect(invocationsOf("dialog.answered").map((i) => i.args)).toEqual([
+        { dialog: "d-1", window: "w1", answer: "refused", value: "a workspace named payments exists in the config" },
+      ]);
+      expect(notify).toHaveBeenCalledWith({ level: "error", title: "Could not create the workspace", description: "a workspace named payments exists in the config" });
+    });
+  });
+
   it("lists the projects by name", async () => {
     updateProject("repo-cf", (p) => ({ ...p, name: "Zebra" }));
     openDialog();
