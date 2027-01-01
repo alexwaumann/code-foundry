@@ -32,6 +32,15 @@ export const PR_ACCENT: Record<PrStateTone, string> = {
 };
 
 /**
+ * For a tag that takes the place of text already drawn (a path once the daemon confirms the
+ * file: thread/PathChip, thread/FileChoices): what arrives late may change colour and shape
+ * but must not move anything. Its margin box has no height, so the line keeps the height its
+ * text gave it; vertical-align: middle centres that box, which is centred on the tag, so the
+ * tag sits where it would have. Half of tagClass's 1.41em.
+ */
+export const IN_DRAWN_LINE = "-my-[0.705em]";
+
+/**
  * Every tag's box: rounded, a 1px border and a fill tinted with `--chip-accent`,
  * text-body-sm at 1.41em height; selected tags get the selection highlight over them.
  */

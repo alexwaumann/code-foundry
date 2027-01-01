@@ -3,7 +3,7 @@ import { ChevronDown, FileText } from "lucide-react";
 import { inferChoices, type InferredTarget } from "@/api/files";
 import { pageFailure } from "@/api/pageFailure";
 import type { FinderSourceView } from "@/api/filesystem";
-import { TAG_ACCENT, tagClass } from "@/components/compose/tagStyle";
+import { IN_DRAWN_LINE, TAG_ACCENT, tagClass } from "@/components/compose/tagStyle";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { normalizePath } from "@/lib/filePath";
 import { chipTarget, type PathMatch } from "@/lib/pathChips";
@@ -27,7 +27,7 @@ export function FileChoices(props: Props) {
           role="button"
           tabIndex={0}
           aria-label={`Choose file for ${props.match.text}`}
-          className={tagClass(false, cn(TAG_ACCENT.file, "cursor-pointer font-mono font-normal select-text focus-visible:outline-2 focus-visible:outline-cf-focus/60"))}
+          className={tagClass(false, cn(TAG_ACCENT.file, IN_DRAWN_LINE, "cursor-pointer font-mono font-normal select-text focus-visible:outline-2 focus-visible:outline-cf-focus/60"))}
           onClick={(e) => { e.stopPropagation(); }}
         >
           <FileText className="size-[1em] shrink-0 opacity-70" aria-hidden />
