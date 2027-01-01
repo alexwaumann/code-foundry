@@ -18,6 +18,7 @@ const FOUNDATION = [
   "src/lib/dialogResult.ts",
   "src/lib/dialogFrame.ts",
   "src/lib/DialogX.tsx",
+  "src/lib/dialogDefinition.ts",
   "src/lib/openDialog.ts",
   "src/lib/DialogOutlet.tsx",
   "src/components/ui/dialog.tsx",
@@ -25,6 +26,7 @@ const FOUNDATION = [
   "src/components/ui/page-dialog.tsx",
   "src/components/ui/dialog-layer.tsx",
   "src/pagelib/dialog.tsx",
+  "src/pagelib/openDialog.ts",
 ];
 
 /** The two hosts, which take backdrop, place, width and bounds from the policy. */
@@ -35,7 +37,7 @@ const HOSTS = ["src/components/ui/dialog.tsx", "src/pagelib/dialog.tsx"];
  * shell's keyboard return, which the app's host hands the keyboard back through. No feature: a dialog
  * of a feature is built on the foundation, never the other way.
  */
-const FOUNDATION_MAY_IMPORT = [/^react(-dom)?$/, /^radix-ui$/, /^lucide-react$/, /^@\/lib\//, /^@\/components\/ui\//, /^@\/shell\/keyboardReturn$/];
+const FOUNDATION_MAY_IMPORT = [/^react(-dom(\/client)?)?$/, /^radix-ui$/, /^lucide-react$/, /^@\/lib\//, /^@\/components\/ui\//, /^@\/shell\/keyboardReturn$/];
 
 /**
  * The dialogs that are not in the frame (`frame={false}` or `size="sheet"` on DialogContent), each

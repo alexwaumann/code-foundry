@@ -21,38 +21,11 @@
  * takes it back (cancelled, `aborted`); its owner going away once it showed (its page or outlet
  * went) is cancelled with `owner-gone`.
  */
-import type { ReactNode } from "react"
 import { focusFirstField, type DialogOptions } from "@/lib/dialogFrame"
+import type { DialogDefinition, OpenDialogOptions } from "@/lib/dialogDefinition"
 import { DialogError, dialogSettler, type DialogCancelReason, type DialogResult, type DialogSettler } from "@/lib/dialogResult"
 
-/** What a dialog checks of its own before it closes: beside defineDialog, where its dialogs are written. */
-export { useBeforeClose, type BeforeClose } from "@/lib/dialogFrame"
-
-/** What a dialog's render is given. */
-export interface DialogRenderProps<P, R> {
-  /** What openDialog was given for it, as it was then. */
-  props: P
-  /** Answers with data, and closes: no onBeforeClose is asked. */
-  resolve: (data: R) => void
-  /** Closes without an answer, as its row's Cancel does: through the close path (reason "cancel"), so onBeforeClose is asked. */
-  cancel: () => void
-}
-
-/** A dialog that openDialog shows, made by defineDialog. */
-export interface DialogDefinition<P, R> {
-  /** A component: it may use hooks. */
-  readonly render: (args: DialogRenderProps<P, R>) => ReactNode
-}
-
-/** A dialog for openDialog: `render`, a component, draws its DialogContent with what it was opened with and the ways to answer. */
-export function defineDialog<P = void, R = void>(render: (args: DialogRenderProps<P, R>) => ReactNode): DialogDefinition<P, R> {
-  return Object.freeze({ render })
-}
-
-export interface OpenDialogOptions extends DialogOptions {
-  /** Takes it back: it closes at once, and the result is cancelled with `aborted`. */
-  signal?: AbortSignal
-}
+export { defineDialog, useBeforeClose, type BeforeClose, type DialogDefinition, type DialogRenderProps, type OpenDialogOptions } from "@/lib/dialogDefinition"
 
 /** One dialog that a call opened, from its opening until it has gone. */
 export interface OpenedEntry {

@@ -125,6 +125,13 @@ declare module "@cf/ui" {
       className?: string;
       children: ReactNode;
   }): import("react").ReactPortal | null;
+  /**
+   * Shows the dialog with `props` over the whole app, and gives what it answered (resolved) or why it
+   * has none (cancelled, with the reason). It rejects with a DialogError when it could not ask: the
+   * same dialog open already (`busy`), the app refused (`refused`: the page is not in front, or one of
+   * the app's dialogs shows), no window opened (`no-window`), or no definition (`invalid`).
+   */
+  export function openDialog<P, R>(definition: DialogDefinition<P, R>, props: P, options?: OpenDialogOptions): Promise<DialogResult<R>>;
   export function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>): React.JSX.Element;
   export function DropdownMenuTrigger({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>): React.JSX.Element;
   /**
@@ -524,7 +531,7 @@ declare module "@cf/ui" {
       content?: HTMLElement | null;
   }
   /** A check before a close, for a reason of the user's: false, or a throw, keeps the dialog open. */
-  type BeforeClose = (reason: DialogCancelReason) => boolean | Promise<boolean>;
+  export type BeforeClose = (reason: DialogCancelReason) => boolean | Promise<boolean>;
   /** What a dialog's root (the app's Dialog, a page's) gives its content and its parts. */
   interface DialogRoot {
       open: boolean;
@@ -537,10 +544,12 @@ declare module "@cf/ui" {
   const DialogRootContext: React.Context<DialogRoot | null>;
   /**
    * What the one who opened a dialog by a call (lib/openDialog.ts) hears from its host: the element it
-   * is drawn in once it shows, and null once that has gone. A Dialog that no call opened has none.
+   * is drawn in once it shows, and null once that has gone; and why it could not show (a page's: the
+   * app refused it, or no window opened). A Dialog that no call opened has none.
    */
   interface OpenedDialog {
       element: (el: HTMLElement | null) => void;
+      failed: (error: DialogError) => void;
   }
   const OpenedDialogContext: React.Context<OpenedDialog | null>;
   /** What the closer reads at the moment of a request: the root's current options and how it closes. */
@@ -577,7 +586,7 @@ declare module "@cf/ui" {
    * It reads the state of the render that is on screen, and goes with its component. It works in any
    * Dialog, the declarative one too, as it is the root's; outside one it throws.
    */
-  function useBeforeClose(check: BeforeClose): void;
+  export function useBeforeClose(check: BeforeClose): void;
   /** Whether a layer of the dialog is open over it (LAYERS), in the dialog's own document. */
   function layerOpen(content: Element): boolean;
   /** The events a host's dismissable layer hands over: only what the close path reads of them. */
@@ -669,8 +678,8 @@ declare module "@cf/ui" {
    * What kept a dialog from asking at all, which is never the user's answer: no window to show it in,
    * another of it open, refused by the app, no answer from its page, or arguments it cannot show.
    */
-  type DialogErrorCode = "no-window" | "busy" | "refused" | "hung" | "invalid";
-  class DialogError extends Error {
+  export type DialogErrorCode = "no-window" | "busy" | "refused" | "hung" | "invalid";
+  export class DialogError extends Error {
       readonly code: DialogErrorCode;
       constructor(code: DialogErrorCode, message: string);
   }
@@ -760,6 +769,26 @@ declare module "@cf/ui" {
   export function DialogTitle({ className, id, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>): React.JSX.Element;
   /** Muted text: under the title of a dialog that is not in the frame, a question's text in its body (DialogBody). */
   export function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>): React.JSX.Element;
+  /** What a dialog's render is given. */
+  export interface DialogRenderProps<P, R> {
+      /** What openDialog was given for it, as it was then. */
+      props: P;
+      /** Answers with data, and closes: no onBeforeClose is asked. */
+      resolve: (data: R) => void;
+      /** Closes without an answer, as its row's Cancel does: through the close path (reason "cancel"), so onBeforeClose is asked. */
+      cancel: () => void;
+  }
+  /** A dialog that openDialog shows, made by defineDialog. */
+  export interface DialogDefinition<P, R> {
+      /** A component: it may use hooks. */
+      readonly render: (args: DialogRenderProps<P, R>) => ReactNode;
+  }
+  /** A dialog for openDialog: `render`, a component, draws its DialogContent with what it was opened with and the ways to answer. */
+  export function defineDialog<P = void, R = void>(render: (args: DialogRenderProps<P, R>) => ReactNode): DialogDefinition<P, R>;
+  export interface OpenDialogOptions extends DialogOptions {
+      /** Takes it back: it closes at once, and the result is cancelled with `aborted`. */
+      signal?: AbortSignal;
+  }
   export { toast };
 }
 declare module "@cf/view" {

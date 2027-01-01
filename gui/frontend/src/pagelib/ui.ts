@@ -18,6 +18,8 @@ export * from "@/components/ui/context-menu";
 // A page's Dialog is its own: over the whole app, in a window the page opens, with the app's frame
 // parts inside (./dialog.tsx).
 export * from "./dialog";
+// openDialog, with the outlet that it mounts in the page by itself.
+export * from "./openDialog";
 export * from "@/components/ui/dropdown-menu";
 export * from "@/components/ui/hover-card";
 export * from "@/components/ui/input";
