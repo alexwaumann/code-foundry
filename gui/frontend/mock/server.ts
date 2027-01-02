@@ -16,7 +16,10 @@
  *   GET  /__mock/fetches                          (every proxied page fetch: mock/proxyFetch.ts)
  *   POST /__mock/page?path=…[&artifact=id|&artifact=][&owner=s-1|&owner=][&how=shown|written][&at=<ms it first did>][&trusted=true|false][&key=<name>&service=<origin>][&unavailable=<reason>]
  *        (a page file's owner, trust and saved key, or why it is no page: mock/pages.ts; answers its PageAccess)
- *   POST /__mock/reset                            (a new home: layout.threads_open_as unset, so Panes)
+ *   POST /__mock/reset[?test=<name>]              (a new home: layout.threads_open_as unset, so Panes; answers
+ *                                                 what the mock threw outside a call since the last one, with the
+ *                                                 test it ran under, and names the test that runs now: mock/faults.ts)
+ *   GET  /__mock/faults                           (what was thrown since the last reset or take, and takes it)
  *   ProjectService.SearchGitHub / LookupGitHub / Clone: mock/clone.ts (a project named "fail" fails
  *        to clone; octo-org/already-here's destination exists)
  *   ProjectService.ListPublishOwners, project.new, project.publish:
@@ -401,6 +404,7 @@ import { CommandError, ConfirmNeeded, snoozeUntil, World, type MockWorktree } fr
 import { kindCodes, saidDetails } from "./errors";
 import { WORKER_CARD_STATES, type WorkerCardState } from "./workerCard";
 import { PEER_LINES_STATES, type PeerLinesState } from "./peerLines";
+import { catchFaults, setMockTest, takeFaults } from "./faults";
 
 type AttachEventInit = MessageInitShape<typeof AttachEventSchema>;
 
@@ -1755,7 +1759,10 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
     case "GET /__mock/writes":
       json(res, 200, world.writes);
       break;
-    case "POST /__mock/reset":
+    case "POST /__mock/reset": {
+      // What was thrown since the last reset, with the test it was thrown under: that reset's caller fails with it.
+      const faults = takeFaults();
+      setMockTest(q.get("test") ?? "");
       resetBuiltIns();
       releaseStageHold();
       releaseReadHold();
@@ -1771,7 +1778,11 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       resetFetches();
       resetMockTheme();
       resetDaemonEnv();
-      json(res, 200, { ok: true });
+      json(res, 200, { ok: true, faults });
+      break;
+    }
+    case "GET /__mock/faults":
+      json(res, 200, { faults: takeFaults() });
       break;
     case "POST /__mock/built-ins":
       try {
@@ -2046,5 +2057,6 @@ function shutdown(): void {
   pages.close();
   server.close(() => process.exit(0));
 }
+catchFaults();
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);

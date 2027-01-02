@@ -28,6 +28,8 @@ export default defineConfig({
   testDir: "e2e",
   // e2e/live.spec.ts drives a real daemon: playwright.live.config.ts (bun run e2e:live).
   testIgnore: /live(-[a-z]+)?\.spec\.ts$/,
+  // What a mock threw after its worker's last test fails the run (mock/faults.ts).
+  globalTeardown: "./e2e/teardown.ts",
   timeout: 20_000,
   expect: { timeout: 5_000 },
   // Files run in parallel across workers; the tests of one file stay in order on one worker

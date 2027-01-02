@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { MOCK_PORT, MOCK_TOKEN } from "../playwright.config";
 
 export const mockUrl = `http://127.0.0.1:${String(MOCK_PORT)}`;
@@ -24,11 +24,20 @@ export const appPath = `/?daemon=${encodeURIComponent(mockUrl)}&token=${MOCK_TOK
  * Held, s-1 stays busy and s-5 starting, so the sidebar's order holds still.
  */
 export async function resetMock(): Promise<void> {
-  const res = await fetch(`${mockUrl}/__mock/reset`, { method: "POST" });
+  // The mock keeps what it threw outside a call under the test that ran (mock/faults.ts): one
+  // thrown since the last reset fails here, under that test's name, and the mock goes on.
+  const res = await fetch(`${mockUrl}/__mock/reset?test=${encodeURIComponent(test.info().titlePath.join(" › "))}`, { method: "POST" });
   expect(res.ok).toBe(true);
+  const { faults = [] } = (await res.json()) as { faults?: { test: string; error: string }[] };
+  if (faults.length > 0) throw new Error(faultsText(faults));
   await holdThreads("s-1", "s-5");
   // s-1 may have flipped to idle between the reset and the hold.
   await mockPost("thread/status?id=s-1&status=busy");
+}
+
+/** What the mock threw outside a call, each under the test that ran then (e2e/teardown.ts too). */
+export function faultsText(faults: readonly { test: string; error: string }[]): string {
+  return faults.map((f) => `the mock threw outside a call while "${f.test || "no test"}" ran (not this test, unless it is the one named):\n${f.error}`).join("\n\n");
 }
 
 export interface Invocation {
