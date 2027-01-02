@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -37,6 +38,17 @@ func newFakeQuitsAnswering(wait, answerWait time.Duration) *fakeQuits {
 		aliveWait: time.Second,
 	}
 	return f
+}
+
+// onFakeClock runs a test whose window has to speak within a short wait: on a busy Mac the test
+// itself would be late, and the gate right to give up on it.
+func onFakeClock(t *testing.T, test func(t *testing.T)) {
+	t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		// The clock stops when the test returns: the gate's last wait runs out before that.
+		defer time.Sleep(time.Minute)
+		test(t)
+	})
 }
 
 // asks waits for EventQuit and reports whether it lets the window ask.
@@ -175,16 +187,18 @@ func TestQuitGoesWhenTheWindowDoesNotHear(t *testing.T) {
 }
 
 func TestQuitWaitsForTheUsersAnswerOnceTheWindowAsks(t *testing.T) {
-	f := newFakeQuitsAnswering(20*time.Millisecond, 20*time.Millisecond)
-	f.setAsks(true, false)
-	f.shouldQuit()
-	f.asks(t)
-	f.heard()
-	f.questioned()
-	time.Sleep(60 * time.Millisecond)
-	f.still(t)
-	f.answered(true)
-	f.quitsAgain(t)
+	onFakeClock(t, func(t *testing.T) {
+		f := newFakeQuitsAnswering(20*time.Millisecond, 20*time.Millisecond)
+		f.setAsks(true, false)
+		f.shouldQuit()
+		f.asks(t)
+		f.heard()
+		f.questioned()
+		time.Sleep(60 * time.Millisecond)
+		f.still(t)
+		f.answered(true)
+		f.quitsAgain(t)
+	})
 }
 
 func TestQuitGoesWhenTheWindowHeardButStops(t *testing.T) {
@@ -200,15 +214,17 @@ func TestQuitGoesWhenTheWindowHeardButStops(t *testing.T) {
 }
 
 func TestQuitAnsweredInTimeIsNotAnsweredAgain(t *testing.T) {
-	f := newFakeQuitsAnswering(time.Second, 20*time.Millisecond)
-	f.setAsks(true, false)
-	f.shouldQuit()
-	f.asks(t)
-	f.heard()
-	f.answered(false)
-	// Keep editing holds after the wait has passed.
-	time.Sleep(60 * time.Millisecond)
-	f.still(t)
+	onFakeClock(t, func(t *testing.T) {
+		f := newFakeQuitsAnswering(time.Second, 20*time.Millisecond)
+		f.setAsks(true, false)
+		f.shouldQuit()
+		f.asks(t)
+		f.heard()
+		f.answered(false)
+		// Keep editing holds after the wait has passed.
+		time.Sleep(60 * time.Millisecond)
+		f.still(t)
+	})
 }
 
 func TestQuitLetsEverythingGoOnceShuttingDown(t *testing.T) {

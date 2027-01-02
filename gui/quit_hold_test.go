@@ -170,40 +170,44 @@ func TestHeldQuitIsCalledOffWhenTheWindowHeardButStops(t *testing.T) {
 // A log out waits longer than ⌘Q for the window to hear and ask: at the end of a session the
 // Mac is busy, and the window's question comes late.
 func TestHeldQuitWaitsLongerForTheWindow(t *testing.T) {
-	f := newFakeQuits(20 * time.Millisecond)
-	f.setAsks(false, true)
-	f.holds(reasonShutDown)
-	f.question(t)
-	// Past ⌘Q's wait to be heard.
-	f.still(t)
-	f.heard()
-	f.questioned()
-	f.answered(true)
-	if !f.replied(t) {
-		t.Fatal("the yes to a question that came late called the shutdown off")
-	}
+	onFakeClock(t, func(t *testing.T) {
+		f := newFakeQuits(20 * time.Millisecond)
+		f.setAsks(false, true)
+		f.holds(reasonShutDown)
+		f.question(t)
+		// Past ⌘Q's wait to be heard.
+		f.still(t)
+		f.heard()
+		f.questioned()
+		f.answered(true)
+		if !f.replied(t) {
+			t.Fatal("the yes to a question that came late called the shutdown off")
+		}
+	})
 }
 
 // ⌘Q asked, and a log out joined its question; the window hears neither: the log out is called
 // off, and ⌘Q with it, as AppKit takes ⌘Q's quit as part of the log out. The next ⌘Q asks again.
 func TestHeldQuitThatJoinedAQuitIsCalledOffWhenTheWindowDoesNotHear(t *testing.T) {
-	f := newFakeQuits(20 * time.Millisecond)
-	f.setAsks(true, true)
-	if f.shouldQuit() {
-		t.Fatal("⌘Q with the window's own text went at once")
-	}
-	f.question(t)
-	if !f.holds(reasonLogOut) {
-		t.Fatal("a log out while ⌘Q asked went at once")
-	}
-	if f.replied(t) {
-		t.Fatal("a log out that joined a question the window did not hear went")
-	}
-	f.still(t)
-	if f.shouldQuit() {
-		t.Fatal("⌘Q after the log out was called off went unasked")
-	}
-	f.question(t)
+	onFakeClock(t, func(t *testing.T) {
+		f := newFakeQuits(20 * time.Millisecond)
+		f.setAsks(true, true)
+		if f.shouldQuit() {
+			t.Fatal("⌘Q with the window's own text went at once")
+		}
+		f.question(t)
+		if !f.holds(reasonLogOut) {
+			t.Fatal("a log out while ⌘Q asked went at once")
+		}
+		if f.replied(t) {
+			t.Fatal("a log out that joined a question the window did not hear went")
+		}
+		f.still(t)
+		if f.shouldQuit() {
+			t.Fatal("⌘Q after the log out was called off went unasked")
+		}
+		f.question(t)
+	})
 }
 
 // ⌘Q and "quit all applications" leave the daemon running: a window that does not hear them
@@ -227,27 +231,29 @@ func TestQuitThatEndsTheAppAloneGoesWhenTheWindowDoesNotHear(t *testing.T) {
 // A window whose script died under its question can answer no more: the log out is called off,
 // which keeps the text.
 func TestHeldQuitIsCalledOffWhenTheWindowStopsAsking(t *testing.T) {
-	f := newFakeQuitsAnswering(time.Second, time.Second)
-	f.aliveWait = 40 * time.Millisecond
-	f.setAsks(false, true)
-	f.holds(reasonLogOut)
-	f.question(t)
-	f.questioned()
-	// Twice the wait, with a word every half of it: the question holds.
-	for range 4 {
-		time.Sleep(20 * time.Millisecond)
-		f.stillAsking()
-	}
-	select {
-	case quit := <-f.replies:
-		t.Fatalf("a log out whose window still asks had a reply (%v)", quit)
-	default:
-	}
-	if f.replied(t) {
-		t.Fatal("a log out whose window stopped asking went")
-	}
-	f.answered(true)
-	f.still(t)
+	onFakeClock(t, func(t *testing.T) {
+		f := newFakeQuitsAnswering(time.Second, time.Second)
+		f.aliveWait = 40 * time.Millisecond
+		f.setAsks(false, true)
+		f.holds(reasonLogOut)
+		f.question(t)
+		f.questioned()
+		// Twice the wait, with a word every half of it: the question holds.
+		for range 4 {
+			time.Sleep(20 * time.Millisecond)
+			f.stillAsking()
+		}
+		select {
+		case quit := <-f.replies:
+			t.Fatalf("a log out whose window still asks had a reply (%v)", quit)
+		default:
+		}
+		if f.replied(t) {
+			t.Fatal("a log out whose window stopped asking went")
+		}
+		f.answered(true)
+		f.still(t)
+	})
 }
 
 // ⌘Q asked first; a log out then joins its question, and the answer is the log out's reply.
