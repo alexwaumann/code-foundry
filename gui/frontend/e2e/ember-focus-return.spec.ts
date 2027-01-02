@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
+import { untilStill } from "./timelineStill";
 
 async function start(page: Page) {
   await resetMock();
@@ -97,6 +98,7 @@ test("Focus and Main chat restore their own row, selections and attachment chips
   const image = await chat.getByRole("img", { name: /v2: docs/ }).screenshot();
   const attach = (name: string) => file.setInputFiles([{ name, mimeType: "image/png", buffer: image }]);
   // Off the bottom (the result arrived there), so Main chat has a row of its own to return to.
+  await untilStill(timeline);
   await timeline.hover();
   await page.mouse.wheel(0, -400);
   await expect.poll(() => timeline.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeGreaterThan(200);
@@ -115,6 +117,7 @@ test("Focus and Main chat restore their own row, selections and attachment chips
   await editor.fill("Adjust the headings");
   await attach("draft.png");
   await expect(chat.getByTestId("prompt-chip")).toBeVisible();
+  await untilStill(timeline);
   await timeline.hover();
   await page.mouse.wheel(0, -3000);
   await expect.poll(top).toBe(0);
