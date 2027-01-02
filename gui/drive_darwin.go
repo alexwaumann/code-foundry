@@ -98,6 +98,23 @@ type DriveWindow struct {
 	// Sheet: a native sheet is open and has the keyboard.
 	Sheet bool        `json:"sheet"`
 	Pages []DrivePage `json:"pages"`
+	// Dialogs are the windows of pages' dialogs, over the whole app.
+	Dialogs []DriveDialog `json:"dialogs"`
+}
+
+// DriveDialog is the window of a page's dialog (pagelib/dialog.tsx). Its document is the page's own,
+// and it, not the page or the app under it, gets the input while it is on screen: but where a toast
+// lies over it, which the app's document gets.
+type DriveDialog struct {
+	// ID is its page's and its key, "PAGE/KEY": `page` takes it.
+	ID string  `json:"id"`
+	X  float64 `json:"x"`
+	Y  float64 `json:"y"`
+	W  float64 `json:"w"`
+	H  float64 `json:"h"`
+	// Hidden: not drawn yet, or one of the app's dialogs is over it.
+	Hidden   bool `json:"hidden"`
+	Keyboard bool `json:"keyboard"`
 }
 
 const driveTimeout = 10 * time.Second
@@ -218,8 +235,8 @@ func (s *DriveService) deliver(events []driveEvent, in driveInput, views []drive
 	}, time.Sleep)
 }
 
-// keyboardViews are the app's document and the page that has the keyboard, if one does: a key can
-// move it from one to the other. None while a native sheet has it.
+// keyboardViews are the app's document and the page or page's dialog that has the keyboard, if one
+// does: a key can move it from one to the other. None while a native sheet has it.
 func (w DriveWindow) keyboardViews() []driveView {
 	if w.Sheet {
 		return nil
@@ -230,16 +247,26 @@ func (w DriveWindow) keyboardViews() []driveView {
 			views = append(views, driveView{id: p.ID})
 		}
 	}
+	for _, d := range w.Dialogs {
+		if d.Keyboard {
+			views = append(views, driveView{id: d.ID})
+		}
+	}
 	return views
 }
 
-// viewsAt are the app's document and the page under a point, which gets the input unless something
-// of the app's is drawn there.
+// viewsAt are the app's document and the page or page's dialog under a point, which gets the input
+// unless something of the app's is drawn there.
 func (w DriveWindow) viewsAt(at DrivePoint) []driveView {
 	views := []driveView{{at: &at}}
 	for _, p := range w.Pages {
 		if !p.Hidden && !p.Blocked && at.X >= p.X && at.X < p.X+p.W && at.Y >= p.Y && at.Y < p.Y+p.H {
 			views = append(views, driveView{id: p.ID, at: &DrivePoint{X: at.X - p.X, Y: at.Y - p.Y}})
+		}
+	}
+	for _, d := range w.Dialogs {
+		if !d.Hidden && at.X >= d.X && at.X < d.X+d.W && at.Y >= d.Y && at.Y < d.Y+d.H {
+			views = append(views, driveView{id: d.ID, at: &DrivePoint{X: at.X - d.X, Y: at.Y - d.Y}})
 		}
 	}
 	return views
@@ -270,14 +297,24 @@ func (s *DriveService) Window() (DriveWindow, error) {
 			}
 		}
 	}
+	for i := range w.Dialogs {
+		d := &w.Dialogs[i]
+		d.X, d.Y, d.W, d.H = d.X/w.Zoom, d.Y/w.Zoom, d.W/w.Zoom, d.H/w.Zoom
+	}
 	return w, nil
 }
 
 // near allows for the whole points that AppKit rounds a view's frame to.
 func near(a, b float64) bool { return a-b < 1.5 && b-a < 1.5 }
 
-// page finds a page by its ID, the start of it, or its name; "-" is the one on screen.
+// page finds a page by its ID, the start of it, or its name; "-" is the one on screen. A page's
+// dialog goes by its whole ID, and "-" is it while it is on screen, for it has the input then.
 func (w DriveWindow) page(which string) (DrivePage, error) {
+	for _, d := range w.Dialogs {
+		if d.ID == which || which == "-" && !d.Hidden {
+			return DrivePage{ID: d.ID, X: d.X, Y: d.Y, W: d.W, H: d.H, Hidden: d.Hidden, Keyboard: d.Keyboard}, nil
+		}
+	}
 	var found []DrivePage
 	for _, p := range w.Pages {
 		switch {
