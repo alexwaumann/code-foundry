@@ -3,6 +3,8 @@ package thread
 import (
 	"context"
 	"fmt"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Compact: thread.compact, behind the composer's chip and the thread info card's row. It
@@ -59,5 +61,5 @@ func (st *streamState) compactHold() string {
 
 // compactRefusal is Compact's error for a thread held by hold (compactHold).
 func compactRefusal(id, hold string) error {
-	return fmt.Errorf("%w: thread %s %s; compact it once Claude is back at its prompt", ErrFailedPrecondition, id, hold)
+	return refuse.Passing("%w: thread %s %s; compact it once Claude is back at its prompt", ErrFailedPrecondition, id, hold)
 }

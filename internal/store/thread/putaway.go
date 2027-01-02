@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Putting a thread away: archive and, since a snooze closes nothing, the bookkeeping a
@@ -147,7 +148,7 @@ func (m *Manager) closeAway(ctx context.Context, id string, closing *runner) err
 		return err
 	}
 	if rec.run != nil || rec.s.State != StateDisconnected {
-		return fmt.Errorf("%w: thread %s was started again after its turn's end", ErrFailedPrecondition, id)
+		return refuse.Passing("%w: thread %s was started again after its turn's end", ErrFailedPrecondition, id)
 	}
 	return nil
 }

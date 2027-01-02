@@ -308,6 +308,7 @@ func TestTerminalNewReplace(t *testing.T) {
 		wantCwd    string
 		wantLabels map[string]string
 		wantCode   connect.Code
+		wantPass   bool // a refusal that may pass (command.ErrUnavailable)
 		wantMsg    string
 	}{
 		{name: "a thread's shell starts in the thread's checkout", terminals: shell(termlabel.Shell("s1", "r1", feat)),
@@ -327,7 +328,7 @@ func TestTerminalNewReplace(t *testing.T) {
 		{name: "closing the old one fails", terminals: shell(termlabel.Free()), closeErr: connect.NewError(connect.CodeInternal, errors.New("stuck")),
 			wantCwd: home, wantLabels: withReplaces(termlabel.Free()), wantCode: connect.CodeInternal, wantMsg: "but could not close t-old"},
 		{name: "a thread still being set up", terminals: shell(termlabel.Shell("s1", "r1", feat)), thread: &v1.Thread{Id: "s1"},
-			wantCode: connect.CodeFailedPrecondition, wantMsg: "has no checkout yet"},
+			wantPass: true, wantMsg: "has no checkout yet"},
 		{name: "the thread lookup fails", terminals: shell(termlabel.Shell("s1", "r1", feat)), threadErr: connect.NewError(connect.CodeNotFound, errors.New("no thread")),
 			wantCode: connect.CodeNotFound},
 		{name: "an action run is not a shell", terminals: shell(termlabel.ActionTerminal("s1", "r1", feat, "a", "Test", "run")),
@@ -361,6 +362,12 @@ func TestTerminalNewReplace(t *testing.T) {
 				}
 			} else if len(c) != 0 {
 				t.Errorf("created %v", c)
+			}
+			if tt.wantPass {
+				if !errors.Is(err, command.ErrUnavailable) || !strings.Contains(err.Error(), tt.wantMsg) {
+					t.Fatalf("err = %v, want a refusal that may pass containing %q", err, tt.wantMsg)
+				}
+				return
 			}
 			if tt.wantCode != 0 {
 				if connect.CodeOf(err) != tt.wantCode || !strings.Contains(err.Error(), tt.wantMsg) {
@@ -409,7 +416,7 @@ func TestTerminalSend(t *testing.T) {
 		{name: "--run instead", terminals: shell(running, "", ""), args: map[string]string{"run": "npm run dev"}, wantKeys: "npm run dev\r"},
 		{name: "--run wins over the last command", terminals: shell(running, "", "ls"), args: map[string]string{"run": "pwd"}, wantKeys: "pwd\r"},
 		{name: "a free shell", terminals: []*v1.Terminal{{Id: "t-sh", State: running, LastCommand: "top", Labels: termlabel.Free()}}, wantKeys: "top\r"},
-		{name: "something runs", terminals: shell(running, "sleep 5", "ls"), wantCode: connect.CodeFailedPrecondition, wantMsg: "is running sleep 5"},
+		{name: "something runs", terminals: shell(running, "sleep 5", "ls"), wantErr: command.ErrUnavailable, wantMsg: "is running sleep 5"},
 		{name: "no last command", terminals: shell(running, "", ""), wantCode: connect.CodeFailedPrecondition, wantMsg: "has no last command"},
 		{name: "a cut command", terminals: shell(running, "", "echo aaaa…"), wantCode: connect.CodeFailedPrecondition, wantMsg: "too long"},
 		{name: "an exited shell", terminals: shell(exited, "", "ls"), wantCode: connect.CodeFailedPrecondition, wantMsg: "has exited"},

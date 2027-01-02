@@ -96,7 +96,9 @@ func TestFailures(t *testing.T) {
 	}{
 		{"a bad argument", "x do", plain(connect.CodeInvalidArgument, "x.do: missing --id"), 2, `{"error":"missing --id","code":"invalid"}`},
 		{"not found", "x do", plain(connect.CodeNotFound, "no thing t-1"), 1, `{"error":"no thing t-1","code":"not-found"}`},
-		{"a state", "x do", plain(connect.CodeFailedPrecondition, "failed precondition: it is in use"), 1, `{"error":"it is in use","code":"unavailable"}`},
+		{"a refusal", "x do", plain(connect.CodeFailedPrecondition, "failed precondition: it is archived"), 1, `{"error":"it is archived","code":"not-applicable"}`},
+		{"a refusal that may pass", "x do", answering{err: detailed(connect.CodeFailedPrecondition, "failed precondition: it is starting", &v1.PageCallFailure{Code: "unavailable"})}, 1,
+			`{"error":"it is starting","code":"unavailable"}`},
 		{"GitHub is away", "x do", plain(connect.CodeUnavailable, "cannot reach github"), 1, `{"error":"cannot reach github","code":"unavailable"}`},
 		{"rate limited", "x do", plain(connect.CodeResourceExhausted, "rate limited"), 1, `{"error":"rate limited","code":"unavailable"}`},
 		{"a timeout", "x do", plain(connect.CodeDeadlineExceeded, "timed out after 1m"), 124, `{"error":"timed out after 1m","code":"timeout"}`},

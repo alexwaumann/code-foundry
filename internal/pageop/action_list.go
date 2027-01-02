@@ -130,6 +130,8 @@ func runTrigger(t action.Trigger) pageapi.ActionRunTrigger {
 func actionError(err error) error {
 	code := pageapi.Failed
 	switch {
+	case refusalCode(err, nil) != pageapi.Failed:
+		code = refusalCode(err, nil)
 	case errors.Is(err, action.ErrNotFound):
 		code = pageapi.NotFound
 	case errors.Is(err, action.ErrInvalidArgument), errors.Is(err, action.ErrFailedPrecondition):

@@ -302,9 +302,7 @@ function answered(tabId: string, kept: PageText, command: string, given: object,
   const own = kept.text === args.text && kept.etag === (args.etag ?? "");
   if (!result.ok) {
     if (command !== "file.edit" || !own || PASSING.has(result.code ?? "")) return;
-    // Refused: a newer text is held, or the page may not hand this file in. It never goes again.
-    pageTexts.delete(tabId);
-    if (result.code !== "changed") admitted.delete(tabId);
+    refused(tabId, result.code);
     return;
   }
   // Saved or dropped.
@@ -318,6 +316,17 @@ function answered(tabId: string, kept: PageText, command: string, given: object,
   // Typed back to the file's own, which holds nothing.
   if (!isTextEtag(etag)) pageTexts.delete(tabId);
   else Object.assign(kept, { etag, pid: useHealthStore.getState().health?.pid ?? null, heard: ++answers, real: typeof path === "string" ? path : "" });
+}
+
+/**
+ * The daemon refused the text that the window keeps for `tabId`. A newer text is held (changed),
+ * which is the file's now and the page shows beside its own: this one goes. Any other refusal is
+ * the same each time, so it never goes in again by itself; but it stays the window's alone, which
+ * a quit asks about, as the page's view says that only it has these edits.
+ */
+function refused(tabId: string, code: string | undefined): void {
+  if (code === "changed") pageTexts.delete(tabId);
+  else admitted.delete(tabId);
 }
 
 /**
@@ -376,8 +385,9 @@ function handInPageAgain(tabId: string): Promise<void> {
       if (isTextEtag(etag)) Object.assign(kept, { etag, pid, heard: ++answers, real: path });
       else pageTexts.delete(tabId);
     } catch (err) {
-      // Refused, as when a newer text is held, which is the file's now. Out of reach, it goes when the daemon answers.
-      if (pageTexts.get(tabId) === kept && !PASSING.has(pageFailure(err).code)) pageTexts.delete(tabId);
+      // Out of reach, it goes when the daemon answers.
+      const { code } = pageFailure(err);
+      if (pageTexts.get(tabId) === kept && !PASSING.has(code)) refused(tabId, code);
     } finally {
       pageHandIns.delete(tabId);
       windowOnlyMoved();

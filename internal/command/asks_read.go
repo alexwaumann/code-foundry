@@ -27,7 +27,7 @@ func (r *Registry) askToReadTerminal(ctx context.Context, c Context, terminal st
 	case terminal == "":
 		return nil, nil // the read refuses it
 	case queue == nil:
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("reading this terminal asks the user first, and nothing here can ask them"))
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("reading this terminal asks the user first, and nothing here can ask them"))
 	}
 	q, err := queue.ReadAsk(ctx, c.CallerThreadID, terminal)
 	if q != nil && !c.Agent && c.Origin == OriginPage {

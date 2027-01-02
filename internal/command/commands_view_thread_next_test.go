@@ -3,6 +3,7 @@ package command_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -142,8 +143,8 @@ func TestThreadNextWaitingOpensAPopup(t *testing.T) {
 // the list alone.
 func TestThreadNextRefuses(t *testing.T) {
 	f := newNextFixture(t, &commandtest.Thread{})
-	if _, err := f.next(t, fromWindow, nil); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("no report: %v, want FailedPrecondition", err)
+	if _, err := f.next(t, fromWindow, nil); !errors.Is(err, command.ErrUnavailable) {
+		t.Errorf("no report: %v, want a refusal that may pass, until a window opens", err)
 	}
 	if err := f.orders.Publish("w1", sidebar.Report{List: []string{"s-bbbb00000002"}}); err != nil {
 		t.Fatal(err)

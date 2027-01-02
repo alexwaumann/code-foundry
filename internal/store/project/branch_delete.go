@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/detached"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Deleting a branch whose worktree is gone: once `worktree delete` ran,
@@ -109,7 +110,7 @@ func (g *Git) DeleteBranch(ctx context.Context, o DeleteBranchOptions) (DeleteBr
 		}
 		remoteTip = g.revParse(ctx, m.Path, "refs/remotes/origin/"+o.Branch)
 		if err != nil && !gone && remoteTip == "" && !o.Force {
-			return res, fmt.Errorf("%w: could not read origin's %s (--force deletes it unchecked): %w", ErrFailedPrecondition, o.Branch, err)
+			return res, refuse.Passing("%w: could not read origin's %s (--force deletes it unchecked): %w", ErrFailedPrecondition, o.Branch, err)
 		}
 	}
 	if !o.Force {

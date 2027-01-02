@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -274,7 +275,7 @@ func (s *Store) sendFollowUps(r *followUpRun, group []FollowUp) {
 	msg, err := s.followUpWake(r, group)
 	var it thread.Item
 	if s.opts.Now().UTC().Sub(r.started) > followUpGrace {
-		err = fmt.Errorf("%w: the wake was delayed before dispatch", ErrFailedPrecondition)
+		err = refuse.Passing("%w: the wake was delayed before dispatch", ErrFailedPrecondition)
 	}
 	if err == nil {
 		ctx, cancel := context.WithTimeout(s.ctx, followUpStart)

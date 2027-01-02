@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Regenerating a thread's name.
@@ -37,7 +39,7 @@ const (
 const maxNamingContext = 8000
 
 // errAlreadyNaming refuses a RegenerateName while another one runs for the thread.
-var errAlreadyNaming = fmt.Errorf("%w: the thread's name is already being regenerated", ErrFailedPrecondition)
+var errAlreadyNaming = refuse.Passing("%w: the thread's name is already being regenerated", ErrFailedPrecondition)
 
 // explicitNamingKey marks a naming call the user asked for.
 type explicitNamingKey struct{}

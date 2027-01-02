@@ -13,7 +13,9 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Terminal implements codefoundryv1connect.TerminalServiceHandler over a terminal.Store.
@@ -216,7 +218,10 @@ func terminalError(err error) error {
 		code = connect.CodeNotFound
 	case errors.Is(err, terminal.ErrInvalidSpec):
 		code = connect.CodeInvalidArgument
-	case errors.Is(err, terminal.ErrRunning), errors.Is(err, terminal.ErrExited), errors.Is(err, terminal.ErrNotShell):
+	case errors.Is(err, terminal.ErrRunning):
+		// Only an exited terminal is forgotten, and one that was killed ends a moment after.
+		return refuse.Said(pageapi.Unavailable, err)
+	case errors.Is(err, terminal.ErrExited), errors.Is(err, terminal.ErrNotShell):
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, terminal.ErrInputBacklog), errors.Is(err, terminal.ErrSlowSubscriber):
 		code = connect.CodeResourceExhausted

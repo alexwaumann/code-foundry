@@ -1128,13 +1128,13 @@ function checkMove(w: World, s: MockThread): void {
   if (s.archivedAt !== null) throw B.precondition(`thread ${s.id} is archived; unarchive it first`);
   if (s.resident) throw B.precondition(`thread ${s.id} is the resident ${s.resident} thread; it cannot be moved`);
   if (s.transcriptMissing) throw B.precondition(`thread ${s.id} cannot be moved: ${TRANSCRIPT_MISSING_MESSAGE}`);
-  if (s.pendingMove) throw B.precondition(`thread ${s.id} is already moving`);
+  if (s.pendingMove) throw B.passingPrecondition(`thread ${s.id} is already moving`);
 }
 
 /** claimMove's refusals (move.go), once the target resolved. */
 function refuseMove(s: MockThread): void {
   if (s.state === ThreadState.CLOSING) throw B.precondition(`thread ${s.id} is stopping; try again in a moment`);
-  if (B.reserved(s)) throw B.precondition(`thread ${s.id} is starting; try again in a moment`);
+  if (B.reserved(s)) throw B.passingPrecondition(`thread ${s.id} is starting; try again in a moment`);
 }
 
 /** World.moveThread's refusals with the store's prefix. */

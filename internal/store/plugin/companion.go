@@ -97,7 +97,7 @@ func (a *actor) pageCompanion(ctx context.Context, in *instance, req FrontendCal
 		if pluginsdk.ErrorCode(err) == pluginsdk.CodeInvalidParams {
 			return FrontendResult{}, fmt.Errorf("%w: %w", ErrInvalidArgument, err)
 		}
-		return FrontendResult{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
+		return FrontendResult{}, backendError(err)
 	}
 	list := pageapi.TerminalListResult{Items: []pageapi.Terminal{}}
 	if id != "" {

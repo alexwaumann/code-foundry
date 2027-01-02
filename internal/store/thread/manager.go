@@ -19,6 +19,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/childproc"
 	"github.com/alexwaumann/code-foundry/internal/paths"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
@@ -1529,7 +1530,7 @@ func (m *Manager) forgetThread(ctx context.Context, id string) error {
 		return err
 	}
 	if rec.run != nil || rec.reserved != nil {
-		return fmt.Errorf("%w: thread %s was started while being removed", ErrFailedPrecondition, id)
+		return refuse.Passing("%w: thread %s was started while being removed", ErrFailedPrecondition, id)
 	}
 	// The thread's usage moves to the retired ledger in the delete's transaction.
 	if err := retireThread(ctx, m.opts.DB, id, rec.s.Usage); err != nil {

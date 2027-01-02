@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Cancel and Re-send a message Claude has not read.
@@ -213,7 +214,7 @@ func (m *Manager) CancelMessage(ctx context.Context, id, itemID string) (Item, e
 		return Item{}, err
 	}
 	if !log.claimTakeBack(itemID) {
-		return Item{}, fmt.Errorf("%w: message %s is being cancelled or sent again already", ErrFailedPrecondition, itemID)
+		return Item{}, refuse.Passing("%w: message %s is being cancelled or sent again already", ErrFailedPrecondition, itemID)
 	}
 	defer log.releaseTakeBack(itemID)
 	w := m.writer(id, log)
@@ -259,7 +260,7 @@ func (m *Manager) cancelQueued(ctx context.Context, id string, log *threadLog, i
 			return err
 		}
 		if !onRow {
-			return fmt.Errorf("%w: Claude is starting with message %s; try again in a moment", ErrFailedPrecondition, itemID)
+			return refuse.Passing("%w: Claude is starting with message %s; try again in a moment", ErrFailedPrecondition, itemID)
 		}
 		log.releaseQueued(itemID)
 		return nil
@@ -309,7 +310,7 @@ func (m *Manager) ResendMessage(ctx context.Context, id, itemID string) (Item, [
 		return Item{}, nil, fmt.Errorf("%w: message %s is still queued: Claude reads it at its next tool call; cancel it to take it back", ErrFailedPrecondition, itemID)
 	}
 	if !log.claimTakeBack(itemID) {
-		return Item{}, nil, fmt.Errorf("%w: message %s is being cancelled or sent again already", ErrFailedPrecondition, itemID)
+		return Item{}, nil, refuse.Passing("%w: message %s is being cancelled or sent again already", ErrFailedPrecondition, itemID)
 	}
 	defer log.releaseTakeBack(itemID)
 	keep, gone := stagedStill(it.Attachments)

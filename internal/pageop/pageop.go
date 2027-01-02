@@ -36,6 +36,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
@@ -253,6 +254,19 @@ func answer[T any](res *connect.Response[T], err error) (*T, error) {
 		return nil, &pageapi.Error{Code: failure(err), Err: err}
 	}
 	return res.Msg, nil
+}
+
+// refusalCode is the code of a store's refusal err, which a page reads before the store's own
+// kinds: the one it says of itself (internal/refuse), not-applicable for one that matches the
+// store's ErrFailedPrecondition and says nothing closer, else failed.
+func refusalCode(err, failedPrecondition error) pageapi.ErrorCode {
+	if c, ok := refuse.Code(err); ok {
+		return c
+	}
+	if failedPrecondition != nil && errors.Is(err, failedPrecondition) {
+		return pageapi.NotApplicable
+	}
+	return pageapi.Failed
 }
 
 // failure is what a service's error means to a page.

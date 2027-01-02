@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Forking from a turn. `thread fork --at <turn end>` starts a fork whose conversation
@@ -240,7 +241,7 @@ func forkAt(items []Item, at string, busy bool) (forkTurn, error) {
 	it := items[idx]
 	if !isTopTurnEnd(it) {
 		if busy && idx > lastEnd && it.ParentToolUseID == "" {
-			return forkTurn{}, fmt.Errorf("%w: #%d is in the turn that is still running: fork from its turn end once it finishes", ErrFailedPrecondition, it.Ordinal)
+			return forkTurn{}, refuse.Passing("%w: #%d is in the turn that is still running: fork from its turn end once it finishes", ErrFailedPrecondition, it.Ordinal)
 		}
 		return forkTurn{}, fmt.Errorf("%w: #%d (%s) is not a turn end: --at takes the turn end of a finished turn (a \"turn end\" line of thread read)", ErrInvalidArgument, it.Ordinal, strings.ReplaceAll(string(it.Kind), "_", " "))
 	}
@@ -400,7 +401,7 @@ func forkCut(items []Item, t forkTurn, recs []cutRecord, busy bool) (string, err
 	x := newCutIndex(recs)
 	name := "turn " + strconv.Itoa(t.n)
 	notHere := fmt.Errorf("%w: %s is not in the thread's current Claude conversation (it came before a /clear or a reseed started a new one), so a fork cannot start from it", ErrFailedPrecondition, name)
-	noOpening := fmt.Errorf("%w: the start of the turn after %s is not in Claude's transcript yet, so where %s ends cannot be told; try again in a moment", ErrFailedPrecondition, name, name)
+	noOpening := refuse.Passing("%w: the start of the turn after %s is not in Claude's transcript yet, so where %s ends cannot be told; try again in a moment", ErrFailedPrecondition, name, name)
 
 	// The turn's own records: its last one. A finished turn that left none (an
 	// unavailable local command: Claude records only system lines with fresh uuids)

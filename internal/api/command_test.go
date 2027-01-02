@@ -13,6 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/detached"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -24,23 +25,26 @@ func TestCommandErrorCodes(t *testing.T) {
 		err  error
 		want connect.Code
 		why  pageapi.ErrorCode // of a command's own failure
+		said pageapi.ErrorCode // in a PageCallFailure detail
 	}{
-		{"unknown command", fmt.Errorf("%w %q", command.ErrUnknownCommand, "x.y"), connect.CodeNotFound, ""},
-		{"arg error", fmt.Errorf("x.y: %w", command.InvalidArg("a", "bad")), connect.CodeInvalidArgument, ""},
-		{"unavailable", fmt.Errorf("x.y: %w", command.ErrUnavailable), connect.CodeFailedPrecondition, ""},
-		{"backend connect error keeps its code", fmt.Errorf("wrapped: %w", backend), connect.CodeNotFound, ""},
-		{"backend unimplemented", connect.NewError(connect.CodeUnimplemented, errors.New("nope")), connect.CodeUnimplemented, ""},
-		{"canceled", context.Canceled, connect.CodeCanceled, ""},
-		{"deadline", fmt.Errorf("git: %w", context.DeadlineExceeded), connect.CodeDeadlineExceeded, ""},
-		{"other", errors.New("git exploded"), connect.CodeUnknown, ""},
-		{"command failed", command.Failed(errors.New("it broke")), connect.CodeFailedPrecondition, pageapi.Failed},
-		{"command failed: down", command.Failed(fmt.Errorf("%w: plugin x is disabled", command.ErrUnavailable)), connect.CodeFailedPrecondition, pageapi.Unavailable},
-		{"command failed: bad args", command.Failed(command.InvalidArg("", "no such run")), connect.CodeInvalidArgument, pageapi.Invalid},
-		{"command failed: too slow", command.Failed(fmt.Errorf("plugin x: %w", context.DeadlineExceeded)), connect.CodeFailedPrecondition, pageapi.Timeout},
+		{"unknown command", fmt.Errorf("%w %q", command.ErrUnknownCommand, "x.y"), connect.CodeNotFound, "", ""},
+		{"arg error", fmt.Errorf("x.y: %w", command.InvalidArg("a", "bad")), connect.CodeInvalidArgument, "", ""},
+		{"unavailable", fmt.Errorf("x.y: %w", command.ErrUnavailable), connect.CodeFailedPrecondition, "", pageapi.Unavailable},
+		{"absent", &command.AbsentError{Name: "hello.hi", Why: "Hello is disabled"}, connect.CodeFailedPrecondition, "", pageapi.Unavailable},
+		{"a passing refusal of a store", fmt.Errorf("x.y: %w", refuse.Passing("thread s-1 is starting")), connect.CodeFailedPrecondition, "", pageapi.Unavailable},
+		{"backend connect error keeps its code", fmt.Errorf("wrapped: %w", backend), connect.CodeNotFound, "", ""},
+		{"backend unimplemented", connect.NewError(connect.CodeUnimplemented, errors.New("nope")), connect.CodeUnimplemented, "", ""},
+		{"canceled", context.Canceled, connect.CodeCanceled, "", ""},
+		{"deadline", fmt.Errorf("git: %w", context.DeadlineExceeded), connect.CodeDeadlineExceeded, "", ""},
+		{"other", errors.New("git exploded"), connect.CodeUnknown, "", ""},
+		{"command failed", command.Failed(errors.New("it broke")), connect.CodeFailedPrecondition, pageapi.Failed, ""},
+		{"command failed: down", command.Failed(fmt.Errorf("%w: plugin x is disabled", command.ErrUnavailable)), connect.CodeFailedPrecondition, pageapi.Unavailable, ""},
+		{"command failed: bad args", command.Failed(command.InvalidArg("", "no such run")), connect.CodeInvalidArgument, pageapi.Invalid, ""},
+		{"command failed: too slow", command.Failed(fmt.Errorf("plugin x: %w", context.DeadlineExceeded)), connect.CodeFailedPrecondition, pageapi.Timeout, ""},
 		{"goes on", connect.NewError(connect.CodeDeadlineExceeded, &detached.Error{What: "Push", Follow: "worktree.list", Err: context.DeadlineExceeded}),
-			connect.CodeDeadlineExceeded, pageapi.Running},
+			connect.CodeDeadlineExceeded, pageapi.Running, ""},
 		{"goes on, from a store", fmt.Errorf("publish: %w", &detached.Error{What: "Publishing", Follow: "project.list", Err: context.Canceled}),
-			connect.CodeDeadlineExceeded, pageapi.Running},
+			connect.CodeDeadlineExceeded, pageapi.Running, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -61,6 +65,11 @@ func TestCommandErrorCodes(t *testing.T) {
 			}
 			if failed != (tt.why != "") || why != string(tt.why) {
 				t.Errorf("CommandFailed detail = %v (%q), want %q", failed, why, tt.why)
+			}
+			if ce != nil {
+				if said, _ := refuse.WireCode(ce); said != tt.said {
+					t.Errorf("PageCallFailure code = %q, want %q", said, tt.said)
+				}
 			}
 		})
 	}

@@ -9,6 +9,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/newproject"
 )
@@ -127,7 +128,7 @@ var newProjectErrorCodes = []struct {
 func newProjectError(err error) error {
 	for _, m := range newProjectErrorCodes {
 		if errors.Is(err, m.err) {
-			return connect.NewError(m.code, err)
+			return refuse.Connect(m.code, err)
 		}
 	}
 	return projectError(err)

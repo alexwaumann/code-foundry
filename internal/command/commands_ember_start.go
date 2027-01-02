@@ -222,8 +222,8 @@ func checkTaskBranch(ctx context.Context, d EmberDeps, id, branch string) error 
 		return Failed(fmt.Errorf("check origin/%s in %s: %w", branch, wt, err))
 	}
 	if !found {
-		return connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("origin/%s does not exist in %s: the worker has not pushed it (git -C %s fetch, then check again)", branch, wt, wt))
+		// It passes once the worker has pushed the branch.
+		return Passing("origin/%s does not exist in %s: the worker has not pushed it (git -C %s fetch, then check again)", branch, wt, wt)
 	}
 	return nil
 }

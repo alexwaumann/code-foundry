@@ -398,6 +398,7 @@ import { mockFetches, mockProxyFetch, resetFetches } from "./proxyFetch";
 import { MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, THREAD_STATES, type ThreadState as ScriptedThreadState } from "./thread";
 import { askAnswer } from "./appDialogs";
 import { CommandError, ConfirmNeeded, snoozeUntil, World, type MockWorktree } from "./world";
+import { kindCodes, saidDetails } from "./errors";
 import { WORKER_CARD_STATES, type WorkerCardState } from "./workerCard";
 import { PEER_LINES_STATES, type PeerLinesState } from "./peerLines";
 
@@ -533,11 +534,11 @@ function rpcError(err: unknown, command = ""): ConnectError {
     return new ConnectError(err.message, Code.InvalidArgument, undefined, [{ desc: SettingsValidationErrorsSchema, value: { errors: err.issues } }]);
   }
   if (err instanceof CommandError) {
-    const code = { refused: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind];
+    const code = kindCodes[err.kind];
     // command.Failed: the command's own failure carries a CommandFailed detail naming it.
     const failed = err.failed && command && err.kind !== "notfound";
     if (err.detail?.removed) return new ConnectError(err.message, code, undefined, [{ desc: RemovedThreadSchema, value: err.detail.removed }]);
-    return new ConnectError(err.message, code, undefined, failed ? [{ desc: CommandFailedSchema, value: { command, code: err.detail?.why ?? (err.kind === "invalid" ? "invalid" : "failed") } }] : undefined);
+    return new ConnectError(err.message, code, undefined, failed ? [{ desc: CommandFailedSchema, value: { command, code: err.detail?.why ?? (err.kind === "invalid" ? "invalid" : "failed") } }] : saidDetails(err));
   }
   return ConnectError.from(err);
 }

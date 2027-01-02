@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
@@ -306,7 +307,7 @@ func (s *Store) Close() {
 // holds from the moment the setting changes and on a start with Ember already off.
 func (s *Store) gate() error {
 	if s.resetting.Load() {
-		return fmt.Errorf("%w: Ember is resetting", thread.ErrFailedPrecondition)
+		return refuse.Passing("%w: Ember is resetting", thread.ErrFailedPrecondition)
 	}
 	if s.opts.Config().Enabled {
 		return nil

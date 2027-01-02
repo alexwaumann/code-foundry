@@ -263,7 +263,7 @@ it("tells the page why its action failed, and runs it once", async () => {
   rpc.invoke.mockRejectedValue(new ConnectError("the branch is protected", Code.FailedPrecondition));
   session.receive(request);
   await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
-  expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: { ok: false, code: "unavailable", error: "the branch is protected" } });
+  expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: { ok: false, code: "not-applicable", error: "the branch is protected" } });
   expect(rpc.invoke).toHaveBeenCalledOnce();
 });
 

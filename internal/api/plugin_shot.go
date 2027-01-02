@@ -10,7 +10,9 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/capability"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/shot"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // WithShots serves ShotSurface from b, whose capturer is the app's host (UiService.WatchShots).
@@ -85,7 +87,8 @@ func shotError(err error) error {
 	case errors.Is(err, shot.ErrTimeout), errors.Is(err, context.DeadlineExceeded):
 		code = connect.CodeDeadlineExceeded
 	case errors.Is(err, shot.ErrGone), errors.Is(err, shot.ErrBusy):
-		code = connect.CodeUnavailable
+		// The view went meanwhile, or another shot runs: the next may pass.
+		return refuse.Said(pageapi.Unavailable, fmt.Errorf("no screenshot: %w", err))
 	case errors.Is(err, shot.ErrTooLarge):
 		code = connect.CodeResourceExhausted
 	case errors.Is(err, context.Canceled):

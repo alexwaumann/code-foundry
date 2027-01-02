@@ -9,7 +9,7 @@
 import { TerminalState } from "../src/gen/codefoundry/v1/terminal_pb";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { verb, type CommandEntry } from "./command";
-import { CommandError } from "./errors";
+import { CommandError, commandPassing } from "./errors";
 import { HOME } from "./filesystem";
 import type { InvokeOut } from "./gitops";
 import { askingThread, callerIsUser, callerThread, givenArg, goQuote } from "./invoke";
@@ -193,7 +193,7 @@ export function shellOwner(world: World, ctx: UiContext | undefined, cwd: string
   if (ctx?.activeThreadId) {
     const s = world.thread(ctx.activeThreadId);
     // Its worktree is still being made, or its setup failed before it was.
-    if (!cwd && !s.worktreePath) failedPrecondition(`thread ${s.id} has no checkout yet`);
+    if (!cwd && !s.worktreePath) throw commandPassing(`thread ${s.id} has no checkout yet`);
     return { thread: s.id, project: s.projectId, worktree: s.worktreePath, cwd: cwd || s.worktreePath };
   }
   let path = ctx?.activeWorktreePath ?? "";
@@ -312,7 +312,7 @@ function resetPlace(world: World, old: { id: string; labels: Record<string, stri
   if (isFree(labels)) return { cwd: HOME, labels };
   if (labels[THREAD]) {
     const th = world.thread(labels[THREAD]);
-    if (!th.worktreePath) failedPrecondition(`thread ${th.id} has no checkout yet`);
+    if (!th.worktreePath) throw commandPassing(`thread ${th.id} has no checkout yet`);
     labels[PROJECT] = th.projectId;
     labels[WORKTREE] = th.worktreePath;
     return { cwd: th.worktreePath, labels };
@@ -348,7 +348,7 @@ function table(rows: string[][]): string {
 function sendLine(world: World, a: Record<string, string>) {
   const t = findShell(world, a.terminal ?? "", "send");
   if (t.state === TerminalState.EXITED) failedPrecondition(`terminal ${t.id} has exited`);
-  if (t.foreground) failedPrecondition(`terminal ${t.id} is running ${t.foreground}; run it again once that has ended`);
+  if (t.foreground) throw commandPassing(`terminal ${t.id} is running ${t.foreground}; run it again once that has ended`);
   const line = a.run || t.lastCommand;
   if (line.trim() === "") failedPrecondition(`terminal ${t.id} has no last command`);
   if (line.endsWith(COMMAND_CUT)) failedPrecondition(`terminal ${t.id}'s last command is too long to run again`);

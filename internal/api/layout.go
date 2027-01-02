@@ -12,6 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/capability"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/layout"
 )
 
@@ -123,7 +124,7 @@ func layoutError(err error) error {
 		// The reason alone, as the user reads it.
 		return connect.NewError(code, errors.New(core.NoRoom))
 	}
-	return connect.NewError(code, err)
+	return refuse.Connect(code, err)
 }
 
 func layoutToProto(snap *layout.Snapshot) *v1.Layout {

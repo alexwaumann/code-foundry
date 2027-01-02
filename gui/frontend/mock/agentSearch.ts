@@ -30,7 +30,7 @@ import { SearchSpeaker } from "../src/gen/codefoundry/v1/thread_search_pb";
 import { MessageOrigin } from "../src/gen/codefoundry/v1/thread_pb";
 import { promptText } from "./prompts";
 import { verb, type CommandEntry } from "./command";
-import { CommandError } from "./errors";
+import { CommandError, passing } from "./errors";
 import type { InvokeOut } from "./gitops";
 import { Hub } from "./hub";
 import { goJSON } from "./goJson";
@@ -721,7 +721,7 @@ export class MockSearches {
     const e = this.get(id);
     const promoted = e.promotedThreadId !== "" && this.deps.thread(e.promotedThreadId) !== undefined;
     if (!promoted && e.mode !== SearchMode.AGENT) throw new CommandError("refused", `failed precondition: search ${id} is a Find entry; only an agent search can be promoted`);
-    if (!promoted && e.status === SearchStatus.RUNNING) throw new CommandError("refused", `failed precondition: search ${id} is still running`);
+    if (!promoted && e.status === SearchStatus.RUNNING) throw passing(`failed precondition: search ${id} is still running`);
     this.calls.push(`promote ${id}`);
     if (promoted) return e.promotedThreadId;
     // Get's liveHits: each hit's thread name as it is now; a hit whose thread is gone is left out.

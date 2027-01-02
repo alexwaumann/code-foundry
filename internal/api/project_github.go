@@ -7,8 +7,10 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/clone"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The Add Project dialog's GitHub tab: repository search and lookup (the gh store) and
@@ -110,7 +112,6 @@ var cloneErrorCodes = []struct {
 }{
 	{clone.ErrInvalidArgument, connect.CodeInvalidArgument},
 	{clone.ErrExists, connect.CodeAlreadyExists},
-	{clone.ErrBusy, connect.CodeFailedPrecondition},
 	{clone.ErrOutsideRoot, connect.CodeFailedPrecondition},
 	{clone.ErrNested, connect.CodeFailedPrecondition},
 	{clone.ErrNotFound, connect.CodeNotFound},
@@ -120,6 +121,9 @@ var cloneErrorCodes = []struct {
 }
 
 func cloneError(err error) error {
+	if errors.Is(err, clone.ErrBusy) {
+		return refuse.Said(pageapi.Unavailable, err) // a clone that runs ends
+	}
 	for _, m := range cloneErrorCodes {
 		if errors.Is(err, m.err) {
 			return connect.NewError(m.code, err)

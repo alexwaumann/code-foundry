@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -139,7 +140,7 @@ func emberErr(arg string, err error) error {
 	case errors.Is(err, ember.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, ember.ErrFailedPrecondition):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return refuse.Connect(connect.CodeFailedPrecondition, err)
 	}
 	return Failed(err)
 }

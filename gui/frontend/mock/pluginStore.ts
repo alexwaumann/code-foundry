@@ -1705,7 +1705,7 @@ export class MockPlugins {
       return fail(err);
     }
     const { name, version } = e.manifest;
-    if (this.installing.has(name)) return fail(precondition(`plugin ${name} is being installed already`));
+    if (this.installing.has(name)) return fail(pageReadFailed(`failed precondition: plugin ${name} is being installed already`, "unavailable"));
     this.installing.add(name);
     try {
       const origin = `${kind}:${kind === "github" ? source.toLowerCase() : source}`;

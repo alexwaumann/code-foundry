@@ -13,7 +13,9 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/dictate"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // DictationStore is the dictation store (*dictation.Store) as DictationService drives it.
@@ -285,8 +287,10 @@ func dictationError(err error) error {
 		return connect.NewError(connect.CodeAborted, err)
 	case errors.Is(err, dictation.ErrUnknownSession):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, dictation.ErrDisabled), errors.Is(err, dictation.ErrNoModel), errors.Is(err, dictation.ErrDownloaded),
-		errors.Is(err, dictation.ErrEngine):
+	case errors.Is(err, dictation.ErrNoModel), errors.Is(err, dictation.ErrEngine):
+		// In doubt they may pass: the model may be downloading, and the engine loads again.
+		return refuse.Said(pageapi.Unavailable, err)
+	case errors.Is(err, dictation.ErrDisabled), errors.Is(err, dictation.ErrDownloaded):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, context.Canceled):
 		return connect.NewError(connect.CodeCanceled, err)

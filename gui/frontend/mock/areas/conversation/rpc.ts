@@ -4,9 +4,9 @@
  * command's JSON result as protojson.
  */
 import { create, toJsonString, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
-import { Code, ConnectError } from "@connectrpc/connect";
+import { ConnectError } from "@connectrpc/connect";
 import { RemovedThreadSchema } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import { CommandError } from "../../errors";
+import { CommandError, kindCodes, saidDetails } from "../../errors";
 import type { InvokeOut } from "../../gitops";
 import { removedError } from "../lifecycleWords";
 
@@ -14,10 +14,10 @@ import { removedError } from "../lifecycleWords";
 export function connectError(err: unknown): ConnectError {
   if (err instanceof ConnectError) return err;
   if (err instanceof CommandError) {
-    const code = { refused: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind];
+    const code = kindCodes[err.kind];
     // A removed thread's NotFound carries its RemovedThread (internal/api threadError).
     if (err.detail?.removed) return new ConnectError(err.message, code, undefined, [{ desc: RemovedThreadSchema, value: err.detail.removed }]);
-    return new ConnectError(err.message, code);
+    return new ConnectError(err.message, code, undefined, saidDetails(err));
   }
   return ConnectError.from(err);
 }

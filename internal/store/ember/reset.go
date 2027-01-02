@@ -12,6 +12,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -44,7 +45,7 @@ type ResetResult struct {
 	ResetID  string `json:"resetId"`
 }
 
-var errResetting = fmt.Errorf("%w: Ember is resetting", ErrFailedPrecondition)
+var errResetting = refuse.Passing("%w: Ember is resetting", ErrFailedPrecondition)
 
 type resetReviewProof struct {
 	token   string
@@ -224,7 +225,7 @@ func (s *Store) authorizeResetLocked(token string, res thread.Thread, items thre
 		return r, nil
 	}
 	if len(r.Blockers) > 0 {
-		return r, fmt.Errorf("%w: finish active work before resetting Ember", ErrFailedPrecondition)
+		return r, refuse.Passing("%w: finish active work before resetting Ember", ErrFailedPrecondition)
 	}
 	if !current || token != s.review.token {
 		return r, fmt.Errorf("%w: Ember changed or the review expired. Review the reset again", ErrFailedPrecondition)

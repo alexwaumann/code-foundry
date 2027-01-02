@@ -3,8 +3,9 @@ package thread
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Mark as unread. The user puts an idle thread back into the status a turn that ended
@@ -243,7 +244,8 @@ func unreadRefusal(rec *record, st Status, reason string) error {
 	default:
 		return nil
 	}
-	return fmt.Errorf("%w: thread %s is %s; only an idle thread at its prompt can be marked unread", ErrFailedPrecondition, s.ID, why)
+	// It passes once the thread is idle at its prompt again.
+	return refuse.Passing("%w: thread %s is %s; only an idle thread at its prompt can be marked unread", ErrFailedPrecondition, s.ID, why)
 }
 
 // FocusChanged tells the store which thread is the focused tab of the window's current

@@ -5,6 +5,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // A run a thread owns: the action may belong to any project of the thread's set, and
@@ -50,7 +52,7 @@ func (m *Manager) threadRun(threadID, projectID, ref string) (Action, Owner, err
 	}
 	path := members[a.ProjectID]
 	if path == "" {
-		return Action{}, Owner{}, fmt.Errorf("%w: thread %s has no checkout of project %s yet (it is made at the thread's next start)", ErrFailedPrecondition, threadID, a.ProjectID)
+		return Action{}, Owner{}, refuse.Passing("%w: thread %s has no checkout of project %s yet (it is made at the thread's next start)", ErrFailedPrecondition, threadID, a.ProjectID)
 	}
 	return a, Owner{ThreadID: threadID, ProjectID: a.ProjectID, Worktree: path}, nil
 }

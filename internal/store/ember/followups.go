@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -288,7 +289,7 @@ func (s *Store) ActOnFollowUp(ctx context.Context, a FollowUpAction) (FollowUp, 
 		}
 		res, why := s.canWakeLocked()
 		if why != "" {
-			return FollowUp{}, fmt.Errorf("%w: %s Try again when Ember is ready", ErrFailedPrecondition, why)
+			return FollowUp{}, refuse.Passing("%w: %s Try again when Ember is ready", ErrFailedPrecondition, why)
 		}
 		run = newFollowUpRun(res.ID, now)
 		if a.Action == "answer" {

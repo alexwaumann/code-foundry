@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
@@ -193,9 +194,9 @@ func (m *Manager) changeMembers(id string, fn func(Thread) (Thread, error)) (Thr
 	}
 	switch {
 	case rec.s.State == StateClosing:
-		return Thread{}, "", fmt.Errorf("%w: thread %s is closing", ErrFailedPrecondition, id)
+		return Thread{}, "", refuse.Passing("%w: thread %s is closing", ErrFailedPrecondition, id)
 	case rec.reserved != nil:
-		return Thread{}, "", fmt.Errorf("%w: thread %s is starting; try again in a moment", ErrFailedPrecondition, id)
+		return Thread{}, "", refuse.Passing("%w: thread %s is starting; try again in a moment", ErrFailedPrecondition, id)
 	}
 	if err := CheckMembersChange(rec.s); err != nil {
 		return Thread{}, "", err

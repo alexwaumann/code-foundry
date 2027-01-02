@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Archive archives or unarchives a thread.
@@ -196,7 +198,7 @@ func (m *Manager) archiveFrom(ctx context.Context, id string, wasInterrupted boo
 		return Thread{}, false, err
 	}
 	if rec.run != nil || rec.s.State != StateDisconnected {
-		return Thread{}, false, fmt.Errorf("%w: thread %s was started while being archived", ErrFailedPrecondition, id)
+		return Thread{}, false, refuse.Passing("%w: thread %s was started while being archived", ErrFailedPrecondition, id)
 	}
 	// The close cut off a turn (or a pending request): the archive stopped it, not a
 	// failure, so it reads idle "archived" rather than error "interrupted".

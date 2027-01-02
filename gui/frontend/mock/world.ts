@@ -71,7 +71,7 @@ import { askerOf, type ChatAsker } from "./emberChatKept";
 import { newBranchName, validRef } from "./areas/lifecycleBackend";
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
 import { tidyAfterMs, tidyCard, tidyPlan } from "./autoTidy";
-import { AskedAgain, askedAgain, CommandError } from "./errors";
+import { AskedAgain, askedAgain, CommandError, passing } from "./errors";
 import { cleanName, cleanRoot, dropMember, fallbackPrimary, isKeyword, memberRef, nameFree, noProject, noWorktree, notGitRepository, originPathOf, parseGitHubSlug, resolveProject, resolveWorkspace, systemFolder } from "./areas/projectRules";
 
 /** threads.default_snooze's values (internal/command SnoozeDefaults). */
@@ -3208,7 +3208,7 @@ export class World {
     if (s.archivedAt !== null) throw new CommandError("refused", `thread ${s.id} is archived; unarchive it first`);
     if (s.resident) throw new CommandError("refused", `thread ${s.id} is the resident ${s.resident} thread; it cannot be moved`);
     if (s.transcriptMissing) throw new CommandError("refused", `thread ${s.id} cannot be moved: ${TRANSCRIPT_MISSING_MESSAGE}`);
-    if (s.pendingMove) throw new CommandError("refused", `thread ${s.id} is already moving`);
+    if (s.pendingMove) throw passing(`thread ${s.id} is already moving`);
     if (!args.project && !args.workspace && !args.worktree) throw new CommandError("invalid", "name the project or workspace to move the thread to");
     const ws = args.workspace ? this.workspaceRef(args.workspace) : undefined;
     const ids = ws ? [...ws.members] : [this.projectRef(args.project || this.projectOfPath(args.worktree ?? "")).id];

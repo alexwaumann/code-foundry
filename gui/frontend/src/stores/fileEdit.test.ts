@@ -270,6 +270,31 @@ describe("the daemon", () => {
       }
     });
 
+    // A refusal that is the same each time (not-applicable, internal/refuse) ends the hand-ins, not the text.
+    it("refused as it would be each time: never in again by itself, and the window's alone, which a quit asks about", async () => {
+      ok(10);
+      const refresh = useHealthStore.getState().refresh;
+      useHealthStore.setState({ refresh: () => Promise.resolve() });
+      onTestFinished(() => { useHealthStore.setState({ refresh }); });
+      const stop = startUnsavedSync();
+      try {
+        const page = [{ tabId: PAGE, path: ENV }];
+        takes("a=2\n", "4:100");
+        pageHandsIn("a=3\n", fakeUnsaved.get(ENV)?.etag ?? "", { ok: false, code: "not-applicable" });
+        expect(windowOnlyTexts()).toEqual(page);
+        await restart(11);
+        await pageTextFirst(PAGE, { path: ENV });
+        await handInPageTexts();
+        expect(handedIn).toEqual([]);
+        expect(windowOnlyTexts()).toEqual(page);
+        // The page's next hand-in that the daemon takes is the daemon's again.
+        takes("a=4\n", "4:100");
+        expect(windowOnlyTexts()).toEqual([]);
+      } finally {
+        stop();
+      }
+    });
+
     it("of a page that may hand its file in, keeps nothing that it named of another file", async () => {
       ok(10);
       const stop = startUnsavedSync();

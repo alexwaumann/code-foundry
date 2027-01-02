@@ -1,5 +1,6 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { ConnectError } from "@connectrpc/connect";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type { RemovedThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { PageErrorCode } from "../src/pagelib/operations";
 
@@ -18,11 +19,37 @@ export class CommandError extends Error {
      * closer). Only with kind refused or invalid, as the daemon maps it.
      */
     readonly failed = false,
-    /** What the daemon's error carries besides: a removed thread's RemovedThread (thread_removed.go), and why a command's own failure was one (CommandFailed.code). */
-    readonly detail?: { removed?: MessageInitShape<typeof RemovedThreadSchema>; why?: PageErrorCode },
+    /**
+     * What the daemon's error carries besides: a removed thread's RemovedThread (thread_removed.go),
+     * why a command's own failure was one (CommandFailed.code), and the code a refusal says in its
+     * PageCallFailure (internal/refuse Said).
+     */
+    readonly detail?: { removed?: MessageInitShape<typeof RemovedThreadSchema>; why?: PageErrorCode; said?: PageErrorCode },
   ) {
     super(message);
   }
+}
+
+/** The Connect code of each kind, as the daemon's handlers give it. */
+export const kindCodes = { refused: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound } as const;
+
+/**
+ * refuse.Passing (internal/refuse): a store's refusal that may pass once what it waits on is over,
+ * as a thread that is starting. It stays FailedPrecondition, and says unavailable in its
+ * PageCallFailure, so that a page and a watch ask again; a bare refusal reads as not-applicable.
+ */
+export function passing(message: string): CommandError {
+  return new CommandError("refused", message, false, { said: "unavailable" });
+}
+
+/** command.Passing (internal/command passing.go): a command's own refusal that may pass, which says unavailable in its CommandFailed. */
+export function commandPassing(message: string): CommandError {
+  return new CommandError("refused", message, true, { why: "unavailable" });
+}
+
+/** The PageCallFailure of a refusal that says its code (passing), as a Connect error's details. */
+export function saidDetails(err: CommandError): { desc: typeof PageCallFailureSchema; value: { code: PageErrorCode } }[] {
+  return err.detail?.said ? [{ desc: PageCallFailureSchema, value: { code: err.detail.said } }] : [];
 }
 
 /**

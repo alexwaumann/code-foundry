@@ -113,6 +113,11 @@ class Edit {
   #lost: string | null = null;
   /** Why the last hand-in did not reach Code Foundry, which a save says: null when it did. */
   #unreached: string | null = null;
+  /**
+   * A text that Code Foundry refused, as it would each time: it goes again only once more is typed
+   * or the host asks, never by itself. It stays here, unsaved, and the view says so.
+   */
+  #refused: string | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #chain: Promise<unknown> = Promise.resolve();
   #ended = false;
@@ -147,6 +152,7 @@ class Edit {
       this.#stat = r.ok ? { etag: r.data.etag ?? "", editable: r.data.editable } : "failed";
       if (this.#unsure) this.file(this.#unsure);
       if (!r.ok || r.data.unsaved || !this.#shown.unsaved || this.#shown.behind || this.#shown.busy || (r.data.etag ?? "") !== this.#base) return;
+      if (this.#doc === this.#refused) return;
       this.#sent = null;
       void this.#inTurn(() => this.#handIn());
     }, { select: ["unsaved", "etag", "editable"] });
@@ -375,6 +381,7 @@ class Edit {
       this.#etag = r.data.etag;
       this.#sent = text;
       this.#lost = null;
+      this.#refused = null;
       // What was typed while it was on its way is not held yet: its own hand-in follows.
       const unheld = this.#doc !== text;
       if (this.#shown.failure !== null || this.#shown.unheld !== unheld) this.#set({ failure: null, unheld });
@@ -402,7 +409,9 @@ class Edit {
       if (!this.#ended) this.#set({ unheld: true });
       return false;
     }
-    if (!r.ok && !this.#ended) this.#set({ failure: `Only this view has these edits: ${r.error}`, unheld: true });
+    if (r.ok) return false;
+    this.#refused = text;
+    if (!this.#ended) this.#set({ failure: `Only this view has these edits: ${r.error}`, unheld: true });
     return false;
   }
 

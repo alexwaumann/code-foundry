@@ -2777,7 +2777,9 @@ func (*FileNeverShown) Descriptor() ([]byte, []int) {
 	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{28}
 }
 
-// PageCallFailure is the error detail of a page's call that was refused or failed.
+// PageCallFailure is the error detail of a page's call that was refused or failed, and of any
+// refusal of the daemon's that says its code (internal/refuse): one that may pass says
+// unavailable, and a FailedPrecondition without it is not-applicable.
 type PageCallFailure struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// One of pageapi.ErrorCodes (pluginsdk/pageapi), for the page beside the error's text.

@@ -151,7 +151,8 @@ func (d ViewDeps) refuseSheet(uctx Context, a Args) error {
 func (d ViewDeps) refusePage(uctx Context, a Args) error {
 	fromThread := uctx.ActiveView == "" && uctx.CallerThreadID != ""
 	if fromThread && !a.Bool("focus") && d.Viewed != nil && d.Emitter.Windows() > 0 && !d.Viewed(uctx.CallerThreadID) {
-		return connect.NewError(connect.CodeFailedPrecondition, errNotViewed)
+		// It passes once the user looks at the thread.
+		return Passing("%w", errNotViewed)
 	}
 	return nil
 }

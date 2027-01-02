@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // RestoreBranch is the way back from DeleteBranch: a branch deleted by mistake is made again at
@@ -105,7 +107,7 @@ func (g *Git) requireNoOriginBranch(ctx context.Context, m *projectMeta, branch 
 	out, err := g.runner.Run(ctx, m.Path, "ls-remote", "--heads", "origin", "refs/heads/"+branch)
 	switch {
 	case err != nil:
-		return fmt.Errorf("%w: could not read origin's branches; nothing changed: %w", ErrFailedPrecondition, err)
+		return refuse.Passing("%w: could not read origin's branches; nothing changed: %w", ErrFailedPrecondition, err)
 	case len(trimNL(out)) > 0:
 		return fmt.Errorf("%w: %s exists again on origin; nothing changed", ErrFailedPrecondition, branch)
 	}
@@ -126,7 +128,7 @@ func (g *Git) pushRestored(ctx context.Context, m *projectMeta, branch, commit s
 	case errors.As(err, &ge) && (strings.Contains(ge.Stderr, "stale info") || strings.Contains(ge.Stderr, "already exists")):
 		return fmt.Errorf("%w: %s exists again on origin; nothing changed", ErrFailedPrecondition, branch)
 	default:
-		return fmt.Errorf("%w: could not push %s to origin; nothing changed: %w", ErrFailedPrecondition, branch, err)
+		return refuse.Passing("%w: could not push %s to origin; nothing changed: %w", ErrFailedPrecondition, branch, err)
 	}
 }
 

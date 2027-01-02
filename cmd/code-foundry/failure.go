@@ -213,7 +213,11 @@ func errorCode(ce *connect.Error) pageapi.ErrorCode {
 		return pageapi.Invalid
 	case connect.CodeNotFound:
 		return pageapi.NotFound
-	case connect.CodeFailedPrecondition, connect.CodeUnavailable:
+	case connect.CodeFailedPrecondition:
+		// A refusal that says nothing closer is one that the same call always gets
+		// (internal/refuse): one that may pass says unavailable in its detail.
+		return pageapi.NotApplicable
+	case connect.CodeUnavailable:
 		return pageapi.Unavailable
 	case connect.CodeDeadlineExceeded:
 		return pageapi.Timeout

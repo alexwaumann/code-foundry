@@ -91,7 +91,7 @@ func (r pageRead) produce(ctx context.Context) (data json.RawMessage, err error)
 
 func resourceResult(data json.RawMessage, err error) ResourceSnapshot {
 	if err != nil {
-		return ResourceSnapshot{Err: fmt.Errorf("%w: %w", ErrFailedPrecondition, err)}
+		return ResourceSnapshot{Err: backendError(err)}
 	}
 	if len(data) > maxHeldBytes {
 		return ResourceSnapshot{Err: tooLarge(maxHeldBytes)}

@@ -7,6 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // activityPersistGap is the minimum interval between saves of last_activity_at alone.
@@ -502,7 +504,8 @@ func (r *runner) finish(fn func(*Thread)) {
 		}
 	})
 	if lostMove != nil {
-		err := fmt.Errorf("%w: Claude stopped before the thread could move", ErrFailedPrecondition)
+		// In doubt it may pass: the move can be asked again once Claude is back.
+		err := refuse.Passing("%w: Claude stopped before the thread could move", ErrFailedPrecondition)
 		r.m.wg.Add(1) // this runner is still counted: no race with Shutdown's Wait
 		go func() {
 			defer r.m.wg.Done()

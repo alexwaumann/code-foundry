@@ -440,7 +440,7 @@ func (d ViewDeps) prCheck(ctx context.Context, t *v1.Thread, a Args) (map[string
 			return nil, err
 		}
 		if s == "" {
-			return nil, refuse(t, fmt.Sprintf("links no pull request #%d and its project has no GitHub repository", n))
+			return nil, nothingToShow(t, fmt.Sprintf("links no pull request #%d and its project has no GitHub repository", n))
 		}
 		slug = s
 	case 1:

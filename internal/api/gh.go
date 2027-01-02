@@ -13,7 +13,9 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // ghWatchBuffer is the per-stream bus buffer. Events are notifications to re-read, so a
@@ -152,7 +154,6 @@ var ghErrorCodes = []struct {
 	{gh.ErrNotFound, connect.CodeNotFound},
 	{gh.ErrFailedPrecondition, connect.CodeFailedPrecondition},
 	{gh.ErrPermissionDenied, connect.CodePermissionDenied},
-	{gh.ErrNotAuthenticated, connect.CodeFailedPrecondition},
 	{gh.ErrRateLimited, connect.CodeResourceExhausted},
 	{gh.ErrNetwork, connect.CodeUnavailable},
 	{gh.ErrServerTimeout, connect.CodeUnavailable},
@@ -161,9 +162,13 @@ var ghErrorCodes = []struct {
 }
 
 func ghError(err error) error {
+	if errors.Is(err, gh.ErrNotAuthenticated) && !errors.Is(err, gh.ErrFailedPrecondition) {
+		// Signed out passes once the user signs in, which a page's watch waits for.
+		return refuse.Said(pageapi.Unavailable, err)
+	}
 	for _, m := range ghErrorCodes {
 		if errors.Is(err, m.err) {
-			return connect.NewError(m.code, err)
+			return refuse.Connect(m.code, err)
 		}
 	}
 	return connect.NewError(connect.CodeUnknown, err)

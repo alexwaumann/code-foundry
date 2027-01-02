@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Store methods for a thread's conversation (Send, Respond, Interrupt, SetModel,
@@ -103,7 +104,7 @@ func (m *Manager) send(ctx context.Context, id string, msg Message) (Item, error
 		return Item{}, err
 	}
 	if !log.writes.TryRLock() {
-		return Item{}, fmt.Errorf("%w: resident reset in progress", ErrFailedPrecondition)
+		return Item{}, refuse.Passing("%w: resident reset in progress", ErrFailedPrecondition)
 	}
 	defer log.writes.RUnlock()
 	// A resident turned off takes nothing, a wake included: nothing written, nothing started.
@@ -204,11 +205,11 @@ func (m *Manager) send(ctx context.Context, id string, msg Message) (Item, error
 		case err != nil:
 			return Item{}, err
 		case msg.WakeGuard != nil && (closing != nil || reserved != nil):
-			return Item{}, fmt.Errorf("%w: the resident is stopping or starting", ErrFailedPrecondition)
+			return Item{}, refuse.Passing("%w: the resident is stopping or starting", ErrFailedPrecondition)
 		case live != nil:
 			if it, err = live.call(ctx, threadCmd{send: o}); errors.Is(err, errProcessGone) {
 				if msg.WakeGuard != nil {
-					return Item{}, fmt.Errorf("%w: the resident stopped during delivery", ErrFailedPrecondition)
+					return Item{}, refuse.Passing("%w: the resident stopped during delivery", ErrFailedPrecondition)
 				}
 				continue // it is ending: wait for it, then start again
 			}

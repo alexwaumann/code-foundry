@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
@@ -81,7 +82,7 @@ func (m *Manager) retryRefusal(rec *record) error {
 	case s.Setup == nil || s.Setup.Phase == SetupDone:
 		return fmt.Errorf("%w: thread %s has no setup to try again", ErrFailedPrecondition, s.ID)
 	case s.SettingUp() || rec.setup != nil:
-		return fmt.Errorf("%w: thread %s is still being set up", ErrFailedPrecondition, s.ID)
+		return refuse.Passing("%w: thread %s is still being set up", ErrFailedPrecondition, s.ID)
 	case s.Removing:
 		return fmt.Errorf("%w: thread %s is being removed", ErrFailedPrecondition, s.ID)
 	case s.Setup.Request == nil:
@@ -368,7 +369,7 @@ func cancelRefusal(rec *record) error {
 	case !s.Setup.Background:
 		return fmt.Errorf("%w: thread %s's creator is waiting for its setup; stop that call instead", ErrFailedPrecondition, s.ID)
 	case rec.setup == nil:
-		return fmt.Errorf("%w: thread %s's setup has not begun yet", ErrFailedPrecondition, s.ID)
+		return refuse.Passing("%w: thread %s's setup has not begun yet", ErrFailedPrecondition, s.ID)
 	}
 	return nil
 }

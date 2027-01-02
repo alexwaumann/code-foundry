@@ -14,6 +14,7 @@ import { publicFollowUp } from "../emberFollowUps";
 import { resetCommands } from "../emberReset";
 import { recalledChat, type Evidence } from "../emberRecall";
 import { CommandError, wrapError } from "../errors";
+import { pageReadFailed } from "../pageReadFailed";
 import { goJSON } from "../goJson";
 import { readFor, readSync } from "../readRegistry";
 import { askingThread, callerIsUser, answerIn, callerThread, givenArg, goQuote, takesKeyboard } from "../invoke";
@@ -282,6 +283,7 @@ function renderBoard({ tasks, total, today, done }: ShownBoard, timers: { id: st
 function emberErr(err: unknown): never {
   if (!(err instanceof EmberError)) throw err;
   if (err.kind === "invalid") throw new CommandError("invalid", err.message);
+  if (err.kind === "passing") throw pageReadFailed(err.message, "unavailable");
   throw new ConnectError(err.message, err.kind === "notfound" ? Code.NotFound : Code.FailedPrecondition);
 }
 

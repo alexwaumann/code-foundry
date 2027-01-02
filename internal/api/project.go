@@ -11,6 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/clone"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/newproject"
@@ -222,7 +223,7 @@ func projectError(err error) error {
 	case errors.Is(err, context.DeadlineExceeded):
 		code = connect.CodeDeadlineExceeded
 	}
-	return withUncommittedDetail(connect.NewError(code, err), err)
+	return withUncommittedDetail(refuse.Connect(code, err), err)
 }
 
 func eventToProto(ev project.Event) *v1.ProjectEvent {

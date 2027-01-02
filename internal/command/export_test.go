@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/request"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -90,3 +91,8 @@ func (r *Registry) WatchedAsking() []string {
 
 // SetQuestionsClock is the clock q reads, for the minute after a closed question (closedQuiet).
 func SetQuestionsClock(q *Questions, now func() time.Time) { q.now = now }
+
+// RunWayBack is runWayBack: undo.run's way back over the parts of u.
+func RunWayBack(ctx context.Context, r *Registry, c Context, u undo.Undo, codeOf func(error) pageapi.ErrorCode) (pageapi.UndoRan, []undo.Part, error) {
+	return runWayBack(ctx, r, c, u, codeOf)
+}

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // A thread's process lifecycle. The user never starts or stops Claude: a message to a
@@ -35,7 +37,7 @@ var errNotStopped = errors.New("the thread is not stopped")
 // errProcessGone: the runner a Store call was handed to is closing or has finished
 // (r.call, onThreadCmd); the caller looks at the thread again and, for a message,
 // starts it once the old process is gone.
-var errProcessGone = fmt.Errorf("%w: the thread's process is ending", ErrFailedPrecondition)
+var errProcessGone = refuse.Passing("%w: the thread's process is ending", ErrFailedPrecondition)
 
 // reserve marks a stopped record STARTING before its process exists, so a concurrent
 // start waits on reserved (lifecycle) instead of starting a second one. spawn's commit
@@ -436,7 +438,7 @@ func (m *Manager) running(ctx context.Context, id string) (*runner, error) {
 		return nil, err
 	}
 	if !log.writes.TryRLock() {
-		return nil, fmt.Errorf("%w: resident reset in progress", ErrFailedPrecondition)
+		return nil, refuse.Passing("%w: resident reset in progress", ErrFailedPrecondition)
 	}
 	defer log.writes.RUnlock()
 	started := false
@@ -464,7 +466,8 @@ func (m *Manager) running(ctx context.Context, id string) (*runner, error) {
 				return nil, ctx.Err()
 			}
 		case started:
-			return nil, fmt.Errorf("%w: Claude did not start: %s", ErrFailedPrecondition, cmp.Or(s.LastError, "it ended before answering"))
+			// In doubt it may pass: a start that ended early often goes the next time.
+			return nil, refuse.Passing("%w: Claude did not start: %s", ErrFailedPrecondition, cmp.Or(s.LastError, "it ended before answering"))
 		default:
 			if _, err := m.startStopped(ctx, id, startOpts{}); err != nil && !errors.Is(err, errNotStopped) {
 				return nil, err
