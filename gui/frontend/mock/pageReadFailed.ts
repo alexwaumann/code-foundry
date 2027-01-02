@@ -19,9 +19,9 @@ export const nowCalled = (name: string) => (RENAMED[name] ? `; ${RENAMED[name]}`
 export const tooLarge = (text: string) =>
   new ConnectError(text, Code.ResourceExhausted, undefined, [{ desc: PageCallFailureSchema, value: { code: "too-large" } }]);
 
-// internal/pageop failure().
+// internal/pageop failure(): a refusal that says nothing closer is not-applicable (internal/refuse).
 const codes = new Map<Code, PageErrorCode>([
-  [Code.InvalidArgument, "invalid"], [Code.NotFound, "not-found"], [Code.PermissionDenied, "not-found"],
+  [Code.FailedPrecondition, "not-applicable"], [Code.InvalidArgument, "invalid"], [Code.NotFound, "not-found"], [Code.PermissionDenied, "not-found"],
   [Code.Unavailable, "unavailable"], [Code.ResourceExhausted, "unavailable"], [Code.DeadlineExceeded, "unavailable"],
 ]);
 
@@ -29,7 +29,7 @@ const codes = new Map<Code, PageErrorCode>([
 export function pageReadError(err: unknown): unknown {
   if (err instanceof CommandError) {
     // The code the command gave its failure, else its kind (plugin.CommandErrorCode).
-    return pageReadFailed(err.message, err.detail?.why ?? err.detail?.said ?? ({ notfound: "not-found", invalid: "invalid", refused: "failed" } as const)[err.kind]);
+    return pageReadFailed(err.message, err.detail?.why ?? err.detail?.said ?? ({ notfound: "not-found", invalid: "invalid", refused: "not-applicable" } as const)[err.kind]);
   }
   if (!(err instanceof ConnectError) || err.findDetails(PageCallFailureSchema).length) return err;
   // plugin.PageErrorText: without the kind of error in front.
