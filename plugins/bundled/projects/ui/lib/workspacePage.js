@@ -8,7 +8,7 @@ import { CopyPath, DetailButton, DetailRow, KindIcon, MetaDot, NameEditor, Pill,
 import { useProjects, useThreadList, useWorkspaces, useWorktrees } from "./data.js";
 import { checkoutOpenIn, workspaceMenu, workspaceOpenIn } from "./entries.js";
 import { OpenInSplit, Overflow } from "./menus.js";
-import { COMPACT_BELOW, WORKSPACE_PRIMARY, hasChanges, instructionsName, instructionsPrompt, instructionsThread, isWorking, memberCaption, memberCheckoutPath, projectKind, threadChangesCell, threadPlace, tildify, workspaceContents, workspaceFolder, workspaceHasTerminal, workspaceNameError, workspaceThreads, } from "./model.js";
+import { COMPACT_BELOW, WORKSPACE_PRIMARY, hasChanges, instructionsName, isWorking, memberCaption, memberCheckoutPath, projectKind, threadChangesCell, threadPlace, tildify, workspaceContents, workspaceFolder, workspaceHasTerminal, workspaceNameError, workspaceThreads, } from "./model.js";
 import { NavProvider, NavRow, useCursorKey, useNav } from "./nav.js";
 import { Crumb, Page, useGo, useGoneToIndex, useTakesFocus, useWidth } from "./page.js";
 import { PagePicker } from "./picker.js";
@@ -128,49 +128,17 @@ function Threads({ ws, members, ids, caption, threads, projects, terminal }) {
                                 return t && _jsx(ThreadRow, { t: t, ws: ws, members: members, byPath: byPath, projects: projects, terminal: terminal, runsIn: runsIn });
                             } }) })] }))] }));
 }
-/** Per workspace, the thread the last Edit instructions press sent to or started. */
-const lastEdit = new Map();
-const live = (t) => t.status === "busy" || t.state === "starting";
 /**
- * Edit instructions: steers the user's thread already in the workspace's folder and shows it, else
- * starts one there (in the members' own checkouts: it edits instructions, not code) with the file as
- * context. While the thread the last press reached is still live, a press only shows it.
+ * Edit instructions: a new thread's composer in the workspace's folder, its draft saying where the
+ * file and the skills are (workspace.instructions.edit). Nothing goes until the user sends it, and a
+ * draft already in a composer is kept.
  */
-async function editInstructions(ws, threads) {
-    const target = instructionsThread(threads, ws);
-    const last = lastEdit.get(ws.id) ?? "";
-    const lastThread = last ? threads.find((t) => t.id === last) : undefined;
-    if (target === null && last && (!lastThread || live(lastThread)))
-        return void run(view.invoke("thread.open", { thread: last, focus: true }));
-    if (target !== null && target.id === last && live(target))
-        return void run(view.invoke("thread.open", { thread: last, focus: true }));
-    const prompt = instructionsPrompt(ws);
-    if (target !== null) {
-        if ((await run(view.invoke("thread.send", { thread: target.id, text: prompt }))) === null)
-            return;
-        lastEdit.set(ws.id, target.id);
-        void run(view.invoke("thread.open", { thread: target.id, focus: true }));
-        return;
-    }
-    const made = await run(view.invoke("thread.new", { workspace: ws.id, project: WORKSPACE_PRIMARY, newWorktree: false, prompt }));
-    if (made)
-        lastEdit.set(ws.id, made.thread.id);
-}
+const editInstructions = (ws) => void run(view.invoke("workspace.instructions.edit", { workspace: ws.id }));
 /** Instructions and skills: what every thread in the workspace gets, in Details' grammar. */
-function Contents({ ws, threads, terminal, compact }) {
-    const [busy, setBusy] = useState(false);
-    // Until thread.list has answered, the thread already in the folder is unknown: a press then
-    // would start a second one beside it, so the button waits.
-    const reach = threads ? instructionsThread(threads, ws) : null;
-    const reachText = !threads ? "Waiting for the list of threads" : reach ? `Sends to ${reach.name}` : "Starts a thread";
+function Contents({ ws, terminal, compact }) {
     const file = ws.instructions;
     const dir = workspaceFolder(ws);
-    return (_jsxs("div", { children: [_jsx(SectionHeader, { label: "Instructions and skills", detail: "added to every thread in this workspace" }), _jsxs("div", { className: "rounded-lg border bg-cf-surface", children: [_jsx(DetailRow, { icon: _jsx(FileText, { "aria-hidden": true }), label: instructionsName(file) || "CLAUDE.md", value: file ? tildify(file) : "None yet", ...(file ? { full: file } : {}), right: _jsxs(_Fragment, { children: [file && _jsx(DetailButton, { onClick: () => void run(view.invoke("file.open", { path: file })), children: "View" }), _jsx(Tip, { label: reachText, children: _jsx("span", { className: "inline-flex", children: _jsx(DetailButton, { busy: busy || !threads, onClick: () => {
-                                                if (!threads)
-                                                    return;
-                                                setBusy(true);
-                                                void editInstructions(ws, threads).finally(() => setBusy(false));
-                                            }, children: busy ? (reach ? "Sending…" : "Starting…") : file ? "Edit instructions" : "Write instructions" }) }) })] }) }), _jsx(DetailRow, { icon: _jsx(Sparkles, { "aria-hidden": true }), label: "Skills", value: ws.skills.length === 0 ? "None yet" : ws.skills.join(", "), right: _jsx(DetailButton, { onClick: () => void run(view.invoke("settings.open", { page: "skills" })), children: "Browse marketplace" }) }), _jsx(DetailRow, { icon: _jsx(Folder, { "aria-hidden": true }), label: "Folder", value: tildify(dir), full: dir, detail: ws.rootPath ? "its root" : "kept by the app", right: _jsxs(_Fragment, { children: [dir && _jsx(CopyPath, { path: dir }), _jsx(OpenInSplit, { target: workspaceOpenIn(ws.id, terminal), compact: compact })] }) })] })] }));
+    return (_jsxs("div", { children: [_jsx(SectionHeader, { label: "Instructions and skills", detail: "added to every thread in this workspace" }), _jsxs("div", { className: "rounded-lg border bg-cf-surface", children: [_jsx(DetailRow, { icon: _jsx(FileText, { "aria-hidden": true }), label: instructionsName(file) || "CLAUDE.md", value: file ? tildify(file) : "None yet", ...(file ? { full: file } : {}), right: _jsxs(_Fragment, { children: [file && _jsx(DetailButton, { onClick: () => void run(view.invoke("file.open", { path: file })), children: "View" }), _jsx(DetailButton, { onClick: () => editInstructions(ws), children: file ? "Edit instructions" : "Write instructions" })] }) }), _jsx(DetailRow, { icon: _jsx(Sparkles, { "aria-hidden": true }), label: "Skills", value: ws.skills.length === 0 ? "None yet" : ws.skills.join(", "), right: _jsx(DetailButton, { onClick: () => void run(view.invoke("settings.open", { page: "skills" })), children: "Browse marketplace" }) }), _jsx(DetailRow, { icon: _jsx(Folder, { "aria-hidden": true }), label: "Folder", value: tildify(dir), full: dir, detail: ws.rootPath ? "its root" : "kept by the app", right: _jsxs(_Fragment, { children: [dir && _jsx(CopyPath, { path: dir }), _jsx(OpenInSplit, { target: workspaceOpenIn(ws.id, terminal), compact: compact })] }) })] })] }));
 }
 /**
  * A workspace's page: the header (crumb, picker or the name editor), its title block ("N projects ·
@@ -203,5 +171,5 @@ export function WorkspacePage({ id }) {
     const terminal = ws ? workspaceHasTerminal(ws, projects.byId) : false;
     const name = ws?.name ?? id;
     const header = renaming && ws ? (_jsxs(_Fragment, { children: [_jsx(Crumb, {}), _jsxs("span", { className: "flex min-w-0 shrink-0 items-center gap-2 px-1", children: [_jsx(WorkspaceIcon, {}), _jsx(NameEditor, { name: ws.name, label: "Workspace name", validate: (v) => workspaceNameError(v, (workspaces.list ?? []).filter((o) => o.id !== id).map((o) => o.name)), onRename: (v) => void run(view.invoke("workspace.rename", { workspace: id, name: v.trim() })), onDone: () => endRename(key) })] })] })) : (_jsxs(_Fragment, { children: [_jsx(Crumb, {}), _jsx(PagePicker, { icon: _jsx(WorkspaceIcon, {}), name: name, workspace: id })] }));
-    return (_jsx(Page, { pageKey: `workspace:${id}`, label: name, header: header, contentRef: content, children: _jsx(NavProvider, { value: nav.ctx, children: _jsx("div", { ref: root, tabIndex: 0, role: "listbox", "aria-label": `${name} workspace`, "aria-activedescendant": nav.activeDescendant, className: "column flex flex-col gap-6", "data-focus-root": true, onKeyDown: nav.onKeyDown, children: ws && (_jsxs(_Fragment, { children: [_jsx(TitleBlock, { icon: _jsx(WorkspaceIcon, {}), name: ws.name, meta: _jsxs(_Fragment, { children: [_jsxs("span", { className: "shrink-0", children: [members.length, " ", members.length === 1 ? "project" : "projects"] }), workspaceContents(ws) && (_jsxs(_Fragment, { children: [_jsx(MetaDot, {}), _jsx("span", { className: "min-w-0 truncate", children: workspaceContents(ws) })] }))] }), right: _jsx(Overflow, { label: "More workspace actions", size: "md", entries: workspaceMenu(id, terminal, go) }) }), _jsx(Members, { ws: ws, members: members, projects: projects }), _jsx(Threads, { ws: ws, members: members, ids: listed.ids, caption: listed.caption, threads: byId, projects: projects.byId, terminal: terminal }), _jsx(Contents, { ws: ws, threads: threadList, terminal: terminal, compact: compact })] })) }) }) }));
+    return (_jsx(Page, { pageKey: `workspace:${id}`, label: name, header: header, contentRef: content, children: _jsx(NavProvider, { value: nav.ctx, children: _jsx("div", { ref: root, tabIndex: 0, role: "listbox", "aria-label": `${name} workspace`, "aria-activedescendant": nav.activeDescendant, className: "column flex flex-col gap-6", "data-focus-root": true, onKeyDown: nav.onKeyDown, children: ws && (_jsxs(_Fragment, { children: [_jsx(TitleBlock, { icon: _jsx(WorkspaceIcon, {}), name: ws.name, meta: _jsxs(_Fragment, { children: [_jsxs("span", { className: "shrink-0", children: [members.length, " ", members.length === 1 ? "project" : "projects"] }), workspaceContents(ws) && (_jsxs(_Fragment, { children: [_jsx(MetaDot, {}), _jsx("span", { className: "min-w-0 truncate", children: workspaceContents(ws) })] }))] }), right: _jsx(Overflow, { label: "More workspace actions", size: "md", entries: workspaceMenu(id, terminal, go) }) }), _jsx(Members, { ws: ws, members: members, projects: projects }), _jsx(Threads, { ws: ws, members: members, ids: listed.ids, caption: listed.caption, threads: byId, projects: projects.byId, terminal: terminal }), _jsx(Contents, { ws: ws, terminal: terminal, compact: compact })] })) }) }) }));
 }

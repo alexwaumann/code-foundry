@@ -479,35 +479,6 @@ export function threadChangesCell(statuses) {
 }
 export const workspaceFolder = (ws) => ws.rootPath || ws.managedDir;
 export const instructionsName = (file) => (file ? (file.split("/").pop() ?? file) : "");
-export function samePath(a, b) {
-    if (!a || !b)
-        return false;
-    const norm = (p) => p.replace(/\/+$/, "").replace(/^\/private(?=\/(tmp|var)\/)/, "");
-    return norm(a) === norm(b);
-}
-/** The user's most recent thread in the workspace's folder that is not archived: Edit instructions steers it. */
-export function instructionsThread(threads, ws) {
-    const dir = workspaceFolder(ws);
-    let best = null;
-    for (const t of threads) {
-        if (t.workspaceId !== ws.id || t.archivedAt !== null || t.agent || !samePath(t.worktreePath, dir))
-            continue;
-        const at = t.lastActivityAt ?? t.createdAt ?? 0;
-        if (!best || at > best.at)
-            best = { t, at };
-    }
-    return best?.t ?? null;
-}
-/** The first message of an Edit instructions thread, or the steer sent to one. */
-export function instructionsPrompt(ws) {
-    const dir = workspaceFolder(ws);
-    const file = ws.instructions || (dir ? `${dir.replace(/\/+$/, "")}/CLAUDE.md` : "CLAUDE.md");
-    const skills = `${dir.replace(/\/+$/, "")}/.claude/skills`;
-    const what = ws.instructions
-        ? `Workspace ${ws.name}'s instructions are in ${file}. Read it, then ask me what to change.`
-        : `Workspace ${ws.name} has no instructions yet; they go in ${file}. Ask me what they should say, then write it.`;
-    return `${what} They reach every thread in the workspace, so keep them to what spans its projects. Its skills go in ${skills}/<name>/SKILL.md.`;
-}
 /** A workspace's folder can hold a terminal while a member is registered. */
 export const workspaceHasTerminal = (ws, projects) => workspaceFolder(ws) !== "" && ws.projectIds.some((p) => projects.has(p));
 /** The include patterns: the setting's first ("all projects"), then the project's own. */

@@ -580,35 +580,6 @@ export const workspaceFolder = (ws: Pick<Workspace, "rootPath" | "managedDir">):
 
 export const instructionsName = (file: string): string => (file ? (file.split("/").pop() ?? file) : "");
 
-export function samePath(a: string, b: string): boolean {
-  if (!a || !b) return false;
-  const norm = (p: string) => p.replace(/\/+$/, "").replace(/^\/private(?=\/(tmp|var)\/)/, "");
-  return norm(a) === norm(b);
-}
-
-/** The user's most recent thread in the workspace's folder that is not archived: Edit instructions steers it. */
-export function instructionsThread(threads: readonly Thread[], ws: Workspace): Thread | null {
-  const dir = workspaceFolder(ws);
-  let best: { t: Thread; at: number } | null = null;
-  for (const t of threads) {
-    if (t.workspaceId !== ws.id || t.archivedAt !== null || t.agent || !samePath(t.worktreePath, dir)) continue;
-    const at = t.lastActivityAt ?? t.createdAt ?? 0;
-    if (!best || at > best.at) best = { t, at };
-  }
-  return best?.t ?? null;
-}
-
-/** The first message of an Edit instructions thread, or the steer sent to one. */
-export function instructionsPrompt(ws: Workspace): string {
-  const dir = workspaceFolder(ws);
-  const file = ws.instructions || (dir ? `${dir.replace(/\/+$/, "")}/CLAUDE.md` : "CLAUDE.md");
-  const skills = `${dir.replace(/\/+$/, "")}/.claude/skills`;
-  const what = ws.instructions
-    ? `Workspace ${ws.name}'s instructions are in ${file}. Read it, then ask me what to change.`
-    : `Workspace ${ws.name} has no instructions yet; they go in ${file}. Ask me what they should say, then write it.`;
-  return `${what} They reach every thread in the workspace, so keep them to what spans its projects. Its skills go in ${skills}/<name>/SKILL.md.`;
-}
-
 /** A workspace's folder can hold a terminal while a member is registered. */
 export const workspaceHasTerminal = (ws: Workspace, projects: ReadonlyMap<string, Project>): boolean =>
   workspaceFolder(ws) !== "" && ws.projectIds.some((p) => projects.has(p));

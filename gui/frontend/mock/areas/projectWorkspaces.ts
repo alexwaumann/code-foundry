@@ -246,6 +246,6 @@ function instructionsDraft(world: World, w: MockWorkspace): string {
   const dir = (w.rootPath || world.managedDirOf(w)).replace(/\/+$/, "");
   const file = `${dir}/${w.instructions || "CLAUDE.md"}`;
   const rest = ` They reach every thread in the workspace, so keep them to what spans its projects. Its skills go in ${dir}/.claude/skills/<name>/SKILL.md.`;
-  if (!w.instructions) return `Workspace ${w.name} has no instructions yet; they go in ${file}.${rest} Write them to say: `;
-  return `Workspace ${w.name}'s instructions are in ${file}.${rest} Read them, then change them: `;
+  if (!w.instructions) return `Write the instructions of workspace ${w.name}: they go in ${file}.${rest} They should say: `;
+  return `Change the instructions of workspace ${w.name}: they are in ${file}.${rest} Read them, then change them: `;
 }
