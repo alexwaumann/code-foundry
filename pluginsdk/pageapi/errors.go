@@ -35,7 +35,9 @@ const (
 	// many watches or waiting calls as it may. This one has not started and does not by itself:
 	// call again once others have ended.
 	TooMany ErrorCode = "too-many"
-	// Cancelled: the page ended the call itself.
+	// Cancelled: the call came to nothing, with nothing to tell the user: the page ended it
+	// itself, or the app's dialog that it waited for closed because what it asked about went, or
+	// was done by another run, while it showed. The message says which.
 	Cancelled ErrorCode = "cancelled"
 	// Declined: the user was asked and said no. Do not ask again by yourself.
 	Declined ErrorCode = "declined"

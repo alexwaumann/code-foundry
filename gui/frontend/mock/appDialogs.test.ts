@@ -184,6 +184,19 @@ it("a thread's ask is acknowledged, and a dialog the user has open is left as it
   params = await asked("workspace.new");
   await answer(params, "declined", "no room");
   expect(await failure(waits)).toMatchObject({ why: "unavailable", message: "the app's window could not show the New Workspace dialog: no room" });
+  // What it asked about went while it showed: it did show, and the user said nothing. Cancelled,
+  // which pages keep quiet about, in the window's words alone; gone names what went.
+  shown.length = 0;
+  waits = ask("workspace.new", click);
+  params = await asked("workspace.new");
+  expect(await failure(answer(params, "gone", " "))).toMatchObject({ kind: "invalid" });
+  await answer(params, "gone", "the project was removed while its dialog was open");
+  expect(await failure(waits)).toMatchObject({ kind: "unavailable", why: "cancelled", message: "the project was removed while its dialog was open" });
+  shown.length = 0;
+  call = ask("project.add", thread);
+  params = await asked("project.add");
+  await answer(params, "gone", "the project was removed while its dialog was open");
+  expect(await failure(call)).toMatchObject({ why: "cancelled", message: "the project was removed while its dialog was open" });
   watching.abort();
   stop();
 });

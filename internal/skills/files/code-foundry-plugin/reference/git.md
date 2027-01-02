@@ -140,7 +140,9 @@ give filled in, and the user fills in the rest: `project.add` (the Add Project d
 dialog, where the user picks several; the login may be left out). Only from a click or key in your page, and
 not with `yes`. The call waits for the user, up to 10 minutes, and resolves with what the action
 resolves with: for `project.add` the project, or a `workspace` they made from a folder of
-repositories. Closed, it is `declined`; if the app could not show it, `unavailable`, with why. If the user started the work and it outlasts the call,
+repositories. Closed, it is `declined`; if the app could not show it, `unavailable`, with why; if what it
+asks about went while it showed (removed elsewhere, or done by an earlier try), it closes and the call is
+`cancelled`, with why: say nothing. If the user started the work and it outlasts the call,
 such as a clone, it is `running`, and your watch gets the result once it is done; if they have not
 answered by then, `timeout`, and the dialog stays for them. One dialog at a time (`too-many`), and
 none over one the user has open already (`too-many` too).

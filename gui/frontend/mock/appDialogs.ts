@@ -75,9 +75,10 @@ const pageGone = (d: MockAppDialog, why: string) =>
 /**
  * declined with why: the window could not show the dialog, which is no act of the user's
  * (couldNotShow); with lastRefusal: the user closed it after its last run was refused, as it
- * says. refused: the user answered a guarded dialog after its page went or changed.
+ * says. refused: the user answered a guarded dialog after its page went or changed. gone: what
+ * the dialog asked about went, or another run did it, while it showed, in the window's words.
  */
-export type DialogAnswer = { result: InvokeOut } | { value: string } | { declined: true; why?: string; lastRefusal?: string; reason?: DialogCancelReason } | { busy: true } | { shown: true } | { refused: Error };
+export type DialogAnswer = { result: InvokeOut } | { value: string } | { declined: true; why?: string; lastRefusal?: string; reason?: DialogCancelReason } | { busy: true } | { shown: true } | { refused: Error } | { gone: string };
 
 /** threadAckWait: how long a thread's ask waits for the window to say that it showed the dialog. */
 const threadAckMs = 10_000;
@@ -97,7 +98,7 @@ export function dialogOf(name: string): MockAppDialog | undefined {
   return dialogs.get(name);
 }
 
-const failed = (why: "unavailable" | "declined" | "too-many" | "running" | "gesture", message: string) => new CommandError("unavailable", message, true, { why });
+const failed = (why: "unavailable" | "declined" | "cancelled" | "too-many" | "running" | "gesture", message: string) => new CommandError("unavailable", message, true, { why });
 
 /** mayAsk: refuses a call with ask that the command or the caller does not take. */
 export function mayAsk(name: string, call: CallContext, yes: boolean): void {
@@ -191,6 +192,9 @@ export async function openDialog(world: World, name: string, call: CallContext, 
 /** couldNotShow: the window's answer that it could not show the dialog, for the reason it gives. */
 const couldNotShow = (d: MockAppDialog, why = "") => failed("unavailable", `the app's window could not show ${d.name}${why ? `: ${why}` : ""}`);
 
+/** goneError: the window's answer that what the dialog asked about went while it showed: cancelled, in its words alone. */
+const goneError = (why: string) => failed("cancelled", why);
+
 const busyError = (d: MockAppDialog) =>
   d.pick
     ? failed("too-many", "the user has the palette open, which the app leaves as it is: pick again once they are done with it")
@@ -223,6 +227,7 @@ async function ackDialog(world: World, name: string, d: MockAppDialog, call: Cal
   }
   if ("busy" in ans) throw busyError(d);
   if ("shown" in ans) return { message: `opened ${d.name} in the app; ${d.shows} shows what the user does there`, resultJson: "" };
+  if ("gone" in ans) throw goneError(ans.gone);
   // Nobody waits for the user here: a decline is the window that could not show it.
   throw couldNotShow(d, "declined" in ans ? ans.why : "");
 }
@@ -276,6 +281,7 @@ export async function waitDialog(world: World, name: string, d: MockAppDialog, c
     shownDialogs.delete(shown);
   }
   if ("refused" in ans) throw ans.refused;
+  if ("gone" in ans) throw goneError(ans.gone);
   // The caller hears what the user saw last: still the user's no, with its reason.
   if ("declined" in ans && ans.lastRefusal) throw failed("declined", `the user closed ${d.name} after its last try was refused: ${ans.lastRefusal}`);
   if ("declined" in ans && d.closed && !ans.why && !ans.lastRefusal) return d.closed(ans.reason ?? "close");
@@ -359,6 +365,10 @@ export function dialogAnswered(world: World): CommandEntry {
         case "refused":
           if (!a.value?.trim()) throw new CommandError("invalid", "refused names the refusal the user saw");
           world.appDialogs.answered(id, window, { declined: true, lastRefusal: a.value.trim() });
+          return Promise.resolve({ message: "", resultJson: "" });
+        case "gone":
+          if (!a.value?.trim()) throw new CommandError("invalid", "gone names what went, which the caller hears");
+          world.appDialogs.answered(id, window, { gone: a.value.trim() });
           return Promise.resolve({ message: "", resultJson: "" });
         case "busy":
           world.appDialogs.answered(id, window, { busy: true });

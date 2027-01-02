@@ -205,6 +205,21 @@ func TestAskAnswersWithWhatTheUserDid(t *testing.T) {
 					t.Fatalf("err = %v, want unavailable with the window's reason", err)
 				}
 			}},
+		// What it asked about went while it showed (the command line removed it): it closed with
+		// nothing left to ask. It did show, so not "could not show", and the user said nothing:
+		// cancelled, which pages keep quiet about, in the window's words alone.
+		{name: "its subject gone", cmd: "workspace.new",
+			do: func(env dialogEnv, _ string, p map[string]string) {
+				if err := env.answer(p, "gone", " "); err == nil {
+					panic("gone without what went was taken")
+				}
+				_ = env.answer(p, "gone", "the project was removed while its dialog was open")
+			},
+			want: func(t *testing.T, _ command.Result, err error) {
+				if errCode(err) != pageapi.Cancelled || err.Error() != "the project was removed while its dialog was open" {
+					t.Fatalf("err = %v, want cancelled with the window's reason alone", err)
+				}
+			}},
 	}
 	for _, tt := range tests {
 		for who, ctx := range map[string]command.Context{"a page's click": pageClick, "the user's own terminal": ownTerminal} {
@@ -535,6 +550,11 @@ func TestAThreadsAskIsAcknowledged(t *testing.T) {
 		{name: "not shown", answer: "declined", value: "no room", want: func(t *testing.T, _ command.Result, err error) {
 			if errCode(err) != pageapi.Unavailable || !strings.Contains(err.Error(), "could not show the Add Project dialog: no room") {
 				t.Fatalf("err = %v, want unavailable with the window's reason", err)
+			}
+		}},
+		{name: "its subject gone", answer: "gone", value: "the project was removed while its dialog was open", want: func(t *testing.T, _ command.Result, err error) {
+			if errCode(err) != pageapi.Cancelled || err.Error() != "the project was removed while its dialog was open" {
+				t.Fatalf("err = %v, want cancelled with the window's reason alone", err)
 			}
 		}},
 		{name: "no answer", want: func(t *testing.T, _ command.Result, err error) {

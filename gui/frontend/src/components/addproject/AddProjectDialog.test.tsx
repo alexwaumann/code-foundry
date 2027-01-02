@@ -1201,6 +1201,21 @@ describe("the Publish to GitHub dialog", () => {
     expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
   });
 
+  it("for a caller's ask: its project removed by something else while it shows: it closes, and the caller hears that the project went", async () => {
+    const answers = () => invocationsOf("dialog.answered").map((i) => i.args);
+    render(<AppDialogOutlet />);
+    act(() => { presentAskedPublish({ id: "d1", window: "w1", project: "repo-sk" }); });
+    await settle();
+    expect(screen.getByTestId("publish-dialog")).toBeTruthy();
+    act(() => {
+      useProjectsStore.setState((s) => ({ byId: Object.fromEntries(Object.entries(s.byId).filter(([id]) => id !== "repo-sk")), order: s.order.filter((id) => id !== "repo-sk") }));
+    });
+    await settle();
+    expect(screen.queryByTestId("publish-dialog")).toBeNull();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "gone", value: "the project was removed while its dialog was open" }]);
+    expect(invocationsOf("project.publish")).toHaveLength(0);
+  });
+
   it("opens for a project only; Escape closes it", async () => {
     render(<AppDialogOutlet />);
     expect(openPublishDialog("repo-nope")).toBe(false);

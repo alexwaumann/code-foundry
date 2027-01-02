@@ -1282,8 +1282,8 @@ declare module "@cf/view" {
   export function useDraft<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void];
   /**
    * Why a call came to nothing. `code` is for the page to decide by, and the same for every call:
-   * "declined" when the user said no, "cancelled" when the page ended the call itself, "timeout"
-   * when there was no answer in time. `error` is a sentence for people, and may change.
+   * "declined" when the user said no, "cancelled" when the page ended the call itself or what it
+   * asked the user about went meanwhile, "timeout" when there was no answer in time. `error` is a sentence for people, and may change.
    *
    * A watch or a read that fails has the last value as `data` too, for as long as nothing says that
    * it is wrong, as while the user is offline: show both. Without it there is nothing to show, also

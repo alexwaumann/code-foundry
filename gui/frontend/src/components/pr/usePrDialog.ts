@@ -21,7 +21,7 @@ let openings = 0;
  * has not changed what it sends (`clearRefusal`): a refresh that brings the same pull request
  * leaves it. While the dialog shows, the outcome of a run for its pull
  * request lands here, its own or an earlier opening's: done, it resolves, and a caller that an
- * earlier try served hears why (unavailable); refused, the refusal shows. A caller's ask that the
+ * earlier try served hears why (AskedAnswer.gone); refused, the refusal shows. A caller's ask that the
  * user closes it on hears the refusal it shows (refused). `from` is what its confirm runs as.
  */
 export function usePrDialog(show: (showing: PrDialogShowing) => () => void, pr: PrRef, asked: AskedAnswer | null, factsOf: (detail: PullRequestDetailView | null) => string, resolve: () => void) {
@@ -46,7 +46,7 @@ export function usePrDialog(show: (showing: PrDialogShowing) => () => void, pr: 
       key,
       opening,
       landed: (overtaken) => {
-        if (overtaken !== null) asked?.unavailable(overtaken);
+        if (overtaken !== null) asked?.gone(overtaken);
         resolve();
       },
       refused: (message, about) => {

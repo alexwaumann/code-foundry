@@ -3,7 +3,8 @@
  * (lib/openDialog.ts). What the daemon and the caller hear is what they heard before: busy when the
  * dialog is open already, declined when the user closes it, refused with the refusal it shows, and
  * nothing when the daemon closed it itself (its caller went: aborted) or when the dialog's own run
- * answered (askedArgs). A window that could not show it declines with why, as unavailable.
+ * answered (askedArgs). A window that could not show it declines with why, as unavailable; one that
+ * closed because what it asked about went answers gone, which the caller hears as cancelled.
  */
 import { useEffect, useState } from "react";
 import { openDialog, openedDialogs, useDialogShown, type DialogDefinition, type OpenDialogOptions } from "@/lib/openDialog";
@@ -63,6 +64,17 @@ export class AskedAnswer {
     couldNotShow(this.asked, why);
   }
 
+  /**
+   * What the dialog asked about went, or another run did what it asks, while it showed: it closes
+   * with nothing left to ask. The caller hears cancelled with why, which pages keep quiet about: not
+   * unavailable, since the dialog did show, and not declined, since the user said nothing.
+   */
+  gone(why: string): void {
+    if (this.#done) return;
+    this.#done = true;
+    answerAsked(this.asked, "gone", why);
+  }
+
   /** The user closed it: done with what it did, else refused with the refusal that it shows, else declined; nothing while its run answers. */
   closed(): void {
     if (this.#held) return;
@@ -83,8 +95,8 @@ export class AskedAnswer {
 
 /**
  * Closes a dialog whose subject went while it showed (`present` turned false: the CLI, a thread or
- * another window removed it), as there is nothing left to ask. A caller's ask hears unavailable
- * with `why`, as when another run got there first (components/pr/usePrDialog.ts). Not while
+ * another window removed it), as there is nothing left to ask. A caller's ask hears `why`
+ * (AskedAnswer.gone), as when another run got there first (components/pr/usePrDialog.ts). Not while
  * `running`, the dialog's own run, which may remove the subject itself and answers as it ends.
  */
 export function useClosesWhenGone(present: boolean, running: boolean, asked: AskedAnswer | null, why: string, close: () => void): void {
@@ -95,7 +107,7 @@ export function useClosesWhenGone(present: boolean, running: boolean, asked: Ask
   const gone = seen && !present;
   useEffect(() => {
     if (!gone || running || !shown()) return;
-    asked?.unavailable(why);
+    asked?.gone(why);
     close();
   }, [gone, running, shown, asked, why, close]);
 }

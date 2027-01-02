@@ -314,7 +314,7 @@ describe("a caller's ask (pr.merge with ask)", () => {
     expect(queryTestId("pr-merge-dialog")).toBeNull();
     // The first caller hears the merge itself, from the daemon: its run carried d1.
     expect(merges()).toEqual([[expect.objectContaining({ dialog: "d1", window: "w1" }), true]]);
-    expect(answers()).toEqual([{ dialog: "d2", window: "w1", answer: "declined", value: "#142 was merged by an earlier try" }]);
+    expect(answers()).toEqual([{ dialog: "d2", window: "w1", answer: "gone", value: "#142 was merged by an earlier try" }]);
   });
 });
 
