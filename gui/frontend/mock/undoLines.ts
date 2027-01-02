@@ -51,9 +51,9 @@ const SEVEN: Seed[] = [
   ["workspace.rename", "Renamed “Web” to “Storefront”"],
   ["workspace.edit", "Took docs-old out of Storefront"],
   ["project.rename", "Renamed “api” to “backend”"],
-  ["project.rename", "Renamed “site” to “marketing”"],
   ["project.edit", "Left ignored files out of search in backend"],
-  ["workspace.edit", "Put backend in Storefront"],
+  ["thread.pin", "Pinned “Move the docs”"],
+  ["thread.snooze", "Snoozed “Move the docs” until checks finish on #812"],
   ["workspace.remove", "Removed the workspace Scratch", "its threads stay in no workspace"],
 ];
 

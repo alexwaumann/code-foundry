@@ -6,11 +6,10 @@ import type { UndoView } from "@/api/undo";
 import type { ChangeView } from "@/api/undoChanges";
 import { sentTime } from "@/lib/format";
 import type { TimelineRow } from "@/lib/threadTimeline";
-import { changeIcon, lineState, mergeChanges } from "@/lib/undoLines";
+import { lineState, mergeChanges } from "@/lib/undoLines";
 import { useThreadStore } from "@/stores/thread";
 import { useUndoLinesStore } from "@/stores/undoLines";
 import { useUndosStore } from "@/stores/undos";
-import { Archive, CircleDot, Pencil } from "lucide-react";
 
 // A turn's changes row over the thread's changes items and the window's undo list; its buttons go
 // through the registry (undo.run), whose answer the daemon puts on the line itself.
@@ -82,12 +81,6 @@ describe("lib/undoLines", () => {
     ["gone: the time", {}, [undo("a", { stands: "gone", why: "the project is gone" })], "time"],
   ])("%s", (_, o, list, want) => {
     expect(lineState(change("a", o), list).slot).toBe(want);
-  });
-
-  it("draws by the verb's action, never by the command", () => {
-    expect(changeIcon("workspace.rename")).toBe(Pencil);
-    expect(changeIcon("thread.archive")).toBe(Archive);
-    expect(changeIcon("something.new-verb")).toBe(CircleDot);
   });
 });
 

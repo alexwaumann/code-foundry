@@ -4,8 +4,9 @@ import { mockPost, openApp, resetMock, row } from "./fixtures";
 /**
  * What a thread changed on its own, under its reply. The mock's scripted thread in its "changes"
  * state (mock/thread.ts, mock/undoLines.ts) renamed a workspace, took a project out of it from a
- * page, and removed another, each with the user's Undo; "changes-many" made seven. What each line
- * says in each state, the fold, Undo all's order: src/components/thread/ChangesRow.test.tsx.
+ * page, and removed another, each with the user's Undo; "changes-many" made seven, among them a
+ * pin and a snooze of another thread. What each line says in each state, the fold, Undo all's
+ * order: src/components/thread/ChangesRow.test.tsx.
  * SHOTS=<dir> saves the pictures, in both schemes (WebKit, 2x).
  */
 

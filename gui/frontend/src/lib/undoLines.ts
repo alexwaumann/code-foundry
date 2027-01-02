@@ -5,7 +5,7 @@
  * keeps its height and width whichever it shows.
  */
 import type { LucideIcon } from "lucide-react";
-import { Archive, CircleDot, FolderMinus, FolderPlus, MoveRight, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { AlarmClock, Archive, CircleDot, FolderMinus, FolderPlus, MoveRight, Palette, Pencil, Pin, RotateCcw, SpellCheck, Trash2 } from "lucide-react";
 import type { ChangeView, ChangesView } from "@/api/undoChanges";
 import type { UndoView } from "@/api/undo";
 
@@ -74,6 +74,12 @@ const ICONS: Record<string, LucideIcon> = {
   unarchive: RotateCcw,
   restore: RotateCcw,
   move: MoveRight,
+  // The icons the app shows these by elsewhere: the sidebar's snooze and pin, dictation's
+  // learning toast, a theme.
+  snooze: AlarmClock,
+  pin: Pin,
+  learn: SpellCheck,
+  save: Palette,
 };
 
 export function changeIcon(command: string): LucideIcon {
