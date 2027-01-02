@@ -73,7 +73,9 @@ func (l *Ledger) write(pid int, reach procscan.Reach, name string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(l.dir, 0o700); err != nil {
+	// Not the folders above it: a child started after the daemon's home was deleted does not
+	// make the home again.
+	if err := os.Mkdir(l.dir, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return "", err
 	}
 	path := filepath.Join(l.dir, r.file())

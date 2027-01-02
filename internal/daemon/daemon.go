@@ -108,6 +108,9 @@ type Options struct {
 	// Trash moves what the user deletes to the Trash, for a test: a Trash of its own. Nil is
 	// the user's (internal/trash), which a test may not use.
 	Trash func(path string) (string, error)
+	// HomeLook is how often the daemon looks whether its home is still there, for a test that
+	// deletes it: zero is homeLookEvery (homewatch.go).
+	HomeLook time.Duration
 }
 
 // Run starts the daemon and blocks until ctx is cancelled or the process receives
@@ -126,6 +129,11 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		return err
 	}
 	defer func() { _ = lock.release() }()
+	// The home and the lock as the daemon started with them, to end it when they are gone.
+	home, err := newHomeWatch(p.Home(), lock.f, opts.HomeLook)
+	if err != nil {
+		return err
+	}
 	// A daemon that runs is started: what daemon.stop left for the clients goes.
 	if err := os.Remove(p.Stopped()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("daemon: %w", err)
@@ -638,7 +646,16 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		return fmt.Errorf("chmod socket: %w", err)
 	}
 
-	defer removeRuntimeFiles(log, p)
+	// The socket file too goes with removeRuntimeFiles, not with the listener, which would
+	// remove whatever is at its path.
+	unixLn.(*net.UnixListener).SetUnlinkOnClose(false)
+	defer func() {
+		// Not in a home that is gone or another folder now: what is at these paths is nothing,
+		// or another daemon's, which would not answer without them.
+		if state, _ := home.check(); state != homeLost {
+			removeRuntimeFiles(log, p)
+		}
+	}()
 	if err := writeFileAtomic(p.Token(), []byte(token+"\n"), 0o600); err != nil {
 		_ = unixLn.Close()
 		return err
@@ -680,6 +697,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// restart notice) can start their threads now.
 	st.thread.DeliverRestartWakes()
 	requests.Deliver()
+	// A home deleted under the daemon ends it, the normal way (homewatch.go).
+	go watchHome(ctx, home, restart)
 
 	var runErr error
 	select {
