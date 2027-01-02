@@ -10,7 +10,8 @@
  *
  * worktree.cleanup with ask opens it too (stores/views.ts), on the worktrees the call picked:
  * the user's Remove runs worktree.cleanup with those still ticked, and that run answers the caller,
- * who says what went.
+ * who says what went. With none left to go by then, it does not open, and the caller hears that
+ * none went (AskedAnswer.nothing).
  */
 import { notify } from "@/lib/notify";
 import { defineDialog, openDialog, openedDialogs, type OpenedEntry } from "@/lib/openDialog";
@@ -109,7 +110,8 @@ export function presentAskedCleanup(params: Readonly<Record<string, string>> | u
       previewCleanup(project).then(
         (rows) => {
           if (rows.length > 0) void showForCaller({ project, rows }, answer);
-          else answer?.unavailable("no worktree of the project would go now");
+          // Another run removed them meanwhile: nothing to ask, which is no failure.
+          else answer?.nothing();
         },
         (err: unknown) => {
           answer?.unavailable(errorMessage(err));

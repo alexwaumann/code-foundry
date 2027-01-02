@@ -118,12 +118,13 @@ describe("worktree.cleanup with ask", () => {
     expect(invokeCommand).toHaveBeenCalledWith("worktree.cleanup", expect.anything(), { project: "p1", worktree: A, dialog: "d1", window: "w1" }, undefined, { confirmed: true });
   });
 
-  it("a call that picked none, with nothing to go by the time the window looks: the caller hears why", async () => {
+  it("a call that picked none, with nothing to go by the time the window looks: nothing to ask, which is no failure", async () => {
     previewCleanup.mockResolvedValue([]);
     ask();
     await settle();
     expect(dialog()).toBeNull();
-    expect(invokeCommand.mock.calls.find((c) => c[0] === "dialog.answered")?.[2]).toMatchObject({ answer: "declined", value: "no worktree of the project would go now" });
+    expect(answers()).toEqual(["nothing"]);
+    expect(invokeCommand.mock.calls.some((c) => c[0] === "worktree.cleanup")).toBe(false);
   });
 
   it("open already: the caller hears busy, and the one open stays", async () => {

@@ -1,5 +1,5 @@
 import { copyText, view } from "@cf/view";
-import { nothingToClean, refusal } from "./model.js";
+import { refusal } from "./model.js";
 /** Finder's bundle id: file.open-in with it reveals the folder. */
 export const FINDER = "com.apple.finder";
 /** A toast, as the app's own pages give one. */
@@ -56,29 +56,27 @@ export const removeProject = (project) => void run(view.invoke("project.remove",
 export const removeWorkspace = (workspace) => void run(view.invoke("workspace.remove", { workspace }));
 /**
  * worktree.cleanup in the app's Clean Up Worktrees dialog, where the user picks which go. From the
- * index, which lists no worktrees, a toast names what went; on the page the rows going say it. When
- * worktree.cleanable lists nothing no dialog opens: a toast says so, with a fetch and a look again,
- * as the app's own Clean up does. Any other refusal says its own reason, an `unavailable` too (no
- * window to show the dialog, or one that could not list the worktrees).
+ * index, which lists no worktrees, a toast names what went; on the page the rows going say it. With
+ * nothing that would go no dialog opens, and the call answers that none went: a toast says so, with
+ * a fetch and a look again, as the app's own Clean up does. A refusal says its own reason, an
+ * `unavailable` too (no window to show the dialog, or one that could not list the worktrees).
  */
 export async function cleanup(project, inView) {
-    if (nothingToClean(await view.read("worktree.cleanable", { project }))) {
-        const posted = await view.invoke("notification.post", { title: "No merged worktrees", level: "info", toast: true, action: "Fetch and look again" });
-        if (!posted.ok || posted.data?.action !== "pressed")
-            return;
-        if ((await run(view.invoke("git.fetch", { project }))) === null)
-            return;
-        await cleanup(project, inView);
-        return;
-    }
     const res = await runAsked(view.invoke("worktree.cleanup", { project }, { ask: true }));
     if (res === null)
         return;
     const gone = (res.removed ?? []).map((w) => w.branch || w.path.slice(w.path.lastIndexOf("/") + 1));
-    if (gone.length === 0)
-        toast("No merged worktrees to remove");
-    else if (!inView)
-        toast(`Removed ${String(gone.length)} ${gone.length === 1 ? "worktree" : "worktrees"}`, "success", gone.join("\n"));
+    if (gone.length > 0) {
+        if (!inView)
+            toast(`Removed ${String(gone.length)} ${gone.length === 1 ? "worktree" : "worktrees"}`, "success", gone.join("\n"));
+        return;
+    }
+    const posted = await view.invoke("notification.post", { title: "No merged worktrees", level: "info", toast: true, action: "Fetch and look again" });
+    if (!posted.ok || posted.data?.action !== "pressed")
+        return;
+    if ((await run(view.invoke("git.fetch", { project }))) === null)
+        return;
+    await cleanup(project, inView);
 }
 /**
  * workspace.edit --remove-project: the user's Remove is their yes, so it asks nothing; nothing on

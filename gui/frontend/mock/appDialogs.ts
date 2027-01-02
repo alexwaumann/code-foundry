@@ -37,6 +37,18 @@ export interface MockAppDialog {
   guarded?: boolean;
   /** The answer when the user closes it, for a dialog whose close is an answer (picker.show's): how they closed it (AppDialog.Closed). */
   closed?: (reason: DialogCancelReason) => InvokeOut;
+  /** The answer when the window finds nothing to ask by the time it would show it, from the params that opened it (AppDialog.Nothing). */
+  nothing?: (params: Record<string, string>) => InvokeOut;
+}
+
+/**
+ * NothingToAsk is what params throws when there is nothing to ask the user, with the call's answer:
+ * ok, as a run with nothing to do answers, and no dialog opens (NothingToAsk in dialog.go).
+ */
+export class NothingToAsk extends Error {
+  constructor(readonly result: InvokeOut) {
+    super(`nothing to ask: ${result.message}`);
+  }
 }
 
 /** The pages that wait for a Guarded dialog, by its id: their check at the answer. */
@@ -77,8 +89,17 @@ const pageGone = (d: MockAppDialog, why: string) =>
  * (couldNotShow); with lastRefusal: the user closed it after its last run was refused, as it
  * says. refused: the user answered a guarded dialog after its page went or changed. gone: what
  * the dialog asked about went, or another run did it, while it showed, in the window's words.
+ * nothing: the window found nothing to ask by the time it would show it.
  */
-export type DialogAnswer = { result: InvokeOut } | { value: string } | { declined: true; why?: string; lastRefusal?: string; reason?: DialogCancelReason } | { busy: true } | { shown: true } | { refused: Error } | { gone: string };
+export type DialogAnswer =
+  | { result: InvokeOut }
+  | { value: string }
+  | { declined: true; why?: string; lastRefusal?: string; reason?: DialogCancelReason }
+  | { busy: true }
+  | { shown: true }
+  | { refused: Error }
+  | { gone: string }
+  | { nothing: true };
 
 /** threadAckWait: how long a thread's ask waits for the window to say that it showed the dialog. */
 const threadAckMs = 10_000;
@@ -177,7 +198,13 @@ const isPublic = (arg: string) => arg !== "dialog" && arg !== "window";
 export async function openDialog(world: World, name: string, call: CallContext, values: Record<string, string>): Promise<InvokeOut> {
   const d = dialogs.get(name);
   if (!d) throw new CommandError("invalid", `${name} has no dialog in the app: give its arguments`);
-  const params = d.params ? await d.params(world, call, values) : Object.fromEntries(Object.entries(values).filter(([k]) => isPublic(k) && (call.given?.has(k) ?? true)));
+  let params: Record<string, string>;
+  try {
+    params = d.params ? await d.params(world, call, values) : Object.fromEntries(Object.entries(values).filter(([k]) => isPublic(k) && (call.given?.has(k) ?? true)));
+  } catch (err) {
+    if (err instanceof NothingToAsk) return err.result;
+    throw err;
+  }
   if (fromWindow(call)) return world.emitTo({ intent: { case: "showView", value: { name: d.view, params } } }).cliResult(call);
   const thread = askingThread(call);
   if (thread) {
@@ -228,6 +255,7 @@ async function ackDialog(world: World, name: string, d: MockAppDialog, call: Cal
   if ("busy" in ans) throw busyError(d);
   if ("shown" in ans) return { message: `opened ${d.name} in the app; ${d.shows} shows what the user does there`, resultJson: "" };
   if ("gone" in ans) throw goneError(ans.gone);
+  if ("nothing" in ans && d.nothing) return d.nothing(params);
   // Nobody waits for the user here: a decline is the window that could not show it.
   throw couldNotShow(d, "declined" in ans ? ans.why : "");
 }
@@ -282,6 +310,7 @@ export async function waitDialog(world: World, name: string, d: MockAppDialog, c
   }
   if ("refused" in ans) throw ans.refused;
   if ("gone" in ans) throw goneError(ans.gone);
+  if ("nothing" in ans && d.nothing) return d.nothing(params);
   // The caller hears what the user saw last: still the user's no, with its reason.
   if ("declined" in ans && ans.lastRefusal) throw failed("declined", `the user closed ${d.name} after its last try was refused: ${ans.lastRefusal}`);
   if ("declined" in ans && d.closed && !ans.why && !ans.lastRefusal) return d.closed(ans.reason ?? "close");
@@ -369,6 +398,11 @@ export function dialogAnswered(world: World): CommandEntry {
         case "gone":
           if (!a.value?.trim()) throw new CommandError("invalid", "gone names what went, which the caller hears");
           world.appDialogs.answered(id, window, { gone: a.value.trim() });
+          return Promise.resolve({ message: "", resultJson: "" });
+        case "nothing":
+          // By the command: a thread's ask (ackDialog) keeps no dialog in shownDialogs.
+          if (!dialogs.get(open.of)?.nothing) throw new CommandError("invalid", `invalid argument: answer: the dialog of ${open.of} always has something to ask`);
+          world.appDialogs.answered(id, window, { nothing: true });
           return Promise.resolve({ message: "", resultJson: "" });
         case "busy":
           world.appDialogs.answered(id, window, { busy: true });

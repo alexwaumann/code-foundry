@@ -1640,7 +1640,7 @@
       "kind": "action",
       "category": "Window",
       "internal": "window",
-      "description": "The window's answer to the dialog that a call with ask had it show, or to a plugin's question (dialog.show), which is done with the id of the button that the user pressed, or declined: the user closed it (declined; with a value, the window could not show it, for the reason that the value gives; refused: after the refusal of its last run, which the value gives), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). gone: what the dialog asked about went, or was done by another run, while it showed, so it closed with nothing left to ask, for the reason that the value gives. busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
+      "description": "The window's answer to the dialog that a call with ask had it show, or to a plugin's question (dialog.show), which is done with the id of the button that the user pressed, or declined: the user closed it (declined; with a value, the window could not show it, for the reason that the value gives; refused: after the refusal of its last run, which the value gives), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). gone: what the dialog asked about went, or was done by another run, while it showed, so it closed with nothing left to ask, for the reason that the value gives. nothing: the window found nothing to ask by the time it would show the dialog, which the caller hears as the command's answer with nothing done. busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
       "args": [
         {
           "name": "dialog",
@@ -1666,6 +1666,7 @@
             "declined",
             "refused",
             "gone",
+            "nothing",
             "started",
             "stopped",
             "busy",

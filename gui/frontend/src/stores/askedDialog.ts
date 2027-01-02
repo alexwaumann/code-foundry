@@ -61,7 +61,7 @@ export function askedArgs(asked: AskedDialog | null): Record<string, string> {
  * dialog.answered for the dialog a caller waits for. An answer after the caller stopped waiting
  * changes nothing, and the daemon refuses it quietly.
  */
-export function answerAsked(asked: AskedDialog | null, answer: "done" | "declined" | "refused" | "gone" | "started" | "stopped" | "busy" | "shown", value?: string): void {
+export function answerAsked(asked: AskedDialog | null, answer: "done" | "declined" | "refused" | "gone" | "nothing" | "started" | "stopped" | "busy" | "shown", value?: string): void {
   if (!asked) return;
   void runCommandForResult("dialog.answered", { dialog: asked.id, window: asked.window, answer, ...(value && { value }) }, { quiet: true, expected: () => true });
 }

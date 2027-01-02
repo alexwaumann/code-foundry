@@ -341,30 +341,48 @@ test("a leftover's Remove worktree dialog whose worktree the command line remove
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 });
 
-/** The daemon's answers to worktree.cleanable: the page's read (its context names the page), else the window's. */
-const cleanableRead = (page: Page, who: "page" | "window", handle: (route: Route, body: Buffer) => Promise<void>) =>
+/**
+ * The daemon's answers to a call of `command`: the page's (its context names the page), else the
+ * window's. forPlayground answers the first such call for ghostty-playground, which has nothing to
+ * clean up (the same length, so the message stays whole), and lets the others through: the page
+ * gives its arguments as JSON, the window as protobuf strings, where the id has no quotes.
+ */
+const callOf = (page: Page, command: string, who: "page" | "window", handle: (route: Route, body: Buffer) => Promise<void>) =>
   page.route("**/codefoundry.v1.CommandService/Invoke", async (route) => {
     const body = route.request().postDataBuffer() ?? Buffer.alloc(0);
-    const mine = body.includes("worktree.cleanable") && body.includes(who === "page" ? "page:projects" : "window");
-    await (mine ? handle(route, body) : route.continue());
+    const mine = body.includes(command) && body.includes(who === "page" ? "page:projects" : "window");
+    await (mine ? handle(route, body) : route.fallback());
   });
-
-test("Clean up… with nothing that would go says so and opens no dialog; Fetch and look again asks once more", async ({ page }) => {
-  await mockPost("leftovers?project=repo-cf&clean=1");
-  const frame = await openProjectsPage(page, { project: "repo-cf" });
-  // The worktree went between the page's count and the click: the page's read answers, once, for
-  // ghostty-playground, which has nothing to clean up (the same length, so the message stays whole).
+const forPlayground = (id = '"repo-cf"') => {
   let once = true;
-  await cleanableRead(page, "page", (route, body) => {
+  return (route: Route, body: Buffer) => {
     const swap = once;
     once = false;
-    return route.continue(swap ? { postData: Buffer.from(body.toString("latin1").replace('"repo-cf"', '"repo-gp"'), "latin1") } : {});
-  });
+    return route.continue(swap ? { postData: Buffer.from(body.toString("latin1").replaceAll(id, id.replace("repo-cf", "repo-gp")), "latin1") } : {});
+  };
+};
+
+test("Clean up… with nothing that would go says so and opens no dialog, also when the window finds nothing by then; Fetch and look again asks once more", async ({ page }) => {
+  await mockPost("leftovers?project=repo-cf&clean=1");
+  await recordPages(page);
+  const frame = await openProjectsPage(page, { project: "repo-cf" });
+  const inPage = <T,>(read: () => T) => frame.locator("body").evaluate(read);
+  const posted = () => inPage(() => ((window as { __toasts?: { title?: string }[] }).__toasts ?? []).map((t) => t.title));
+  // The worktree went between the page's count and the click: the daemon finds nothing to ask, and
+  // answers that none went, which the page says with a fetch and a look again.
+  await callOf(page, "worktree.cleanup", "page", forPlayground());
   await frame.getByRole("button", { name: "Clean up…" }).click();
   const toast = page.locator("[data-sonner-toast]").filter({ hasText: "No merged worktrees" });
   await expect(toast).toBeVisible();
   await expect(page.getByTestId("cleanup-dialog")).toHaveCount(0);
+  // This time the daemon finds it, and the window's own look finds nothing by then: the same, and
+  // no refusal.
+  await callOf(page, "worktree.cleanable", "window", forPlayground("repo-cf"));
   await toast.getByRole("button", { name: "Fetch and look again" }).click();
+  await expect.poll(posted).toEqual(["No merged worktrees", "No merged worktrees"]);
+  expect(await inPage(() => (window as { __refused?: unknown[] }).__refused)).toEqual([]);
+  await expect(page.getByTestId("cleanup-dialog")).toHaveCount(0);
+  await toast.last().getByRole("button", { name: "Fetch and look again" }).click();
   await expect(page.getByTestId("cleanup-dialog")).toBeVisible();
 });
 
@@ -372,7 +390,7 @@ test("Clean up… that the window cannot show says why, not that nothing would g
   await mockPost("leftovers?project=repo-cf&clean=1");
   const frame = await openProjectsPage(page, { project: "repo-cf" });
   // The window's own list of what would go fails: it answers the page unavailable, with that error.
-  await cleanableRead(page, "window", (route) => route.abort());
+  await callOf(page, "worktree.cleanable", "window", (route) => route.abort());
   await frame.getByRole("button", { name: "Clean up…" }).click();
   const toasts = page.locator("[data-sonner-toast]");
   await expect(toasts.filter({ hasText: "could not show the Clean Up Worktrees dialog" })).toBeVisible();
