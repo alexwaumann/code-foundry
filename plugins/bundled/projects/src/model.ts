@@ -425,6 +425,13 @@ export function leftoverReason(w: Worktree, o: { defaultBranch: string; archived
 export const cleanable = (worktrees: readonly Worktree[], project: string): number =>
   worktrees.filter((w) => w.project === project && !w.isMain && w.removable && !w.held).length;
 
+/**
+ * Whether worktree.cleanable's answer says that nothing would go: only an answer with no rows.
+ * A read that failed says nothing either way, and the cleanup's own answer then speaks.
+ */
+export const nothingToClean = (read: { ok: true; data: { items: readonly unknown[] } | null } | { ok: false }): boolean =>
+  read.ok && read.data !== null && read.data.items.length === 0;
+
 /** A terminal that runs belongs to the worktree or runs inside it. */
 export const terminalHolds = (terminals: readonly Terminal[], path: string): boolean =>
   terminals.some((t) => t.running && (t.worktree === path || isWithin(t.cwd, path)));

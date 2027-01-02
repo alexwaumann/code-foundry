@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
 import {
+  nothingToClean,
   checkoutColumns, checkoutOrder, effectivePatterns, filterIndex, includeChange, includeSettingOf, freshness, leftoverReason, projectNameError, refusal, syncState, threadChangesCell, typedPattern,
   workspaceThreads, type Project, type Status, type Thread, type Workspace, type Worktree,
 } from "../src/model";
@@ -135,4 +136,12 @@ it("a refusal reads as the app's window says it: without the command's name and 
   expect(refusal("GraphQL: Name already exists on this account")).toBe("GraphQL: Name already exists on this account");
   expect(refusal("no space (see `code-foundry layout get`) here")).toBe("no space (see `code-foundry layout get`) here");
   expect(refusal("Could not reach the daemon.")).toBe("Could not reach the daemon.");
+});
+
+it("says nothing would go only when worktree.cleanable answers with no rows", () => {
+  expect(nothingToClean({ ok: true, data: { items: [] } })).toBe(true);
+  expect(nothingToClean({ ok: true, data: { items: [{ path: "/w" }] } })).toBe(false);
+  // A read that failed, or gave nothing, is no answer: the cleanup's own refusal says why.
+  expect(nothingToClean({ ok: false })).toBe(false);
+  expect(nothingToClean({ ok: true, data: null })).toBe(false);
 });

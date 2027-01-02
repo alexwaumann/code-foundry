@@ -142,6 +142,9 @@ under `src/components` where no other place is given.
   it is the user's.
 - Start the daemon without the calling session's `CLAUDE*` and `CODE_FOUNDRY_*` variables, which it
   would hand to its threads.
+- The daemon reads `advanced.claude_path` once, at its start: a fake Claude set later runs the real
+  `claude` on the PATH. Write it to the home's `settings.toml` before the start, and leave the real
+  `claude` out of the daemon's PATH.
 - Threads write transcripts, trust entries and memory files under the user's `~/.claude`, whatever
   the home: delete the scratch folder's under `~/.claude/projects` afterwards.
 - Claude Code refuses or backgrounds a `sleep` in the foreground. To keep a thread busy, ask for a long
