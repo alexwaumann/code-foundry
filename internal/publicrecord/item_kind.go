@@ -22,4 +22,5 @@ var itemKinds = map[thread.ItemKind]pageapi.TranscriptItemKind{
 	thread.KindToolCall: pageapi.ItemToolCall, thread.KindPermission: pageapi.ItemPermission, thread.KindQuestion: pageapi.ItemQuestion,
 	thread.KindTurnEnd: pageapi.ItemTurnEnd, thread.KindError: pageapi.ItemError, thread.KindCompaction: pageapi.ItemCompaction,
 	thread.KindCommandOutput: pageapi.ItemCommandOutput, thread.KindNote: pageapi.ItemNote, thread.KindTheme: pageapi.ItemTheme,
+	thread.KindChanges: pageapi.ItemChanges,
 }

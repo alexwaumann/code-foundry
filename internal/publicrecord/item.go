@@ -49,6 +49,8 @@ func itemKind(m *v1.ThreadItem) pageapi.TranscriptItemKind {
 		return pageapi.ItemArtifact
 	case *v1.ThreadItem_Theme:
 		return pageapi.ItemTheme
+	case *v1.ThreadItem_Changes:
+		return pageapi.ItemChanges
 	}
 	return ""
 }
@@ -157,6 +159,18 @@ func Item(m *v1.ThreadItem, whole bool) pageapi.TranscriptItem {
 			ID: t.GetTheme().GetId(), Name: t.GetTheme().GetName(), Applied: t.GetApplied(), Previous: t.GetPrevious(),
 			PreviousVersion: t.GetPreviousVersion(), PreviousGone: t.GetPreviousGone(), UndoID: t.GetUndoId(), Undone: t.GetUndone(),
 		}
+	case *v1.ThreadItem_Changes:
+		out.Changes = transcriptChanges(p.Changes)
+	}
+	return out
+}
+
+// transcriptChanges is a changes item as a page has it.
+func transcriptChanges(c *v1.ChangesItem) *pageapi.TranscriptChanges {
+	out := &pageapi.TranscriptChanges{Entries: make([]pageapi.TranscriptChange, 0, len(c.GetEntries())), Dropped: int(c.GetDropped())}
+	for _, e := range c.GetEntries() {
+		out.Entries = append(out.Entries, pageapi.TranscriptChange{UndoID: e.GetUndoId(), Command: e.GetCommand(), Label: e.GetLabel(), Loses: e.GetLoses(),
+			Page: e.GetPage(), MadeAt: Time(e.GetMadeAt()), ExpiresAt: Time(e.GetExpiresAt()), Undone: e.GetUndone(), Note: e.GetNote()})
 	}
 	return out
 }

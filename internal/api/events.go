@@ -257,7 +257,8 @@ func (h *Events) Watch(ctx context.Context, req *connect.Request[v1.WatchEventsR
 	// HeartbeatInterval (see heartbeat.proto).
 	beat := newHeartbeat(h.beat)
 	defer beat.Stop()
-	agent := capability.CallerFromContext(ctx).Agent
+	caller := capability.CallerFromContext(ctx)
+	agent := caller.Agent
 	kept := h.chatKept(ctx) // events_ember_chat.go
 	return h.stream(ctx, selectSources(h.sources(), req.Msg.GetSources()), since, streamOut{
 		// Before the first send: a GUI that sees an event knows SetClientState will find it.
@@ -265,7 +266,7 @@ func (h *Events) Watch(ctx context.Context, req *connect.Request[v1.WatchEventsR
 		send: func(_ v1.EventSource, ev *v1.Event, _ bool) error {
 			beat.Reset()
 			if agent {
-				ev = forAgent(ev)
+				ev = h.agentUndos(ctx, caller.Thread, forAgent(ev)) // api/undo_events.go
 			}
 			return stream.Send(kept(ev))
 		},

@@ -30,6 +30,8 @@ type Asker struct {
 	// Outside: a page or a plugin, by way of a command. It is never the user, also when it is
 	// about no thread, and is kept from what threads other than Ember's are kept from.
 	Outside bool
+	// Plugin is the plugin whose page or program asks (Context.Plugin), "" for anybody else.
+	Plugin string
 }
 
 type askerKey struct{}
@@ -46,7 +48,11 @@ func AskerFrom(ctx context.Context) (by Asker, ok bool) {
 // origin (OriginUnknown), which is taken for neither the app nor a CLI.
 func (c Context) dataAsker() Asker {
 	outside := c.Origin == OriginPage || c.Origin == OriginPlugin || c.Origin == OriginUnknown
-	return Asker{Agent: c.Agent, Thread: c.CallerThreadID, Outside: !c.Agent && outside}
+	by := Asker{Agent: c.Agent, Thread: c.CallerThreadID, Outside: !c.Agent && outside}
+	if by.Outside {
+		by.Plugin = c.Plugin
+	}
+	return by
 }
 
 // DataBackend reads the resources that pages and plugins read (pluginsdk/pageapi).

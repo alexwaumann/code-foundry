@@ -563,3 +563,18 @@ func TestSettleDoesNotGiveMoreTime(t *testing.T) {
 		t.Errorf("finished %q: what it held ends as at any expiry", got)
 	}
 }
+
+// Only a thread's and a plugin's changes may show in a thread.
+func TestShownInThread(t *testing.T) {
+	for principal, want := range map[string]bool{
+		undo.User:                       false,
+		"search:q-1":                    false,
+		undo.ThreadPrincipal("s-1"):     true,
+		undo.PluginPrincipal("tidy-up"): true,
+		"thread:":                       false,
+	} {
+		if got := undo.ShownInThread(principal); got != want {
+			t.Errorf("ShownInThread(%q) = %v, want %v", principal, got, want)
+		}
+	}
+}

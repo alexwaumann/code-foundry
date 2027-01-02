@@ -254,7 +254,7 @@ func (a *actor) dataCall(method string, params json.RawMessage) (string, pageCal
 	if err != nil {
 		return "", pageCall{}, err
 	}
-	by := command.Asker{Outside: true} // a plugin
+	by := command.Asker{Outside: true, Plugin: a.name} // a plugin
 	if err := a.m.checkCaller(p.Resource, by, method == hostkit.MethodDataWatch); err != nil {
 		return "", pageCall{}, dataError(err)
 	}

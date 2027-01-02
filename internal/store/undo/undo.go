@@ -75,6 +75,7 @@ const (
 	User         = "user"
 	threadPrefix = "thread:"
 	searchPrefix = "search:"
+	pluginPrefix = "plugin:"
 )
 
 // ThreadPrincipal is the principal of a thread's own calls.
@@ -82,6 +83,10 @@ func ThreadPrincipal(thread string) string { return threadPrefix + thread }
 
 // SearchPrincipal is the principal of an agent search's calls.
 func SearchPrincipal(search string) string { return searchPrefix + search }
+
+// PluginPrincipal is the principal of a plugin's own calls, its pages' and its program's, that no
+// click of the user's started (a page's act after one is the user's).
+func PluginPrincipal(plugin string) string { return pluginPrefix + plugin }
 
 // May reports whether by may use an undo that principal made: its own, and the user every one.
 func May(by, principal string) bool { return by != "" && (by == User || by == principal) }
@@ -124,6 +129,14 @@ type Standing struct {
 func ThreadOf(principal string) (string, bool) {
 	t, ok := strings.CutPrefix(principal, threadPrefix)
 	return t, ok && t != ""
+}
+
+// ShownInThread reports whether a change of principal's may show in a thread: a thread's own, or a
+// plugin's in the thread of its page's tab. The user's and a search's show in none (the toast and
+// the palette offer them), so what marks a thread's line need not look for them.
+func ShownInThread(principal string) bool {
+	_, thread := ThreadOf(principal)
+	return thread || strings.HasPrefix(principal, pluginPrefix)
 }
 
 // Changed is published once an undo was made, was taken, ended, or went back to live.

@@ -39,6 +39,7 @@ type Registry struct {
 	emberThread func() string
 	// undos record what a change took, for undo.run (undo.go).
 	undos UndoStore
+	lines UndoLines
 	// dialogs show the app's dialogs that a call with ask opens (dialog.go).
 	dialogs AppDialogs
 	// guards are the checks of the pages that wait for a Guarded dialog, by its id (dialog.go).
@@ -128,6 +129,11 @@ func (r *Registry) Register(cmd Command) error {
 	}
 	if cmd.Asks != nil {
 		cmd.Args = append(cmd.Args, reasonArg)
+	}
+	if cmd.Undo != nil && cmd.Page != nil {
+		page := *cmd.Page
+		page.Changes = changesThreads(page.Changes)
+		cmd.Page = &page
 	}
 	readFlags(&cmd)
 	cmd = withDialogArgs(cmd)
@@ -335,11 +341,14 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 		err = r.checkJSON(c, res)
 	}
 	if err == nil {
-		res = withUndo(ctx, rec, res)
+		res = r.withUndo(ctx, eff, rec, res)
 	} else {
-		// What a call did before it failed can be taken back: its undo stays, in undo.list. A
-		// command that put back all it did forgets it (undo.Recorder.Forget).
-		rec.Made(ctx)
+		// What a call did before it failed can be taken back: its undo stays, in undo.list, and
+		// in the thread that shows it. A command that put back all it did forgets it
+		// (undo.Recorder.Forget).
+		if u, _ := rec.Made(ctx); u != nil {
+			r.showChange(ctx, eff, *u)
+		}
 	}
 	return res, shortIDHint(c.Args, args, err)
 }

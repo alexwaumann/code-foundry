@@ -280,6 +280,12 @@ type Context struct {
 	// window relays: opening what that tab shows uses that tab, where it is (layout.OpenSurface.Own).
 	// Only the plugin store sets it, from the window's relay and never from the call.
 	ViewTab string
+	// Plugin is the plugin whose page or program asks, by its id, and PageName what the user knows
+	// that page by. PageThread is the thread of the tab that the page is in, "" for a page in no
+	// thread's tab and for a plugin's program, which names its own context. Only the plugin store
+	// sets them, from the page's credential and the layout, never from the call. What the plugin
+	// does without a click of the user's is its own (principal), and shows in PageThread.
+	Plugin, PageName, PageThread string
 }
 
 // ViewOf reports whether a plugin's view asks about the file of its own File tab: real, where
@@ -294,12 +300,14 @@ func (c Context) ViewOf(real string) bool {
 func (c Context) ByAgent(thread string) Context {
 	c.Window, c.Agent, c.Thread = false, true, thread
 	c.Origin, c.ActiveView, c.AfterClick = OriginCLI, "", false
+	c.Plugin, c.PageName, c.PageThread = "", "", ""
 	return c
 }
 
 // asker is only who asks, for a command that runs another one about something else.
 func (c Context) asker() Context {
-	return Context{ActiveView: c.ActiveView, Origin: c.Origin, Window: c.Window, Agent: c.Agent, Thread: c.Thread, Search: c.Search}
+	return Context{ActiveView: c.ActiveView, Origin: c.Origin, Window: c.Window, Agent: c.Agent, Thread: c.Thread, Search: c.Search,
+		Plugin: c.Plugin, PageName: c.PageName, PageThread: c.PageThread}
 }
 
 // callerThread is CallerThreadID for a call as it came in.

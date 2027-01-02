@@ -211,7 +211,8 @@ func (c *ranCommands) Invoke(_ context.Context, uctx command.Context, name strin
 // and in its context, as the app's menus do, and refuses one that Menu does not offer there.
 func TestMenuRun(t *testing.T) {
 	all := []string{"plugin.gha.rerun-failed", "plugin.gha.pr-rerun", "plugin.gha.cancel", "plugin.gha.logs", "plugin.acme.ping"}
-	page := command.Context{ActiveThreadID: "s-page", ActiveView: "thread", Origin: command.OriginPage}
+	// The page's plugin and tab stay with the command's own context: whose act it is.
+	page := command.Context{ActiveThreadID: "s-page", ActiveView: "thread", Origin: command.OriginPage, Plugin: "gha", PageName: "Checks", PageThread: "s-page"}
 	tests := []struct {
 		name, command string
 		menu          pageapi.PluginMenu
@@ -221,9 +222,9 @@ func TestMenuRun(t *testing.T) {
 		code          pageapi.ErrorCode
 	}{
 		{name: "thread", command: "plugin.acme.ping", menu: pluginsdk.MenuThread, item: "s-none",
-			want: []string{"plugin.acme.ping thread=s-none in {ActiveTerminalID: ActiveThreadID:s-none ActiveProjectID:p-1 ActiveWorktreePath:/w/none ActiveView: ActiveWorkspaceID:w-1 ActivePullRequest: CallerThreadID: Window:false Agent:false Thread: Search: Origin:CALL_ORIGIN_PAGE ViewFile: AfterClick:true ViewTab:}"}},
+			want: []string{"plugin.acme.ping thread=s-none in {ActiveTerminalID: ActiveThreadID:s-none ActiveProjectID:p-1 ActiveWorktreePath:/w/none ActiveView: ActiveWorkspaceID:w-1 ActivePullRequest: CallerThreadID: Window:false Agent:false Thread: Search: Origin:CALL_ORIGIN_PAGE ViewFile: AfterClick:true ViewTab: Plugin:gha PageName:Checks PageThread:s-page}"}},
 		{name: "pull request", command: "plugin.gha.pr-rerun", menu: pluginsdk.MenuPR, item: "o/r#1", known: true,
-			want: []string{"plugin.gha.pr-rerun pr=o/r#1 in {ActiveTerminalID: ActiveThreadID: ActiveProjectID: ActiveWorktreePath: ActiveView: ActiveWorkspaceID: ActivePullRequest:o/r#1 CallerThreadID: Window:false Agent:false Thread: Search: Origin:CALL_ORIGIN_PAGE ViewFile: AfterClick:true ViewTab:}"}},
+			want: []string{"plugin.gha.pr-rerun pr=o/r#1 in {ActiveTerminalID: ActiveThreadID: ActiveProjectID: ActiveWorktreePath: ActiveView: ActiveWorkspaceID: ActivePullRequest:o/r#1 CallerThreadID: Window:false Agent:false Thread: Search: Origin:CALL_ORIGIN_PAGE ViewFile: AfterClick:true ViewTab: Plugin:gha PageName:Checks PageThread:s-page}"}},
 		{name: "condition does not hold", command: "plugin.gha.rerun-failed", menu: pluginsdk.MenuThread, item: "s-b", known: true, code: pageapi.NotFound},
 		{name: "not in the menu", command: "plugin.gha.logs", menu: pluginsdk.MenuThread, item: "s-a", known: true, code: pageapi.NotFound},
 		{name: "the other menu's", command: "plugin.gha.pr-rerun", menu: pluginsdk.MenuThread, item: "s-a", known: true, code: pageapi.NotFound},

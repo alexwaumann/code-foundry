@@ -190,6 +190,8 @@ type Item struct {
 	Theme *ThemeCard
 	// Undo: the undo of the change the item shows, and whether it was used (undone.go).
 	Undo *ItemUndo
+	// Changes: a changes item's changes, each with its undo (changes.go).
+	Changes *ChangeLines
 }
 
 // ToolCall is a tool_call item's payload.
@@ -828,6 +830,11 @@ func cloneItem(it Item) Item {
 	if it.Undo != nil {
 		u := *it.Undo
 		it.Undo = &u
+	}
+	if it.Changes != nil {
+		c := *it.Changes
+		c.Entries = slices.Clone(c.Entries)
+		it.Changes = &c
 	}
 	it.Attachments = slices.Clone(it.Attachments)
 	return it

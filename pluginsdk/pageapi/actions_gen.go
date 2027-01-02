@@ -35,7 +35,7 @@ var (
 	// DictationVocabularyAdd is dictation.vocabulary.add.
 	DictationVocabularyAdd = action[DictationVocabularyAddArgs, *DictationSummary]("dictation.vocabulary.add", AnyPage, changes("dictation.vocabulary.list"), "Add a name or term that dictation should spell your way, with the forms it is misheard as. A term it has already gets the new forms. With replaces, it takes the place of a term it has: that term's forms stay, unless misheard gives new ones (\"\" leaves none). Without a term it opens the form in Settings → Dictation.")
 	// DictationVocabularyRemove is dictation.vocabulary.remove.
-	DictationVocabularyRemove = action[DictationVocabularyRemoveArgs, *DictationSummary]("dictation.vocabulary.remove", AnyPage, changes("dictation.vocabulary.list", "undo.list"), "Take a term and the forms it is misheard as off the dictation vocabulary.")
+	DictationVocabularyRemove = action[DictationVocabularyRemoveArgs, *DictationSummary]("dictation.vocabulary.remove", AnyPage, changes("dictation.vocabulary.list", "thread.read", "undo.list"), "Take a term and the forms it is misheard as off the dictation vocabulary.")
 	// EmberOpen is ember.open.
 	EmberOpen = navigation[EmberOpenArgs, NavigationResult]("ember.open", AnyPage, changes("layout.get"), "Show Ember's chat, in a tab of its own (pane with index, beside a tab or a pane with edge, or outer); with task, its Board beside the chat too, scrolled to that task. From inside a thread it opens without taking the user's focus unless focus.")
 	// FileGoto is file.goto.
@@ -111,7 +111,7 @@ var (
 	// ProjectDelete is project.delete.
 	ProjectDelete = action[ProjectDeleteArgs, None]("project.delete", AnyPage, changes("pr.get", "project.list", "worktree.list"), "Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. Only projects there can be deleted. Where the Trash refuses the folder (its volume has none), nothing is deleted. Its worktrees stay where they are, and a repository on GitHub is not touched.")
 	// ProjectEdit is project.edit.
-	ProjectEdit = action[ProjectEditArgs, *ProjectSummary]("project.edit", AnyPage, changes("project.list", "undo.list"), "Change a project's own settings. includeIgnored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env.local, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.")
+	ProjectEdit = action[ProjectEditArgs, *ProjectSummary]("project.edit", AnyPage, changes("project.list", "thread.read", "undo.list"), "Change a project's own settings. includeIgnored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env.local, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.")
 	// ProjectNew is project.new.
 	ProjectNew = action[ProjectNewArgs, *ProjectSummary]("project.new", AnyPage, changes("project.list", "worktree.list"), "Start an empty project in ~/.code-foundry/projects/<name>: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.")
 	// ProjectOpen is project.open.
@@ -121,7 +121,7 @@ var (
 	// ProjectRemove is project.remove.
 	ProjectRemove = action[ProjectRemoveArgs, None]("project.remove", AnyPage, changes("action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "worktree.list"), "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.")
 	// ProjectRename is project.rename.
-	ProjectRename = action[ProjectRenameArgs, *ProjectSummary]("project.rename", AnyPage, changes("project.list", "undo.list"), "Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. Names are unique among projects, whatever their case, and may not contain / or ,.")
+	ProjectRename = action[ProjectRenameArgs, *ProjectSummary]("project.rename", AnyPage, changes("project.list", "thread.read", "undo.list"), "Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. Names are unique among projects, whatever their case, and may not contain / or ,.")
 	// SearchPromote is search.promote.
 	SearchPromote = action[SearchPromoteArgs, *SearchPromoted]("search.promote", AnyPage, changes("search.list", "thread.list"), "Continue a finished agent search as a thread without a project: it keeps everything the search read, runs on your default model with full tools, and starts with the question and the hits.")
 	// SearchRemove is search.remove.
@@ -227,7 +227,7 @@ var (
 	// ThreadSnooze is thread.snooze.
 	ThreadSnooze = action[ThreadSnoozeArgs, *ThreadBatch]("thread.snooze", AnyPage, changes("layout.get", "thread.list"), "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.")
 	// ThreadSpaceMove is thread.space.move.
-	ThreadSpaceMove = action[ThreadSpaceMoveArgs, *SpaceMoveResult]("thread.space.move", AnyPage, changes("layout.get", "thread.list", "undo.list"), "Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that space's focused pane; nothing switches spaces.")
+	ThreadSpaceMove = action[ThreadSpaceMoveArgs, *SpaceMoveResult]("thread.space.move", AnyPage, changes("layout.get", "thread.list", "thread.read", "undo.list"), "Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that space's focused pane; nothing switches spaces.")
 	// ThreadSubscribe is thread.subscribe.
 	ThreadSubscribe = action[ThreadSubscribeArgs, *Subscribed]("thread.subscribe", AnyPage, changes("thread.subscriptions"), "Wake a thread with a message when another thread settles, an action run finishes, a pull request's checks finish, a plugin wake fires (plugin list <plugin>), or at a time or every interval (at, every). Fires on each change into the condition, and at once when already met; once by default, every time with repeat. Refuses a wake that cannot fire; warns when it may not.")
 	// ThreadUnread is thread.unread.
@@ -241,7 +241,7 @@ var (
 	// UsageOpen is usage.open.
 	UsageOpen = action[UsageOpenArgs, *ShownInWindows]("usage.open", AnyPage, changes(), "Show the Usage page in every app window: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers.")
 	// WorkspaceEdit is workspace.edit.
-	WorkspaceEdit = action[WorkspaceEditArgs, *WorkspaceSummary]("workspace.edit", AnyPage, changes("undo.list", "workspace.list"), "Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links.")
+	WorkspaceEdit = action[WorkspaceEditArgs, *WorkspaceSummary]("workspace.edit", AnyPage, changes("thread.read", "undo.list", "workspace.list"), "Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links.")
 	// WorkspaceInstructionsEdit is workspace.instructions.edit.
 	WorkspaceInstructionsEdit = navigation[WorkspaceInstructionsEditArgs, NavigationResult]("workspace.instructions.edit", AnyPage, changes("layout.get"), "Open a new thread's composer in the workspace's folder with a draft that says where its instructions and skills are, for you to finish with what to change and send. Nothing is sent. A draft you already have stays as it is: this opens the space's empty composer (composer.open).")
 	// WorkspaceNew is workspace.new.
@@ -251,7 +251,7 @@ var (
 	// WorkspaceRemove is workspace.remove.
 	WorkspaceRemove = action[WorkspaceRemoveArgs, None]("workspace.remove", AnyPage, changes("workspace.list"), "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay.")
 	// WorkspaceRename is workspace.rename.
-	WorkspaceRename = action[WorkspaceRenameArgs, *WorkspaceSummary]("workspace.rename", AnyPage, changes("undo.list", "workspace.list"), "Rename a workspace (names are unique, whatever their case).")
+	WorkspaceRename = action[WorkspaceRenameArgs, *WorkspaceSummary]("workspace.rename", AnyPage, changes("thread.read", "undo.list", "workspace.list"), "Rename a workspace (names are unique, whatever their case).")
 	// WorktreeCleanupOp is worktree.cleanup.
 	WorktreeCleanupOp = action[WorktreeCleanupArgs, *CleanedWorktrees]("worktree.cleanup", AnyPage, changes("worktree.list"), "Fetch, then remove the project's worktrees whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without yes: lists what goes. With worktree, only those of them go. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete.", takes(10*time.Minute))
 	// WorktreeDelete is worktree.delete.

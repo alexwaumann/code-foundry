@@ -364,7 +364,7 @@ func keep[A, V any](r Reader[A, V], call pageCall, args A) (func(V) V, string, e
 	}
 	by := call.by
 	if !call.pageless {
-		by.Outside = true
+		by.Outside, by.Plugin = true, call.plugin
 	}
 	drop, err := g.Keep(by, args)
 	var key string

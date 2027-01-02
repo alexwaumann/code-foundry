@@ -46,7 +46,7 @@ func visitTurns(items []thread.Item, visit func([]*thread.Item, bool)) {
 		}
 		if len(turn) == 0 {
 			switch it.Kind {
-			case thread.KindNote, thread.KindError, thread.KindHTML, thread.KindTheme, thread.KindCommandOutput:
+			case thread.KindNote, thread.KindError, thread.KindHTML, thread.KindTheme, thread.KindChanges, thread.KindCommandOutput:
 				continue // between turns, these don't open one
 			}
 		}

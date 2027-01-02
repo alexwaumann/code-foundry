@@ -3005,7 +3005,7 @@ declare module "@cf/view" {
           },
           DictationSummary | null
       ];
-      /** Take a term and the forms it is misheard as off the dictation vocabulary. The result waits for the page's watches of dictation.vocabulary.list, undo.list. */
+      /** Take a term and the forms it is misheard as off the dictation vocabulary. The result waits for the page's watches of dictation.vocabulary.list, thread.read, undo.list. */
       "dictation.vocabulary.remove": [
           {
               /** The term, in any case (several words need no quotes) */
@@ -3669,7 +3669,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Change a project's own settings. includeIgnored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env.local, docs/scratch/), replacing the project's list; "" clears it. A name never reaches inside an ignored folder that does not match itself. The result waits for the page's watches of project.list, undo.list. */
+      /** Change a project's own settings. includeIgnored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env.local, docs/scratch/), replacing the project's list; "" clears it. A name never reaches inside an ignored folder that does not match itself. The result waits for the page's watches of project.list, thread.read, undo.list. */
       "project.edit": [
           {
               /** Project id, name, or a path inside it */
@@ -3719,7 +3719,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. Names are unique among projects, whatever their case, and may not contain / or ,. The result waits for the page's watches of project.list, undo.list. */
+      /** Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. Names are unique among projects, whatever their case, and may not contain / or ,. The result waits for the page's watches of project.list, thread.read, undo.list. */
       "project.rename": [
           {
               /** Project id, name, or a path inside it */
@@ -4469,7 +4469,7 @@ declare module "@cf/view" {
           },
           ThreadBatch | null
       ];
-      /** Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that space's focused pane; nothing switches spaces. The result waits for the page's watches of layout.get, thread.list, undo.list. */
+      /** Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that space's focused pane; nothing switches spaces. The result waits for the page's watches of layout.get, thread.list, thread.read, undo.list. */
       "thread.space.move": [
           {
               /** The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters) */
@@ -4579,7 +4579,7 @@ declare module "@cf/view" {
           },
           ShownInWindows | null
       ];
-      /** Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links. The result waits for the page's watches of undo.list, workspace.list. */
+      /** Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links. The result waits for the page's watches of thread.read, undo.list, workspace.list. */
       "workspace.edit": [
           {
               /** Workspace id or name (default, or `active`: the active workspace) */
@@ -4635,7 +4635,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Rename a workspace (names are unique, whatever their case). The result waits for the page's watches of undo.list, workspace.list. */
+      /** Rename a workspace (names are unique, whatever their case). The result waits for the page's watches of thread.read, undo.list, workspace.list. */
       "workspace.rename": [
           {
               /** Workspace id or name (default: the active workspace) */
@@ -8713,9 +8713,10 @@ declare module "@cf/view" {
       artifact?: TranscriptArtifact;
       visual?: TranscriptVisual;
       theme?: TranscriptTheme;
+      changes?: TranscriptChanges;
   }
   /** TranscriptItemKind is what an item of a conversation is. */
-  export type TranscriptItemKind = "user-message" | "assistant-text" | "thinking" | "tool-call" | "permission" | "question" | "turn-end" | "error" | "compaction" | "command-output" | "note" | "artifact" | "visual" | "theme";
+  export type TranscriptItemKind = "user-message" | "assistant-text" | "thinking" | "tool-call" | "permission" | "question" | "turn-end" | "error" | "compaction" | "command-output" | "note" | "artifact" | "visual" | "theme" | "changes";
   /** TranscriptMessage is what a message to Claude has beside its text. */
   export interface TranscriptMessage {
       /** wake: something that the thread waited for woke it. */
@@ -8989,6 +8990,37 @@ declare module "@cf/view" {
       undoId?: string;
       /** That undo was used. */
       undone?: boolean;
+  }
+  /**
+   * TranscriptChanges is what the thread, or a plugin's page in its tab, changed by its own act in a
+   * turn, each with its undo: one item per turn. What the user did keeps its toast, and what a card
+   * offers already (a theme's) is not listed again.
+   */
+  export interface TranscriptChanges {
+      /** The oldest first. */
+      entries: TranscriptChange[];
+      /** How many older changes of the turn are no longer listed. */
+      dropped?: number;
+  }
+  /** TranscriptChange is one change with an undo. */
+  export interface TranscriptChange {
+      /** The undo that undo.run takes, while undo.list has it. */
+      undoId: string;
+      command: string;
+      /** What it did. */
+      label: string;
+      /** What its undo does not put back. */
+      loses?: string;
+      /** What the user knows the page by whose own act it was; empty for the thread's. */
+      page?: string;
+      /** When it was made. */
+      madeAt?: string;
+      /** Until when its undo can be used; absent for one that lasts as long as what it puts back. */
+      expiresAt?: string;
+      /** Its undo was used and put everything back. */
+      undone?: boolean;
+      /** What the last use of its undo said when it did not put everything back: what stayed as it is and why. */
+      note?: string;
   }
   /** Model is the --model of pr.task and thread.edit and thread.new. */
   export type Model = "claude-opus-5-5[1m]" | "claude-sonnet-5-5[1m]" | "claude-haiku-5-5[1m]";

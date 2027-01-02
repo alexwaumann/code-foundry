@@ -509,6 +509,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Update:             updateAPI,
 		Requests:           requests,
 		Undos:              st.undo,
+		UndoLines:          st.thread,
 		Workspace:          workspaceAPI,
 		Action:             actionAPI,
 		Plugin:             pluginAPI,

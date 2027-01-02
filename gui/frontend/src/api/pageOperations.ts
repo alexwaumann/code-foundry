@@ -311,7 +311,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       term: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["dictation.vocabulary.list", "undo.list"],
+    changes: ["dictation.vocabulary.list", "thread.read", "undo.list"],
   }],
   ["diff.file", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -1134,7 +1134,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       includeIgnored: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["project.list", "undo.list"],
+    changes: ["project.list", "thread.read", "undo.list"],
   }],
   ["project.inspect", {
     kind: "read", watch: false, needs: "", args: {
@@ -1192,7 +1192,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       name: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["project.list", "undo.list"],
+    changes: ["project.list", "thread.read", "undo.list"],
   }],
   ["repo.get", {
     kind: "read", watch: false, needs: "", args: {
@@ -1898,7 +1898,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       space: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["layout.get", "thread.list", "undo.list"],
+    changes: ["layout.get", "thread.list", "thread.read", "undo.list"],
   }],
   ["thread.subscribe", {
     kind: "action", watch: false, needs: "", args: {
@@ -2001,7 +2001,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       root: { type: "string", required: false },
     },
     argsLimit: 8192,
-    changes: ["undo.list", "workspace.list"],
+    changes: ["thread.read", "undo.list", "workspace.list"],
   }],
   ["workspace.instructions.edit", {
     kind: "navigation", watch: false, needs: "", args: {
@@ -2046,7 +2046,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       name: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["undo.list", "workspace.list"],
+    changes: ["thread.read", "undo.list", "workspace.list"],
   }],
   ["worktree.cleanable", {
     kind: "read", watch: false, needs: "", args: {

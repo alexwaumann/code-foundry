@@ -120,7 +120,8 @@ func undoRun(r *Registry, s UndoStore, codeOf func(error) pageapi.ErrorCode) Com
 	return Command{
 		Name: "undo.run",
 		JSON: reflect.TypeFor[pageapi.UndoRan](),
-		// thread.read: the item that carries an undo says undone (a theme card).
+		// thread.read: what shows an undo in a thread says undone, or what the run left (a theme
+		// card, a line of changes).
 		Page:  &PageAction{Changes: []string{"dictation.vocabulary.list", "layout.get", "project.list", "settings.get", "theme.list", "thread.list", "thread.read", "undo.list", "workspace.list", "worktree.list"}},
 		Title: "Undo",
 		Description: "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, " +
@@ -154,6 +155,7 @@ func undoRun(r *Registry, s UndoStore, codeOf func(error) pageapi.ErrorCode) Com
 			if err != nil {
 				return Result{}, err
 			}
+			r.noteUndo(ctx, u, ran)
 			res := Result{Message: undoMessage(u, ran), JSON: ran, Warnings: warnings}
 			if len(ran.Refused) > 0 {
 				res.ExitCode = 1

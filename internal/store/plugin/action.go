@@ -210,7 +210,8 @@ func commandStep[A, R any](m *Manager, op pageapi.ActionOp[A, R], args map[strin
 type namedCommand struct {
 	op   pageapi.Operation
 	name string
-	// context, when not nil, replaces the page's, but for who asks (Origin).
+	// context, when not nil, replaces the page's, but for who asks: its Origin, and the plugin
+	// and page it came from, whose principal the act's undo is (command.Context.Plugin).
 	context *command.Context
 	// focuses: the command opens a tab, and has a focus argument for whether the user goes there.
 	focuses bool
@@ -226,6 +227,7 @@ func namedCommandStep(m *Manager, c namedCommand, args map[string]string, agreed
 		if c.context != nil {
 			uctx := *c.context
 			uctx.Origin = by.context.Origin
+			uctx.Plugin, uctx.PageName, uctx.PageThread = by.context.Plugin, by.context.PageName, by.context.PageThread
 			by.context = uctx
 		}
 		if c.focuses {

@@ -27,12 +27,17 @@ func (u *undos) List(_ context.Context, by string) (out []undo.Undo, _ error) {
 	return out, nil
 }
 
-// undo.list is every live undo for the user and a page, whose act after the user's click is the
-// user's; a thread's own for a thread, and none for an agent of no thread.
+// undo.list is every live undo for the user and an HTML page, whose act after the user's click is
+// the user's; a thread's own for a thread, and none for an agent of no thread; a plugin's page or
+// program has the user's and its own, and no other plugin's or thread's.
 func TestUndoList(t *testing.T) {
 	d := pageoptest.Deps()
 	at := time.Date(2027, 1, 2, 14, 0, 0, 0, time.UTC)
 	d.Undos = &undos{all: []undo.Undo{
+		{ID: "u-000000000004", Command: "workspace.rename", Principal: undo.PluginPrincipal("other"), Class: undo.Exact, Action: "Undo", Label: "Renamed “a” to “b”",
+			CreatedAt: at.Add(3 * time.Minute), ExpiresAt: at.Add(13 * time.Minute)},
+		{ID: "u-000000000003", Command: "workspace.rename", Principal: undo.PluginPrincipal("tidy"), Class: undo.Exact, Action: "Undo", Label: "Renamed “b” to “c”",
+			CreatedAt: at.Add(2 * time.Minute), ExpiresAt: at.Add(12 * time.Minute)},
 		{ID: "u-000000000002", Command: "workspace.edit", Principal: undo.ThreadPrincipal("s-1"), Class: undo.Exact, Action: "Undo", Label: "Added gamma to “login”",
 			CreatedAt: at.Add(time.Minute), ExpiresAt: at.Add(11 * time.Minute)},
 		{ID: "u-000000000001", Command: "workspace.edit", Principal: undo.User, Class: undo.Exact, Action: "Undo", Label: "Removed beta from “login”",
@@ -52,10 +57,16 @@ func TestUndoList(t *testing.T) {
 		Command: "workspace.edit", CreatedAt: at.Add(time.Minute)}
 	user := pageapi.UndoItem{UndoID: "u-000000000001", Class: pageapi.UndoExact, Action: "Undo", Label: "Removed beta from “login”", ExpiresAt: at.Add(10 * time.Minute),
 		Command: "workspace.edit", CreatedAt: at}
-	equal(t, "the user's", items(command.Asker{}), []pageapi.UndoItem{thread, user})
+	other := pageapi.UndoItem{UndoID: "u-000000000004", Class: pageapi.UndoExact, Action: "Undo", Label: "Renamed “a” to “b”", ExpiresAt: at.Add(13 * time.Minute),
+		Command: "workspace.rename", CreatedAt: at.Add(3 * time.Minute)}
+	tidy := pageapi.UndoItem{UndoID: "u-000000000003", Class: pageapi.UndoExact, Action: "Undo", Label: "Renamed “b” to “c”", ExpiresAt: at.Add(12 * time.Minute),
+		Command: "workspace.rename", CreatedAt: at.Add(2 * time.Minute)}
+	equal(t, "the user's", items(command.Asker{}), []pageapi.UndoItem{other, tidy, thread, user})
+	equal(t, "a plugin's", items(command.Asker{Outside: true, Plugin: "tidy"}), []pageapi.UndoItem{tidy, user})
+	equal(t, "another plugin's", items(command.Asker{Outside: true, Plugin: "other"}), []pageapi.UndoItem{other, user})
 	equal(t, "the thread's", items(command.Asker{Agent: true, Thread: "s-1"}), []pageapi.UndoItem{thread})
 	equal(t, "another thread's", items(command.Asker{Agent: true, Thread: "s-2"}), []pageapi.UndoItem{})
-	equal(t, "a page's", items(command.Asker{Outside: true}), []pageapi.UndoItem{thread, user})
+	equal(t, "an HTML page's", items(command.Asker{Outside: true}), []pageapi.UndoItem{other, tidy, thread, user})
 	equal(t, "an agent search's", items(command.Asker{Agent: true}), []pageapi.UndoItem{})
 }
 
