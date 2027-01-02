@@ -666,6 +666,14 @@ function routes(base: ConnectRouter): void {
   router.service(CommandService, areaService(CommandService, world, {
     // What cf.run offers a page: a plugin's own commands (internal/api command.go List).
     list: (req) => ({ commands: world.listCommands(req.context, req.includeUnavailable).filter((c) => req.context?.origin !== CallOrigin.PAGE || isPluginCommand(c.name)) }),
+    // internal/api command.go Available: the palette's pick asks it when it opens.
+    available: (req) => {
+      try {
+        return { availability: world.availability(req.command, req.contexts) };
+      } catch (err) {
+        throw rpcError(err, req.command);
+      }
+    },
     watch: (req, ctx) => {
       if (req.context?.origin === CallOrigin.PAGE) throw pageOrigin();
       return tracked("CommandService/Watch", watchCommand(world, req, ctx.signal, rpcError));

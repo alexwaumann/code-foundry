@@ -64,7 +64,7 @@ type WorkspaceBackend interface {
 func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) error {
 	// A workspace is named by id or name, activeWord for the active one (a row's), else the
 	// active one (the GUI's, or --context-workspace) where the arg is optional.
-	wsArg := ArgSpec{Name: "workspace", Type: String, Description: "Workspace id or name (default: the active workspace)"}
+	wsArg := ArgSpec{Name: "workspace", Type: String, Context: ContextWorkspace, Description: "Workspace id or name (default: the active workspace)"}
 	ws := func(c Context, a Args) (string, error) {
 		w := strings.TrimSpace(a.String("workspace"))
 		if w == activeWord {
@@ -181,7 +181,9 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 				{Name: "primary", Type: String, Description: "Where new threads start: a project of the workspace after the edit (id or name), or workspace"},
 				{Name: "root", Type: Path, Description: "The folder the workspace's root moved to, under home"},
 			},
-			Rows: []Row{{Args: map[string]string{"workspace": activeWord}, Title: "Set Workspace Root", Ask: []string{"root"}}},
+			// Not in the palette: the root is chosen when a workspace is made from a folder, and moving it
+			// is rare and the CLI's (--root). The row stays for a chord bound to it before 1.0.0.
+			Rows: []Row{{Args: map[string]string{"workspace": activeWord}, Title: "Set Workspace Root", Ask: []string{"root"}, NoPalette: true}},
 			// Only taking a project out asks: nothing else here loses anything.
 			Confirm:      "Remove {remove-project} from the workspace? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.",
 			ConfirmLabel: "Remove",
@@ -258,7 +260,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 			Description: "Rename a workspace (names are unique, whatever their case).",
 			Category:    "Workspace",
 			Args: []ArgSpec{
-				positional(wsArg),
+				picked(positional(wsArg), PickWorkspace),
 				{Name: "name", Type: String, Required: true, Positional: true, Description: "New name"},
 			},
 			Undo: workspaceUndo(b, renameLabel(b, ws), false),
@@ -275,16 +277,16 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 			},
 		},
 		Command{
-			Name:      "workspace.remove",
-			Page:      &PageAction{Changes: []string{"workspace.list"}},
-			JSON:      NoJSON,
-			NoPalette: true,
-			Title:     "Remove Workspace",
+			Name:  "workspace.remove",
+			Page:  &PageAction{Changes: []string{"workspace.list"}},
+			JSON:  NoJSON,
+			Title: "Remove Workspace",
 			Description: "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links " +
 				"(the root is yours). Projects, worktrees and threads stay.",
 			Category: "Workspace",
 			Args: []ArgSpec{
-				{Name: "workspace", Type: String, Required: true, Positional: true, Description: "Workspace id or name"},
+				{Name: "workspace", Type: String, Required: true, Positional: true, Context: ContextWorkspace, Pick: PickWorkspace,
+					Description: "Workspace id or name (default: the active workspace)"},
 			},
 			Confirm:       "Remove the workspace “{workspace}”?",
 			ConfirmDetail: "Its instructions and skills are deleted, unless it has a root folder: that stays with everything in it. The projects stay.",

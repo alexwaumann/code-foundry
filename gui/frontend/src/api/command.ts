@@ -30,6 +30,8 @@ export interface ArgSpecView {
   threadEnvUnless?: string[];
   /** The CLI sends its working directory when the flag is not given (a page's bridge sends its thread's checkout). */
   defaultToCwd?: boolean;
+  /** What the arg names, when the palette picks it where nothing in front names it (ArgSpec.pick): "project", "workspace". */
+  pick?: string;
 }
 
 /**
@@ -58,6 +60,8 @@ export interface CommandView {
   noPalette?: boolean;
   /** It answers for the user (Command.answers_for_user): no chord pressed in a page runs it (keys/frameKeys.ts). */
   answersForUser?: boolean;
+  /** The palette's "Title…" row of the command (palette/subjectPicks): the arg it picks first, and the command's own title. */
+  picks?: { arg: string; title: string };
 }
 
 /** A destructive command waiting for the user's yes (ConfirmationRequired detail). */
@@ -169,6 +173,7 @@ export function toArgSpecView(a: ArgSpec): ArgSpecView {
     ...(a.defaultToThreadEnv ? { defaultToThreadEnv: true } : {}),
     ...(a.threadEnvUnless.length > 0 ? { threadEnvUnless: [...a.threadEnvUnless] } : {}),
     ...(a.defaultToCwd ? { defaultToCwd: true } : {}),
+    ...(a.pick ? { pick: a.pick } : {}),
   };
 }
 
@@ -276,6 +281,20 @@ export async function listCommands(
     { signal: opts.signal },
   );
   return res.commands.flatMap(toCommandViews);
+}
+
+/** Whether a command is available in a context, and why not (CommandService.Available). */
+export interface AvailabilityView {
+  available: boolean;
+  /** Why not, in the words of the command's refusal; "" when it is available or gives no reason. */
+  reason: string;
+}
+
+/** Whether the command is available in each of `contexts`, in their order: what the palette's pick dims. */
+export async function commandAvailability(name: string, contexts: readonly UiContextView[], conn: DaemonConnection = daemon, opts: { signal?: AbortSignal } = {}): Promise<AvailabilityView[]> {
+  const c = await conn.client(CommandService);
+  const res = await c.available({ command: name, contexts: contexts.map(toUiContext) }, { signal: opts.signal });
+  return res.availability.map((a) => ({ available: a.available, reason: a.reason }));
 }
 
 /**

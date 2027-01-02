@@ -66,6 +66,24 @@ func (h *Command) List(ctx context.Context, req *connect.Request[v1.ListCommands
 	return connect.NewResponse(&v1.ListCommandsResponse{Commands: out}), nil
 }
 
+// Available says whether a command is available in each of the contexts given, as List does
+// with include_unavailable: the window's palette asks it when it picks what a command acts on.
+func (h *Command) Available(ctx context.Context, req *connect.Request[v1.AvailableRequest]) (*connect.Response[v1.AvailableResponse], error) {
+	contexts := make([]command.Context, len(req.Msg.GetContexts()))
+	for i, c := range req.Msg.GetContexts() {
+		contexts[i] = identified(ctx, contextFromProto(c))
+	}
+	got, err := h.reg.Availability(req.Msg.GetCommand(), contexts)
+	if err != nil {
+		return nil, commandError(req.Msg.GetCommand(), err)
+	}
+	out := &v1.AvailableResponse{Availability: make([]*v1.Availability, len(got))}
+	for i, a := range got {
+		out.Availability[i] = &v1.Availability{Available: a.Available, Reason: a.Reason}
+	}
+	return connect.NewResponse(out), nil
+}
+
 // DeclaredCommands is every command that reg declares, internal ones and arguments too, for
 // cmd/mockgen: a caller's list is List's.
 func DeclaredCommands(reg *command.Registry) *v1.ListCommandsResponse {
@@ -444,6 +462,7 @@ func commandToProto(c command.Listed) *v1.Command {
 			Id:                 a.ID != command.NoID,
 			ContextBound:       a.Context != command.NoContext,
 			Internal:           a.Internal != command.Public,
+			Pick:               string(a.Pick),
 		}
 	}
 	var rows []*v1.CommandRow

@@ -132,6 +132,11 @@ type ArgSpec struct {
 	// Internal: the arg is the app's own part, such as what its composer adds or what a
 	// question carries back (internal.go). Public, the zero value, is everybody's.
 	Internal Internal
+	// Pick is what the arg names, when the palette can pick it where nothing in front names it
+	// (pick.go): the command is then offered as "Title…" there, and runs with the one picked in
+	// the arg's Context field. Context-bound args only. Give it to a command whose palette row
+	// is an essential path, not to every arg of its kind.
+	Pick PickKind
 	// Shape is an Object arg's type as a page gives it, declared in pluginsdk/pageapi, such as
 	// []pageapi.DialogButton: the command gets the JSON of what the page gave. Without one, a
 	// page does not give the arg (cmd/pageactiongen).
@@ -142,6 +147,12 @@ type ArgSpec struct {
 // one carries it (registry_test.go), so the wording cannot drift. It spells the form out:
 // "@file:" read as a prefix, and agents typed `@file:/tmp/msg.txt`.
 const FileInput = " (@<path>: read from that file, -: stdin)"
+
+// picked is s with the palette's pick of k (ArgSpec.Pick).
+func picked(s ArgSpec, k PickKind) ArgSpec {
+	s.Pick = k
+	return s
+}
 
 // positional is s taking a bare word on the CLI too: `thread archive 8f3a`.
 func positional(s ArgSpec) ArgSpec {
@@ -194,6 +205,8 @@ func (s ArgSpec) validate() error {
 		return errors.New("only a string, a path or an id list can be repeated, and only an id list with a context")
 	case s.Rest && (s.Type != String || !s.Positional):
 		return errors.New("only a string positional arg can take the rest of the words")
+	case s.Pick != "" && s.Context == NoContext:
+		return errors.New("a picked arg is context-bound: what is picked stands in for what is in front")
 	}
 	if s.Default != "" {
 		if _, err := s.parse(s.Default); err != nil {

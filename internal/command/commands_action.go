@@ -235,7 +235,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				withDefault(iconArg, "play"),
 				withDefault(modeArg, "terminal"),
 				{Name: "on-worktree-create", Type: Bool, Default: "false", Description: "Also run (in the background) when a new thread creates its worktree"},
-				projectArg, hereArg,
+				picked(projectArg, PickProject), hereArg,
 			},
 			When:           canUseActions,
 			WhyUnavailable: whyNoProject,

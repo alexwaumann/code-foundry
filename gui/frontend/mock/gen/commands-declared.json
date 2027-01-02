@@ -3431,6 +3431,7 @@
           "id": "pane"
         },
         "workspace": {
+          "context": "workspace",
           "required": true
         }
       }
@@ -3445,6 +3446,7 @@
       ],
       "args": {
         "workspace": {
+          "context": "workspace",
           "required": true
         }
       }
@@ -3453,6 +3455,9 @@
       "args": {
         "name": {
           "required": true
+        },
+        "workspace": {
+          "context": "workspace"
         }
       }
     },

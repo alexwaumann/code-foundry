@@ -240,7 +240,7 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			Title:         "Remove Project",
 			Description:   "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.",
 			Category:      "Project",
-			Args:          []ArgSpec{positional(projectArg)},
+			Args:          []ArgSpec{picked(positional(projectArg), PickProject)},
 			When:          hasProject,
 			Confirm:       unregisterConfirm("{project}"),
 			ConfirmDetail: unregisterDetail,

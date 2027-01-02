@@ -116,6 +116,10 @@ func TestRegisterValidation(t *testing.T) {
 		}), ""},
 		{"a command for a question", valid(func(c *Command) { c.Internal = ForQuestion }), "cannot be internal"},
 		{"an arg for the search", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "d", Type: String, Internal: ForSearch}} }), "cannot be internal"},
+		{"a picked arg in the context", valid(func(c *Command) {
+			c.Args = []ArgSpec{{Name: "project", Type: String, Context: ContextProject, Pick: PickProject}}
+		}), ""},
+		{"a picked arg without a context", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "project", Type: String, Pick: PickProject}} }), "context-bound"},
 		{"confirm tone success", valid(func(c *Command) { c.Confirm, c.ConfirmTone = "Sure?", ConfirmToneSuccess }), ""},
 		{"confirm tone without confirm", valid(func(c *Command) { c.ConfirmTone = ConfirmToneSuccess }), "ConfirmTone"},
 		{"confirm tone unknown", valid(func(c *Command) { c.Confirm, c.ConfirmTone = "Sure?", "danger" }), "ConfirmTone"},

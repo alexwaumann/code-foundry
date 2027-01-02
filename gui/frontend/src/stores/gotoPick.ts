@@ -85,12 +85,17 @@ function startPick(p: GotoPick, open: () => void): void {
   useGotoPickStore.setState({ pick: p });
 }
 
-/** Enter or a click on a row of a picking page: the row goes to the pick, and the palette closes. */
+/**
+ * Enter or a click on a row of a picking page: the row goes to the pick, and the palette closes,
+ * unless the pick turned it to another page (a command's next prompt, palette/subjectPicks).
+ */
 export function pickRow(value: string): void {
   const p = take();
   if (!p) return;
+  const page = useUiStore.getState().palette.page;
   p.pick(value);
-  useUiStore.getState().closePalette(true);
+  const now = useUiStore.getState().palette;
+  if (now.open && now.page === page) useUiStore.getState().closePalette(true);
 }
 
 /** What the window's own pick of a pull request gives Go to Pull Request (GotoPick's), and what it does with the pick. */
@@ -149,6 +154,32 @@ export function pickThread(o: ThreadPick): void {
       useUiStore.getState().openThreadsPalette("");
     },
   );
+}
+
+/** What the window's own pick of its rows gives the palette's pick page (GotoPick's), and what it does with the pick. */
+export interface RowsPick {
+  purpose: string;
+  placeholder: string;
+  rows: readonly PickerRow[];
+  onPick: (id: string) => void;
+}
+
+/**
+ * The window's own pick of rows it has (palette/subjectPicks: the project that Rename Project… acts
+ * on), on the page of a plugin's pick: `onPick` gets the id of the one picked. It gives the pick,
+ * for setPickRows.
+ */
+export function pickRows(o: RowsPick): GotoPick {
+  const p: GotoPick = { kind: "item", caller: "", pick: o.onPick, cancel: () => {}, items: o.rows, purpose: o.purpose, placeholder: o.placeholder };
+  startPick(p, () => {
+    useUiStore.getState().openPickerPalette();
+  });
+  return p;
+}
+
+/** The rows of pick `p` again, such as with why some cannot be picked, while it is still the one open. */
+export function setPickRows(p: GotoPick, rows: readonly PickerRow[]): void {
+  useGotoPickStore.setState((s) => (s.pick === p ? { pick: { ...p, items: rows } } : s));
 }
 
 /** Whether the user has the palette open, for anything: a caller's pick does not take it over. */

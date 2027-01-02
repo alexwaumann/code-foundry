@@ -1177,12 +1177,12 @@ type WorkspaceNewArgs struct {
 
 // WorkspaceOpenArgs are the arguments of workspace.open.
 type WorkspaceOpenArgs struct {
-	Workspace string `json:"workspace" doc:"The workspace: its id or its name"`
+	Workspace string `json:"workspace" doc:"The workspace: its id or its name (default: the active workspace)"`
 }
 
 // WorkspaceRemoveArgs are the arguments of workspace.remove.
 type WorkspaceRemoveArgs struct {
-	Workspace string `json:"workspace" doc:"Workspace id or name"`
+	Workspace string `json:"workspace" doc:"Workspace id or name (default: the active workspace)"`
 }
 
 // WorkspaceRenameArgs are the arguments of workspace.rename.

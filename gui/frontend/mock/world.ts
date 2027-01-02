@@ -6754,6 +6754,21 @@ export class World {
   }
 
   /**
+   * Registry.Availability (internal/command pick.go): whether the command is available in each of
+   * the contexts, and why not, as the listing and Invoke decide it. What is not the caller's to run
+   * is an unknown command, as the listing leaves it out.
+   */
+  availability(name: string, contexts: readonly UiContext[]): { available: boolean; reason: string }[] {
+    const entry = this.effectiveRegistry().find((e) => e.cmd.name === name);
+    const decl = declaredCommand(name) ?? entry?.declared;
+    return contexts.map((ctx) => {
+      if (!entry || !mayRunInternal(decl, ctx, fromWindow(ctx), this.ember.status().threadId)) throw new CommandError("notfound", `unknown command ${goQuote(name)}`);
+      const available = entry.when(ctx);
+      return { available, reason: available ? "" : (entry.cmd.whyUnavailable?.(ctx) ?? "") };
+    });
+  }
+
+  /**
    * Registry.Invoke (internal/command/registry.go), in its order: the name, the args'
    * syntax, id suffixes, availability (with the explicit context-bound args laid over the
    * caller's context), required args, the confirmation, and an unnamed caller's question; then the

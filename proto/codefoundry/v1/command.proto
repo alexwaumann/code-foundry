@@ -21,6 +21,10 @@ service CommandService {
   // watch set has one. It is refused what Invoke refuses the command, and a flag that only
   // changes what the command prints.
   rpc Watch(WatchCommandRequest) returns (stream WatchCommandResponse) {}
+  // Available says whether a command is available in each of the contexts given, and why not, as
+  // List's available and Invoke's refusal would: the window asks it when its palette picks what a
+  // command acts on (ArgSpec.pick), with a context for each thing it offers.
+  rpc Available(AvailableRequest) returns (AvailableResponse) {}
 }
 
 // CallOrigin says what asked for a command when it is not what the context looks like. A
@@ -115,6 +119,11 @@ message ArgSpec {
   // them is given, the CLI (and a page's bridge) sends no thread (worktree.list's thread
   // gives way to project and worktree); an explicit value still goes with them.
   repeated string thread_env_unless = 16;
+  // What the arg names, when the palette can pick it where nothing in front names it: "project",
+  // "workspace". The arg is context-bound, and the window offers the command as "Title…", picks
+  // one of its own, and runs the command with that one in its context. Empty: no pick. The kinds
+  // are open: a new one is a name here and the window's pick of it.
+  string pick = 17;
 }
 
 // CommandRow is one more call of a command that a key, a palette row or a menu makes: the
@@ -197,6 +206,25 @@ message ListCommandsRequest {
 
 message ListCommandsResponse {
   repeated Command commands = 1;
+}
+
+message AvailableRequest {
+  // The command's name.
+  string command = 1;
+  // The contexts to check it in, such as who asks with one project in place of what is in front.
+  repeated UiContext contexts = 2;
+}
+
+message AvailableResponse {
+  // One for each context, in the order given.
+  repeated Availability availability = 1;
+}
+
+message Availability {
+  bool available = 1;
+  // Why it is not available, in the words of Invoke's refusal; "" when it is, or when the command
+  // gives no reason.
+  string reason = 2;
 }
 
 message InvokeCommandRequest {

@@ -39,6 +39,9 @@ const (
 	CommandServiceInvokeProcedure = "/codefoundry.v1.CommandService/Invoke"
 	// CommandServiceWatchProcedure is the fully-qualified name of the CommandService's Watch RPC.
 	CommandServiceWatchProcedure = "/codefoundry.v1.CommandService/Watch"
+	// CommandServiceAvailableProcedure is the fully-qualified name of the CommandService's Available
+	// RPC.
+	CommandServiceAvailableProcedure = "/codefoundry.v1.CommandService/Available"
 )
 
 // CommandServiceClient is a client for the codefoundry.v1.CommandService service.
@@ -56,6 +59,10 @@ type CommandServiceClient interface {
 	// watch set has one. It is refused what Invoke refuses the command, and a flag that only
 	// changes what the command prints.
 	Watch(context.Context, *connect.Request[v1.WatchCommandRequest]) (*connect.ServerStreamForClient[v1.WatchCommandResponse], error)
+	// Available says whether a command is available in each of the contexts given, and why not, as
+	// List's available and Invoke's refusal would: the window asks it when its palette picks what a
+	// command acts on (ArgSpec.pick), with a context for each thing it offers.
+	Available(context.Context, *connect.Request[v1.AvailableRequest]) (*connect.Response[v1.AvailableResponse], error)
 }
 
 // NewCommandServiceClient constructs a client for the codefoundry.v1.CommandService service. By
@@ -87,14 +94,21 @@ func NewCommandServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(commandServiceMethods.ByName("Watch")),
 			connect.WithClientOptions(opts...),
 		),
+		available: connect.NewClient[v1.AvailableRequest, v1.AvailableResponse](
+			httpClient,
+			baseURL+CommandServiceAvailableProcedure,
+			connect.WithSchema(commandServiceMethods.ByName("Available")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // commandServiceClient implements CommandServiceClient.
 type commandServiceClient struct {
-	list   *connect.Client[v1.ListCommandsRequest, v1.ListCommandsResponse]
-	invoke *connect.Client[v1.InvokeCommandRequest, v1.InvokeCommandResponse]
-	watch  *connect.Client[v1.WatchCommandRequest, v1.WatchCommandResponse]
+	list      *connect.Client[v1.ListCommandsRequest, v1.ListCommandsResponse]
+	invoke    *connect.Client[v1.InvokeCommandRequest, v1.InvokeCommandResponse]
+	watch     *connect.Client[v1.WatchCommandRequest, v1.WatchCommandResponse]
+	available *connect.Client[v1.AvailableRequest, v1.AvailableResponse]
 }
 
 // List calls codefoundry.v1.CommandService.List.
@@ -112,6 +126,11 @@ func (c *commandServiceClient) Watch(ctx context.Context, req *connect.Request[v
 	return c.watch.CallServerStream(ctx, req)
 }
 
+// Available calls codefoundry.v1.CommandService.Available.
+func (c *commandServiceClient) Available(ctx context.Context, req *connect.Request[v1.AvailableRequest]) (*connect.Response[v1.AvailableResponse], error) {
+	return c.available.CallUnary(ctx, req)
+}
+
 // CommandServiceHandler is an implementation of the codefoundry.v1.CommandService service.
 type CommandServiceHandler interface {
 	// List returns commands available in the given context (all commands when
@@ -127,6 +146,10 @@ type CommandServiceHandler interface {
 	// watch set has one. It is refused what Invoke refuses the command, and a flag that only
 	// changes what the command prints.
 	Watch(context.Context, *connect.Request[v1.WatchCommandRequest], *connect.ServerStream[v1.WatchCommandResponse]) error
+	// Available says whether a command is available in each of the contexts given, and why not, as
+	// List's available and Invoke's refusal would: the window asks it when its palette picks what a
+	// command acts on (ArgSpec.pick), with a context for each thing it offers.
+	Available(context.Context, *connect.Request[v1.AvailableRequest]) (*connect.Response[v1.AvailableResponse], error)
 }
 
 // NewCommandServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -154,6 +177,12 @@ func NewCommandServiceHandler(svc CommandServiceHandler, opts ...connect.Handler
 		connect.WithSchema(commandServiceMethods.ByName("Watch")),
 		connect.WithHandlerOptions(opts...),
 	)
+	commandServiceAvailableHandler := connect.NewUnaryHandler(
+		CommandServiceAvailableProcedure,
+		svc.Available,
+		connect.WithSchema(commandServiceMethods.ByName("Available")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/codefoundry.v1.CommandService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CommandServiceListProcedure:
@@ -162,6 +191,8 @@ func NewCommandServiceHandler(svc CommandServiceHandler, opts ...connect.Handler
 			commandServiceInvokeHandler.ServeHTTP(w, r)
 		case CommandServiceWatchProcedure:
 			commandServiceWatchHandler.ServeHTTP(w, r)
+		case CommandServiceAvailableProcedure:
+			commandServiceAvailableHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -181,4 +212,8 @@ func (UnimplementedCommandServiceHandler) Invoke(context.Context, *connect.Reque
 
 func (UnimplementedCommandServiceHandler) Watch(context.Context, *connect.Request[v1.WatchCommandRequest], *connect.ServerStream[v1.WatchCommandResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.CommandService.Watch is not implemented"))
+}
+
+func (UnimplementedCommandServiceHandler) Available(context.Context, *connect.Request[v1.AvailableRequest]) (*connect.Response[v1.AvailableResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.CommandService.Available is not implemented"))
 }

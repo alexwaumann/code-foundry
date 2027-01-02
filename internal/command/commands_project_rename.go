@@ -9,6 +9,7 @@ import (
 // name works as the ref.
 func renameCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 	projectArg.Positional = true
+	projectArg.Pick = PickProject
 	return Command{
 		Name:  "project.rename",
 		Page:  &PageAction{Changes: []string{"project.list"}},
