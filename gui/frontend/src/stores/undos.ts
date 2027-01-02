@@ -6,10 +6,11 @@
  * Every window has the list on its one events stream (the undo source, stores/events.ts), and the
  * toast goes when its undo leaves the list: it was taken back elsewhere, or ran out.
  */
+import type { ReactNode } from "react";
 import { create } from "zustand";
 import type { UndoView } from "@/api/undo";
 import { topModal } from "@/lib/modalFocus";
-import { notify } from "@/lib/notify";
+import { notify, type NoticeLevel } from "@/lib/notify";
 import { commandSuccessNotice, runCommandForResult, watchCommands } from "./commands";
 import { showUndoToast } from "./undoToast";
 
@@ -24,14 +25,27 @@ export const useUndosStore = create<UndosSlice>()(() => ({ list: null }));
 let offered: { id: string; listed: boolean; withdraw: () => void } | null = null;
 
 /**
- * Offers u in the Undo toast, in place of the one showing. `madeIn`: the dialog the change was
- * made in (UndoToast.madeIn); a page's act leaves it out.
+ * How the Undo toast is offered. `madeIn`: the dialog the change was made in (UndoToast.madeIn); a
+ * page's act leaves it out. `title`, `level` and `icon`: how a window that knows more than the
+ * daemon's label draws its own change, as dictation's learning names the words, which the label
+ * leaves out because it goes to every stream and into undo.list. They are drawn in the toast only,
+ * never kept or logged; the way back and cmd+z stay the undo's own, and what taking it back says
+ * keeps the label.
  */
-export function offerUndo(u: UndoView, madeIn: Element | null = null): void {
-  // The change is done, as the draft's Undo toast says (stores/compose.ts).
+export interface UndoOffer {
+  madeIn?: Element | null;
+  title?: string;
+  level?: NoticeLevel | "neutral";
+  icon?: ReactNode;
+}
+
+/** Offers u in the Undo toast, in place of the one showing. */
+export function offerUndo(u: UndoView, { madeIn = null, title, level, icon }: UndoOffer = {}): void {
   const withdraw = showUndoToast({
-    level: "success",
-    title: u.label,
+    // The change is done, as the draft's Undo toast says (stores/compose.ts).
+    level: level ?? "success",
+    title: title ?? u.label,
+    ...(icon !== undefined && { icon }),
     ...(u.loses && { description: u.loses }),
     madeIn,
     undo: () => void takeBack(u),
@@ -80,7 +94,7 @@ export function startUndos(): () => void {
     const madeIn = topModal();
     return (res) => {
       if (!res.undo) return false;
-      offerUndo(res.undo, madeIn);
+      offerUndo(res.undo, { madeIn });
       return true; // the toast says what the command did
     };
   });

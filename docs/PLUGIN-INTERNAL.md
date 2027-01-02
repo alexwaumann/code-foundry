@@ -72,7 +72,7 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    names, whose chips ask once for a batch (`file.infer` with `paths`, and the internal `file.viewable`), and the write that
    `file.write` had replaced (97 to 90); adding a project, its folder's scan, the repositories on GitHub, the accounts to publish to, a
    project's branches and the worktrees a clean-up would remove (`worktree.cleanable`) (90 to 83); dictation's word list and
-   what corrections teach it (`dictation.learn`, and its undo, `dictation.unlearn`), with what the host and the window report in one `Dictation.Report` (84, with
+   what corrections teach it (`dictation.learn`, whose undo is now the app's own), with what the host and the window report in one `Dictation.Report` (84, with
    `Plugin.PrefetchResource` that stays, to 79); the pane area's size and the sidebar's order, now parts of
    `Event.SetClientState`, the window's theme reports (`theme.report`) and its whole layout after a gap in the layout's events
    (`layout.window`, which has what `layout.get` leaves out) (79 to 75); the Default branch cells, on `project.list`, the

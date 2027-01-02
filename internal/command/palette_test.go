@@ -21,7 +21,7 @@ import (
 // keyboard.
 var noPalette = []string{
 	"action.list", "action.output", "action.remove", "action.runs", "action.stop",
-	"app.open", "app.status", "daemon.start", "dictation.hold-key", "dictation.learn", "dictation.unlearn", "dictation.vocabulary.list", "palette.open",
+	"app.open", "app.status", "daemon.start", "dictation.hold-key", "dictation.learn", "dictation.vocabulary.list", "palette.open",
 	"artifact.attach", "artifact.delete", "artifact.edit", "artifact.list", "artifact.open", "artifact.save", "command.list", "composer.stage",
 	"dictation.status",
 	"ember.reset.apply", "ember.reset.prepare",

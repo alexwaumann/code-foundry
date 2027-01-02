@@ -35,7 +35,7 @@ var (
 	// DictationVocabularyAdd is dictation.vocabulary.add.
 	DictationVocabularyAdd = action[DictationVocabularyAddArgs, *DictationSummary]("dictation.vocabulary.add", AnyPage, changes("dictation.vocabulary.list"), "Add a name or term that dictation should spell your way, with the forms it is misheard as. A term it has already gets the new forms. With replaces, it takes the place of a term it has: that term's forms stay, unless misheard gives new ones (\"\" leaves none). Without a term it opens the form in Settings → Dictation.")
 	// DictationVocabularyRemove is dictation.vocabulary.remove.
-	DictationVocabularyRemove = action[DictationVocabularyRemoveArgs, *DictationSummary]("dictation.vocabulary.remove", AnyPage, changes("dictation.vocabulary.list"), "Take a term and the forms it is misheard as off the dictation vocabulary.")
+	DictationVocabularyRemove = action[DictationVocabularyRemoveArgs, *DictationSummary]("dictation.vocabulary.remove", AnyPage, changes("dictation.vocabulary.list", "undo.list"), "Take a term and the forms it is misheard as off the dictation vocabulary.")
 	// EmberOpen is ember.open.
 	EmberOpen = navigation[EmberOpenArgs, NavigationResult]("ember.open", AnyPage, changes("layout.get"), "Show Ember's chat, in a tab of its own (pane with index, beside a tab or a pane with edge, or outer); with task, its Board beside the chat too, scrolled to that task. From inside a thread it opens without taking the user's focus unless focus.")
 	// FileGoto is file.goto.
@@ -237,7 +237,7 @@ var (
 	// ThreadVisualAdd is thread.visual.add.
 	ThreadVisualAdd = action[ThreadVisualAddArgs, *VisualResult]("thread.visual.add", AnyPage, changes("thread.read"), "Append an immutable HTML visual to a reply. What it may hold: the code-foundry skill's reference/rendering.md.")
 	// UndoRun is undo.run.
-	UndoRun = action[UndoRunArgs, *UndoRan]("undo.run", AnyPage, changes("project.list", "undo.list", "workspace.list"), "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.")
+	UndoRun = action[UndoRunArgs, *UndoRan]("undo.run", AnyPage, changes("dictation.vocabulary.list", "project.list", "undo.list", "workspace.list"), "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.")
 	// UsageOpen is usage.open.
 	UsageOpen = action[UsageOpenArgs, *ShownInWindows]("usage.open", AnyPage, changes(), "Show the Usage page in every app window: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers.")
 	// WorkspaceEdit is workspace.edit.

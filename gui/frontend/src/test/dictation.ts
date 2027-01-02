@@ -12,7 +12,7 @@
  */
 import { act, fireEvent } from "@testing-library/react";
 import type { Editor } from "@tiptap/core";
-import type { DictationEndView, DictationPlace, DictationSessionEventView, DictationTermView, DictationView, LearnedTermView } from "@/api/dictation";
+import type { DictationEndView, DictationLearnedView, DictationPlace, DictationSessionEventView, DictationTermView, DictationView } from "@/api/dictation";
 import type { DictationCorrection } from "@/lib/dictatedText";
 import type { Heartbeat } from "@/api/stream";
 
@@ -116,8 +116,8 @@ const calls: string[] = [];
 const places: DictationPlace[] = [];
 const composerReports: boolean[] = [];
 const corrections: DictationCorrection[] = [];
-let taught: LearnedTermView[] = [];
-const unlearned: (readonly LearnedTermView[])[] = [];
+const nothingLearned: DictationLearnedView = { learned: [], undo: undefined };
+let taught = nothingLearned;
 const fieldReports: boolean[] = [];
 
 interface FakeDictation {
@@ -129,10 +129,8 @@ interface FakeDictation {
   readonly composerReports: readonly boolean[];
   /** What the composers sent to learn from. */
   readonly corrections: readonly DictationCorrection[];
-  /** What each learnDictationCorrections answers (nothing by default). */
-  teach(t: LearnedTermView[]): void;
-  /** What each unlearnDictationTerms took back. */
-  readonly unlearned: readonly (readonly LearnedTermView[])[];
+  /** What each learnDictationCorrections answers (by default it learned nothing). */
+  teach(t: DictationLearnedView): void;
   /** The `field` of each of those reports. */
   readonly fieldReports: readonly boolean[];
   /** Sends a snapshot to every open Watch; one opened later starts with it. */
@@ -160,7 +158,6 @@ export const fakeDictation: FakeDictation = {
   composerReports,
   fieldReports,
   corrections,
-  unlearned,
   teach(t) {
     taught = t;
   },
@@ -214,8 +211,7 @@ export const fakeDictation: FakeDictation = {
     composerReports.length = 0;
     fieldReports.length = 0;
     corrections.length = 0;
-    taught = [];
-    unlearned.length = 0;
+    taught = nothingLearned;
   },
 };
 
@@ -245,14 +241,9 @@ export const fakeDictationApi = {
     return s.events.iterate(signal);
   },
 
-  learnDictationCorrections(sent: readonly DictationCorrection[]): Promise<LearnedTermView[]> {
+  learnDictationCorrections(sent: readonly DictationCorrection[]): Promise<DictationLearnedView> {
     corrections.push(...sent);
     return Promise.resolve(taught);
-  },
-
-  unlearnDictationTerms(learned: readonly LearnedTermView[]): Promise<void> {
-    unlearned.push(learned);
-    return Promise.resolve();
   },
 
   reportComposerTarget(available: boolean, field = false): Promise<void> {

@@ -310,7 +310,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       term: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["dictation.vocabulary.list"],
+    changes: ["dictation.vocabulary.list", "undo.list"],
   }],
   ["diff.file", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -1964,7 +1964,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       undo: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["project.list", "undo.list", "workspace.list"],
+    changes: ["dictation.vocabulary.list", "project.list", "undo.list", "workspace.list"],
   }],
   ["url.open", {
     kind: "action", watch: false, needs: "", args: {

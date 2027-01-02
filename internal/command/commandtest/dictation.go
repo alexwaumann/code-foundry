@@ -2,9 +2,11 @@ package commandtest
 
 import (
 	"context"
+	"strconv"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // Dictation is a fake command.DictationBackend. Every call is recorded and returns
@@ -15,6 +17,8 @@ type Dictation struct {
 	Snapshot *v1.DictationSnapshot
 	// Learned is what Learn answers.
 	Learned []command.LearnedDictationTerm
+	// Where is what LearnStands and RemoveStands answer.
+	Where undo.Where
 }
 
 var _ command.DictationBackend = (*Dictation)(nil)
@@ -90,12 +94,18 @@ type RemoveDictationTerm struct {
 	Spelling string
 }
 
-// RemoveTerm records the call.
-func (d *Dictation) RemoveTerm(_ context.Context, spelling string) error {
+// RemoveTerm records the call, and an undo of one part whose data is the spelling, as the store
+// does: pending before the act.
+func (d *Dictation) RemoveTerm(ctx context.Context, spelling string) error {
 	d.record(RemoveDictationTerm{spelling})
 	if d.Err != nil {
 		return d.Err
 	}
+	part := undo.Part{ID: "1", Data: []byte(`"` + spelling + `"`)}
+	if err := undo.RecordPending(ctx, part); err != nil {
+		return err
+	}
+	undo.Happened(ctx, part)
 	return nil
 }
 
@@ -104,22 +114,55 @@ type LearnDictation struct {
 	Texts []command.DictationCorrection
 }
 
-// Learn records the call and answers Learned.
-func (d *Dictation) Learn(_ context.Context, texts []command.DictationCorrection) []command.LearnedDictationTerm {
+// Learn records the call and answers Learned, with an undo of a part for each, whose data is its
+// spelling, as the store records it: pending before the act.
+func (d *Dictation) Learn(ctx context.Context, texts []command.DictationCorrection) []command.LearnedDictationTerm {
 	d.record(LearnDictation{texts})
+	var parts []undo.Part
+	for i, l := range d.Learned {
+		parts = append(parts, undo.Part{ID: strconv.Itoa(i + 1), Data: []byte(`"` + l.After.Term + `"`)})
+	}
+	if len(parts) > 0 && undo.RecordPending(ctx, parts...) == nil {
+		undo.Happened(ctx, parts...)
+	}
 	return d.Learned
 }
 
-// UnlearnDictation is a call of Dictation.Unlearn.
-type UnlearnDictation struct {
-	Learned []command.LearnedDictationTerm
+// UndoDictation is a call of one of the undo methods, with the part's id.
+type UndoDictation struct {
+	Method, Part string
 }
 
-// Unlearn records the call and answers that it took all of it back.
-func (d *Dictation) Unlearn(_ context.Context, learned []command.LearnedDictationTerm) (int, error) {
-	d.record(UnlearnDictation{learned})
-	if d.Err != nil {
-		return 0, d.Err
-	}
-	return len(learned), nil
+// LearnStands records the call and answers Where.
+func (d *Dictation) LearnStands(p undo.Part) (undo.Where, string) {
+	d.record(UndoDictation{"LearnStands", p.ID})
+	return d.Where, ""
+}
+
+// Unlearn records the call.
+func (d *Dictation) Unlearn(_ context.Context, p undo.Part) error {
+	d.record(UndoDictation{"Unlearn", p.ID})
+	return d.Err
+}
+
+// LearnedSpelling is the part's data, a JSON string.
+func (d *Dictation) LearnedSpelling(p undo.Part) (string, error) {
+	return strconv.Unquote(string(p.Data))
+}
+
+// RemoveStands records the call and answers Where.
+func (d *Dictation) RemoveStands(p undo.Part) (undo.Where, string) {
+	d.record(UndoDictation{"RemoveStands", p.ID})
+	return d.Where, ""
+}
+
+// RestoreTerm records the call.
+func (d *Dictation) RestoreTerm(_ context.Context, p undo.Part) error {
+	d.record(UndoDictation{"RestoreTerm", p.ID})
+	return d.Err
+}
+
+// RemovedSpelling is the part's data, a JSON string.
+func (d *Dictation) RemovedSpelling(p undo.Part) (string, error) {
+	return strconv.Unquote(string(p.Data))
 }

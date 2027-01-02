@@ -1,7 +1,8 @@
 /**
  * The mock's dictation vocabulary (internal/store/dictation/vocabulary.go): the word list that
- * dictation.vocabulary.list gives, and the dictation.vocabulary.* commands, dictation.learn and
- * dictation.unlearn that change it. No answer but those of dictation.vocabulary.list and dictation.learn has a word. Which edits teach something
+ * dictation.vocabulary.list gives, and the dictation.vocabulary.* commands and dictation.learn that
+ * change it, with the undos of dictation.learn and dictation.vocabulary.remove (learn.go, remove.go).
+ * No answer but those of dictation.vocabulary.list and dictation.learn has a word, nor an undo's label or reason. Which edits teach something
  * is internal/dictate's to say (corrections.go): the mock knows only a new name or term, in capitals, that
  * starts as the words it replaced do.
  *
@@ -94,20 +95,39 @@ function cleanTerm(t: Term): Term {
   return { spelling, misheard: [...forms.values()], learned: t.learned };
 }
 
+/** What an undo's way back left: the parts put back, and the ones left as they are (mock/undos.ts). */
+interface UndoRan {
+  done: string[];
+  refused: { part: string; code: string; error: string }[];
+}
+
+const ran = (id: string): UndoRan => ({ done: [id], refused: [] });
+const refused = (id: string, error: string): UndoRan => ({ done: [], refused: [{ part: id, code: "changed", error }] });
+const merge = (all: UndoRan[]): UndoRan => ({ done: all.flatMap((r) => r.done), refused: all.flatMap((r) => r.refused) });
+const same = (a: Term, b: Term) => a.spelling === b.spelling && a.learned === b.learned && a.misheard.length === b.misheard.length && a.misheard.every((m, i) => m === b.misheard[i]);
+
 export class MockVocabulary {
   /** The oldest first, as the store has them. */
   private terms: Term[] = [];
   private readonly hub = new Hub<ListInit>();
 
-  /** What was taken off by hand: a correction does not bring it back. */
-  private readonly dropped = new Set<string>();
+  /** The texts that dictation.learn saw: the same correction does not teach again. */
+  private readonly seen = new Set<string>();
 
   constructor(
-    private readonly deps: { enabled: () => boolean; learns: () => boolean; emit: (view: string) => EmitResult; status: () => Promise<unknown>; read: (resource: string) => Promise<unknown> },
+    private readonly deps: {
+      enabled: () => boolean;
+      learns: () => boolean;
+      emit: (view: string) => EmitResult;
+      status: () => Promise<unknown>;
+      read: (resource: string) => Promise<unknown>;
+      /** Records the undo of c's call (mock/undos.ts); its answer's undo_json, undefined for none. */
+      undo: (c: UiContext | undefined, command: string, label: string, back: () => Promise<UndoRan>) => string | undefined;
+    },
   ) {}
 
   reset(): void {
-    this.dropped.clear();
+    this.seen.clear();
     this.set([]);
   }
 
@@ -145,7 +165,6 @@ export class MockVocabulary {
     const t = cleanTerm({ ...given, learned: false });
     const i = this.find(t.spelling);
     this.put(cleanTerm({ ...t, misheard: [...(this.terms[i]?.misheard ?? []), ...t.misheard] }), i);
-    this.dropped.delete(t.spelling.toLowerCase());
   }
 
   edit(spelling: string, t: Term, keepMisheard: boolean): void {
@@ -154,55 +173,75 @@ export class MockVocabulary {
     if (!had) throw unknown();
     const now = cleanTerm({ spelling: clean(t.spelling) || had.spelling, misheard: keepMisheard ? had.misheard : t.misheard, learned: false });
     this.put(now, i);
-    this.dropped.add(had.spelling.toLowerCase()).delete(now.spelling.toLowerCase());
   }
 
-  remove(spelling: string): void {
+  /** RemoveTerm: the term that went and where, for its undo. */
+  remove(spelling: string): { term: Term; at: number } {
     const i = this.find(spelling);
-    if (i < 0) throw unknown();
+    const term = this.terms[i];
+    if (!term) throw unknown();
     this.set(this.terms.toSpliced(i, 1));
-    this.dropped.add(clean(spelling).toLowerCase());
+    return { term, at: i };
   }
 
-  /** dictation.learn: what the list cannot take is left out without a word. */
+  /** RestoreTerm: the term back where it was, only while nothing has its spelling or a form of it. */
+  private restore(r: { term: Term; at: number }): UndoRan {
+    const now = this.terms[this.find(r.term.spelling)];
+    if (now) return same(now, r.term) ? ran("1") : refused("1", "the word is in the vocabulary again, changed");
+    try {
+      this.put(r.term, -1);
+    } catch {
+      return refused("1", "another word has its spelling or a misheard form now");
+    }
+    const t = this.terms.at(-1);
+    if (t) this.set([...this.terms.slice(0, -1)].toSpliced(Math.min(r.at, this.terms.length - 1), 0, t));
+    return ran("1");
+  }
+
+  /** dictation.learn: what the list cannot take is left out without a word, and a text seen before teaches nothing again. One item a term. */
   learn(corrections: readonly DictationCorrection[]): LearnedTerm[] {
     if (!this.deps.enabled() || !this.deps.learns()) return [];
-    return corrections.flatMap(({ written, edited }) => {
+    const out: LearnedTerm[] = [];
+    for (const { written, edited } of corrections) {
+      const key = `${written}\0${edited}`;
+      if (this.seen.has(key)) continue;
+      this.seen.add(key);
       const t = taught(written, edited);
-      if (!t || this.dropped.has(t.spelling.toLowerCase())) return [];
+      if (!t) continue;
       const i = this.find(t.spelling);
       const before = this.terms[i];
       try {
         const now = cleanTerm(before ? { ...before, misheard: [...before.misheard, ...t.misheard] } : t);
-        if (before && now.misheard.length === before.misheard.length) return [];
+        if (before && now.misheard.length === before.misheard.length) continue;
         this.put(now, i);
-        return [{ after: toJson(now), ...(before && { before: toJson(before) }) }];
+        const j = out.findIndex((l) => l.after.term.toLowerCase() === now.spelling.toLowerCase());
+        if (j >= 0) out[j] = { ...out[j], after: toJson(now) };
+        else out.push({ after: toJson(now), ...(before && { before: toJson(before) }) });
       } catch {
-        return [];
+        continue;
       }
-    });
+    }
+    return out;
   }
 
-  /** dictation.unlearn: the newest first. A term that has changed since stays, and so does one whose old form is another's. */
-  unlearn(learned: readonly LearnedTerm[]): number {
-    let n = 0;
-    for (const l of learned.toReversed()) {
-      const i = this.find(l.after.term);
-      const now = this.terms[i];
-      if (!now || JSON.stringify(now) !== JSON.stringify(fromJson(l.after))) continue;
-      if (l.before) {
-        const before = cleanTerm(fromJson(l.before));
-        try {
-          this.put(before, i);
-        } catch {
-          continue;
-        }
-        if (before.spelling.toLowerCase() !== now.spelling.toLowerCase()) this.dropped.add(now.spelling.toLowerCase());
-        this.dropped.delete(before.spelling.toLowerCase());
-      } else this.remove(now.spelling);
-      n++;
+  /** Unlearn: the part id of l back as it was, or gone for a new one, while it stands as learning left it. */
+  private unlearn(id: string, l: LearnedTerm): UndoRan {
+    const i = this.find(l.after.term);
+    const now = this.terms[i];
+    if (!now || !same(now, fromJson(l.after))) {
+      const b = l.before && this.terms[this.find(l.before.term)];
+      return (!l.before && !now) || (b && l.before && same(b, fromJson(l.before))) ? ran(id) : refused(id, "the word has changed since");
     }
-    return n;
+    if (!l.before) {
+      this.set(this.terms.toSpliced(i, 1));
+      return ran(id);
+    }
+    try {
+      this.put(cleanTerm(fromJson(l.before)), i);
+    } catch {
+      return refused(id, "another word has its spelling or a misheard form now");
+    }
+    return ran(id);
   }
 
   control(q: URLSearchParams): Record<string, unknown> {
@@ -253,7 +292,7 @@ export class MockVocabulary {
       }),
       // The window's alone: a text that is no JSON list is refused without being quoted.
       verb("dictation.learn", {
-        run: (_c, a) => {
+        run: (c, a) => {
           let texts: unknown;
           try {
             texts = JSON.parse(a.corrections ?? "");
@@ -262,28 +301,20 @@ export class MockVocabulary {
           }
           if (!Array.isArray(texts)) throw new CommandError("invalid", 'corrections: want a JSON list of {"written": "...", "edited": "..."}');
           const items = this.learn((texts as Partial<DictationCorrection>[]).slice(0, MAX_CORRECTIONS).map((t) => ({ written: t.written ?? "", edited: t.edited ?? "" })));
-          return Promise.resolve({ message: items.length ? `learned ${plural(items.length, "term")}` : "learned nothing", resultJson: JSON.stringify({ items }) });
-        },
-      }),
-      verb("dictation.unlearn", {
-        run: (_c, a) => {
-          let items: unknown;
-          try {
-            items = JSON.parse(a.items ?? "");
-          } catch {
-            items = null;
-          }
-          if (!Array.isArray(items)) throw new CommandError("invalid", "items: want the items that dictation.learn answered");
-          const count = this.unlearn(items as LearnedTerm[]);
-          return Promise.resolve({ message: `took back ${plural(count, "term")}`, resultJson: JSON.stringify({ count }) });
+          // commands_dictation_undo.go learnUndo: a part for each term, the ordinals its ids.
+          const undoJson = items.length
+            ? this.deps.undo(c, "dictation.learn", "Learned from your corrections", () => Promise.resolve(merge(items.map((l, i) => this.unlearn(String(i + 1), l)))))
+            : undefined;
+          return Promise.resolve({ message: items.length ? `learned ${plural(items.length, "term")}` : "learned nothing", resultJson: JSON.stringify({ items }), ...(undoJson && { undoJson }) });
         },
       }),
       verb("dictation.vocabulary.remove", {
         when,
         whyUnavailable,
-        run: (_c, a) => {
-          this.remove(a.term ?? "");
-          return result("removed from the dictation vocabulary");
+        run: async (c, a) => {
+          const gone = this.remove(a.term ?? "");
+          const undoJson = this.deps.undo(c, "dictation.vocabulary.remove", "Removed a word from the vocabulary", () => Promise.resolve(this.restore(gone)));
+          return { ...(await result("removed from the dictation vocabulary")), ...(undoJson && { undoJson }) };
         },
       }),
     ];

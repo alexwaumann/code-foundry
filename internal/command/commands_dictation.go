@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -66,8 +67,16 @@ type DictationBackend interface {
 	RemoveTerm(ctx context.Context, spelling string) error
 	// Learn adds what the corrections teach to the vocabulary, and says what it added or changed.
 	Learn(ctx context.Context, texts []DictationCorrection) []LearnedDictationTerm
-	// Unlearn takes back what Learn said, but for a term that has changed since, and counts it.
-	Unlearn(ctx context.Context, learned []LearnedDictationTerm) (int, error)
+	// The undo of Learn, a part for each term: how it stands, taking it back, and the spelling
+	// that its way back (dictation.vocabulary.remove) names.
+	LearnStands(p undo.Part) (undo.Where, string)
+	Unlearn(ctx context.Context, p undo.Part) error
+	LearnedSpelling(p undo.Part) (string, error)
+	// The undo of RemoveTerm, of one part: how it stands, putting the term back, and the spelling
+	// that its way back (dictation.vocabulary.add) names.
+	RemoveStands(p undo.Part) (undo.Where, string)
+	RestoreTerm(ctx context.Context, p undo.Part) error
+	RemovedSpelling(p undo.Part) (string, error)
 }
 
 // DictationDeps are the dependencies of the dictation.* commands. Nil Dictation or
@@ -176,7 +185,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 			return otherwise
 		}
 	}
-	return r.RegisterAll(needs(d.Dictation, append(vocabularyCommands(r, d, status), learnCommand(d), unlearnCommand(d),
+	return r.RegisterAll(needs(d.Dictation, append(vocabularyCommands(r, d, status), learnCommand(d),
 		Command{
 			Internal:    ForWindow,
 			Name:        "dictation.toggle",
