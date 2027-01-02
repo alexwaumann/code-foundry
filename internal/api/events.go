@@ -76,6 +76,10 @@ type EventsDeps struct {
 	Notification NotificationStore
 	// Pages is the page store: its source says which pages to read again (api/page_events.go).
 	Pages PageStore
+	// Undos is the undo store: its source has every undo the user may still take back
+	// (api/undo_events.go). UndoLog says when it could not be read.
+	Undos   UndoLister
+	UndoLog *slog.Logger
 	// Standing give the intents that hold while some state lasts: the ui source's snapshot.
 	Standing []Standing
 	// Done ends every stream when closed (daemon shutdown). May be nil.
@@ -164,7 +168,7 @@ type eventResumer interface{ resume(ctx context.Context) }
 
 // sources lists the stream's sources in the order their snapshots are sent (see
 // events.proto: project, workspace, terminal, thread, thread, gh, gitops, theme, settings,
-// update, action, plugin, skill, memory, search, layout, notification, page),
+// update, action, plugin, skill, memory, search, layout, notification, page, undo),
 // followed by UI intents.
 func (h *Events) sources() []eventSource {
 	d := h.deps
@@ -220,6 +224,9 @@ func (h *Events) sources() []eventSource {
 	}
 	if d.Pages != nil {
 		out = append(out, pageSource{bus: d.Bus}) // api/page_events.go
+	}
+	if d.Undos != nil {
+		out = append(out, undoSource{store: d.Undos, bus: d.Bus, log: d.UndoLog}) // api/undo_events.go
 	}
 	out = append(out, uiSource{bus: d.Bus, standing: d.Standing})
 	return out

@@ -633,6 +633,31 @@ describe("keys while an undo toast shows", () => {
       expect(undoShowing()).toBe(false);
     });
 
+    it("draws its chord only while cmd+z reaches it: not under a dialog, nor in a field typed in since", async () => {
+      const works = undoToasts().at(-1)?.action?.chordWorks;
+      const el = field();
+      await vi.waitFor(() => {
+        expect(works?.now()).toBe(true);
+      });
+      const dialog = add('<div data-slot="dialog-content" data-state="open"></div>');
+      await vi.waitFor(() => {
+        expect(works?.now()).toBe(false);
+      });
+      // Closing: on screen while it animates out, and no longer over the window.
+      dialog.setAttribute("data-state", "closed");
+      await vi.waitFor(() => {
+        expect(works?.now()).toBe(true);
+      });
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      expect(works?.now()).toBe(false);
+      add("<button>x</button>").focus();
+      await vi.waitFor(() => {
+        expect(works?.now()).toBe(true);
+      });
+      dismissUndo();
+      expect(works?.now()).toBe(false);
+    });
+
     it("an edit before the toast showed does not count", async () => {
       dismissUndo();
       const el = field();

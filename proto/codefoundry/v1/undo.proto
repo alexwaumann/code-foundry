@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package codefoundry.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// UndoEvent carries every change that the user may still take back (internal/store/undo), the
+// newest first: all of them on connect, and all of them again per change. The window follows
+// them here, on the stream it always has open; a page and the command line read the same
+// through undo.list, and take one back with undo.run.
+message UndoEvent {
+  repeated Undo undos = 1;
+}
+
+// Undo is one change that can still be taken back, as an item of undo.list has it.
+message Undo {
+  // What undo.run takes (u-...).
+  string id = 1;
+  // What the change did, as the Undo toast says it.
+  string label = 2;
+  // The button's words ("Undo").
+  string action = 3;
+  // What taking it back does not put back; empty for nothing.
+  string loses = 4;
+  // Until when it can be taken back; unset while it lasts as long as what it puts back.
+  google.protobuf.Timestamp expires_at = 5;
+  // The verb that made the change.
+  string command = 6;
+  // How much of the change it puts back: exact, compensating or retry.
+  string class = 7;
+  google.protobuf.Timestamp created_at = 8;
+}

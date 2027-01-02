@@ -9,7 +9,7 @@
  * In progress is a state, not a level: notifyProgress shows a neutral card with a spinner,
  * and a later notify with the same id turns it into its result in place.
  */
-import { createElement, Fragment, type ReactNode } from "react";
+import { createElement, Fragment, useSyncExternalStore, type ReactNode } from "react";
 import { toast } from "sonner";
 import { formatChord } from "@/keys/chord";
 
@@ -24,6 +24,15 @@ export interface NoticeButton {
   onClick: () => void;
   /** The key that runs it too ("cmd+z"), drawn quieter inside the button after its label, as the app draws chords. */
   chord?: string;
+  /** When the key runs it only at times: the chord is drawn only while it does. */
+  chordWorks?: ChordWorks;
+}
+
+/** Whether a button's chord runs it now, and a way to hear when that changes. */
+export interface ChordWorks {
+  /** Read as the button draws, so that its first frame is right: from what is on screen then. */
+  now: () => boolean;
+  subscribe: (changed: () => void) => () => void;
 }
 
 interface NoticeContent {
@@ -168,8 +177,20 @@ function forgetButtonToast(id: NoticeId): void {
 /** A button's label, with its chord after it, quieter (as the menus draw one). */
 function buttonLabel(b: NoticeButton): ReactNode {
   if (!b.chord) return b.label;
-  return createElement(Fragment, null, b.label, createElement("span", { className: "ml-1.5 font-normal opacity-70", "data-chord": "" }, formatChord(b.chord)));
+  return createElement(Fragment, null, b.label, createElement(ButtonChord, { chord: b.chord, works: b.chordWorks }));
 }
+
+/**
+ * The chord after a button's label, drawn while `works` says that it runs the button, if it is
+ * given. One that does not keeps its room, so that nothing on the card moves as it comes and goes.
+ */
+function ButtonChord({ chord, works }: { chord: string; works: ChordWorks | undefined }): ReactNode {
+  const shown = useSyncExternalStore(works?.subscribe ?? noSubscription, works?.now ?? always);
+  return createElement("span", { className: shown ? "ml-1.5 font-normal opacity-70" : "invisible ml-1.5 font-normal", "aria-hidden": shown ? undefined : true, "data-chord": shown ? "" : "off" }, formatChord(chord));
+}
+
+const noSubscription = () => () => {};
+const always = () => true;
 
 /** The card's button look (components/ui/sonner.tsx's action and cancel), for a `buttons` row. */
 const BUTTON = "inline-flex h-6 items-center rounded-sm px-2 text-body-sm font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-cf-focus/50";

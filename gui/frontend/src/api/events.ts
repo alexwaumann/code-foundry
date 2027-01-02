@@ -8,6 +8,7 @@ import { toLayoutEventView, type LayoutEventView } from "./layout";
 import { toMemoryEventView, type MemoryEventView } from "./memory";
 import { toNotificationEventView, type NotificationEventView } from "./notifications";
 import { toPageEventView, type PageEventView } from "./page";
+import { toUndoEventView, type UndoView } from "./undo";
 import { toSearchActivityView, type SearchActivityView } from "./search";
 import { toPluginEventView, type PluginEventView } from "./plugin";
 import { toProjectEventView, type ProjectEventView } from "./project";
@@ -46,7 +47,8 @@ export type EventView =
   | { source: "theme"; event: ThemesSnapshotView }
   | { source: "layout"; event: LayoutEventView }
   | { source: "notification"; event: NotificationEventView }
-  | { source: "page"; event: PageEventView };
+  | { source: "page"; event: PageEventView }
+  | { source: "undo"; event: UndoView[] };
 
 export function toEventView(ev: Event): EventView | null {
   const e = ev.event;
@@ -115,6 +117,8 @@ export function toEventView(ev: Event): EventView | null {
       return { source: "notification", event: toNotificationEventView(e.value) };
     case "page":
       return { source: "page", event: toPageEventView(e.value) };
+    case "undo":
+      return { source: "undo", event: toUndoEventView(e.value) };
     default:
       return null;
   }

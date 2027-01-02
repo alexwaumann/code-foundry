@@ -7,17 +7,7 @@ vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/
 const notify = vi.hoisted(() => vi.fn<(n: Notice) => string>(() => "id"));
 const dismissNotice = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice }));
-// undo.list's values, as the stream would bring them.
-const heard = vi.hoisted(() => ({ onEvent: (() => {}) as (list: UndoView[]) => void }));
-vi.mock("@/api/stream", async (orig) => ({
-  ...(await orig<typeof import("@/api/stream")>()),
-  runStream: (h: { onEvent: (list: UndoView[]) => void }) => {
-    heard.onEvent = h.onEvent;
-    return () => {};
-  },
-}));
-
-const { startUndos, offerUndo, useUndosStore } = await import("./undos");
+const { startUndos, offerUndo, applyUndoEvent, useUndosStore } = await import("./undos");
 const { runCommandForResult } = await import("./commands");
 const { UNDO_TOAST_ID, undoShowing } = await import("./undoToast");
 
@@ -57,15 +47,25 @@ describe("the daemon's undo in the window", () => {
     });
   });
 
-  it("goes once undo.list no longer has it, and not before the list had it", () => {
+  it("goes once the events stream's list no longer has it, and not before the list had it", () => {
     offerUndo(removed);
-    heard.onEvent([]); // the list from before the change
+    applyUndoEvent([]); // the list from before the change
     expect(dismissNotice).not.toHaveBeenCalled();
-    heard.onEvent([removed]);
+    applyUndoEvent([removed]);
     expect(useUndosStore.getState().list).toEqual([removed]);
-    heard.onEvent([]); // used elsewhere, or ran out
+    applyUndoEvent([]); // used elsewhere, or ran out
     expect(dismissNotice).toHaveBeenCalledWith(UNDO_TOAST_ID);
     expect(undoShowing()).toBe(false);
+  });
+
+  it("says so, under the change's words, when the undo was refused", async () => {
+    offerUndo(removed);
+    invokeCommand.mockRejectedValueOnce(new Error("the undo u-000000000001 was used already"));
+    toasts()[0]?.action?.onClick();
+    await vi.waitFor(() => {
+      expect(toasts().at(-1)).toEqual(expect.objectContaining({ level: "error", title: "Removed api from “Shop”", description: expect.stringContaining("was used already") as unknown }));
+    });
+    expect(toasts().filter((t) => t.level === "error")).toHaveLength(1);
   });
 
   it("is not offered for an undo's own way back", async () => {

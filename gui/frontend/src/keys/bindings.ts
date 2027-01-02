@@ -52,7 +52,7 @@ import { hasLiveChoices } from "@/palette/liveArgs";
 import { useLayoutStore } from "@/stores/layout";
 import { switchSpaceAt } from "@/shell/spaceActions";
 import { shellDrawn } from "@/stores/shellView";
-import { dismissUndo, noteFieldEdit, runUndo, UNDO_CHORD, undoFieldEdited, undoShowing } from "@/stores/undoToast";
+import { dismissUndo, noteFieldEdit, runUndo, setUndoKeyRule, UNDO_CHORD, undoFieldEdited, undoShowing } from "@/stores/undoToast";
 import { isSnoozed } from "@/lib/snooze";
 import { topModal } from "@/lib/modalFocus";
 import { chordFromEvent, isTakenChord, normalizeChord, terminalYieldable } from "./chord";
@@ -947,8 +947,11 @@ export function installKeybindings(target: Window = window): () => void {
   target.addEventListener("keydown", handleKeyDown, { capture: true });
   // A field typed in while the Undo toast shows keeps its own cmd+z (undoTakes).
   target.addEventListener("input", noteFieldEdit, { capture: true });
+  // The toast draws its chord only where cmd+z reaches it, by the rule that decides the key.
+  const unrule = setUndoKeyRule((el) => undoTakes(UNDO_CHORD, el));
   return () => {
     target.removeEventListener("keydown", handleKeyDown, { capture: true });
     target.removeEventListener("input", noteFieldEdit, { capture: true });
+    unrule();
   };
 }

@@ -85,6 +85,29 @@ test("a pane whose only tab is put away shows New thread; cmd+z from that focuse
   await expect(tabOfKind(page, "compose")).toHaveCount(0);
 });
 
+test("typing in the composer takes the toast's ⌘Z away, and Undo stays where it was", async ({ page }) => {
+  await twoPanes();
+  await openShellApp(page);
+  await page.keyboard.press("Meta+Shift+S");
+  const undo = undoToast(page).getByRole("button", { name: /^Undo/ });
+  await expect(undo.locator("[data-chord]")).toBeVisible();
+  // Undo's place on the card, once the card has stopped moving (it slides in, and the stack settles).
+  const place = async () => {
+    await undoToast(page).evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+    const [b, t] = await Promise.all([undo.boundingBox(), undoToast(page).boundingBox()]);
+    if (!b || !t) throw new Error("no toast box");
+    return { x: b.x - t.x, y: b.y - t.y, width: b.width, height: b.height };
+  };
+  const before = await place();
+  const prompt = paneOf(page, "p-1").getByTestId("composer-input");
+  await prompt.click();
+  // Only typing gives cmd+z to the field: the keyboard arriving there does not.
+  await expect(undo.locator("[data-chord]")).toBeVisible();
+  await page.keyboard.type("x");
+  await expect(undo.locator("[data-chord]")).toBeHidden();
+  expect(await place()).toEqual(before);
+});
+
 test("an archive keeps the pane too; with no undo toast cmd+z is the composer's again", async ({ page }) => {
   await twoPanes();
   await openShellApp(page);
