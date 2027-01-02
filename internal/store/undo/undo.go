@@ -3,11 +3,14 @@
 //
 // The record goes in with the act, or before it, never after: a store whose act is a write to
 // the daemon's database writes the record in the same transaction (Record), so that a crash
-// leaves both or neither. An undo lives ten minutes by default and is used once: Take moves it
-// to running in the transaction that checks it, so that two presses at once cannot both run
-// it, and End says how it ended. At most MaxLive undos of one principal are live: a new one
-// ends the oldest. Sweep ends the undos whose time ran out, and Settle, at start, the ones that
-// a crash left half done.
+// leaves both or neither; a store whose act is on disk or GitHub writes it pending before the
+// act (RecordPending) and says what happened after it (Happened). An undo lives ten minutes by
+// default and is used once: Take moves it to running in the transaction that checks it, so that
+// two presses at once cannot both run it, and End says how it ended. At most MaxLive undos of
+// one principal are live: a new one ends the oldest. Sweep ends the undos whose time ran out,
+// and Settle, at start, the ones that a crash left half done. Once an undo ended, used or not,
+// what it held for a part that it did not put back is finished (Rules.Finish). It keeps its row
+// for a day, for the messages of a late press, but not its parts.
 //
 // What an undo puts back, and whether the thing still stands as the change left it, is the
 // command's to say: a Part is the id of one thing and data of the command's own shape.

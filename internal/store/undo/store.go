@@ -24,7 +24,10 @@ type Rules interface {
 	// changed it when it Moved.
 	Stands(ctx context.Context, u Undo, p Part) (Where, string)
 	// Finish does to the thing of p what the change would have done at once, had it had no
-	// undo, once u ends unused: only where the thing still stands as the change left it.
+	// undo, once u ends with p not put back: it ran out, was pushed out by newer ones, or was
+	// used and p refused for good or kept until its time ran out. Only where the thing still
+	// stands as the change left it. It must be safe to run twice: a crash after it and before
+	// the undo's parts are erased has Settle run it again.
 	Finish(ctx context.Context, u Undo, p Part)
 }
 
@@ -90,6 +93,11 @@ type Recorder struct {
 	mu   sync.Mutex
 	// id is the undo written, "" before.
 	id string
+	// pending: it was written before its act (RecordPending), and Happened has not made it live.
+	pending bool
+	// failed: its act happened, but it could not be made live: no undo is offered, and Settle
+	// looks at it at the next start.
+	failed bool
 	// vouched: the call's question went because of this undo, so it may not go on without one.
 	vouched bool
 	warning string
@@ -140,6 +148,103 @@ func Record(ctx context.Context, tx *sql.Tx, parts ...Part) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.write(ctx, tx, Live, parts)
+}
+
+// RecordPending writes the undo of ctx's call before an act that touches the disk or GitHub, which
+// no transaction of the daemon's database can hold, with a part for each thing the act is
+// about to touch. It is written pending, in a transaction of its own, so that a crash during
+// the act leaves a record that Settle looks at. Happened ends it once the act ended. As Record,
+// it writes nothing for a call that records none, or for parts over MaxParts.
+//
+// A pending undo is not listed, cannot be taken and does not count towards MaxLive.
+func RecordPending(ctx context.Context, parts ...Part) error {
+	r := From(ctx)
+	if r == nil || len(parts) == 0 {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.write(ctx, r.m.opts.DB, Pending, parts); err != nil || r.id == "" {
+		return err
+	}
+	r.pending = true
+	return nil
+}
+
+// Happened ends the pending undo of ctx's call (RecordPending) with the parts whose act happened, as
+// Pending wrote them: an act on several things can end halfway. With none, nothing happened
+// and the undo goes. With some, it is live with those, and its time runs from now.
+//
+// The act stands whatever this finds, and the call succeeds: an undo that cannot be made live
+// is not offered (Made), and Settle looks at it at the next start.
+func Happened(ctx context.Context, parts ...Part) {
+	r := From(ctx)
+	if r == nil {
+		return
+	}
+	ctx = context.WithoutCancel(ctx) // the act happened, though its caller may have gone
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.pending {
+		return
+	}
+	r.pending = false
+	m := r.m
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(parts) == 0 {
+		if _, err := m.opts.DB.ExecContext(ctx, `DELETE FROM undos WHERE id = ? AND state = ?`, r.id, string(Pending)); err != nil {
+			m.log.Warn("undo: a pending undo whose act did not happen stays for the next start", "undo", r.id, "command", r.plan.Command, "err", err)
+		}
+		r.id = ""
+		return
+	}
+	err := r.live(ctx, parts)
+	if err != nil {
+		m.log.Warn("undo: not made live after its act: the next start looks at it", "undo", r.id, "command", r.plan.Command, "err", err)
+		r.failed = true
+		r.warning = "this cannot be undone now: its record was not saved"
+	}
+}
+
+// live makes the pending undo live with parts, its time from now. r.mu and m.mu are held.
+func (r *Recorder) live(ctx context.Context, parts []Part) error {
+	raw, err := json.Marshal(parts)
+	if err != nil {
+		return err
+	}
+	expires := r.expires(r.m.now())
+	res, err := r.m.opts.DB.ExecContext(ctx, `UPDATE undos SET state = ?, parts = ?, expires_at = ? WHERE id = ? AND state = ?`,
+		string(Live), string(raw), expires, r.id, string(Pending))
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return cmp.Or(err, errors.New("it is no longer pending"))
+	}
+	return nil
+}
+
+// expires is when an undo made at now runs out, as unix milliseconds; 0 for one that lasts as
+// long as what it puts back.
+func (r *Recorder) expires(now time.Time) int64 {
+	switch {
+	case r.plan.For == 0:
+		return now.Add(For).UnixMilli()
+	case r.plan.For > 0:
+		return now.Add(r.plan.For).UnixMilli()
+	}
+	return 0
+}
+
+// execer is a transaction, or the database for a statement of its own.
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// write inserts the undo in state with parts. r.mu is held.
+func (r *Recorder) write(ctx context.Context, db execer, state State, parts []Part) error {
 	if r.id != "" {
 		return fmt.Errorf("undo: %s recorded twice in one call", r.plan.Command)
 	}
@@ -155,17 +260,11 @@ func Record(ctx context.Context, tx *sql.Tx, parts ...Part) error {
 		return nil
 	}
 	now := r.m.now()
-	var expires int64
-	switch {
-	case r.plan.For == 0:
-		expires = now.Add(For).UnixMilli()
-	case r.plan.For > 0:
-		expires = now.Add(r.plan.For).UnixMilli()
-	}
 	id := newID()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO undos (id, command, principal, class, action, label, loses, parts, state, created_at, expires_at)
+	// A pending undo's time is written too, for Settle: a crash gives no undo more time.
+	if _, err := db.ExecContext(ctx, `INSERT INTO undos (id, command, principal, class, action, label, loses, parts, state, created_at, expires_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, r.plan.Command, r.plan.Principal, string(r.plan.Class), r.plan.Action, r.plan.Label,
-		r.plan.Loses, string(raw), string(Live), now.UnixMilli(), expires); err != nil {
+		r.plan.Loses, string(raw), string(state), now.UnixMilli(), r.expires(now)); err != nil {
 		return fmt.Errorf("undo: record %s: %w", r.plan.Command, err)
 	}
 	r.id = id
@@ -189,8 +288,12 @@ func (r *Recorder) Made(ctx context.Context) (*Undo, string) {
 	if r == nil {
 		return nil, ""
 	}
+	ctx = context.WithoutCancel(ctx) // the act happened: the bound holds though its caller went
 	r.mu.Lock()
 	id, warning := r.id, r.warning
+	if r.pending || r.failed {
+		id = "" // its act did not end, or it could not be made live
+	}
 	r.mu.Unlock()
 	if id == "" {
 		return nil, warning
@@ -198,7 +301,7 @@ func (r *Recorder) Made(ctx context.Context) (*Undo, string) {
 	m := r.m
 	m.mu.Lock()
 	u, err := m.get(ctx, id)
-	if err != nil { // the act's transaction did not commit after all
+	if err != nil || u.State != Live { // the act's transaction did not commit after all
 		m.mu.Unlock()
 		return nil, warning
 	}
@@ -293,9 +396,12 @@ func (m *Manager) Take(ctx context.Context, id, by string) (Undo, error) {
 
 // End ends the undo id that Take took: live again with left, the parts that are still to put
 // back (refused for a reason that may pass), where there are any; used else. One whose time ran
-// out meanwhile is used all the same.
+// out meanwhile is used all the same. A used one's parts that still stand as the change left
+// them, refused for good or kept until its time ran out, are finished as at expiry (ended).
 func (m *Manager) End(ctx context.Context, id string, left []Part) error {
+	ctx = context.WithoutCancel(ctx) // the way back ran: what it did is written though its caller went
 	m.mu.Lock()
+	rules := m.rules
 	u, err := m.get(ctx, id)
 	if err == nil {
 		to := Used
@@ -313,6 +419,9 @@ func (m *Manager) End(ctx context.Context, id string, left []Part) error {
 	m.mu.Unlock()
 	if err != nil {
 		return err
+	}
+	if u.State == Used {
+		m.ended(ctx, rules, u)
 	}
 	m.changed(u)
 	return nil
@@ -348,8 +457,31 @@ func (m *Manager) expire(ctx context.Context, u Undo) {
 		return // taken meanwhile
 	}
 	u.State = Expired
-	m.finish(ctx, rules, u)
+	m.ended(ctx, rules, u)
 	m.changed(u)
+}
+
+// ended finishes what u, which ended as used or expired, held for the parts that still stand as
+// the change left it, and then erases its parts: one path for used, ran out and pushed out. A
+// crash between the two leaves an ended undo with parts, which Settle ends again.
+func (m *Manager) ended(ctx context.Context, rules Rules, u Undo) {
+	ctx = context.WithoutCancel(ctx) // it ended: what it held goes though the caller went
+	m.finish(ctx, rules, u)
+	m.erase(ctx, u)
+}
+
+// erased is the parts of an undo that ended: what it put back or held, such as a line that the
+// user wanted gone, is not kept for the day that the rest of the row is.
+const erased = "[]"
+
+// erase forgets the parts of u, which ended and whose Finish is done. An ended undo that still
+// has parts is one that a crash kept from finishing: Settle finishes it.
+func (m *Manager) erase(ctx context.Context, u Undo) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, err := m.opts.DB.ExecContext(ctx, `UPDATE undos SET parts = ? WHERE id = ? AND state = ?`, erased, u.ID, string(u.State)); err != nil {
+		m.log.Warn("undo: erase the parts of an ended undo: the next start does", "undo", u.ID, "err", err)
+	}
 }
 
 func (m *Manager) finish(ctx context.Context, rules Rules, u Undo) {
@@ -369,18 +501,25 @@ func (m *Manager) finish(ctx context.Context, rules Rules, u Undo) {
 //   - A running undo is done for the parts that are back as before, live again for those
 //     still as the change left them, and refused for the rest. It is live again while a part
 //     is; else used.
+//   - An expired or used undo that still has its parts ended, and a crash came before what it
+//     held was finished: it is finished now (Rules.Finish is safe to run twice).
 //
 // Then it sweeps, so that one whose time ran out meanwhile ends as any other does: a crash
 // gives no undo more time, and what it holds is finished.
 func (m *Manager) Settle(ctx context.Context) {
 	m.mu.Lock()
 	rules := m.rules
-	open, err := m.query(ctx, `WHERE state IN (?, ?) ORDER BY created_at`, string(Pending), string(Running))
+	open, err := m.query(ctx, `WHERE state IN (?, ?) OR state IN (?, ?) AND parts != ? ORDER BY created_at`,
+		string(Pending), string(Running), string(Expired), string(Used), erased)
 	m.mu.Unlock()
 	if err != nil {
 		m.log.Warn("undo: settle", "err", err)
 	}
 	for _, u := range open {
+		if u.State == Expired || u.State == Used { // a crash came before what it held was finished
+			m.ended(ctx, rules, u)
+			continue
+		}
 		var left []Part
 		for _, p := range u.Parts {
 			w, why := AsLeft, ""
@@ -409,7 +548,7 @@ func (m *Manager) settled(ctx context.Context, u Undo, left []Part) {
 	case len(left) == 0 && u.State == Pending:
 		_, err = m.opts.DB.ExecContext(ctx, `DELETE FROM undos WHERE id = ?`, u.ID)
 	case len(left) == 0:
-		_, err = m.opts.DB.ExecContext(ctx, `UPDATE undos SET state = ?, ended_at = ? WHERE id = ?`, string(Used), m.now().UnixMilli(), u.ID)
+		_, err = m.opts.DB.ExecContext(ctx, `UPDATE undos SET state = ?, ended_at = ?, parts = ? WHERE id = ?`, string(Used), m.now().UnixMilli(), erased, u.ID)
 	default:
 		raw, _ := json.Marshal(left)
 		_, err = m.opts.DB.ExecContext(ctx, `UPDATE undos SET state = ?, parts = ? WHERE id = ?`, string(Live), string(raw), u.ID)
@@ -435,7 +574,7 @@ func (m *Manager) keep(ctx context.Context, id string, left []Part) error {
 // stamps the time it ended. m.mu is held.
 func (m *Manager) move(ctx context.Context, id string, from, to State, ended bool) error {
 	q, args := `UPDATE undos SET state = ? WHERE id = ? AND state = ?`, []any{string(to), id, string(from)}
-	if ended {
+	if ended { // its parts stay until what it held is finished (Manager.ended)
 		q, args = `UPDATE undos SET state = ?, ended_at = ? WHERE id = ? AND state = ?`, []any{string(to), m.now().UnixMilli(), id, string(from)}
 	}
 	res, err := m.opts.DB.ExecContext(ctx, q, args...)
