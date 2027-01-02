@@ -3411,6 +3411,7 @@ export class World {
     }
     this.workspaces.delete(ws.id);
     this.workspaceEvents.publish({ event: { case: "removedId", value: ws.id } });
+    this.clearPlace("workspace", ws.id);
   }
 
   // ---- Threads -----------------------------------------------------------------
@@ -6401,6 +6402,24 @@ export class World {
       if (!w.members.includes(id)) continue;
       dropMember(w, id);
       this.publishWorkspace(w);
+    }
+    this.clearPlace("project", id);
+  }
+
+  /**
+   * The daemon's startLayoutPlaces (layout_places.go): a Projects tab on a place that went goes
+   * back to the overview, its param cleared and a project's worktree row with it.
+   */
+  private clearPlace(param: "project" | "workspace", id: string): void {
+    for (const sp of this.layout.state().spaces) {
+      for (const p of layoutPanes(sp.root)) {
+        for (const tab of p.tabs ?? []) {
+          if (tab.kind !== "projects" || tab.params?.[param] !== id) continue;
+          const going = param === "project" ? ["project", "worktree"] : ["workspace"];
+          const params = Object.fromEntries(Object.entries(tab.params).filter(([k]) => !going.includes(k)));
+          this.layout.apply({ op: "set_tab_params", tab: tab.id, params });
+        }
+      }
     }
   }
 
