@@ -82,7 +82,7 @@ func TestThreadRemoveIDs(t *testing.T) {
 			args: map[string]string{"thread": "55556666"}, wantMsg: "removed thread s-cccc55556666", wantIDs: []string{"s-cccc55556666"}},
 		{name: "the GUI removes the thread in view", ctx: command.Context{ActiveThreadID: "s-cccc55556666", Window: true, ActiveView: "thread"},
 			wantMsg: "removed thread s-cccc55556666", wantIDs: []string{"s-cccc55556666"}},
-		{name: "the GUI still needs a thread", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
+		{name: "the GUI still needs a thread", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrNotApplicable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

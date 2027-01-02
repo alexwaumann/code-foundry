@@ -59,7 +59,7 @@ func TestThreadProjectSet(t *testing.T) {
 			wantMsg: "removed api from thread fix (s-c) (1 project); its checkout stays on disk; it no longer follows workspace platform (w-plat) " +
 				"(thread edit --workspace has it follow one again); Claude restarts for it once idle, resuming the conversation",
 			wantReq: commandtest.RemoveThreadProject{ID: "s-c", Project: "r-api"}},
-		{name: "no thread in the GUI", cmd: "thread.project.add", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"project": "api"}, wantErr: command.ErrUnavailable},
+		{name: "no thread in the GUI", cmd: "thread.project.add", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"project": "api"}, wantErr: command.ErrNotApplicable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

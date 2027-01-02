@@ -24,9 +24,14 @@ as `failed`. Show `error` in the page where it happened (that row, that button);
   - `invalid`: a wrong or missing arg, or no such verb or action: fix the call (`code-foundry help <verb>`).
   - `not-found`: no such thread, PR or repo (gone or misnamed), or none the user may see.
   - `changed`: what the args pin (a head commit) is no longer current: read it again, then ask anew.
-  - `unavailable`: not now: offline, signed out, rate limited, a thread needed by a page with none,
-    a second question while one is open or too soon after a no (the message says how long), or an
-    old page's action before the user said it works.
+  - `unavailable`: not now, for a reason that may pass while the call stays the same: offline,
+    signed out, rate limited, no app window, a plugin that does not run, a second question while one
+    is open or too soon after a no (the message says how long), or an old page's action before the
+    user said it works.
+  - `not-applicable`: the call does not apply to what it names or to where it comes from, as they
+    are now: a thread needed by a page with none, a folder without git, a project without a remote, a
+    caller that may not ask for it. The same call fails again until that changes: show the message,
+    offer no retry.
   - `too-large`: the answer, or what was sent, is over the limit.
   - `too-many`: too many calls or watches at once: this one did not start.
   - `failed`: it ran and failed: show the message, keep the rest working. A verb that ends with an

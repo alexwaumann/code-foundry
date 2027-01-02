@@ -95,11 +95,16 @@ type Command struct {
 	AnswersForUser bool
 	// When reports whether the command is available in a context; nil means always.
 	// On Invoke it sees the caller's context with explicitly passed context-bound args
-	// overlaid (see ArgSpec.Context), so it must be a pure function of Context.
+	// overlaid (see ArgSpec.Context), so it must be a pure function of Context. A false When
+	// is ErrNotApplicable: the same call is refused again until the context changes.
 	When func(Context) bool
 	// WhyUnavailable, when set, explains a false When in the error Invoke returns, e.g.
 	// "repository has no remote". It sees the same context as When; "" adds nothing.
 	WhyUnavailable func(Context) string
+	// WhenUnknown, when set, reports that When is false only because what it depends on is not
+	// known yet, such as a pull request's checks before they are fetched, or what the app's
+	// window has not said yet. That passes by itself, so the call is then ErrUnavailable.
+	WhenUnknown func(Context) bool
 	// CallWhen, when set, is whether the command's own call, without arguments, is offered (a
 	// key, the palette) where the command is available: a command whose rows need less than it
 	// does (terminal.new --no-thread needs no thread). The call runs either way, and its Run
@@ -483,8 +488,16 @@ var (
 	ErrDuplicate = errors.New("duplicate command")
 	// ErrUnknownCommand is returned by Invoke for an unregistered name.
 	ErrUnknownCommand = errors.New("unknown command")
-	// ErrUnavailable is returned by Invoke when the command's When is false.
-	ErrUnavailable = errors.New("not available in this context")
+	// ErrNotApplicable is a refusal that the same call would always get, until what it names or
+	// comes from changes: Invoke's when the command's When is false (with WhenUnknown false), and
+	// a caller's that may not make the call. A page and the CLI get not-applicable. NotApplicable
+	// makes one with the reason as its words.
+	ErrNotApplicable = errors.New("not available in this context")
+	// ErrUnavailable is a refusal that may pass while the call stays the same: no window to ask
+	// in, a plugin that does not run, what When depends on not known yet. A page and a watch may
+	// try it again by themselves (pageapi.Unavailable), so in this package only Passing makes one
+	// (cmd/codelint).
+	ErrUnavailable = errors.New("not available now")
 	// ErrInvalidArgs is wrapped by every *ArgError.
 	ErrInvalidArgs = errors.New("invalid arguments")
 )

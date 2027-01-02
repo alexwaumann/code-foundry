@@ -125,7 +125,7 @@ func TestDraftsAreTheUsers(t *testing.T) {
 				t.Errorf("layout get --json from a thread does not list draft %s (%v):\n%s", d, err, out)
 			}
 			for _, uctx := range []command.Context{fromThread, fromCLI, {Origin: command.OriginPlugin}, fromPage} {
-				if _, err := f.run(t, uctx, verb, map[string]string{"draft": d}); !errors.Is(err, command.ErrUnavailable) || drafts() != 1 {
+				if _, err := f.run(t, uctx, verb, map[string]string{"draft": d}); !errors.Is(err, command.ErrNotApplicable) || drafts() != 1 {
 					t.Fatalf("from %+v: %v, %d drafts; want a refusal and the draft kept", uctx, err, drafts())
 				}
 			}

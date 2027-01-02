@@ -95,7 +95,7 @@ func TestPageTrustCommand(t *testing.T) {
 		}
 		b.Pages = map[string]page.Access{"/board.html": {Path: "/board.html", Trusted: true}}
 		_, err = r.Invoke(t.Context(), tt.caller, "page.update.dismiss", map[string]string{"path": "/board.html"})
-		if tt.caller.Window && err != nil || !tt.caller.Window && !errors.Is(err, command.ErrUnavailable) {
+		if tt.caller.Window && err != nil || !tt.caller.Window && !errors.Is(err, command.ErrNotApplicable) {
 			t.Fatalf("dismiss, %+v: %v", tt, err)
 		}
 		if b.Pages["/board.html"].UpdateDismissed != tt.caller.Window {

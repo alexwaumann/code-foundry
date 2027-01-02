@@ -381,7 +381,7 @@ func TestDictationTermForm(t *testing.T) {
 		{name: "a thread's agent", uctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginCLI}, snap: ready, windows: 1, wantErr: command.ErrInvalidArgs},
 		{name: "no window", snap: ready, wantErr: command.ErrUnavailable},
 		{name: "a form of nothing", snap: ready, windows: 1, args: map[string]string{"misheard": "whales"}, wantErr: command.ErrInvalidArgs},
-		{name: "dictation is off", snap: dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, nil), windows: 1, wantErr: command.ErrUnavailable},
+		{name: "dictation is off", snap: dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, nil), windows: 1, wantErr: command.ErrNotApplicable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := &commandtest.Emitter{Delivered: tc.windows, OpenWindows: tc.windows}

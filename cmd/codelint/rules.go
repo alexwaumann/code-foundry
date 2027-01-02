@@ -22,6 +22,7 @@ var rules = []rule{
 	{name: "log", check: logs},
 	{name: "panic", check: panics},
 	{name: "cgo", check: callsC},
+	{name: "unavailable", check: unavailables},
 }
 
 // storeImports: the API and the app show what the stores have. The other way round, a store
@@ -114,6 +115,43 @@ func callsC(f file, r report) {
 			r(i, "%s calls C (it imports %q); call it through one of the packages in cgoPackages (cmd/codelint/rules.go), or add this one there with the goroutine that makes the calls, because C state is seldom safe between goroutines and a crash in it ends the process", f.dir, name)
 		}
 	}
+}
+
+// namesUnavailable are the files of internal/command that name ErrUnavailable or
+// pageapi.Unavailable, each with the reason.
+var namesUnavailable = map[string]string{
+	"internal/command/command.go": "it declares ErrUnavailable",
+	"internal/command/passing.go": "Passing makes the package's refusals that may pass",
+	"internal/command/absent.go":  "a command of a plugin that does not run runs once the plugin has started again",
+}
+
+// unavailables: a refusal of a command says whether it may pass, because a page and a watch ask
+// again after unavailable and a script is told it may try again. Only Passing answers it.
+func unavailables(f file, r report) {
+	if f.dir != "internal/command" {
+		return
+	}
+	if _, ok := namesUnavailable[f.name]; ok {
+		return
+	}
+	const says = "a refusal names %s; return Passing(...) for one that may pass while the call stays the same (no window to ask in, a plugin that does not run), or NotApplicable(...) for one that the same call always gets (a folder without git, a caller that may not), because a page and a watch ask again after unavailable, and a script is told that it may try again (internal/command/passing.go)"
+	_, pageapiName := f.imports(module + "pluginsdk/pageapi")
+	// A name that follows a dot is another package's, as pageapi.Unavailable is.
+	selected := map[*ast.Ident]bool{}
+	ast.Inspect(f.File, func(n ast.Node) bool {
+		switch e := n.(type) {
+		case *ast.SelectorExpr:
+			selected[e.Sel] = true
+			if pageapiName != "" && selects(e, pageapiName, "Unavailable") {
+				r(e, says, "pageapi.Unavailable")
+			}
+		case *ast.Ident:
+			if e.Name == "ErrUnavailable" && !selected[e] {
+				r(e, says, "ErrUnavailable")
+			}
+		}
+		return true
+	})
 }
 
 func isC(name string) bool {

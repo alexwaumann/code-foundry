@@ -150,7 +150,8 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		{"unknown flag", []string{"notification.post", "--nope"}, exits(2), "", "flag provided but not defined: -nope"},
 		{"stray positional", []string{"app.status", "extra"}, exits(2), "", "unexpected arguments [extra]"},
 		{"no thread outside one", []string{"thread", "read"}, exits(2), "", "thread.read: missing --thread (default: the active thread; there is none)"},
-		{"git fetch defaults to the working directory", []string{"git", "fetch"}, exits(2), "",
+		// The call is well formed, and no project has the directory: not found.
+		{"git fetch defaults to the working directory", []string{"git", "fetch"}, exits(1), "",
 			"code-foundry git.fetch: /work is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
 		{"workspace list", []string{"workspace", "list"}, nil, "no workspaces", ""},
 		// A refusal says what is wrong, and names only what can be typed.

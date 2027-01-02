@@ -1977,7 +1977,7 @@ declare module "@cf/view" {
   }
   function dialogSettler<T>(): DialogSettler<T>;
   /** Why a call of a page failed, the same list for every call. Treat one you do not know as "failed": a later app may have more. */
-  export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "timeout" | "running" | "too-large" | "too-many" | "cancelled" | "declined" | "confirmation-required" | "gesture" | "untrusted" | "failed";
+  export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "not-applicable" | "timeout" | "running" | "too-large" | "too-many" | "cancelled" | "declined" | "confirmation-required" | "gesture" | "untrusted" | "failed";
   /** The reads a page can also watch. */
   export type WatchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "command.list" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "layout.get" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "usage.get" | "workspace.list" | "worktree.list";
   /** What a page may ask for ahead of the read or watch that needs it. */

@@ -963,7 +963,8 @@ export type CommandFailed = Message<"codefoundry.v1.CommandFailed"> & {
 
   /**
    * code is why, in the words of the public contract (pageapi.ErrorCode): "invalid",
-   * "unavailable" (its plugin is not running), "timeout", else "failed".
+   * "not-applicable" (a refusal that the same call always gets), "unavailable" (one that may
+   * pass, such as its plugin not running), "timeout", else "failed".
    *
    * @generated from field: string code = 2;
    */

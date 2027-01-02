@@ -25,6 +25,10 @@ func TestInvokeErrorCarriesThePageCode(t *testing.T) {
 		{"what the user started goes on", fmt.Errorf("merge: %w", command.Failed(pageapi.Errorf(pageapi.Running, "still running"))), pluginsdk.CodeInternal, pageapi.Running},
 		{"no window", command.Failed(pageapi.Errorf(pageapi.Unavailable, "no app window is open")), pluginsdk.CodeUnavailable, pageapi.Unavailable},
 		{"a second question", command.Failed(pageapi.Errorf(pageapi.TooMany, "Notes has a question open already")), pluginsdk.CodeUnavailable, pageapi.TooMany},
+		// Both kinds of refusal keep the protocol's code, and the data says whether it passes.
+		{"not here", command.NotApplicable("git.push: %w: repository has no remote", command.ErrNotApplicable), pluginsdk.CodeUnavailable, pageapi.NotApplicable},
+		{"not the caller's", &command.AbsentError{Name: "palette.open", Why: "palette.open is the app's own", Internal: true}, pluginsdk.CodeUnavailable, pageapi.NotApplicable},
+		{"a plugin that does not run", pluginDown("plugin x is failed"), pluginsdk.CodeUnavailable, pageapi.Unavailable},
 		{"a bad argument", command.InvalidArg("head", "head must be a full commit SHA"), pluginsdk.CodeInvalidParams, ""},
 		{"anything else", errors.New("boom"), pluginsdk.CodeInternal, ""},
 	}

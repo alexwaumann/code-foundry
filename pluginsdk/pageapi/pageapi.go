@@ -44,7 +44,7 @@
 //     out, a word. Write the fields' names in a struct literal, and have a default for a word
 //     that you do not know.
 //   - An operation that the app cannot serve any more keeps its declaration, which then says
-//     Deprecated and what to use instead, and every call of it fails with Unavailable. It goes
+//     Deprecated and what to use instead, and every call of it fails with NotApplicable. It goes
 //     in the next major version, with the next protocol.
 //
 // The rest of the package is how the app reads the declarations: Operation, Field and what gives

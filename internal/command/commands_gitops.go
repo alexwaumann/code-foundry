@@ -99,10 +99,11 @@ const noRemote = "repository has no remote"
 // noGitHub is why pr.* operations are unavailable in a repository whose remote is not GitHub's.
 const noGitHub = "repository is not on GitHub"
 
-// outsideErr is how git.* and pr.* refuse a directory no registered project contains:
-// an *ArgError on --worktree (exit 2), naming the directory and what to do instead.
+// outsideErr is how git.* and pr.* refuse a directory no registered project contains, such as a
+// worktree removed meanwhile: not-found (exit 1), naming the directory and what to do instead.
+// The call is well formed; there is no worktree of the app's there.
 func outsideErr(c Context) error {
-	return InvalidArg("worktree", "%s %s: run it inside a project's worktree, or pass --worktree", c.ActiveWorktreePath, notInProject)
+	return connect.NewError(connect.CodeNotFound, fmt.Errorf("%s %s: run it inside a project's worktree, or pass --worktree", c.ActiveWorktreePath, notInProject))
 }
 
 func hasActiveWorktree(c Context) bool { return c.ActiveWorktreePath != "" }
@@ -148,7 +149,7 @@ func tailLines(s string, n int) string {
 
 // GitHubCheck is why pr.open --browser cannot open the branch's pull request of the context's
 // worktree, nil when it can: the refusals pr.open had as a git command. A directory in no
-// project is a usage mistake (outsideErr); the rest are ErrUnavailable with the reason.
+// project is not found (outsideErr); the rest are ErrNotApplicable with the reason.
 func (d GitOpsDeps) GitHubCheck(c Context) error {
 	var why string
 	switch {
@@ -165,7 +166,7 @@ func (d GitOpsDeps) GitHubCheck(c Context) error {
 	default:
 		return nil
 	}
-	return fmt.Errorf("%w: %s", ErrUnavailable, why)
+	return NotApplicable("%w: %s", ErrNotApplicable, why)
 }
 
 // fetchProject is git.fetch --project: a fetch in the project's main checkout when it has a
@@ -226,8 +227,8 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 	if outside == nil {
 		outside = func(Context) bool { return false }
 	}
-	// A directory outside every project is available, so that Run refuses it as a usage
-	// mistake (outsideErr) rather than the registry as unavailable. Only the CLI sends one.
+	// A directory outside every project is available, so that Run refuses it as not found
+	// (outsideErr) rather than the registry as not applicable. Only the CLI sends one.
 	isOutside := func(c Context) bool { return hasActiveWorktree(c) && outside(c) }
 	hasRemote := func(c Context) bool {
 		return isOutside(c) || (hasActiveWorktree(c) && !notGit(c) && !localOnly(c))

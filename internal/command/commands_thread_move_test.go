@@ -61,7 +61,7 @@ func TestThreadMove(t *testing.T) {
 		{name: "no place", args: map[string]string{"thread": "s-1"}, wantErr: command.ErrInvalidArgs},
 		{name: "a branch needs new-worktree", args: map[string]string{"thread": "s-1", "project": "web", "branch": "feat/x"}, wantErr: command.ErrInvalidArgs},
 		{name: "a base needs new-worktree", args: map[string]string{"thread": "s-1", "project": "web", "base": "main", "new-worktree": "false"}, wantErr: command.ErrInvalidArgs},
-		{name: "no thread in the GUI", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"project": "web"}, wantErr: command.ErrUnavailable},
+		{name: "no thread in the GUI", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"project": "web"}, wantErr: command.ErrNotApplicable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

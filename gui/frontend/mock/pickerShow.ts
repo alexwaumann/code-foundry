@@ -22,7 +22,7 @@ const hidden = /[\p{Cf}\u2028\u2029]|(?![\n\t])\p{Cc}/u;
 const fields = new Set(["id", "name", "icon", "detail", "group", "disabled"]);
 
 const invalid = (arg: string, why: string) => new CommandError("invalid", `invalid --${arg}: ${why}`);
-const failed = (why: "unavailable" | "gesture", message: string) => new CommandError("unavailable", message, true, { why });
+const failed = (why: "unavailable" | "not-applicable" | "gesture", message: string) => new CommandError("unavailable", message, true, { why });
 
 function shown(arg: string, v: string): void {
   const c = hidden.exec(v)?.[0];
@@ -87,7 +87,7 @@ export function pickerShow(world: World): CommandEntry {
     run: async (ctx, a) => {
       const call = ctx as CallContext;
       if (call.origin !== CallOrigin.PLUGIN) {
-        throw failed("unavailable", "picker.show is a plugin's pick: its backend and its own pages show it. A thread asks the user in its conversation");
+        throw failed("not-applicable", "picker.show is a plugin's pick: its backend and its own pages show it. A thread asks the user in its conversation");
       }
       if (!call.afterClick && !call.dialogCaller?.forUser) {
         throw failed("gesture", "picker.show opens the palette, which a page does only from the user's click or key press: start it in the handler, before slow awaits");

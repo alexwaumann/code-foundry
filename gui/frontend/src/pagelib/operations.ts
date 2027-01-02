@@ -6,6 +6,7 @@ export type PageErrorCode =
   | "not-found"
   | "changed"
   | "unavailable"
+  | "not-applicable"
   | "timeout"
   | "running"
   | "too-large"

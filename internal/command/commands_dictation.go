@@ -149,7 +149,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 	forHost := func(name string) func(context.Context, Context, Args) (Result, error) {
 		return func(_ context.Context, uctx Context, _ Args) (Result, error) {
 			if d.Emitter == nil {
-				return Result{}, fmt.Errorf("%w: the app is not open", ErrUnavailable)
+				return Result{}, Passing("the app is not open")
 			}
 			return EmitTo(d.Emitter, showViewIntent(name, nil)).CLIResult(uctx), nil
 		}
@@ -193,7 +193,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 			},
 			Run: func(_ context.Context, uctx Context, _ Args) (Result, error) {
 				if d.Emitter == nil {
-					return Result{}, fmt.Errorf("%w: no app windows to dictate in", ErrUnavailable)
+					return Result{}, Passing("no app windows to dictate in")
 				}
 				return EmitTo(d.Emitter, showViewIntent(ViewDictationToggle, nil)).CLIResult(uctx), nil
 			},
@@ -226,7 +226,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 					return Result{}, InvalidArg("phase", "give phase or paused")
 				case a.Has("phase"):
 					if d.Emitter == nil {
-						return Result{}, fmt.Errorf("%w: no app windows to dictate in", ErrUnavailable)
+						return Result{}, Passing("no app windows to dictate in")
 					}
 					return EmitTo(d.Emitter, showViewIntent(ViewDictationHold, map[string]string{"phase": a.String("phase")})).CLIResult(uctx), nil
 				}
@@ -236,7 +236,10 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 					if !paused {
 						why = "the hold key is not paused"
 					}
-					return Result{}, fmt.Errorf("%w: %s", ErrUnavailable, noHoldKey(why)(uctx))
+					if s := status(); s.GetEnabled() && s.GetAccessibility() == nil {
+						return Result{}, Passing("the app is not open")
+					}
+					return Result{}, NotApplicable("%s", noHoldKey(why)(uctx))
 				}
 				view := DictationHoldPause
 				if !paused {
@@ -266,9 +269,11 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 				}
 				return "macOS already allows it"
 			},
+			// The host says whether macOS allows it once the app is open.
+			WhenUnknown: func(Context) bool { s := status(); return s.GetEnabled() && s.GetAccessibility() == nil },
 			Run: func(_ context.Context, uctx Context, _ Args) (Result, error) {
 				if d.Emitter == nil {
-					return Result{}, fmt.Errorf("%w: no app to ask from", ErrUnavailable)
+					return Result{}, Passing("no app to ask from")
 				}
 				return EmitTo(d.Emitter, showViewIntent(ViewDictationAllow, nil)).CLIResult(uctx), nil
 			},

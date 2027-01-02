@@ -550,6 +550,7 @@ export class MockDictation {
       verb("dictation.allow", {
         when: () => this.deps.enabled() && this.access !== null && !this.access.granted,
         whyUnavailable: () => (!this.deps.enabled() ? off : this.access === null ? "the app is not open" : "macOS already allows it"),
+        whenUnknown: () => this.deps.enabled() && this.access === null,
         run: (c) => {
           this.calls.push("allow");
           return emitted(c, "dictation.allow");
@@ -562,17 +563,19 @@ export class MockDictation {
           if (a.phase !== undefined) return emitted(c, "dictation.hold-key", { phase: a.phase });
           const paused = a.paused !== "false";
           if (!(this.deps.enabled() && this.access?.granted === true && (this.access.paused ?? false) === !paused)) {
+            // The app not open yet passes; the rest stay until the user changes them.
+            if (this.deps.enabled() && this.access === null) throw new CommandError("unavailable", "the app is not open", true, { why: "unavailable" });
             throw new CommandError(
               "unavailable",
               !this.deps.enabled()
                 ? off
-                : this.access === null
-                  ? "the app is not open"
-                  : !this.access.granted
-                    ? "macOS does not let the app hear the hold key (Settings → Dictation → Allow)"
-                    : paused
-                      ? "the hold key is paused already"
-                      : "the hold key is not paused",
+                : !this.access?.granted
+                  ? "macOS does not let the app hear the hold key (Settings → Dictation → Allow)"
+                  : paused
+                    ? "the hold key is paused already"
+                    : "the hold key is not paused",
+              true,
+              { why: "not-applicable" },
             );
           }
           return emitted(c, paused ? "dictation.hold-key.pause" : "dictation.hold-key.resume");

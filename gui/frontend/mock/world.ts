@@ -6782,7 +6782,7 @@ export class World {
       answer = false;
     }
     const refusal = internalRefusal(name, decl);
-    if (refusal && (fromRpc && decl?.internal === "search" || !mayRunInternal(decl, ctx, window, this.ember.status().threadId))) throw new CommandError("unavailable", refusal);
+    if (refusal && (fromRpc && decl?.internal === "search" || !mayRunInternal(decl, ctx, window, this.ember.status().threadId))) throw new CommandError("unavailable", refusal, true, { why: "not-applicable" });
     const parsed = parseArgs(name, cmd.args, decl, ownArgs(name, decl, raw, window), ctx);
     const args = parsed.args;
     const eff = resolveIds(name, cmd.args, decl, args, parsed.eff, {
@@ -6795,7 +6795,9 @@ export class World {
       const missing = missingContextArg(name, cmd.args, decl, args);
       if (missing && !ctx?.activeView) throw missing;
       const why = cmd.whyUnavailable?.(eff) ?? "";
-      throw new CommandError("unavailable", `${name}: not available in this context${why ? `: ${why}` : ""}`);
+      if (cmd.whenUnknown?.(eff)) throw new CommandError("unavailable", `${name}: ${why || "not known yet"}`, true, { why: "unavailable" });
+      // The same call is refused again until the context changes (registry.go prepare).
+      throw new CommandError("unavailable", `${name}: not available in this context${why ? `: ${why}` : ""}`, true, { why: "not-applicable" });
     }
     if (!ask) checkRequired(name, cmd.args, decl, args);
     if (daemonCommand(name)?.watch && args.values.watch === "true") throw new CommandError("invalid", "--watch follows the read on the command line; a page and a plugin follow it with a watch of their own");

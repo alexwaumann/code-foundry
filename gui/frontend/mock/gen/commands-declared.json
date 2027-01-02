@@ -405,6 +405,7 @@
       "internal": "window",
       "computed": [
         "when",
+        "whenUnknown",
         "whyUnavailable"
       ]
     },

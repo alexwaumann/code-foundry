@@ -685,7 +685,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       }
       const e = pageFailure(err);
       // A command that acts on the caller's thread by default, from a page that has none.
-      if (!tid && e.error.includes(NO_ACTIVE_THREAD)) answer(forDoc, id, verb, failed("unavailable", `${needsThread(verb).error} unless its args name the thread: ${e.error}`));
+      if (!tid && e.error.includes(NO_ACTIVE_THREAD)) answer(forDoc, id, verb, failed("not-applicable", `${needsThread(verb).error} unless its args name the thread: ${e.error}`));
       else answer(forDoc, id, verb, e);
     } finally {
       act?.end(declined);

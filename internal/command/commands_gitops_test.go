@@ -132,7 +132,7 @@ func TestGitOpsUnavailableSaysWhy(t *testing.T) {
 		t.Run(tt.wantMsg, func(t *testing.T) {
 			reg, be := newGitOpsRegistry(t)
 			_, err := reg.Invoke(context.Background(), tt.ctx, tt.cmd, tt.args)
-			if !errors.Is(err, command.ErrUnavailable) || err.Error() != tt.wantMsg {
+			if !errors.Is(err, command.ErrNotApplicable) || err.Error() != tt.wantMsg {
 				t.Fatalf("err = %v, want %q", err, tt.wantMsg)
 			}
 			if n := len(be.Requests()); n != 0 {
@@ -165,8 +165,9 @@ func TestGitOpsRefusesADirectoryOutsideProjects(t *testing.T) {
 		t.Run(tt.cmd, func(t *testing.T) {
 			reg, be := newGitOpsRegistry(t)
 			_, err := reg.Invoke(context.Background(), tt.ctx, tt.cmd, tt.args)
-			if !errors.Is(err, command.ErrInvalidArgs) || err.Error() != tt.wantMsg {
-				t.Fatalf("err = %v, want an invalid argument %q", err, tt.wantMsg)
+			// Not found, exit 1: the call is well formed, and no project has the folder.
+			if ce, ok := errors.AsType[*connect.Error](err); !ok || ce.Code() != connect.CodeNotFound || ce.Message() != tt.wantMsg {
+				t.Fatalf("err = %v, want not found %q", err, tt.wantMsg)
 			}
 			if n := len(be.Requests()); n != 0 {
 				t.Errorf("%d backend requests, want none", n)
@@ -190,7 +191,7 @@ func TestGitOpsCommands(t *testing.T) {
 		{name: "fetch with explicit worktree needs no context", cmd: "git.fetch", args: map[string]string{"worktree": "~/src/x"},
 			wantReq: commandtest.GitFetch{WorktreePath: "/Users/me/src/x"}},
 		// Neither a worktree nor a project: nothing to fetch here (the CLI gives its directory).
-		{name: "fetch without worktree", cmd: "git.fetch", wantErr: command.ErrUnavailable},
+		{name: "fetch without worktree", cmd: "git.fetch", wantErr: command.ErrNotApplicable},
 		{name: "pull ff-only", cmd: "git.pull", ctx: wt, wantReq: commandtest.GitPull{WorktreePath: "/wt"}},
 		{name: "pull rebase", cmd: "git.pull", ctx: wt, args: map[string]string{"rebase": "true"}, wantReq: commandtest.GitPull{WorktreePath: "/wt", Rebase: true}},
 		{name: "push", cmd: "git.push", ctx: wt, wantReq: commandtest.GitPush{WorktreePath: "/wt"}},
@@ -200,7 +201,7 @@ func TestGitOpsCommands(t *testing.T) {
 		{name: "pr.create all args", cmd: "pr.create", ctx: command.Context{ActiveWorktreePath: "/gh"},
 			args:    map[string]string{"title": "T", "body": "B", "draft": "true", "base": "dev"},
 			wantReq: command.CreatePullRequestParams{WorktreePath: "/gh", Title: "T", Body: "B", Draft: true, Base: "dev"}},
-		{name: "pr.create without slug", cmd: "pr.create", ctx: wt, wantErr: command.ErrUnavailable},
+		{name: "pr.create without slug", cmd: "pr.create", ctx: wt, wantErr: command.ErrNotApplicable},
 		{name: "pr.create from a subdirectory", cmd: "pr.create", args: map[string]string{"worktree": "/gh/cmd/x"},
 			wantReq: command.CreatePullRequestParams{WorktreePath: "/gh/cmd/x"}},
 		{name: "open url", cmd: "url.open", args: map[string]string{"url": "https://x.test/a"}, wantReq: commandtest.OpenUrl{URL: "https://x.test/a"}},

@@ -125,8 +125,7 @@ func errorsOf(errs ...error) error {
 func mayShowPicker(uctx Context, caller DialogCaller) error {
 	switch {
 	case uctx.Agent || uctx.Origin != OriginPlugin:
-		return Failed(pageapi.Errorf(pageapi.Unavailable,
-			"picker.show is a plugin's pick: its backend and its own pages show it. A thread asks the user in its conversation"))
+		return NotApplicable("picker.show is a plugin's pick: its backend and its own pages show it. A thread asks the user in its conversation")
 	case caller.Backend && caller.ForUser == nil:
 		return Failed(pageapi.Errorf(pageapi.Gesture,
 			"a pick answers the user, so a backend shows one only while one of its commands runs for the user: show it from that command"))

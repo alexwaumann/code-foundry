@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
+
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
@@ -24,15 +26,17 @@ func TestWorktreeDeleteProject(t *testing.T) {
 		args    map[string]string
 		wantReq command.RemoveWorktreeParams
 		wantErr error
-		wantMsg string // in the error
+		// wantCode is the Connect code of an error that is not one of the registry's.
+		wantCode connect.Code
+		wantMsg  string // in the error
 	}{
 		{name: "the path names the project", args: map[string]string{"worktree": "/wt/lib-fix", "delete-branch": "true"},
 			wantReq: command.RemoveWorktreeParams{ProjectID: "r2", Path: "/wt/lib-fix", DeleteBranch: true}},
 		{name: "inside a thread, the context thread does not matter", ctx: command.Context{ActiveThreadID: "s-1"},
 			args: map[string]string{"worktree": "/wt/app-fix"}, wantReq: command.RemoveWorktreeParams{ProjectID: "r1", Path: "/wt/app-fix"}},
-		{name: "a path no project has", args: map[string]string{"worktree": "/elsewhere"}, wantErr: command.ErrInvalidArgs,
+		{name: "a path no project has, as one removed meanwhile", args: map[string]string{"worktree": "/elsewhere"}, wantCode: connect.CodeNotFound,
 			wantMsg: "/elsewhere is not a worktree of a registered project"},
-		{name: "no worktree", ctx: command.Context{ActiveProjectID: "r1", Window: true, ActiveView: "projects"}, wantErr: command.ErrUnavailable,
+		{name: "no worktree", ctx: command.Context{ActiveProjectID: "r1", Window: true, ActiveView: "projects"}, wantErr: command.ErrNotApplicable,
 			wantMsg: "give the worktree with --worktree"},
 		{name: "no worktree from the CLI", ctx: command.Context{ActiveProjectID: "r1"}, wantErr: command.ErrInvalidArgs,
 			wantMsg: "missing --worktree (default: the active worktree; there is none)"},
@@ -45,7 +49,7 @@ func TestWorktreeDeleteProject(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err := reg.Invoke(context.Background(), tt.ctx, "worktree.delete", tt.args, command.Confirmed(true))
-			if !errors.Is(err, tt.wantErr) || (err != nil && !strings.Contains(err.Error(), tt.wantMsg)) {
+			if tt.wantCode != 0 && connect.CodeOf(err) != tt.wantCode || tt.wantCode == 0 && !errors.Is(err, tt.wantErr) || (err != nil && !strings.Contains(err.Error(), tt.wantMsg)) {
 				t.Fatalf("err = %v, want %v with %q", err, tt.wantErr, tt.wantMsg)
 			}
 			var got command.RemoveWorktreeParams

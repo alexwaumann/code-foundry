@@ -307,11 +307,10 @@ func invokeError(err error) error {
 		return pluginsdk.NewError(pluginsdk.CodeNotFound, "%v", err)
 	case errors.Is(err, command.ErrInvalidArgs):
 		return pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%v", err)
-	case errors.Is(err, command.ErrUnavailable):
-		return pluginsdk.NewError(pluginsdk.CodeUnavailable, "%v", err)
-	case errors.As(err, new(*pageapi.Error)):
-		// The page's code goes in the data, as a read's does: "declined" when the user closed the
-		// dialog that the call opened (confirm "ask" of a command with a dialog of its own).
+	case errors.Is(err, command.ErrUnavailable), errors.Is(err, command.ErrNotApplicable), errors.As(err, new(*pageapi.Error)):
+		// The page's code goes in the data, as a read's does: whether a refusal may pass
+		// (unavailable) or not (not-applicable), "declined" when the user closed the dialog that
+		// the call opened (confirm "ask" of a command with a dialog of its own).
 		return hostkit.DataError(CommandErrorCode(err), err.Error())
 	default:
 		return pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)

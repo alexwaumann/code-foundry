@@ -19,9 +19,17 @@ const (
 	// Changed: what the arguments pin, such as a commit, is no longer current. Read it again
 	// and start over.
 	Changed ErrorCode = "changed"
-	// Unavailable: it cannot be done now: offline, signed out, rate limited, or asked for too
-	// often. A watch tries again by itself, at the next change or after about a minute.
+	// Unavailable: it cannot be done now, for a reason that may pass while the call stays the
+	// same: no window to ask in, offline, signed out, rate limited, asked for too often, a plugin
+	// that does not run. A watch tries again by itself, at the next change or after about a
+	// minute.
 	Unavailable ErrorCode = "unavailable"
+	// NotApplicable: the call is well formed, but it does not apply to what it names or to the
+	// context it comes from, as they are now: a folder without git, a project that has an origin
+	// already, no thread on screen, or a caller that may not do it, such as a thread that asks
+	// for what is the user's to start. The same call fails the same way until that changes, so
+	// nothing tries it again by itself; the message says why.
+	NotApplicable ErrorCode = "not-applicable"
 	// Timeout: there was no answer in time. A watch tries again by itself. What an action
 	// started may still happen.
 	Timeout ErrorCode = "timeout"
@@ -55,16 +63,17 @@ const (
 
 // ErrorCodes are all the codes there are in this version.
 func ErrorCodes() []ErrorCode {
-	return []ErrorCode{Invalid, NotFound, Changed, Unavailable, Timeout, Running, TooLarge, TooMany, Cancelled, Declined, ConfirmationRequired, Gesture, Untrusted, Failed}
+	return []ErrorCode{Invalid, NotFound, Changed, Unavailable, NotApplicable, Timeout, Running, TooLarge, TooMany, Cancelled, Declined, ConfirmationRequired, Gesture, Untrusted, Failed}
 }
 
 // KeepsValue reports what a watch that fails with c still shows: the last value that was read,
 // beside the error, or nothing. This is the one place that decides it, for whoever watches.
 //
 // The value goes if the failure is an answer about it: there is none (NotFound, which is also
-// what somebody gets who may not see it any more), the arguments name none (Invalid), it is of
-// something that is no longer current (Changed), or it is a new one that cannot be delivered, so
-// that the one from before is known to be wrong (TooLarge). It goes as well if nobody follows it
+// what somebody gets who may not see it any more), the arguments name none (Invalid), there is
+// none for what they name as that is now (NotApplicable), it is of something that is no longer
+// current (Changed), or it is a new one that cannot be delivered, so that the one from before
+// is known to be wrong (TooLarge). It goes as well if nobody follows it
 // (TooMany) or the page may not see it (Untrusted). It then stays away, whatever else fails,
 // until something is read again.
 //
@@ -72,7 +81,7 @@ func ErrorCodes() []ErrorCode {
 // other than a read get): nothing says that it is another one.
 func (c ErrorCode) KeepsValue() bool {
 	switch c {
-	case Invalid, NotFound, Changed, TooLarge, TooMany, Untrusted:
+	case Invalid, NotFound, NotApplicable, Changed, TooLarge, TooMany, Untrusted:
 		return false
 	}
 	return true // a later one is treated as Failed

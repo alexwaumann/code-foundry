@@ -31,10 +31,12 @@ func TestWorktreeDeleteAsk(t *testing.T) {
 	if err != nil || params["project"] != "r1" || params["worktree"] != "/wt/app-fix" || params["delete-branch"] != "true" || params["force"] != "" {
 		t.Fatalf("params = %v, %v: want the worktree, its project and delete-branch", params, err)
 	}
-	for path, want := range map[string]string{"/src/app": "the main checkout of app", "/elsewhere": "not a worktree of a registered project"} {
-		if _, err := shownBy(t, reg, "worktree.delete", map[string]string{"worktree": path}); !errors.Is(err, command.ErrInvalidArgs) || !strings.Contains(err.Error(), want) {
-			t.Errorf("%s: err = %v, want %q", path, err, want)
-		}
+	if _, err := shownBy(t, reg, "worktree.delete", map[string]string{"worktree": "/src/app"}); !errors.Is(err, command.ErrInvalidArgs) || !strings.Contains(err.Error(), "the main checkout of app") {
+		t.Errorf("the main checkout: err = %v, want an invalid argument", err)
+	}
+	// A path that no project has is not found, as one removed meanwhile: the call is well formed.
+	if _, err := shownBy(t, reg, "worktree.delete", map[string]string{"worktree": "/elsewhere"}); connect.CodeOf(err) != connect.CodeNotFound || !strings.Contains(err.Error(), "not a worktree of a registered project") {
+		t.Errorf("a path no project has: err = %v, want not found", err)
 	}
 	for _, r := range p.Requests() {
 		if _, ok := r.(command.RemoveWorktreeParams); ok {

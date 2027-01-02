@@ -38,7 +38,7 @@ func TestThreadUnread(t *testing.T) {
 		{name: "a thread that is not idle is refused by the daemon", ctx: inView, current: busy,
 			wantCode: connect.CodeFailedPrecondition, wantReqs: []any{mark}},
 		{name: "no thread from the CLI", wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
-		{name: "no thread in a window", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable, wantReqs: []any{}},
+		{name: "no thread in a window", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrNotApplicable, wantReqs: []any{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -129,7 +129,7 @@ func (r *Registry) WatchRequest(ctx context.Context, uctx Context, name string, 
 		}
 		return DataRequest{}, fmt.Errorf("%w %q", ErrUnknownCommand, name)
 	case !r.mayRun(c.Internal, uctx):
-		return DataRequest{}, &AbsentError{Name: name, Why: c.Internal.refusal(name)}
+		return DataRequest{}, &AbsentError{Name: name, Why: c.Internal.refusal(name), Internal: true}
 	case !c.watches:
 		return DataRequest{}, fmt.Errorf("%s: %w", name, InvalidArg(watchArg.Name, "%s has no --watch", name))
 	}

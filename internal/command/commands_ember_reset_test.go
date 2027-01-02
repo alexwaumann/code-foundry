@@ -32,7 +32,7 @@ func TestEmberResetOnlyFromSettings(t *testing.T) {
 		{Context: command.Context{Origin: command.OriginPage, Window: true, ActiveView: "settings"}},
 	} {
 		for name, a := range map[string]map[string]string{"ember.reset.prepare": nil, "ember.reset.apply": args} {
-			if _, err := f.reg.Invoke(ctx, c.Context, name, a, command.Confirmed(true)); !errors.Is(err, command.ErrUnavailable) {
+			if _, err := f.reg.Invoke(ctx, c.Context, name, a, command.Confirmed(true)); !errors.Is(err, command.ErrNotApplicable) {
 				t.Errorf("%s %+v: %v", name, c.Context, err)
 			}
 		}

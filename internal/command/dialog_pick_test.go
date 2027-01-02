@@ -144,10 +144,10 @@ func TestWhoMayPick(t *testing.T) {
 		want string
 	}{
 		{name: "the window", ctx: theWindow, cmd: "thread.goto", is: command.ErrInvalidArgs, want: "leave out pick"},
-		{name: "a thread", ctx: command.Context{}.ByAgent("s1"), cmd: "thread.goto", code: pageapi.Unavailable, want: "read the list"},
+		{name: "a thread", ctx: command.Context{}.ByAgent("s1"), cmd: "thread.goto", code: pageapi.NotApplicable, want: "read the list"},
 		{name: "a page without a click", ctx: command.Context{Origin: command.OriginPage, ActiveThreadID: "s1"}, cmd: "pr.goto", code: pageapi.Gesture},
 		{name: "a plugin's process", ctx: command.Context{Origin: command.OriginPlugin}, cmd: "pr.goto", code: pageapi.Gesture},
-		{name: "a caller that does not say who it is", ctx: command.Context{Origin: command.OriginUnknown}, cmd: "pr.goto", code: pageapi.Unavailable},
+		{name: "a caller that does not say who it is", ctx: command.Context{Origin: command.OriginUnknown}, cmd: "pr.goto", code: pageapi.NotApplicable},
 		{name: "pick with ask", ctx: ownTerminal, cmd: "pr.goto", opts: []command.InvokeOption{command.Ask()}, is: command.ErrInvalidArgs, want: "pass one"},
 		{name: "pick with yes", ctx: ownTerminal, cmd: "pr.goto", opts: []command.InvokeOption{command.Yes("me")}, is: command.ErrInvalidArgs, want: "leave out yes"},
 		{name: "a command without a picker", ctx: ownTerminal, cmd: "pr.open", is: command.ErrInvalidArgs, want: "has no picker"},

@@ -109,9 +109,10 @@ func (d FileWriteDeps) saveAs(ctx context.Context, uctx Context, a Args) (Result
 	}, nil
 }
 
-// notShown is a dialog's call that could not be: unavailable, as no dialog could show or answer.
+// notShown is a dialog's call that could not be: unavailable, as no dialog could show or answer
+// there now, which another window in front may.
 func notShown(err error) error {
-	return Failed(&pageapi.Error{Code: pageapi.Unavailable, Err: err})
+	return Passing("%w", err)
 }
 
 // picked is file.picked: the window's answer to the dialog that it showed for file.write --save-as.
