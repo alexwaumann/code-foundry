@@ -39,17 +39,27 @@ input, textarea { -webkit-user-select: text; user-select: text }
   /* Hover actions: hidden at rest, shown on hover, with the keyboard cursor on the row, or while their menu is open. */
   .row-actions { opacity: 0; transition: opacity 150ms }
   .member-row { padding-inline: .875rem }
+  /* A narrow row cuts the caption before the name. */
+  .member-caption { flex-shrink: 10000 }
   .pill svg { width: .875rem; height: .875rem }
   .pill-small svg { width: .75rem; height: .75rem }
   .github-mark { color: color-mix(in oklab, var(--cf-info-text) 90%, transparent) }
   .title-icon svg { width: 1.25rem; height: 1.25rem }
   .note-icon svg { width: 1rem; height: 1rem }
+  /* A narrow note puts its button under the text rather than squeezing it. */
+  .note-text { min-width: 14rem }
   .title-checks svg { width: .75rem; height: .75rem }
   .refresh-button { width: 1.25rem; height: 1.25rem }
   .row-action svg { width: .875rem; height: .875rem }
   .copy-path svg { width: .875rem; height: .875rem }
   /* Details: label | value | its controls. */
   .detail-row { grid-template-columns: 8.25rem minmax(0, 1fr) auto }
+  /* A narrow card: a smaller label, and the controls under the value rather than taking its room. */
+  .detail-card { container-type: inline-size }
+  @container (max-width: 24rem) {
+    .detail-row { grid-template-columns: 6.5rem minmax(0, 1fr); row-gap: 0 }
+    .detail-row > :last-child { grid-column: 2; justify-self: start; margin-inline-start: -.5rem }
+  }
   .detail-row:last-child { border-bottom-width: 0 }
   .detail-label svg { width: .875rem; height: .875rem; flex-shrink: 0 }
   /* A level between a table and its cells: it spans the columns and lays its children on them. */

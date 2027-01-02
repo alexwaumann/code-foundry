@@ -12,7 +12,7 @@ const ms = (iso) => {
     return Number.isNaN(t) ? null : t;
 };
 const PROJECT_FIELDS = [
-    "items.id", "items.name", "items.path", "items.repo", "items.remotes", "items.git", "items.defaultBranch", "items.includeIgnored",
+    "items.id", "items.name", "items.path", "items.repo", "items.remotes", "items.git", "items.defaultBranch", "items.includeIgnored", "items.error",
     "items.activity.defaultBranch.branch", "items.activity.defaultBranch.checks", "items.activity.defaultBranch.failing.url", "items.activity.defaultBranch.fetchedAt",
 ];
 export function useProjects() {
@@ -29,6 +29,7 @@ export function useProjects() {
                 git: p.git === true, // left out when false
                 defaultBranch: p.defaultBranch ?? "",
                 includeIgnored: p.includeIgnored,
+                error: p.error ?? "",
                 ...(d?.fetchedAt && d.checks
                     ? { checks: { branch: d.branch, rollup: d.checks, failingUrl: d.failing.find((c) => c.url)?.url ?? "" } }
                     : {}),

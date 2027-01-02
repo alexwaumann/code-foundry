@@ -2,15 +2,15 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Tip, cn,
 } from "@cf/ui";
-import { ChevronDown, CloudUpload, Folder, GitBranchPlus, Play, RefreshCw } from "@cf/icons";
-import { initGit, newTerminalIn, newThreadIn, publish, run, runAsked } from "./actions.js";
+import { ChevronDown, CloudUpload, Folder, FolderX, GitBranchPlus, Play, RefreshCw, Trash2 } from "@cf/icons";
+import { initGit, newTerminalIn, newThreadIn, publish, removeProject, run, runAsked } from "./actions.js";
 import { Checks, ChecksBadge, CopyPath, DetailRow, KindIcon, MetaDot, NameEditor, SectionHeader, TitleBlock, useNow } from "./bits.js";
 import { ACTION_ICON, CheckoutsTable, Leftovers, worktreeKey } from "./checkouts.js";
 import { useActions, useProjects, useTerminals, useThreadList, useWorkspaces, useWorktrees } from "./data.js";
 import { checkoutOpenIn, projectMenu } from "./entries.js";
 import { OpenInSplit, Overflow } from "./menus.js";
 import {
-  COMPACT_BELOW, actionsDetail, checkoutOrder, checkoutsHint, cleanable, freshness, inProject, nextStep, projectActivity, projectKind, projectNameError,
+  COMPACT_BELOW, actionsDetail, checkoutOrder, checkoutsHint, cleanable, folderProblem, freshness, inProject, nextStep, projectActivity, projectKind, projectNameError,
   remoteDetail, tildify, worktreesDetail, type Project, type Worktree,
 } from "./model.js";
 import { NavProvider, useNav } from "./nav.js";
@@ -20,12 +20,12 @@ import { IncludeSearch } from "./search.js";
 import { endRename, projectKey, useRenaming } from "./state.js";
 import { view } from "@cf/view";
 
-/** A note card at the top of a project page (no remote, no git) with its setup button. */
-function KindNote({ icon, children, action }: { icon: ReactNode; children: ReactNode; action: ReactNode }) {
+/** A note card at the top of a project page (no remote, no git, its folder gone) with its button. */
+function KindNote({ icon, children, action, error }: { icon: ReactNode; children: ReactNode; action: ReactNode; error?: boolean }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border bg-cf-surface px-4 py-3">
-      <span className="note-icon flex shrink-0 text-cf-text-muted">{icon}</span>
-      <p className="min-w-0 flex-1 text-body-sm">{children}</p>
+    <div className="note flex flex-wrap items-center gap-3 rounded-lg border bg-cf-surface px-4 py-3">
+      <span className={cn("note-icon flex shrink-0", error ? "text-cf-error-text" : "text-cf-text-muted")}>{icon}</span>
+      <p className="note-text min-w-0 flex-1 text-body-sm">{children}</p>
       {action}
     </div>
   );
@@ -191,7 +191,7 @@ function ProjectDetails({ p, main, worktrees, compact }: { p: Project; main: str
   return (
     <div>
       <SectionHeader label="Details" />
-      <div className="rounded-lg border bg-cf-surface">
+      <div className="detail-card rounded-lg border bg-cf-surface">
         <DetailRow label="Path" value={tildify(p.path)} full={p.path} right={<><CopyPath path={p.path} /><OpenInSplit target={checkoutOpenIn(main)} compact={compact} /></>} />
         {p.git && remote && <DetailRow label="Remote" value={remote} />}
         {p.git && others.length > 0 && <DetailRow label="Worktrees" value={worktreesDetail(others.map((w) => w.path), others.filter((w) => w.managed).length)} />}
@@ -204,8 +204,9 @@ function ProjectDetails({ p, main, worktrees, compact }: { p: Project; main: str
 /**
  * A project's page: the header (crumb, picker or the name editor), then its title block, a note for
  * a repository without a remote or a folder without git, the Checkouts table (main and the worktrees
- * a thread is on), Worktrees without threads, Details, and for a git project Search. `reveal`: the
- * checkout whose row takes the cursor once the page lists it; `onRevealed` once it has.
+ * a thread is on), Worktrees without threads, Details, and for a git project Search. A project whose
+ * folder cannot be read has a note saying so instead of the tables, which would be empty. `reveal`:
+ * the checkout whose row takes the cursor once the page lists it; `onRevealed` once it has.
  */
 export function ProjectPage({ id, reveal, onRevealed }: { id: string; reveal: string; onRevealed: () => void }) {
   const projects = useProjects();
@@ -277,6 +278,12 @@ export function ProjectPage({ id, reveal, onRevealed }: { id: string; reveal: st
           {p && (
             <>
               <ProjectTitle p={p} main={mainWt} worktrees={worktrees} compact={compact} />
+              {p.error && (
+                <KindNote error icon={<FolderX />} action={<Button type="button" variant="outline" size="sm" className="h-7" onClick={() => removeProject(id)}><Trash2 />Remove project</Button>}>
+                  <span className="block font-medium">{folderProblem(p)}.</span>
+                  <span className="text-cf-text-secondary">Put it back at {tildify(p.path)}, or remove the project.</span>
+                </KindNote>
+              )}
               {step === "publish" && (
                 <KindNote icon={<CloudUpload />} action={<Button type="button" variant="outline" size="sm" className="h-7" onClick={() => publish(id)}><CloudUpload />Publish to GitHub…</Button>}>
                   This repository has no remote. Threads can commit, but nothing can be pushed and there are no pull requests.
@@ -287,7 +294,7 @@ export function ProjectPage({ id, reveal, onRevealed }: { id: string; reveal: st
                   A plain folder, not a git repository. Threads run in it directly, so there are no worktrees, branches or pull requests.
                 </KindNote>
               )}
-              {git ? (
+              {p.error ? null : git ? (
                 <div>
                   <SectionHeader label="Checkouts" count={checkouts.length} detail={checkoutsHint(working)} />
                   <CheckoutsTable p={p} rows={rows(checkouts)} threads={threads} workspaces={workspaces} projects={projects.byId} actions={actions} />
@@ -295,9 +302,9 @@ export function ProjectPage({ id, reveal, onRevealed }: { id: string; reveal: st
               ) : (
                 <ThreadsBlock p={p} main={main} />
               )}
-              {git && <Leftovers p={p} rows={rows(leftovers)} clean={cleanable(worktrees, id)} threads={threads} terminals={terminals} />}
+              {git && !p.error && <Leftovers p={p} rows={rows(leftovers)} clean={cleanable(worktrees, id)} threads={threads} terminals={terminals} />}
               <ProjectDetails p={p} main={main} worktrees={worktrees} compact={compact} />
-              {git && <IncludeSearch p={p} />}
+              {git && !p.error && <IncludeSearch p={p} />}
             </>
           )}
         </div>

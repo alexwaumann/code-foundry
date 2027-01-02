@@ -26,8 +26,14 @@ export function projectKind(r) {
     const remote = r.remotes[0];
     return { kind: "git", meta: remote === undefined ? "local only · no remote" : `${remote} · not GitHub` };
 }
-/** Publish for a repository without a remote, Initialize git for a plain folder. */
+/** The daemon's words for a folder that cannot be read, as a sentence: "Its folder is not there: moved or deleted". */
+export function folderProblem(p) {
+    return p.error && p.error.charAt(0).toUpperCase() + p.error.slice(1);
+}
+/** Publish for a repository without a remote, Initialize git for a plain folder; neither while its folder cannot be read. */
 export function nextStep(r, checkouts) {
+    if (r.error)
+        return null;
     if (!r.git)
         return "init";
     return r.remotes.length === 0 && checkouts > 0 ? "publish" : null;
@@ -173,6 +179,10 @@ export function indexColumns(width) {
 /** The Checkouts table's optional columns, by its own width. */
 export function checkoutColumns(width, p) {
     return { threads: width >= 720, changes: width >= 560, sync: p.remote && width >= 900, pr: p.github };
+}
+/** A workspace's Threads table's optional columns, by its own width: what does not fit goes, Runs in first. */
+export function threadColumns(width) {
+    return { runsIn: width >= 720, changes: width >= 440 };
 }
 /** Below this content width a page's title drops the slug and Open in Finder shows its icon only. */
 export const COMPACT_BELOW = 720;

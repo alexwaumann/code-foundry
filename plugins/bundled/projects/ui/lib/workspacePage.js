@@ -8,7 +8,7 @@ import { CopyPath, DetailButton, DetailRow, KindIcon, MetaDot, NameEditor, Pill,
 import { useProjects, useThreadList, useWorkspaces, useWorktrees } from "./data.js";
 import { checkoutOpenIn, workspaceMenu, workspaceOpenIn } from "./entries.js";
 import { OpenInSplit, Overflow } from "./menus.js";
-import { COMPACT_BELOW, WORKSPACE_PRIMARY, hasChanges, instructionsName, isWorking, memberCaption, memberCheckoutPath, projectKind, threadChangesCell, threadPlace, tildify, workspaceContents, workspaceFolder, workspaceHasTerminal, workspaceNameError, workspaceThreads, } from "./model.js";
+import { COMPACT_BELOW, WORKSPACE_PRIMARY, hasChanges, instructionsName, isWorking, memberCaption, memberCheckoutPath, projectKind, threadChangesCell, threadColumns, threadPlace, tildify, workspaceContents, workspaceFolder, workspaceHasTerminal, workspaceNameError, workspaceThreads, } from "./model.js";
 import { NavProvider, NavRow, useCursorKey, useNav } from "./nav.js";
 import { Crumb, Page, useGo, useGoneToIndex, useTakesFocus, useWidth } from "./page.js";
 import { PagePicker } from "./picker.js";
@@ -51,7 +51,7 @@ function FolderRow({ ws }) {
 /** One member: kind, name, "starts here" on the default, its caption; hover Start here and Remove. It opens nothing. */
 function MemberRow({ ws, id, p, first }) {
     const isDefault = ws.defaultPrimary === id;
-    return (_jsx(NavRow, { navKey: memberKey(ws.id, id), className: cn(ROW, "h-11", !first && "border-t"), children: _jsxs("span", { className: "flex h-full min-w-0 flex-1 items-center gap-2.5", children: [_jsx(KindIcon, { kind: p ? projectKind(p).kind : "git" }), _jsx("span", { className: "min-w-0 shrink truncate font-medium", children: p?.name ?? id }), isDefault && _jsx(StartsHere, {}), p ? _jsx("span", { className: "min-w-0 truncate text-caption text-cf-text-muted", children: memberCaption(p) }) : _jsx("span", { className: "shrink-0 text-caption text-cf-warning-text", children: "not registered" }), _jsxs(RowActions, { children: [!isDefault && _jsx(HoverAction, { label: "Start here", icon: _jsx(MapPin, {}), onClick: () => setPrimary(ws.id, id) }), _jsx(HoverAction, { label: "Remove", icon: _jsx(Unlink, {}), destructive: true, onClick: () => void removeMember(ws.id, id) })] })] }) }));
+    return (_jsx(NavRow, { navKey: memberKey(ws.id, id), className: cn(ROW, "h-11", !first && "border-t"), children: _jsxs("span", { className: "flex h-full min-w-0 flex-1 items-center gap-2.5", children: [_jsx(KindIcon, { kind: p ? projectKind(p).kind : "git" }), _jsx("span", { className: "min-w-0 shrink truncate font-medium", children: p?.name ?? id }), isDefault && _jsx(StartsHere, {}), p ? _jsx("span", { className: "member-caption min-w-0 truncate text-caption text-cf-text-muted", children: memberCaption(p) }) : _jsx("span", { className: "shrink-0 text-caption text-cf-warning-text", children: "not registered" }), _jsxs(RowActions, { children: [!isDefault && _jsx(HoverAction, { label: "Start here", icon: _jsx(MapPin, {}), onClick: () => setPrimary(ws.id, id) }), _jsx(HoverAction, { label: "Remove", icon: _jsx(Unlink, {}), destructive: true, onClick: () => void removeMember(ws.id, id) })] })] }) }));
 }
 /**
  * Add project: the projects that are not members yet, filtered as typed. Its list is open while the
@@ -76,10 +76,8 @@ function Members({ ws, members, projects }) {
     const folderShown = Boolean(ws.rootPath) || ws.defaultPrimary === WORKSPACE_PRIMARY;
     return (_jsxs("div", { children: [_jsx(SectionHeader, { label: "Projects", count: members.length, detail: "every thread checks these out together on one branch", right: _jsx(AddMember, { ws: ws, projects: projects.list ?? [] }) }), _jsxs("div", { className: "overflow-hidden rounded-lg border bg-cf-surface", children: [_jsx(FolderRow, { ws: ws }), members.map((id, i) => _jsx(MemberRow, { ws: ws, id: id, p: projects.byId.get(id), first: !folderShown && i === 0 }, id)), members.length === 0 && !folderShown && _jsx("p", { className: "px-3.5 py-3 text-body-sm text-cf-text-muted", children: "No projects yet. Add project puts one in it." })] })] }));
 }
-/** Branch | Thread | Runs in | Changes | hover actions; below RUNS_IN_BELOW of table Runs in drops. */
-const TEMPLATE = "minmax(9rem,1.4fr) minmax(8rem,1fr) minmax(8rem,11rem) 9rem 3.5rem";
-const TEMPLATE_NARROW = "minmax(9rem,1.4fr) minmax(8rem,1fr) 9rem 3.5rem";
-const RUNS_IN_BELOW = 720;
+/** Branch | Thread | Runs in | Changes | hover actions, the optional ones as the table's width allows (threadColumns). */
+const threadTemplate = (c) => ["minmax(6rem,1.4fr)", "minmax(5rem,1fr)", c.runsIn && "minmax(8rem,11rem)", c.changes && "9rem", "3.5rem"].filter(Boolean).join(" ");
 /** A thread's member checkouts as worktree.list has them (one not made yet has none). */
 function memberCheckouts(t, members, byPath) {
     return members.flatMap((projectId) => {
@@ -106,26 +104,26 @@ function threadMenu(t, ws, members, byPath, projects, terminal) {
     items.push({ label: "Copy path", disabled: !t.worktreePath, onSelect: () => void copyWithToast(t.worktreePath, "Path") });
     return items;
 }
-function ThreadRow({ t, ws, members, byPath, projects, terminal, runsIn }) {
+function ThreadRow({ t, ws, members, byPath, projects, terminal, columns }) {
     const changes = threadChangesCell(memberCheckouts(t, members, byPath).flatMap((c) => c.status ?? []));
     const quiet = changes === "" || changes === "clean";
-    return (_jsx(NavRow, { navKey: threadKey(ws.id, t.id), activateOnClick: true, className: "thread-row h-9 rounded-md", children: _jsxs("span", { className: "grid h-full items-center gap-3 px-2 text-body", style: { gridTemplateColumns: runsIn ? TEMPLATE : TEMPLATE_NARROW }, children: [_jsxs("span", { className: "flex min-w-0 items-center gap-2", children: [_jsx(StatusDot, { live: isWorking(t) }), _jsx("span", { className: "min-w-0 truncate text-code", children: t.branch || "—" })] }), _jsx("span", { className: "min-w-0 truncate text-body-sm text-cf-text-secondary", children: t.name }), runsIn && _jsx(RunsIn, { t: t, projects: projects }), _jsx("span", { className: cn("truncate text-body-sm", quiet ? "text-cf-text-muted" : "text-cf-text-secondary"), children: changes || "—" }), _jsxs("span", { className: "row-actions flex items-center justify-end gap-1", children: [_jsx(RowAction, { label: "Open thread", onClick: () => openThread(t.id), children: _jsx(ChevronRight, {}) }), _jsx(Overflow, { label: "More actions", entries: threadMenu(t, ws, members, byPath, projects, terminal) })] })] }) }));
+    return (_jsx(NavRow, { navKey: threadKey(ws.id, t.id), activateOnClick: true, className: "thread-row h-9 rounded-md", children: _jsxs("span", { className: "grid h-full items-center gap-3 px-2 text-body", style: { gridTemplateColumns: threadTemplate(columns) }, children: [_jsxs("span", { className: "flex min-w-0 items-center gap-2", children: [_jsx(StatusDot, { live: isWorking(t) }), _jsx("span", { className: "min-w-0 truncate text-code", children: t.branch || "—" })] }), _jsx("span", { className: "min-w-0 truncate text-body-sm text-cf-text-secondary", children: t.name }), columns.runsIn && _jsx(RunsIn, { t: t, projects: projects }), columns.changes && _jsx("span", { className: cn("truncate text-body-sm", quiet ? "text-cf-text-muted" : "text-cf-text-secondary"), children: changes || "—" }), _jsxs("span", { className: "row-actions flex items-center justify-end gap-1", children: [_jsx(RowAction, { label: "Open thread", onClick: () => openThread(t.id), children: _jsx(ChevronRight, {}) }), _jsx(Overflow, { label: "More actions", entries: threadMenu(t, ws, members, byPath, projects, terminal) })] })] }) }));
 }
 /** The Threads table: Branch | Thread | Runs in | Changes | hover Open thread and a menu. Archived ones are counted, not listed. */
 function Threads({ ws, members, ids, caption, threads, projects, terminal }) {
     const [ref, width] = useWidth();
-    const runsIn = width >= RUNS_IN_BELOW;
+    const columns = threadColumns(width);
     const worktrees = useWorktrees();
     const byPath = useMemo(() => new Map((worktrees ?? []).map((w) => [w.path, w])), [worktrees]);
     const cursor = useCursorKey();
     const byKey = useMemo(() => new Map(ids.map((id) => [threadKey(ws.id, id), id])), [ids, ws.id]);
     const keys = useMemo(() => [...byKey.keys()], [byKey]);
-    return (_jsxs("div", { children: [_jsx(SectionHeader, { label: "Threads", detail: caption }), ids.length === 0 ? (_jsx("p", { className: "rounded-lg border bg-cf-surface px-3.5 py-3 text-body-sm text-cf-text-muted", children: "No thread is working in this workspace. New thread starts one with every project checked out on one branch." })) : (_jsxs("div", { ref: ref, className: "rounded-lg border", children: [_jsxs("div", { className: "grid gap-3 border-b px-2 py-1 text-overline", style: { gridTemplateColumns: runsIn ? TEMPLATE : TEMPLATE_NARROW }, children: [_jsx("span", { className: "truncate", children: "Branch" }), _jsx("span", { className: "truncate", children: "Thread" }), runsIn && _jsx("span", { className: "truncate", children: "Runs in" }), _jsx("span", { className: "truncate", children: "Changes" }), _jsx("span", { "aria-hidden": true })] }), _jsx("div", { className: "p-0.5", children: _jsx(VirtualList, { label: "Threads", items: keys, estimateSize: 36, ...(cursor !== null && byKey.has(cursor) ? { activeItem: cursor } : {}), getText: (key) => {
+    return (_jsxs("div", { children: [_jsx(SectionHeader, { label: "Threads", detail: caption }), ids.length === 0 ? (_jsx("p", { className: "rounded-lg border bg-cf-surface px-3.5 py-3 text-body-sm text-cf-text-muted", children: "No thread is working in this workspace. New thread starts one with every project checked out on one branch." })) : (_jsxs("div", { ref: ref, className: "rounded-lg border", children: [_jsxs("div", { className: "grid gap-3 border-b px-2 py-1 text-overline", style: { gridTemplateColumns: threadTemplate(columns) }, children: [_jsx("span", { className: "truncate", children: "Branch" }), _jsx("span", { className: "truncate", children: "Thread" }), columns.runsIn && _jsx("span", { className: "truncate", children: "Runs in" }), columns.changes && _jsx("span", { className: "truncate", children: "Changes" }), _jsx("span", { "aria-hidden": true })] }), _jsx("div", { className: "p-0.5", children: _jsx(VirtualList, { label: "Threads", items: keys, estimateSize: 36, ...(cursor !== null && byKey.has(cursor) ? { activeItem: cursor } : {}), getText: (key) => {
                                 const t = threads.get(byKey.get(key) ?? "");
                                 return t ? [t.branch, t.name].join(" ") : "";
                             }, renderItem: (key) => {
                                 const t = threads.get(byKey.get(key) ?? "");
-                                return t && _jsx(ThreadRow, { t: t, ws: ws, members: members, byPath: byPath, projects: projects, terminal: terminal, runsIn: runsIn });
+                                return t && _jsx(ThreadRow, { t: t, ws: ws, members: members, byPath: byPath, projects: projects, terminal: terminal, columns: columns });
                             } }) })] }))] }));
 }
 /**
@@ -138,7 +136,7 @@ const editInstructions = (ws) => void run(view.invoke("workspace.instructions.ed
 function Contents({ ws, terminal, compact }) {
     const file = ws.instructions;
     const dir = workspaceFolder(ws);
-    return (_jsxs("div", { children: [_jsx(SectionHeader, { label: "Instructions and skills", detail: "added to every thread in this workspace" }), _jsxs("div", { className: "rounded-lg border bg-cf-surface", children: [_jsx(DetailRow, { icon: _jsx(FileText, { "aria-hidden": true }), label: instructionsName(file) || "CLAUDE.md", value: file ? tildify(file) : "None yet", ...(file ? { full: file } : {}), right: _jsxs(_Fragment, { children: [file && _jsx(DetailButton, { onClick: () => void run(view.invoke("file.open", { path: file })), children: "View" }), _jsx(DetailButton, { onClick: () => editInstructions(ws), children: file ? "Edit instructions" : "Write instructions" })] }) }), _jsx(DetailRow, { icon: _jsx(Sparkles, { "aria-hidden": true }), label: "Skills", value: ws.skills.length === 0 ? "None yet" : ws.skills.join(", "), right: _jsx(DetailButton, { onClick: () => void run(view.invoke("settings.open", { page: "skills" })), children: "Browse marketplace" }) }), _jsx(DetailRow, { icon: _jsx(Folder, { "aria-hidden": true }), label: "Folder", value: tildify(dir), full: dir, detail: ws.rootPath ? "its root" : "kept by the app", right: _jsxs(_Fragment, { children: [dir && _jsx(CopyPath, { path: dir }), _jsx(OpenInSplit, { target: workspaceOpenIn(ws.id, terminal), compact: compact })] }) })] })] }));
+    return (_jsxs("div", { children: [_jsx(SectionHeader, { label: "Instructions and skills", detail: "added to every thread in this workspace" }), _jsxs("div", { className: "detail-card rounded-lg border bg-cf-surface", children: [_jsx(DetailRow, { icon: _jsx(FileText, { "aria-hidden": true }), label: instructionsName(file) || "CLAUDE.md", value: file ? tildify(file) : "None yet", ...(file ? { full: file } : {}), right: _jsxs(_Fragment, { children: [file && _jsx(DetailButton, { onClick: () => void run(view.invoke("file.open", { path: file })), children: "View" }), _jsx(DetailButton, { onClick: () => editInstructions(ws), children: file ? "Edit instructions" : "Write instructions" })] }) }), _jsx(DetailRow, { icon: _jsx(Sparkles, { "aria-hidden": true }), label: "Skills", value: ws.skills.length === 0 ? "None yet" : ws.skills.join(", "), right: _jsx(DetailButton, { onClick: () => void run(view.invoke("settings.open", { page: "skills" })), children: "Browse marketplace" }) }), _jsx(DetailRow, { icon: _jsx(Folder, { "aria-hidden": true }), label: "Folder", value: tildify(dir), full: dir, detail: ws.rootPath ? "its root" : "kept by the app", right: _jsxs(_Fragment, { children: [dir && _jsx(CopyPath, { path: dir }), _jsx(OpenInSplit, { target: workspaceOpenIn(ws.id, terminal), compact: compact })] }) })] })] }));
 }
 /**
  * A workspace's page: the header (crumb, picker or the name editor), its title block ("N projects ·

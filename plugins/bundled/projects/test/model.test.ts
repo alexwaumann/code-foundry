@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import {
-  checkoutColumns, checkoutOrder, effectivePatterns, filterIndex, includeChange, includeSettingOf, freshness, leftoverReason, projectNameError, refusal, syncState, threadChangesCell, typedPattern,
+  checkoutColumns, checkoutOrder, folderProblem, nextStep, threadColumns, effectivePatterns, filterIndex, includeChange, includeSettingOf, freshness, leftoverReason, projectNameError, refusal, syncState, threadChangesCell, typedPattern,
   workspaceThreads, type Project, type Status, type Thread, type Workspace, type Worktree,
 } from "../src/model";
 
@@ -19,7 +19,7 @@ function thread(id: string, extra: Partial<Thread> = {}): Thread {
     statusChangedAt: null, createdAt: null, lastActivityAt: null, branch: "", agent: false, ...extra,
   };
 }
-const project = (id: string, extra: Partial<Project> = {}): Project => ({ id, name: id, path: `/u/src/${id}`, repo: "", remotes: [], git: true, defaultBranch: "main", includeIgnored: [], ...extra });
+const project = (id: string, extra: Partial<Project> = {}): Project => ({ id, name: id, path: `/u/src/${id}`, repo: "", remotes: [], git: true, defaultBranch: "main", includeIgnored: [], error: "", ...extra });
 
 it("says how old the git state is: a failure, a cached read, a fetch, or nothing", () => {
   expect(freshness({ error: "lock held", readAt: NOW - 14 * MIN, fetchedAt: NOW - MIN }, NOW)).toEqual({ text: "Refresh failed · 14m ago", failed: true });
@@ -45,6 +45,21 @@ it("drops the checkouts' columns by the table's own width", () => {
   expect(checkoutColumns(1000, { remote: true, github: true })).toEqual({ threads: true, changes: true, sync: true, pr: true });
   expect(checkoutColumns(800, { remote: true, github: false })).toEqual({ threads: true, changes: true, sync: false, pr: false });
   expect(checkoutColumns(500, { remote: false, github: true })).toEqual({ threads: false, changes: false, sync: false, pr: true });
+});
+
+it("drops a workspace's Threads columns by the table's own width: Runs in, then Changes", () => {
+  expect(threadColumns(800)).toEqual({ runsIn: true, changes: true });
+  expect(threadColumns(500)).toEqual({ runsIn: false, changes: true });
+  expect(threadColumns(320)).toEqual({ runsIn: false, changes: false });
+});
+
+it("says why a project's folder cannot be read, and offers no next step then", () => {
+  const gone = project("gp", { error: "its folder is not there: moved or deleted" });
+  expect(folderProblem(gone)).toBe("Its folder is not there: moved or deleted");
+  expect(folderProblem(project("cf"))).toBe("");
+  expect(nextStep(gone, 0)).toBeNull();
+  expect(nextStep({ ...gone, git: false }, 0)).toBeNull();
+  expect(nextStep(project("plain", { git: false }), 0)).toBe("init");
 });
 
 it("says a checkout's sync with its upstream", () => {

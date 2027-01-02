@@ -214,7 +214,8 @@
  *   POST /__mock/compare/commits?count=800[&subject=N]   (that many more commits on every comparison's list, older than the rest;
  *        subject: N more characters on the newest commit's subject; reset: none)
  *   POST /__mock/fs/write?path=…&text=…[&touch=1] (a file's contents on disk, the request's body without text, or touch=1: only its time; reset restores the fixtures)
- *   POST /__mock/fs/remove?path=…                 (a file or folder gone from disk, as rm -rf; a write under it brings the folders back; reset restores)
+ *   POST /__mock/fs/remove?path=…                 (a file or folder gone from disk, as rm -rf; a write under it brings the folders back; reset restores;
+ *                                                 a project's folder gone: its error, and worktree.list refuses it, until a write under it)
  *   POST /__mock/built-ins?left-out=projects       (the daemon left that view's built-in out as it started, so the tab has the app's card: mock/pluginStore.ts; reset puts it back)
  *   POST /__mock/env?VISUAL=…&EDITOR=…            (the daemon's environment: each key set, or unset when empty; reset clears it: mock/daemonEnv.ts)
  *                                                 A plugin's folder is watched, as the daemon watches the plugins folder and each manifest:
@@ -1904,6 +1905,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       const write = (text: string) => {
         const path = q.get("path") ?? "";
         mockFiles.write(path, text, q.get("touch") === "1");
+        world.folderChanged(path, false);
         // The daemon watches each plugin's manifest (plugin.WatchFolder).
         if (path.endsWith("/plugin.json")) world.plugins.reload();
         json(res, 200, { ok: true });
@@ -1920,6 +1922,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
     }
     case "POST /__mock/fs/remove":
       mockFiles.removeTree(q.get("path") ?? "");
+      world.folderChanged(q.get("path") ?? "", true);
       // A plugin's folder or manifest that went (plugin.WatchFolder).
       world.plugins.reload();
       json(res, 200, { ok: true });
