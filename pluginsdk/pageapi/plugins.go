@@ -132,7 +132,7 @@ type PluginSurface struct {
 type PluginScope string
 
 func (PluginScope) Values() []string {
-	return []string{"global", "thread", "project", "worktree", "pr", "item", "file"}
+	return []string{"global", "thread", "project", "workspace", "worktree", "pr", "item", "file"}
 }
 
 // PluginWakeArgType is what the text of such an argument stands for.

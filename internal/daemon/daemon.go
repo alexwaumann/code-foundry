@@ -344,7 +344,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		return err
 	}
 	defer requests.Close()
-	facts := pluginFacts{thread: st.thread, project: st.project, gh: st.gh}
+	facts := pluginFacts{thread: st.thread, project: st.project, workspace: st.workspace, gh: st.gh}
 	// Plugins start once every command is registered (below), so a starting plugin's
 	// host/invoke finds them; they stop before the stores close (defers run in reverse),
 	// so a last host/invoke still has a registry and stores behind it.

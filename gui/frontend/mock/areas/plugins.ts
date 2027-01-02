@@ -245,7 +245,7 @@ function surfaceRef(ctx: UiContext | undefined, a: Record<string, string>) {
   const [kind] = given;
   if (!kind) return create(SurfaceRefSchema, { ...ref, context: uiContext(ctx) });
   if (given.length > 1) throw new CommandError("invalid", "choose one of --file, --worktree, --item, or --repo and --number");
-  if (a.project !== undefined) throw new CommandError("invalid", "cannot combine a project with an item, file, worktree or pull request");
+  for (const name of ["project", "workspace"]) if (a[name] !== undefined) throw new CommandError("invalid", `cannot combine a ${name} with an item, file, worktree or pull request`);
   if ((kind === "repo" || kind === "number") && (!a.repo || int(a, "number") < 1)) throw new CommandError("invalid", "supply --repo owner/name and a positive --number");
   const target = kind === "repo" ? `pr:${a.repo ?? ""}#${a.number ?? ""}` : `${kind}:${a[kind] ?? ""}`;
   const context = { origin: ctx?.origin ?? CallOrigin.UNSPECIFIED, ...(a.thread !== undefined && { activeThreadId: ctx?.activeThreadId ?? "" }) };

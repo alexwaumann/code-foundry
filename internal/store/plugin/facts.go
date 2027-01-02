@@ -25,6 +25,8 @@ type FactSource interface {
 	Thread(id string) (ThreadFacts, bool)
 	// Project describes a project; false when there is none with id.
 	Project(id string) (ProjectFacts, bool)
+	// Workspace describes a workspace; false when there is none with id.
+	Workspace(id string) (WorkspaceFacts, bool)
 	// Checkout is the registered checkout that holds the file at path, its project, and the
 	// file's path in it, with symlinks resolved; all are empty when none does.
 	Checkout(path string) (projectID, worktreePath, file string)
@@ -69,6 +71,13 @@ type ProjectFacts struct {
 	// Slug is the GitHub "owner/name"; empty when origin is not on GitHub.
 	Slug string
 	Git  bool
+}
+
+// WorkspaceFacts are a workspace's facts.
+type WorkspaceFacts struct {
+	ID, Name string
+	// Members are its projects' ids.
+	Members []string
 }
 
 // CheckRun is one check on a pull request's head commit.
@@ -255,6 +264,18 @@ func (e *factEnv) worktreePath() string {
 	}
 	t, _ := e.thread()
 	return t.WorktreePath
+}
+
+// workspace is the workspace of the context, when there is one that the host knows.
+func (e *factEnv) workspace() (WorkspaceFacts, bool) {
+	id := e.workspaceID()
+	switch {
+	case id == "":
+		return WorkspaceFacts{}, false
+	case e.m.opts.Facts == nil:
+		return WorkspaceFacts{ID: id}, true
+	}
+	return e.m.opts.Facts.Workspace(id)
 }
 
 func (e *factEnv) project() (ProjectFacts, bool) {

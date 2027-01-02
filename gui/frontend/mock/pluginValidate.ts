@@ -623,7 +623,7 @@ export function validateManifest(m: DecodedManifest): string[] {
       else if (!role.scopes.includes(s.scope ?? "") || s.when) bad(`${f}.provides`, `${goQuote(s.provides)} needs scope ${role.scopes.map(goQuote).join(" or ")} and no when clause`);
     }
     if (s.scope === "file" && s.provides !== "file") bad(`${f}.scope`, 'file is the scope of a surface with provides "file"');
-    if (s.scope && !["global", "thread", "project", "worktree", "pr", "item", "file"].includes(s.scope)) bad(`${f}.scope`, `unknown scope ${goQuote(s.scope)}`);
+    if (s.scope && !["global", "thread", "project", "workspace", "worktree", "pr", "item", "file"].includes(s.scope)) bad(`${f}.scope`, `unknown scope ${goQuote(s.scope)}`);
     validateFiles(f, s, bad);
     if (s.gallery && s.provides !== "file") bad(`${f}.gallery`, 'only a surface with provides "file" draws the app\'s Gallery tabs');
   });

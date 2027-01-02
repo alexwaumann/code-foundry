@@ -529,6 +529,11 @@ func (m *Manager) scopeOf(spec pluginsdk.SurfaceSpec, uctx command.Context) (str
 			return "project:" + p.ID, pluginsdk.UiContext{ProjectID: p.ID}, ""
 		}
 		return "", pluginsdk.UiContext{}, "it shows a project: select one (or pass --context-project)"
+	case pluginsdk.ScopeWorkspace:
+		if w, ok := env.workspace(); ok {
+			return "workspace:" + w.ID, pluginsdk.UiContext{WorkspaceID: w.ID}, ""
+		}
+		return "", pluginsdk.UiContext{}, "it shows a workspace: select one (or pass --context-workspace)"
 	case pluginsdk.ScopeWorktree:
 		if w := env.worktreePath(); w != "" {
 			return "worktree:" + w, pluginsdk.UiContext{ProjectID: env.projectID(), WorktreePath: w}, ""

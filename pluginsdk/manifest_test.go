@@ -111,6 +111,7 @@ func TestManifestValidate(t *testing.T) {
 		{name: "surface id bad", mutate: func(m *Manifest) { m.Surfaces[0].ID = "Main" }, want: "surfaces[0].id"},
 		{name: "surface scope bad", mutate: func(m *Manifest) { m.Surfaces[0].Scope = "repo" }, want: "unknown scope"},
 		{name: "surface scope pr", mutate: func(m *Manifest) { m.Surfaces[0].Scope = ScopePR }},
+		{name: "surface scope workspace", mutate: func(m *Manifest) { m.Surfaces[0].Scope = ScopeWorkspace }},
 		{name: "surface icon bad", mutate: func(m *Manifest) { m.Surfaces[0].Icon = "Hand" }, want: "lucide"},
 	}
 	for _, tt := range tests {

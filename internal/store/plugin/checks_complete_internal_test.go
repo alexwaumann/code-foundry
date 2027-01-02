@@ -23,7 +23,10 @@ type checksFacts struct {
 func (*checksFacts) Thread(id string) (ThreadFacts, bool) {
 	return ThreadFacts{ID: id, PullRequests: []PullRequestRef{{Slug: "o/r", Number: 1}}}, true
 }
-func (*checksFacts) Project(string) (ProjectFacts, bool)      { return ProjectFacts{}, false }
+func (*checksFacts) Project(string) (ProjectFacts, bool) { return ProjectFacts{}, false }
+func (*checksFacts) Workspace(string) (WorkspaceFacts, bool) {
+	return WorkspaceFacts{}, false
+}
 func (*checksFacts) Checkout(string) (string, string, string) { return "", "", "" }
 func (f *checksFacts) PullRequestChecks(context.Context, string, int) (CheckList, error) {
 	f.fetches++

@@ -19,12 +19,13 @@ import { HOME } from "./filesystem";
 /** command.Context's fields an arg can bind to (ArgSpec.Context). */
 type ContextField = NonNullable<DeclaredArg["context"]>;
 
-const CONTEXT_KEY: Record<ContextField, "activeTerminalId" | "activeThreadId" | "activeProjectId" | "activeWorktreePath" | "activePullRequest"> = {
+const CONTEXT_KEY: Record<ContextField, "activeTerminalId" | "activeThreadId" | "activeProjectId" | "activeWorktreePath" | "activePullRequest" | "activeWorkspaceId"> = {
   terminal: "activeTerminalId",
   thread: "activeThreadId",
   project: "activeProjectId",
   worktree: "activeWorktreePath",
   pr: "activePullRequest",
+  workspace: "activeWorkspaceId",
 };
 
 /** ContextField.Describe. */
@@ -34,6 +35,7 @@ const CONTEXT_PHRASE: Record<ContextField, string> = {
   project: "the active project",
   worktree: "the active worktree",
   pr: "the pull request tab, else the active thread's pull request",
+  workspace: "the active workspace",
 };
 
 const PR_REF = /^([^#\s]+)#([1-9][0-9]{0,9})$/;

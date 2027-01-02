@@ -255,8 +255,13 @@ func (f *fakeFacts) Thread(id string) (plugin.ThreadFacts, bool) {
 	return t, ok
 }
 
+// Project and Workspace know every id but those that end in -gone.
 func (f *fakeFacts) Project(id string) (plugin.ProjectFacts, bool) {
-	return plugin.ProjectFacts{ID: id, Name: id}, id != ""
+	return plugin.ProjectFacts{ID: id, Name: id}, id != "" && !strings.HasSuffix(id, "-gone")
+}
+
+func (f *fakeFacts) Workspace(id string) (plugin.WorkspaceFacts, bool) {
+	return plugin.WorkspaceFacts{ID: id, Name: id}, id != "" && !strings.HasSuffix(id, "-gone")
 }
 
 func (f *fakeFacts) PullRequestChecks(ctx context.Context, _ string, _ int) (plugin.CheckList, error) {

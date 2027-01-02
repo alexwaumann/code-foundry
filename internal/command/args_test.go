@@ -109,6 +109,7 @@ func TestArgsGiven(t *testing.T) {
 	specs := []ArgSpec{
 		{Name: "model", Type: String, Default: "m-default"},
 		{Name: "project", Type: String, Context: ContextProject},
+		{Name: "workspace", Type: String, Context: ContextWorkspace},
 		{Name: "name", Type: String},
 	}
 	tests := []struct {
@@ -116,13 +117,13 @@ func TestArgsGiven(t *testing.T) {
 		raw   map[string]string
 		given map[string]bool
 	}{
-		{"defaults only", map[string]string{}, map[string]bool{"model": false, "project": false, "name": false}},
-		{"explicit", map[string]string{"model": "m", "project": "p"}, map[string]bool{"model": true, "project": true, "name": false}},
+		{"defaults only", map[string]string{}, map[string]bool{"model": false, "project": false, "workspace": false, "name": false}},
+		{"explicit", map[string]string{"model": "m", "project": "p", "workspace": "w"}, map[string]bool{"model": true, "project": true, "workspace": true, "name": false}},
 		{"blank counts as absent", map[string]string{"model": ""}, map[string]bool{"model": false}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			a, _, err := parseArgs(specs, tt.raw, Context{ActiveProjectID: "ctx-project"})
+			a, _, err := parseArgs(specs, tt.raw, Context{ActiveProjectID: "ctx-project", ActiveWorkspaceID: "ctx-workspace"})
 			if err != nil {
 				t.Fatal(err)
 			}

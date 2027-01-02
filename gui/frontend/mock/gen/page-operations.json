@@ -6125,6 +6125,7 @@
         "global",
         "thread",
         "project",
+        "workspace",
         "worktree",
         "pr",
         "item",

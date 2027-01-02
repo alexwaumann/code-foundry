@@ -369,7 +369,7 @@ var internalNames = map[command.Internal]string{
 var contextNames = map[command.ContextField]string{
 	command.ContextTerminal: "terminal", command.ContextThread: "thread",
 	command.ContextProject: "project", command.ContextWorktree: "worktree",
-	command.ContextPullRequest: "pr",
+	command.ContextPullRequest: "pr", command.ContextWorkspace: "workspace",
 }
 
 var idNames = map[command.IDKind]string{

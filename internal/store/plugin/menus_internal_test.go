@@ -32,7 +32,10 @@ func (menuFacts) Thread(id string) (ThreadFacts, bool) {
 	}
 	return ThreadFacts{}, false
 }
-func (menuFacts) Project(string) (ProjectFacts, bool)      { return ProjectFacts{}, false }
+func (menuFacts) Project(string) (ProjectFacts, bool) { return ProjectFacts{}, false }
+func (menuFacts) Workspace(string) (WorkspaceFacts, bool) {
+	return WorkspaceFacts{}, false
+}
 func (menuFacts) Checkout(string) (string, string, string) { return "", "", "" }
 func (menuFacts) PullRequestChecks(_ context.Context, _ string, n int) (CheckList, error) {
 	if n == 1 {

@@ -228,6 +228,7 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 | `global` | Code Foundry | nothing | `plugin check <name> <id>` |
 | `thread` | thread | the thread, its project, worktree, workspace | `--thread <id>` (default: yours) |
 | `project` | project | the project | `--project <id>` |
+| `workspace` | workspace | the workspace (`workspaceId`) | `--workspace <id>` |
 | `worktree` | worktree, and for a Diff tab (with `provides: "diff"`) tab | the worktree; for a Diff tab its project and the tab's thread too | `--context-worktree <path>`, or `--worktree /absolute/path` as a Diff tab |
 | `pr` | pull request, and with `provides` thread | `repo` and `number`, and with `provides` the tab's thread | `--repo owner/name --number 42` or a linked `--thread` |
 | `item` | plugin item | `item` | `--item build-7` |

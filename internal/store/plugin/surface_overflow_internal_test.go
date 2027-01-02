@@ -18,6 +18,9 @@ type noThreads struct{ FactSource }
 
 func (noThreads) Thread(string) (ThreadFacts, bool)      { return ThreadFacts{}, false }
 func (noThreads) Project(id string) (ProjectFacts, bool) { return ProjectFacts{ID: id}, true }
+func (noThreads) Workspace(id string) (WorkspaceFacts, bool) {
+	return WorkspaceFacts{ID: id}, true
+}
 
 // The hub makes up for events its queue dropped, whatever they were: a removed plugin's
 // instances show that, and open ones are rechecked.

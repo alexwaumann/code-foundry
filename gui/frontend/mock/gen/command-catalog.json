@@ -6632,6 +6632,12 @@
           "values": []
         },
         {
+          "name": "workspace",
+          "type": "string",
+          "description": "Workspace a workspace scoped view is for: its id",
+          "values": []
+        },
+        {
           "name": "request",
           "type": "string",
           "description": "Send --args to a request listed by the current page of a plugin with a backend and print its JSON reply",
@@ -6734,6 +6740,12 @@
           "name": "project",
           "type": "string",
           "description": "Project a project scoped view is for",
+          "values": []
+        },
+        {
+          "name": "workspace",
+          "type": "string",
+          "description": "Workspace a workspace scoped view is for: its id",
           "values": []
         },
         {

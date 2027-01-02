@@ -168,7 +168,7 @@ func (s ArgSpec) validate() error {
 		return errors.New("an enum arg listed by a function cannot have a default")
 	case s.Required && s.Default != "":
 		return errors.New("required arg cannot have a default")
-	case s.Context < NoContext || s.Context > ContextPullRequest:
+	case s.Context < NoContext || s.Context > ContextWorkspace:
 		return fmt.Errorf("unknown context field %d", s.Context)
 	case s.Context != NoContext && s.Type != String && s.Type != Path:
 		return errors.New("context-bound arg must be a string or path")

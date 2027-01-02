@@ -39,10 +39,12 @@ type targetScope struct {
 // targetScopes are the scopes that take a target, by name. To give another one a target, add
 // it here, in mock/pluginPages.ts and to plugin.check's arguments (surfaceRef).
 var targetScopes = map[pageapi.PluginScope]targetScope{
-	pluginsdk.ScopeItem:     {parse: parseItem},
-	pluginsdk.ScopePR:       {parse: parsePR, place: placePR},
-	pluginsdk.ScopeFile:     {parse: parseFile, place: (*Manager).placeFile, open: (*Manager).openFile},
-	pluginsdk.ScopeWorktree: {parse: parseWorktree, place: (*Manager).placeWorktree, open: openWorktree},
+	pluginsdk.ScopeItem:      {parse: parseItem},
+	pluginsdk.ScopePR:        {parse: parsePR, place: placePR},
+	pluginsdk.ScopeFile:      {parse: parseFile, place: (*Manager).placeFile, open: (*Manager).openFile},
+	pluginsdk.ScopeWorktree:  {parse: parseWorktree, place: (*Manager).placeWorktree, open: openWorktree},
+	pluginsdk.ScopeProject:   {parse: parseProject, open: openProject},
+	pluginsdk.ScopeWorkspace: {parse: parseWorkspace, open: openWorkspace},
 }
 
 // tabThread is the thread that the page of a tab opened with uctx is told of, "" for none. A pull

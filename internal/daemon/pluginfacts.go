@@ -15,14 +15,16 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
 // pluginFacts answers the plugin store's predicate facts from the thread, project and gh
 // stores (plugin.FactSource), so the plugin store imports none of them.
 type pluginFacts struct {
-	thread  *thread.Manager
-	project *project.Git
-	gh      gh.Service
+	thread    *thread.Manager
+	project   *project.Git
+	workspace *workspace.Manager
+	gh        gh.Service
 }
 
 var _ plugin.FactSource = pluginFacts{}
@@ -113,6 +115,15 @@ func (f pluginFacts) Project(id string) (plugin.ProjectFacts, bool) {
 		return plugin.ProjectFacts{}, false
 	}
 	return plugin.ProjectFacts{ID: p.ID, Name: p.Name, Slug: p.GitHubSlug, Git: p.Git}, true
+}
+
+// Workspace implements plugin.FactSource.
+func (f pluginFacts) Workspace(id string) (plugin.WorkspaceFacts, bool) {
+	w, ok := f.workspace.Snapshot().Workspace(id)
+	if !ok {
+		return plugin.WorkspaceFacts{}, false
+	}
+	return plugin.WorkspaceFacts{ID: w.ID, Name: w.Name, Members: slices.Clone(w.Members)}, true
 }
 
 // Checkout implements plugin.FactSource. A file that is not there is placed by its nearest
