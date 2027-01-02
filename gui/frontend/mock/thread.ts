@@ -452,6 +452,13 @@ export class MockThreadLogs {
   calls: string[] = [];
   /** Bumped by reset(): a scripted reply still sleeping from before stops. */
   private generation = 0;
+  /**
+   * Each thread's life, bumped as it is removed: what was scripted for it (a reply still
+   * sleeping, a steer Claude is to read, a restart's line) ends with it, as the daemon's runner
+   * goes with the thread (Manager.Remove closes it; closeUnfinished marks what Claude had not read
+   * Unsent), and does not answer into the log of a thread that is gone.
+   */
+  private readonly lives = new Map<string, number>();
   /** Open passed-up requests (passup.go m.passUps): the lead's request id → the worker's request and its kind ("" for an ask). */
   private readonly passUps = new Map<string, { lead: string; worker: string; workerReq: string; kind: PassUpKind }>();
   /** Threads whose /compact is running. */
@@ -490,7 +497,15 @@ export class MockThreadLogs {
     this.apiError = "";
     this.holdSteers = false;
     this.passUps.clear();
+    this.lives.clear();
     this.generation++;
+  }
+
+  /** Whether what is scripted for `id` now may still go on when it wakes: no reset or reload since, and the thread not removed. */
+  private still(id: string): () => boolean {
+    const gen = this.generation;
+    const life = this.lives.get(id) ?? 0;
+    return () => gen === this.generation && life === (this.lives.get(id) ?? 0);
   }
 
   has(id: string): boolean {
@@ -840,8 +855,9 @@ export class MockThreadLogs {
     for (const l of this.logs.values()) l.seq = 0;
   }
 
-  /** The thread was removed: its open watches end with NotFound, its log goes. */
+  /** The thread was removed: its open watches end with NotFound, its log goes, and what was scripted for it ends (still). */
   removed(id: string): void {
+    this.lives.set(id, (this.lives.get(id) ?? 0) + 1);
     this.hub.publish({ threadId: id, removed: true });
   }
 
@@ -1190,11 +1206,11 @@ export class MockThreadLogs {
       this.generation++;
       this.finish(id, { interrupted: true });
     }
-    const gen = this.generation;
+    const ok = this.still(id);
     this.restarting.add(id);
     setTimeout(() => {
       this.restarting.delete(id);
-      if (gen === this.generation) this.append(id, this.item(id, { case: "commandOutput", value: { text: "Restarted Claude" } }));
+      if (ok()) this.append(id, this.item(id, { case: "commandOutput", value: { text: "Restarted Claude" } }));
     }, 300);
   }
 
@@ -1250,11 +1266,11 @@ export class MockThreadLogs {
       l.pendingEffort = effort;
       return "after-turn";
     }
-    const gen = this.generation;
+    const ok = this.still(id);
     this.restarting.add(id);
     setTimeout(() => {
       this.restarting.delete(id);
-      if (gen === this.generation) this.applyEffort(id, effort);
+      if (ok()) this.applyEffort(id, effort);
     }, 300);
     return "restart";
   }
@@ -1482,18 +1498,18 @@ export class MockThreadLogs {
         : r.toolName === "Bash"
           ? "Pushed. PR #63 now has the fix."
           : `Done: ${r.toolName ?? "the tool"} ran.`;
-    const gen = this.generation;
+    const ok = this.still(id);
     void (async () => {
       await sleep(200);
-      if (gen !== this.generation) return;
+      if (!ok()) return;
       this.append(id, this.item(id, { case: "assistantText", value: { text: "" } }, { streaming: true }));
       for (const part of reply.match(/.{1,12}/gs) ?? []) {
         await sleep(40);
-        if (gen !== this.generation) return;
+        if (!ok()) return;
         this.delta(id, part);
       }
       await sleep(80);
-      if (gen !== this.generation || !this.log(id).items.some((x) => x.streaming)) return;
+      if (!ok() || !this.log(id).items.some((x) => x.streaming)) return;
       this.finish(id);
     })();
     return resolved;
@@ -2305,10 +2321,10 @@ export class MockThreadLogs {
       // stream_status.go: a message waiting for the handshake is a turn already.
       this.world.noteTurnMessage(id, this.world.statusOf(id) !== ThreadStatus.BUSY, timer);
       if (this.world.statusOf(id) !== ThreadStatus.BUSY) this.world.setStatus(id, ThreadStatus.BUSY, "working");
-      const gen = this.generation;
+      const ok = this.still(id);
       const itemId = msg.id ?? "";
       this.world.start(id, () => {
-        if (gen !== this.generation) return;
+        if (!ok()) return;
         if (this.world.statusOf(id) !== ThreadStatus.BUSY) this.readQueued(id, itemId);
         else this.readSteer(id, itemId);
       });
@@ -2323,9 +2339,9 @@ export class MockThreadLogs {
       msg = this.append(id, this.item(id, { case: "userMessage", value }));
       if (this.world.isConnected(id)) this.reply(id);
       else {
-        const gen = this.generation;
+        const ok = this.still(id);
         this.world.start(id, () => {
-          if (gen === this.generation) this.reply(id);
+          if (ok()) this.reply(id);
         });
       }
     }
@@ -2336,9 +2352,9 @@ export class MockThreadLogs {
   /** Claude reads a steer ~600 ms after it lands, once it is not waiting on an answer (a permission holds it); not while steers are held. */
   private readSteer(id: string, itemId: string): void {
     if (this.holdSteers) return;
-    const gen = this.generation;
+    const ok = this.still(id);
     const read = () => {
-      if (gen !== this.generation) return;
+      if (!ok()) return;
       if (this.ownPending(id)) setTimeout(read, 600);
       else this.readQueued(id, itemId);
     };
@@ -2632,9 +2648,9 @@ export class MockThreadLogs {
     const msg = this.append(id, this.item(id, { case: "userMessage", value: { text: "/compact", attachments: [], sentByThreadId: id } }));
     if (this.world.isConnected(id)) this.runCompact(id);
     else {
-      const gen = this.generation;
+      const ok = this.still(id);
       this.world.start(id, () => {
-        if (gen === this.generation) this.runCompact(id);
+        if (ok()) this.runCompact(id);
       });
     }
     this.world.backToList(id, { user: true, by: "" });
@@ -2659,11 +2675,11 @@ export class MockThreadLogs {
     const l = this.log(id);
     this.compacting.add(id);
     this.world.setStatus(id, ThreadStatus.BUSY, "compacting");
-    const gen = this.generation;
+    const ok = this.still(id);
     void (async () => {
       await sleep(COMPACT_MS);
       this.compacting.delete(id);
-      if (gen !== this.generation) return;
+      if (!ok()) return;
       const pre = this.world.contextTokensOf(id);
       const post = Math.round(pre / 12);
       // compact_boundary makes the row; the summary Claude sends after it fills it in (project.go).
@@ -2683,10 +2699,10 @@ export class MockThreadLogs {
   /** The scripted reply to a message: thinking, a streamed answer, the turn's end. */
   private reply(id: string): void {
     this.world.setStatus(id, ThreadStatus.BUSY, "working");
-    const gen = this.generation;
+    const ok = this.still(id);
     void (async () => {
       await sleep(250);
-      if (gen !== this.generation) return;
+      if (!ok()) return;
       // mcp.go checkMcp: every system/init (a turn's start) asks Claude for its servers.
       this.setMcp(id, { ...(this.mcp.get(id) ?? mcpFixture()), checkedAt: timestampFromDate(new Date()), trigger: McpCheckTrigger.TURN_START, server: "" });
       if (this.apiError) {
@@ -2701,7 +2717,7 @@ export class MockThreadLogs {
       }
       this.append(id, this.item(id, { case: "thinking", value: { text: "" } }));
       await sleep(250);
-      if (gen !== this.generation) return;
+      if (!ok()) return;
       if (this.failTurn) {
         // POST /__mock/thread/fail-turn: the turn ends in error before any text.
         const subtype = this.failTurn;
@@ -2713,11 +2729,11 @@ export class MockThreadLogs {
       this.append(id, this.item(id, { case: "assistantText", value: { text: "" } }, { streaming: true }));
       for (const part of REPLY_PARTS) {
         await sleep(120);
-        if (gen !== this.generation) return;
+        if (!ok()) return;
         this.delta(id, part);
       }
       await sleep(150);
-      if (gen !== this.generation || !this.log(id).items.some((x) => x.streaming)) return;
+      if (!ok() || !this.log(id).items.some((x) => x.streaming)) return;
       this.finish(id);
     })();
   }

@@ -133,6 +133,11 @@ under `src/components` where no other place is given.
   last bytes as the real window's WebView does. Only `make gui-drive` shows these.
 - `playwright install webkit` deletes the browsers that no live Playwright installation links to, so
   a checkout on another version has to install its own again.
+- What the mock throws outside a call (a timer, a promise left alone) no longer ends it: it keeps the
+  error under the test that ran, and the next `resetMock` fails with that test's name, or the run
+  does at its end (`mock/faults.ts`). Fix what threw there, in the mock or the app: a test that
+  fails for another test's fault is the messenger. What the mock scripts for a thread (a reply, a
+  steer Claude is to read) ends with the thread, as the daemon's runner does.
 
 ## Scratch daemons
 

@@ -5296,7 +5296,8 @@ export class World {
           }
           if (ran.end === 0) out += prompt(t.liveCwd);
           else {
-            const live = () => t.state === TerminalState.RUNNING;
+            // Not after the terminal went (closed, or the mock was reset): its steps end with it.
+            const live = () => this.terms.get(t.id) === t && t.state === TerminalState.RUNNING;
             for (const step of ran.steps.filter((x) => x.at > 0))
               setTimeout(() => {
                 if (live()) play(step);
