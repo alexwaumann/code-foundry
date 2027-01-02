@@ -23,3 +23,31 @@ export function scrollIntent({ input, overFrame, prev, now }: { input: boolean; 
   if (overFrame && now.top < prev.top && now.height >= prev.height) return "user";
   return "layout";
 }
+
+/** A wheel's deltaY in CSS pixels, by its deltaMode: pixels, lines (16px) or pages (`page`, the scroller's height). */
+export function wheelPixels(deltaY: number, mode: number, page: number): number {
+  return mode === 1 ? deltaY * 16 : mode === 2 ? deltaY * page : deltaY;
+}
+
+/**
+ * Whether a wheel of `dy` pixels takes the list out of the pin's `slack` above its bottom: up, and
+ * far enough. A nudge that stays in the slack (a trackpad's at the bottom) leaves the list pinned.
+ */
+export function wheelLeavesBottom({ top, height, client, dy, slack }: { top: number; height: number; client: number; dy: number; slack: number }): boolean {
+  return dy < 0 && height - client - Math.max(0, top + dy) >= slack;
+}
+
+/**
+ * Whether an upward wheel over `target` moves `list`: no scroller between them takes it (one
+ * scrolled down some, which moves first, or one that keeps its wheel to itself with
+ * overscroll-behavior), and the list is not at its top.
+ */
+export function wheelMovesListUp(target: Element, list: Element): boolean {
+  for (let el: Element | null = target; el !== null && el !== list; el = el.parentElement) {
+    if (el.scrollHeight <= el.clientHeight) continue;
+    const style = getComputedStyle(el);
+    if (style.overflowY !== "auto" && style.overflowY !== "scroll") continue;
+    if (el.scrollTop > 0 || (style.overscrollBehaviorY !== "" && style.overscrollBehaviorY !== "auto")) return false;
+  }
+  return list.scrollTop > 0;
+}

@@ -13,7 +13,7 @@ import { groupAgents, workerRuns } from "@/lib/workerRuns";
 import { pinIndex } from "@/lib/workerPin";
 import { heldScroll, spacerAfterGrowth } from "@/lib/timelineHold";
 import { keepTimelinePlace, placeRow, placeTop, timelinePlace, type TimelinePlace } from "@/lib/timelinePlace";
-import { scrollIntent, type ScrollSample } from "@/lib/scrollIntent";
+import { scrollIntent, wheelLeavesBottom, wheelMovesListUp, wheelPixels, type ScrollSample } from "@/lib/scrollIntent";
 import { FoldInPlaceContext, HoldTopContext, KeepRowContext, PinnedCardContext } from "./context";
 import { PromptRail } from "./PromptRail";
 import { RowBoundary } from "./RowError";
@@ -343,6 +343,8 @@ export function TimelineList<R extends ListRow>({
   const placing = useRef<TimelinePlace<R> | null>(left ?? null);
   const anchor = useRef<TimelinePlace<R> | null>(null);
   const placeUntil = useRef(0);
+  /** The scrolls the list has seen: a wheel asks whether its own came. */
+  const scrolls = useRef(0);
   const markInput = useCallback(() => {
     placing.current = null;
     if (userInput.current !== Infinity) userInput.current = performance.now();
@@ -747,7 +749,27 @@ export function TimelineList<R extends ListRow>({
           data-testid="thread-timeline"
           data-at-bottom={atBottom || undefined}
           onWheel={(e) => {
-            if (inList(e)) markInput();
+            if (!inList(e)) return;
+            markInput();
+            // A wheel up that takes the list out of the pin's slack unpins it now, not when its scroll
+            // lands: that is a frame or more later (later still on a busy Mac), and a follow of the
+            // bottom in between (a row streaming in) would undo it, as would a scroll landing after
+            // USER_SCROLL_MS, which reads as the layout's. One that stops in the slack pins it again.
+            const el = e.currentTarget;
+            const dy = wheelPixels(e.deltaY, e.deltaMode, el.clientHeight);
+            if (!wheelLeavesBottom({ top: el.scrollTop, height: el.scrollHeight, client: el.clientHeight, dy, slack: PIN_SLACK }) || !(e.target instanceof Element) || !wheelMovesListUp(e.target, el)) return;
+            pinned.current = false;
+            // A wheel that moved nothing after all leaves the list following its bottom: WebKit drops one
+            // whose handlers held the page too long. Its scroll comes in the frame after it when it comes.
+            const seen = scrolls.current;
+            const from = el.scrollTop;
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                if (scrolls.current !== seen || pinned.current || !el.isConnected || el.scrollTop !== from) return;
+                pin();
+                toBottom();
+              });
+            });
           }}
           onTouchMove={(e) => {
             if (inList(e)) markInput();
@@ -774,6 +796,7 @@ export function TimelineList<R extends ListRow>({
             window.addEventListener("pointercancel", up);
           }}
           onScroll={(e) => {
+            scrolls.current++;
             const el = e.currentTarget;
             // The user's own scroll ends a hold; one nobody asked for (the browser clamping a
             // list a held card shrank) is put back. A scroll with the pointer over a page's
