@@ -78,6 +78,9 @@ test("the + menu's thread submenu opens on hover, and the whole path works from 
   await paneEl(page, "p-1").getByRole("tab", { name: "Refactor sidebar tree" }).click();
   await expect(paneEl(page, "p-1")).toHaveAttribute("data-focused", "true");
   await paneEl(page, "p-2").locator('[data-tab-id="t-proj"] [role="tab"]').click();
+  // The click gives the Projects page the keyboard once it is drawn; a focus() is no move of the
+  // user's (lib/focusMoves.ts) and would not call that off, so the page takes it first.
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[data-testid="plugin-document"], [data-testid="native-page"]') != null)).toBe(true);
   await paneEl(page, "p-1").getByTestId("pane-plus").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("pane-plus-menu")).toBeVisible();
