@@ -1,7 +1,7 @@
 # Actions and reads
 
 For decision 1 of [PLUGIN-VIEWS.md](PLUGIN-VIEWS.md). This is everything Code Foundry can be asked to do or tell in
-1.0.0: **205 public names** (50 reads, 155 actions), and 69 internal ones. The last draft had 394 public names.
+1.0.0: **206 public names** (50 reads, 156 actions), and 69 internal ones. The last draft had 394 public names.
 Eight reviews are combined in it, two for each part of the list, and every name of that draft is accounted for. The app
 does not have these names yet: this is what the workers build.
 
@@ -163,7 +163,7 @@ Projects, their checkouts, and what is in them.
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `project.list` ᴿ | project | Projects, with their default branch, remotes, and what GitHub has of their repository (`activity`). A repository that is no project's is not in it. | `project.get`, `repo.activity` |
-| `project.open` | project, worktree (with its project), workspace, pane, focus | Open the Projects page, at a project, one of its worktrees, or a workspace. | `ui.focus.project`, `view.projects` |
+| `project.open` | project, worktree (with its project), pane, focus | Open the Projects page, at a project or one of its worktrees. | `ui.focus.project`, `view.projects` |
 | `project.new` | **name** | Start an empty project. | `project.create` |
 | `project.add` | path or repo, from | Add a folder, or clone a repository first. With `ask`, the user adds one in the Add Project dialog, on the tab that `from` names; with `repo` too, its GitHub tab shows that repository and the clone is the user's click. | `project.clone` |
 | `project.edit` | project, include-ignored | Change a project's own settings: the ignored files that its searches include. `review-in` comes with the setting that it would change, which no project has yet. | `project.files.include` |
@@ -185,6 +185,7 @@ on its GitHub tab with that repository looked up, for a page that needs it as a 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `workspace.list` ᴿ | workspace | The user's workspaces: projects that threads work in together. | `workspace.get` |
+| `workspace.open` | **workspace**, pane, focus | Open a workspace's page on Projects. | `project.open` with a workspace |
 | `workspace.new` | name, projects, root, primary | Make a workspace. With only `root`, every repository in that folder becomes a project, and the workspace is named after it. With `ask`, the New Workspace dialog. | `project.add-workspace` |
 | `workspace.edit` ⚿ | **workspace**, name, add-project, remove-project, primary, root | Change a workspace in one step: every part is checked, then all are saved or none. | `workspace.add-project`, `workspace.remove-project`, `workspace.set-primary`, `workspace.set-root` |
 | `workspace.rename` | **name**, workspace | Rename a workspace (names are unique, whatever their case). |  |

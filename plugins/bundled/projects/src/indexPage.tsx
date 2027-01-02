@@ -13,7 +13,7 @@ import {
   type Project, type Thread, type Workspace, type Worktree,
 } from "./model.js";
 import { NavProvider, NavRow, useNav, useNavCursor } from "./nav.js";
-import { Page, useGo, useTakesFocus, useWidth } from "./page.js";
+import { Page, useGo, usePlace, useTakesFocus, useWidth } from "./page.js";
 import { addProject, useOrder } from "./picker.js";
 import { usePrefetch } from "./prefetch.js";
 import { endRename, projectKey, useRenaming, workspaceKey } from "./state.js";
@@ -198,16 +198,16 @@ function WorkspaceRow({ w, all, projects, threads, columns, cols }: {
 }
 
 function EmptyIndex() {
-  const go = useGo();
+  const place = usePlace();
   return (
     <div className="empty-index flex flex-col items-center px-6 text-center">
       <Folders className="size-6 text-cf-text-muted" aria-hidden />
       <p className="mt-3 text-body font-medium">No projects yet</p>
       <p className="mt-1 max-w-md text-body-sm text-cf-text-muted">A project is a folder or git repository threads work in. Add one to start.</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => void addProject(go, "folder")}><FolderOpen />On this Mac…</Button>
-        <Button type="button" variant="outline" size="sm" onClick={() => void addProject(go, "github")}><GithubMark />From GitHub…</Button>
-        <Button type="button" variant="outline" size="sm" onClick={() => void addProject(go, "new")}><FolderPlus />New…</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => void addProject(place, "folder")}><FolderOpen />On this Mac…</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => void addProject(place, "github")}><GithubMark />From GitHub…</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => void addProject(place, "new")}><FolderPlus />New…</Button>
       </div>
       <p className="mt-5 text-caption text-cf-text-muted">or <span className="font-mono">code-foundry project add ~/src/app</span></p>
     </div>
@@ -221,6 +221,7 @@ function EmptyIndex() {
  */
 export function IndexPage() {
   const go = useGo();
+  const place = usePlace();
   const projects = useProjects();
   const workspaces = useWorkspaces();
   const worktrees = useWorktrees();
@@ -313,7 +314,7 @@ export function IndexPage() {
                   <SectionHeader
                     label="Projects"
                     count={projectIds.length}
-                    right={<HeaderButton variant="outline" className="h-7" icon={<FolderPlus />} label="Add project" onClick={() => void addProject(go)} />}
+                    right={<HeaderButton variant="outline" className="h-7" icon={<FolderPlus />} label="Add project" onClick={() => void addProject(place)} />}
                   />
                   <IndexTable columns={projectCols}>
                     {projectIds.map((id) => {

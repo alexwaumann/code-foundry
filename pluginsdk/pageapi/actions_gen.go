@@ -115,7 +115,7 @@ var (
 	// ProjectNew is project.new.
 	ProjectNew = action[ProjectNewArgs, *ProjectSummary]("project.new", AnyPage, changes("project.list", "worktree.list"), "Start an empty project in ~/.code-foundry/projects/<name>: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.")
 	// ProjectOpen is project.open.
-	ProjectOpen = navigation[ProjectOpenArgs, NavigationResult]("project.open", AnyPage, changes("layout.get"), "Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; project or workspace opens that one's page, and worktree with project picks the worktree's row there.")
+	ProjectOpen = navigation[ProjectOpenArgs, NavigationResult]("project.open", AnyPage, changes("layout.get"), "Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; project opens that project's page, and worktree with it picks the worktree's row there. workspace.open opens a workspace's page.")
 	// ProjectPublish is project.publish.
 	ProjectPublish = action[ProjectPublishArgs, *ProjectSummary]("project.publish", AnyPage, changes("pr.get", "project.list", "worktree.list"), "Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. With ask the app's publish dialog asks the user, with what the call gives filled in, and the call answers with the project once it is published.", takes(6*time.Minute))
 	// ProjectRemove is project.remove.
@@ -242,6 +242,8 @@ var (
 	WorkspaceEdit = action[WorkspaceEditArgs, *WorkspaceSummary]("workspace.edit", AnyPage, changes("workspace.list"), "Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links.")
 	// WorkspaceNew is workspace.new.
 	WorkspaceNew = action[WorkspaceNewArgs, *WorkspaceSummary]("workspace.new", AnyPage, changes("project.list", "workspace.list", "worktree.list"), "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). With ask the app's New Workspace dialog asks the user, with the name and projects that the call gives filled in, and the call answers with the workspace once it is saved.")
+	// WorkspaceOpen is workspace.open.
+	WorkspaceOpen = navigation[WorkspaceOpenArgs, NavigationResult]("workspace.open", AnyPage, changes("layout.get"), "Show a workspace's page in the Projects tab of the current space: its projects, with their worktrees and threads, and its instructions. project.open shows the list of all of them.")
 	// WorkspaceRemove is workspace.remove.
 	WorkspaceRemove = action[WorkspaceRemoveArgs, None]("workspace.remove", AnyPage, changes("workspace.list"), "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay.")
 	// WorkspaceRename is workspace.rename.
@@ -634,9 +636,8 @@ type ProjectNewArgs struct {
 
 // ProjectOpenArgs are the arguments of project.open.
 type ProjectOpenArgs struct {
-	Project   string `json:"project,omitempty" doc:"Open this project's page: Project id, name, or a path inside it"`
-	Workspace string `json:"workspace,omitempty" doc:"Open this workspace's page: its id or name"`
-	Worktree  string `json:"worktree,omitempty" doc:"With project: pick this worktree's row on the project's page"`
+	Project  string `json:"project,omitempty" doc:"Open this project's page: Project id, name, or a path inside it"`
+	Worktree string `json:"worktree,omitempty" doc:"With project: pick this worktree's row on the project's page"`
 }
 
 // ProjectPublishArgs are the arguments of project.publish.
@@ -1165,6 +1166,11 @@ type WorkspaceNewArgs struct {
 	Projects []string `json:"projects,omitempty" doc:"Projects (id, name, or absolute path)"`
 	Root     string   `json:"root,omitempty" doc:"A folder the workspace comes from (its CLAUDE.md, AGENTS.md and .claude reach its threads)"`
 	Primary  string   `json:"primary,omitempty" doc:"Where new threads start: a project, or workspace (its folder; a project named workspace wins) (default: workspace with root, else the first project)"`
+}
+
+// WorkspaceOpenArgs are the arguments of workspace.open.
+type WorkspaceOpenArgs struct {
+	Workspace string `json:"workspace" doc:"The workspace: its id or its name"`
 }
 
 // WorkspaceRemoveArgs are the arguments of workspace.remove.

@@ -1,5 +1,5 @@
 import { expect, test, type FrameLocator, type Locator, type Page, type Route } from "@playwright/test";
-import { BACKGROUND, CF, composeProject, invokeAs, invoked, mockPost, openApp, resetMock, SHOWN_PAGE, threadsOpenAsTabs } from "./fixtures";
+import { BACKGROUND, CF, composeProject, invocations, invokeAs, invoked, mockPost, mockUrl, openApp, resetMock, SHOWN_PAGE, threadsOpenAsTabs } from "./fixtures";
 import { nativePages } from "./page-port";
 import { pageIn } from "./prPages";
 import { goToProject, navRow, openProjectsLayout, openProjectsPage, pageList, pageSection, projectsTab, shownProjectsPage } from "./projectsPages";
@@ -508,6 +508,39 @@ test("a checkout's New thread here opens the composer on that worktree, with the
       .evaluateAll((els) => els[0]?.getAttribute("data-row-key"));
   await expect.poll(firstIdle).toBe(key);
   await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", (key ?? "").slice(2));
+});
+
+// A page that leaves on its own changes its own tab: project.open acts on the space in front and
+// takes a click in the page, so through it the page could move the front space's tab, or stay put.
+test("a project removed by the CLI while its page shows: the page is on the index, by its own tab", async ({ page }) => {
+  const frame = await openProjectsPage(page, { project: "repo-dot" });
+  await expect(pageSection(frame, "dotfiles")).toBeVisible();
+  expect((await invokeAs("", "project.remove", { project: "repo-dot" }, true)).ok).toBe(true);
+  await expect(pageSection(frame, "Projects")).toBeVisible();
+  expect((await invocations()).filter((i) => i.name === "project.open" || i.name === "workspace.open")).toEqual([]);
+});
+
+test("a project removed by the CLI while its page is in a space behind leaves the front space as it was, and that space shows the index", async ({ page }) => {
+  await nativePages(page);
+  const front = { id: "sp-a", name: "Front", root: rowNode([paneNode("p-a", [{ id: "t-s-1", kind: "thread", thread: "s-1" }]), paneNode("p-a2", [{ ...projectsTab(), id: "t-projects-a" }])]), focus: "p-a", mru: [] };
+  const behind = { id: "sp-b", name: "Behind", root: paneNode("p-b", [projectsTab({ project: "repo-dot" })]), focus: "p-b", mru: [] };
+  const state = { v: 1, current_space: "sp-b", default_space: "sp-a", spaces: [front, behind] };
+  expect((await fetch(`${mockUrl}/__mock/layout`, { method: "POST", body: JSON.stringify(state) })).ok).toBe(true);
+  await openShellApp(page);
+  await expect(pageSection(await pageIn(page, "p-b"), "dotfiles")).toBeVisible();
+  await page.locator('[data-testid="space-tab"][data-space-id="sp-a"]').click();
+  const index = await pageIn(page, "p-a2");
+  await expect(navRow(index, "p:repo-dot")).toBeVisible();
+  const frontNow = async () => JSON.stringify((await layoutState()).spaces.find((sp) => sp.id === "sp-a"));
+  const before = await frontNow();
+  expect((await invokeAs("", "project.remove", { project: "repo-dot" }, true)).ok).toBe(true);
+  // The window has heard of it once the front space's index has lost the row.
+  await expect(navRow(index, "p:repo-dot")).toHaveCount(0);
+  expect(await frontNow()).toBe(before);
+  expect((await invocations()).filter((i) => i.name === "project.open" || i.name === "workspace.open")).toEqual([]);
+  // The daemon cleared the tab's params: back in its space, the page draws the index.
+  await page.locator('[data-testid="space-tab"][data-space-id="sp-b"]').click();
+  await expect(pageSection(await pageIn(page, "p-b"), "Projects")).toBeVisible();
 });
 
 test("Esc on an empty composer shows its project's page in the Projects tab", async ({ page }) => {

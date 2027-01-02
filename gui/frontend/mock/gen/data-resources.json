@@ -4418,6 +4418,7 @@
     "usage.open": "usage.open is not a resource: it does something and returns no data",
     "workspace.edit": "workspace.edit is not a resource: it does something and returns no data",
     "workspace.new": "workspace.new is not a resource: it does something and returns no data",
+    "workspace.open": "workspace.open is not a resource: it does something and returns no data",
     "workspace.remove": "workspace.remove is not a resource: it does something and returns no data",
     "workspace.rename": "workspace.rename is not a resource: it does something and returns no data",
     "worktree.cleanup": "worktree.cleanup is not a resource: it does something and returns no data",

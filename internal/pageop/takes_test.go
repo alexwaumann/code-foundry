@@ -175,6 +175,7 @@ var takes = map[string]struct {
 	"thread.project.add": {project.WorktreeTimeout, "the thread's checkout of the project, as worktree.new"},
 
 	"workspace.edit":   {0, "a record"},
+	"workspace.open":   {0, "a tab"},
 	"workspace.new":    {0, "a record; with ask, the user's answer in the New Workspace dialog first"},
 	"workspace.remove": {0, "a record and the workspace's own folder"},
 	"workspace.rename": {0, "a record"},

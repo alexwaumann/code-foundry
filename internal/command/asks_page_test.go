@@ -480,6 +480,7 @@ var pageCalls = map[string]map[string]string{
 	"url.open":                    {"url": "https://example.com"},
 	"workspace.edit":              {"workspace": "w-1", "remove-project": "r1"},
 	"workspace.new":               {"name": "Both", "projects": "r1\nr2"},
+	"workspace.open":              {"workspace": "w-1"},
 	"workspace.remove":            {"workspace": "w-1"},
 	"workspace.rename":            {"workspace": "w-1", "name": "All"},
 	"worktree.cleanup":            {"project": "r1"},

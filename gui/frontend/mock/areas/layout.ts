@@ -1892,19 +1892,20 @@ function viewCommands(world: World): CommandEntry[] {
     verb("project.open", {
       run: async (ctx, a) => {
         const project = a.project ?? "";
-        const ws = (a.workspace ?? "").trim();
         const worktree = a.worktree ?? "";
-        if (project && ws) invalid("give --project or --workspace, not both");
         if (worktree && !project) invalid("give --project with --worktree: the project whose page has its row");
         // The row to pick goes in the tab with its project, and whatever draws the tab clears it.
         if (project) return showPageTab(ctx, a, "projects", { project, ...(worktree && { worktree }) }, true);
-        if (ws) {
-          const w = [...world.workspaces.values()].find((x) => x.id === ws || x.name.toLowerCase() === ws.toLowerCase());
-          if (!w) throw new ConnectError(`workspace ${ws} not found (code-foundry workspace list)`, Code.NotFound);
-          return showPageTab(ctx, a, "projects", { workspace: w.id }, true);
-        }
         // The empty params replace the tab's, so a row that an earlier call asked for goes too.
         return showPageTab(ctx, a, "projects", {}, true);
+      },
+    }),
+    verb("workspace.open", {
+      run: async (ctx, a) => {
+        const ws = (a.workspace ?? "").trim();
+        const w = [...world.workspaces.values()].find((x) => x.id === ws || x.name.toLowerCase() === ws.toLowerCase());
+        if (!w) throw new ConnectError(`workspace ${ws} not found (code-foundry workspace list)`, Code.NotFound);
+        return showPageTab(ctx, a, "projects", { workspace: w.id }, true);
       },
     }),
     show("view.back", "back"),

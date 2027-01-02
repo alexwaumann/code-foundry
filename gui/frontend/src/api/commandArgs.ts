@@ -183,7 +183,7 @@ export interface CommandArgNames {
   "project.inspect": "path" | "select";
   "project.list": "project" | "select" | "watch";
   "project.new": "name";
-  "project.open": "focus" | "pane" | "project" | "workspace" | "worktree";
+  "project.open": "focus" | "pane" | "project" | "worktree";
   "project.publish": "dialog" | "name" | "owner" | "project" | "visibility" | "window";
   "project.publish-owners": "allow-stale" | "select";
   "project.remove": "project" | "reason";
@@ -296,6 +296,7 @@ export interface CommandArgNames {
   "workspace.edit": "add-project" | "name" | "primary" | "reason" | "remove-project" | "root" | "workspace";
   "workspace.list": "select" | "watch" | "workspace";
   "workspace.new": "dialog" | "name" | "primary" | "projects" | "root" | "window";
+  "workspace.open": "focus" | "pane" | "workspace";
   "workspace.remove": "reason" | "workspace";
   "workspace.rename": "name" | "workspace";
   "worktree.cleanable": "project" | "select";

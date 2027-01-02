@@ -58,7 +58,8 @@ describe("the crumb", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(invocationsOf("project.open").map((i) => i.args)).toEqual([args]);
+    // A workspace's page is workspace.open's, a project's project.open's.
+    expect(invocationsOf(args.workspace ? "workspace.open" : "project.open").map((i) => i.args)).toEqual([args]);
   });
 
   it("a child: the place, then its parent, which opens on a click", () => {

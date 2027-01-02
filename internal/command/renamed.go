@@ -131,6 +131,7 @@ var renamed = map[string]string{
 	"project.create":           "project.new",
 	"project.files.include":    "project.edit <project> --include-ignored <patterns>",
 	"project.get":              "project.list <project>",
+	"project.open --workspace": "workspace.open <workspace>",
 	"project.git.init":         "git.init",
 	"project.github.publish":   "project.publish",
 	"project.refresh":          "git.fetch --project <project>",

@@ -5,7 +5,7 @@ import { takePreloaded } from "./pagePreload";
 import { spareBusy, takeSpare } from "./spareDocument";
 import { drawnIn, failedIn, heldBehind, letGo, onStandInEnded, standIn, stands, type Box } from "./standIn";
 import { useShellPane } from "@/shell/paneContext";
-import { pageKeyEnded, pageKeyRuns } from "@/shell/keyboardAt";
+import { pageKeyEnded, pageKeyRuns, pageTellsKeyboard } from "@/shell/keyboardAt";
 import { onPageKeyboardAsk, takePageKeyboard } from "@/shell/pageKeyboard";
 import { cmdInPage } from "@/keys/jumpHold";
 import { pageKeyEvent, type PageKeyOrigin } from "@/keys/pageKeys";
@@ -145,6 +145,8 @@ function watchKeyboard(el: HTMLElement, give: (wanted: boolean) => void, schedul
     },
     /** A want not given yet, nor called off by the user moving the keyboard. */
     pending: () => waiting,
+    /** The page has the keyboard, or is to have it. */
+    has: () => resting !== null,
     drop: () => {
       resting = null;
       waiting = false;
@@ -403,6 +405,7 @@ export function NativePage(props: ({
       if (wanted) current.current.onEnter();
     }, () => { relayout.current(); });
     keyboard.current = keys;
+    const untell = pageTellsKeyboard(el, keys.has);
     if (carried.current) keys.want();
     carried.current = false;
     attach({
@@ -554,6 +557,7 @@ export function NativePage(props: ({
       attach(null);
       carried.current = keys.pending();
       keys.stop();
+      untell();
       pageKeyEnded(el);
       // Closed while cmd is held alone in it: the window's word on its end finds no page to tell.
       if (holding) cmdInPage(false);

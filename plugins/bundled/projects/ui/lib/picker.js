@@ -6,7 +6,7 @@ import { runAsked } from "./actions.js";
 import { AgeText, KindIcon, WorkspaceIcon } from "./bits.js";
 import { useProjects, useThreadList, useWorkspaces } from "./data.js";
 import { projectActivity, projectKind, sortByActivity, workspaceActivity } from "./model.js";
-import { useGo } from "./page.js";
+import { useGo, usePlace } from "./page.js";
 import { view } from "@cf/view";
 /** Projects and workspaces by last activity, as the index orders them, with that time. */
 export function useOrder() {
@@ -34,6 +34,7 @@ export function PagePicker({ icon, name, project = "", workspace = "" }) {
 }
 function PickerItems({ project, workspace }) {
     const go = useGo();
+    const place = usePlace();
     const order = useOrder();
     const projects = useProjects().byId;
     const workspaces = useWorkspaces().byId;
@@ -42,13 +43,17 @@ function PickerItems({ project, workspace }) {
                 return (_jsxs(DropdownMenuItem, { className: cn(id === project && "bg-cf-control-active"), onSelect: () => { if (id !== project)
                         go({ project: id }); }, children: [p && _jsx(KindIcon, { kind: projectKind(p).kind }), _jsx("span", { className: "min-w-0 truncate", children: p?.name ?? id }), _jsx(AgeText, { at: order.pLast.get(id) ?? null, className: "ml-auto pl-4" })] }, id));
             }), order.workspaces.length > 0 && _jsx(DropdownMenuSeparator, {}), order.workspaces.map((id) => (_jsxs(DropdownMenuItem, { className: cn(id === workspace && "bg-cf-control-active"), onSelect: () => { if (id !== workspace)
-                    go({ workspace: id }); }, children: [_jsx(WorkspaceIcon, {}), _jsx("span", { className: "min-w-0 truncate", children: workspaces.get(id)?.name ?? id }), _jsx(AgeText, { at: order.wLast.get(id) ?? null, className: "ml-auto pl-4" })] }, id))), _jsx(DropdownMenuSeparator, {}), _jsx(DropdownMenuItem, { className: "text-cf-text-muted", onSelect: () => void addProject(go), children: "Add project" })] }));
+                    go({ workspace: id }); }, children: [_jsx(WorkspaceIcon, {}), _jsx("span", { className: "min-w-0 truncate", children: workspaces.get(id)?.name ?? id }), _jsx(AgeText, { at: order.wLast.get(id) ?? null, className: "ml-auto pl-4" })] }, id))), _jsx(DropdownMenuSeparator, {}), _jsx(DropdownMenuItem, { className: "text-cf-text-muted", onSelect: () => void addProject(place), children: "Add project" })] }));
 }
-/** project.add with ask: the app's Add Project dialog (on a tab, with `from`); the project it added shows its page. */
-export async function addProject(go, from) {
+/**
+ * project.add with ask: the app's Add Project dialog (on a tab, with `from`); the project it added
+ * shows its page. `place` moves this page's own tab (usePlace): the dialog can be open long past a
+ * click, and the user can go to another space meanwhile.
+ */
+export async function addProject(place, from) {
     const added = await runAsked(view.invoke("project.add", from ? { from } : {}, { ask: true }));
     if (added?.id)
-        go({ project: added.id });
+        place({ project: added.id });
     else if (added?.workspace?.id)
-        go({ workspace: added.workspace.id });
+        place({ workspace: added.workspace.id });
 }

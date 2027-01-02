@@ -603,6 +603,9 @@
     "workspace.new": {
       "result": "WorkspaceSummary"
     },
+    "workspace.open": {
+      "result": "NavigationResult"
+    },
     "workspace.rename": {
       "result": "WorkspaceSummary"
     },

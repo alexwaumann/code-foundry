@@ -115,7 +115,7 @@ The app's own actions do it, by the names and arguments of its command line, in 
 | `workspace.new`, `workspace.edit`, `workspace.rename`, `workspace.remove` | Makes, changes, renames or forgets a workspace. | The workspace. |
 | `action.add`, `action.edit`, `action.remove` | A project's saved commands. | The action. |
 | `action.run`, `action.stop` | Runs one for a thread or a worktree; stops a run. | The run, with its output once it ended in the background. |
-| `project.open` | Takes the user to a project's page on Projects. | Whether its tab was open. |
+| `project.open`, `workspace.open` | Takes the user to a project's or a workspace's page on Projects, or with no project to the list. | Whether its tab was open. |
 
 ```js
 const wt = await cfView.invoke("worktree.new", { project, branch: "fix-login" })

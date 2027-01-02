@@ -1444,12 +1444,10 @@ export interface CommandTypes {
     /** Folder name: letters, digits, -, _ and . (not starting with .) */
     name: string;
   }, ProjectSummary | null];
-  /** Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; project or workspace opens that one's page, and worktree with project picks the worktree's row there. The result waits for the page's watches of layout.get. */
+  /** Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; project opens that project's page, and worktree with it picks the worktree's row there. workspace.open opens a workspace's page. The result waits for the page's watches of layout.get. */
   "project.open": [{
     /** Open this project's page: Project id, name, or a path inside it */
     project?: string;
-    /** Open this workspace's page: its id or name */
-    workspace?: string;
     /** With project: pick this worktree's row on the project's page */
     worktree?: string;
   }, NavigationResult];
@@ -2149,6 +2147,11 @@ export interface CommandTypes {
     /** Where new threads start: a project, or workspace (its folder; a project named workspace wins) (default: workspace with root, else the first project) */
     primary?: string;
   }, WorkspaceSummary | null];
+  /** Show a workspace's page in the Projects tab of the current space: its projects, with their worktrees and threads, and its instructions. project.open shows the list of all of them. The result waits for the page's watches of layout.get. */
+  "workspace.open": [{
+    /** The workspace: its id or its name */
+    workspace: string;
+  }, NavigationResult];
   /** Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay. The result waits for the page's watches of workspace.list. */
   "workspace.remove": [{
     /** Workspace id or name */

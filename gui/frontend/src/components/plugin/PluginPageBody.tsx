@@ -20,7 +20,7 @@ import { usePageFind } from "./usePageFind";
 import { opensTab } from "./pageAction";
 import { keyboardToOpened } from "@/shell/keyboardFollowsOpen";
 import { isPageCallNotRun, readPluginPage, requestPageBackend, type PluginPage } from "@/api/plugin";
-import type { SettledReply } from "@/api/pageAct";
+import type { OpenedTab, SettledReply } from "@/api/pageAct";
 import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
 import { pageOperations } from "@/api/pageOperations";
 import { watchFrontendResources, type PageWatch } from "@/api/pageWatches";
@@ -869,7 +869,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         // An act that opens a tab: its page's document loads now, if the press did not start it.
         if (call.navigates) preloadFor(command);
         // It came with the user's press (allows above): the tab it opens with the focus takes the keyboard.
-        const opened = call.navigates ? keyboardToOpened : undefined;
+        const opened = call.navigates ? (tab: OpenedTab) => { keyboardToOpened(tab, tabId); } : undefined;
         // One that goes late starts no action of the press's, which would let the page start more.
         const acts = readOnly || late || !allows() ? undefined : gesture.start();
         // A read (a watch has returned above) holds the press it came within until it answers.

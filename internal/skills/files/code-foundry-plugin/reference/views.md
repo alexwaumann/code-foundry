@@ -224,9 +224,10 @@ moves between them by `snapshot.location`, while the page and its `instance` sta
 | `workspace` | The workspace whose page it is, by the `id` of "workspace.list". |
 | `worktree` | With `project`: the checkout, a `path` of "worktree.list", whose row takes your cursor once you list it ("project.open" with `worktree`). Then set it to null. |
 
-It is `null` on the index. Go to a page with `cfView.setLocation({ project: id })` or
-`{ workspace: id }`, which leaves the other, and back with
-`{ project: null, workspace: null }`. Once your cursor is on the row asked for:
+It is `null` on the index. Go to a page as any page does, with the app's commands:
+`cfView.invoke("project.open", { project: id })` or `cfView.invoke("workspace.open", { workspace: id })`,
+and back to the index with "project.open" and no arguments. The app decides what draws the page
+you go to, which may be another plugin. Once your cursor is on the row asked for:
 
 ```js
 cfView.setLocation({ worktree: null })

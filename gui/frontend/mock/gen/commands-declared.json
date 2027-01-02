@@ -3406,6 +3406,16 @@
         }
       }
     },
+    "workspace.open": {
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "workspace": {
+          "required": true
+        }
+      }
+    },
     "workspace.remove": {
       "confirm": "Remove the workspace “{workspace}”?",
       "confirmDetail": "Its instructions and skills are deleted, unless it has a root folder: that stays with everything in it. The projects stay.",

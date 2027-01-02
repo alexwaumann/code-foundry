@@ -68,7 +68,7 @@ type ViewDeps struct {
 	// Settings lists the settings pages settings.open --page takes (the settings schema).
 	// Nil: only the GUI's own pages (SettingsGUIPages).
 	Settings SettingsSchemaReader
-	// Workspaces resolves project.open --workspace (an id or a name) to its id. Nil: the
+	// Workspaces resolves workspace.open's workspace (an id or a name) to its id. Nil: the
 	// value goes to the GUI as given.
 	Workspaces WorkspaceLister
 	// Layout is the shell window's layout: the item verbs, pr.dashboard.open and
@@ -223,6 +223,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		d.prDashboardCommand(),
 		d.prOpenCommand(),
 		d.projectsCommand(),
+		d.workspaceOpenCommand(),
 		d.settingsCommand(),
 		{
 			Name:        "help.open",

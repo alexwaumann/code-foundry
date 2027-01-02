@@ -20,9 +20,12 @@
  * Only the tab that the act's reply names is asked (InvokeCommandResponse.layout_tab, which the
  * daemon gives a navigation when it took the user's focus), never whichever tab comes to the front
  * next: that may be another act's, a thread's or the user's click. A reply that names none (an
- * older daemon) moves nothing.
+ * older daemon) moves nothing. Nor a page's act that named its own tab and left the keyboard in it:
+ * the page moved itself (project.open from a click in it), and asking would take the keyboard out of
+ * it and give it back.
  */
 import { afterRev, layoutResultOf } from "./commands";
+import { keyboardInTab } from "./keyboardFollows";
 import { askPageKeyboard } from "./pageKeyboard";
 import type { OpenedTab } from "@/api/pageAct";
 import { watchCommands } from "@/stores/commands";
@@ -38,16 +41,16 @@ function frontTab(): string {
  * The keyboard to the page of `tabId` once the layout holds `rev`, if the tab is then in front of
  * the focused pane. Not when something asked for the keyboard after the commit arrived: a key's
  * own presenter moves it once the commit is in (keyPresenters thenFocus), and its pane asks the
- * page then.
+ * page then. Nor when the tab is the one that acted (`own`) and has the keyboard.
  */
-async function follow(tabId: string, rev: number): Promise<void> {
+async function follow(tabId: string, rev: number, own = false): Promise<void> {
   await afterRev(rev);
   const asked = useShellViewStore.getState().focusRequest.seq;
   // A presenter's .then runs in the microtasks after this one; a task later it has run.
   await new Promise((resolve) => setTimeout(resolve, 0));
   if (useShellViewStore.getState().focusRequest.seq !== asked) return;
   const tab = focusedTab(useLayoutStore.getState());
-  if (tab?.id === tabId) askPageKeyboard(tabId);
+  if (tab?.id === tabId && !(own && keyboardInTab(tabId))) askPageKeyboard(tabId);
 }
 
 /** Whether data is a NavigationResult whose tab took the focus. */
@@ -86,8 +89,8 @@ export function startKeyboardFollowsOpen(): () => void {
 /**
  * For a page's act that opens a tab (pageAction.ts opensTab), which runs only after the user's
  * press in the page: the tab that its reply names, which took the focus, takes the keyboard
- * (PageAct.opened).
+ * (PageAct.opened). `from`: the tab of the page that acted, if it is in one.
  */
-export function keyboardToOpened(tab: OpenedTab): void {
-  if (tab.tabId !== "" && tab.revision > 0) void follow(tab.tabId, tab.revision);
+export function keyboardToOpened(tab: OpenedTab, from = ""): void {
+  if (tab.tabId !== "" && tab.revision > 0) void follow(tab.tabId, tab.revision, tab.tabId === from);
 }
