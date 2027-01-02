@@ -225,3 +225,37 @@ func TestPluginUpdateNamesWhatWaits(t *testing.T) {
 		})
 	}
 }
+
+// A built-in is refused at once: a question whose yes the daemon would then refuse says what
+// cannot be done, and an ordinary plugin is still asked.
+func TestPluginUninstallBuiltInAsksNothing(t *testing.T) {
+	refused := errors.New("projects comes with Code Foundry and draws one of its views, so it cannot be uninstalled")
+	for _, tt := range []struct {
+		name    string
+		builtIn bool
+		asks    bool
+	}{
+		{name: "built-in", builtIn: true, asks: false},
+		{name: "ordinary", builtIn: false, asks: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b := &commandtest.PluginRegistry{BrowseRes: &v1.BrowsePluginsResponse{}}
+			if tt.builtIn {
+				b.Err = refused
+			}
+			reg := newRegistry()
+			reg.SetData(pluginData{plugins: []pageapi.PluginDetails{{Name: "projects", State: "running", BuiltIn: tt.builtIn}}})
+			if err := command.RegisterPluginRegistry(reg, b, nil, &commandtest.Thread{}); err != nil {
+				t.Fatal(err)
+			}
+			_, err := reg.Invoke(context.Background(), command.Context{}, "plugin.uninstall", map[string]string{"plugin": "projects"})
+			var ce *command.ConfirmError
+			if got := errors.As(err, &ce); got != tt.asks {
+				t.Fatalf("asked = %v (err %v), want %v", got, err, tt.asks)
+			}
+			if !tt.asks && !errors.Is(err, refused) {
+				t.Errorf("err = %v, want the daemon's refusal", err)
+			}
+		})
+	}
+}

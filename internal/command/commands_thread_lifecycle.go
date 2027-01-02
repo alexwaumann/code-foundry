@@ -443,8 +443,8 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		threadRestartCmd(b),
 		threadSetupDiscard(b),
 		threadShellStopCmd(b),
-		threadProjectAdd(b),
-		threadProjectRemove(b),
+		threadProjectAdd(r, b),
+		threadProjectRemove(r, b),
 		threadPRLink(b),
 	)...)
 }

@@ -1065,7 +1065,7 @@ export const commands: AreaCommands = (w) => {
         const before = w.thread(a.thread ?? "");
         const ws = before.workspaceId ? `${w.workspaces.get(before.workspaceId)?.name ?? before.workspaceId} (${before.workspaceId})` : "";
         const s = msg(w, B.addProject(w, a.thread ?? "", a.project ?? ""));
-        return out(result(`added ${a.project ?? ""} to thread ${threadLabel(s)} (${s.projectIds.length === 1 ? "1 project" : `${String(s.projectIds.length)} projects`})${setChangeNote(ws, s)}`, json(s)));
+        return out(result(`added ${projectNamer(w)(a.project ?? "")} to thread ${threadLabel(s)} (${s.projectIds.length === 1 ? "1 project" : `${String(s.projectIds.length)} projects`})${setChangeNote(ws, s)}`, json(s)));
       },
     }),
     verb("thread.project.remove", {
@@ -1074,7 +1074,7 @@ export const commands: AreaCommands = (w) => {
         const before = w.thread(a.thread ?? "");
         const ws = before.workspaceId ? `${w.workspaces.get(before.workspaceId)?.name ?? before.workspaceId} (${before.workspaceId})` : "";
         const s = msg(w, B.removeProject(w, a.thread ?? "", a.project ?? ""));
-        return out(result(`removed ${a.project ?? ""} from thread ${threadLabel(s)} (${s.projectIds.length === 1 ? "1 project" : `${String(s.projectIds.length)} projects`}); its checkout stays on disk${setChangeNote(ws, s)}`, json(s)));
+        return out(result(`removed ${projectNamer(w)(a.project ?? "")} from thread ${threadLabel(s)} (${s.projectIds.length === 1 ? "1 project" : `${String(s.projectIds.length)} projects`}); its checkout stays on disk${setChangeNote(ws, s)}`, json(s)));
       },
     }),
     verb("thread.restart", {

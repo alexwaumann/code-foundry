@@ -248,9 +248,14 @@ function builtInOf(name: string): Record<string, string> {
   return Object.fromEntries(Object.entries(mockBuiltIns).filter(([, b]) => b.package === name).map(([kind, b]) => [b.surface, kind]));
 }
 
+/** Whether name is the package of a built-in view (Manager.isBuiltIn). */
+export function isBuiltInPackage(name: string): boolean {
+  return Object.keys(builtInOf(name)).length > 0;
+}
+
 /** What plugin.enable with enabled false and plugin.uninstall say of a built-in (Manager.refuseBuiltIn). */
 function refuseBuiltIn(name: string, doing: string): void {
-  if (Object.keys(builtInOf(name)).length === 0) return;
+  if (!isBuiltInPackage(name)) return;
   throw precondition(`${name} comes with Code Foundry and draws one of its views, so it cannot be ${doing}. To change it, copy it (Create editable copy in Settings › Plugins, or plugin new <name> --from ${name}) and choose the copy in Settings › Plugins › Default views`);
 }
 

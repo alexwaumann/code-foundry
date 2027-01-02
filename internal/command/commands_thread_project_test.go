@@ -48,12 +48,15 @@ func TestThreadProjectSet(t *testing.T) {
 			current: stopped, checkouts: dirty, wantMsg: "removed lib from thread fix (s-c) (1 project); its checkout stays on disk",
 			wantReq: commandtest.RemoveThreadProject{ID: "s-c", Project: "lib"}},
 		// Its work stays on disk, and adding the project back finds the same checkout: nothing to ask.
+		{name: "add by id", cmd: "thread.project.add", args: map[string]string{"thread": "s-c", "project": "r-lib"},
+			current: stopped, wantMsg: "added lib to thread fix (s-c) (2 projects)",
+			wantReq: commandtest.AddThreadProject{ID: "s-c", Project: "r-lib"}},
 		{name: "remove a dirty member asks nothing", cmd: "thread.project.remove", args: map[string]string{"thread": "s-c", "project": "api"},
 			current: stopped, checkouts: dirty, wantMsg: "removed api from thread fix (s-c) (1 project); its checkout stays on disk",
 			wantReq: commandtest.RemoveThreadProject{ID: "s-c", Project: "api"}},
 		{name: "remove a member of a workspace", cmd: "thread.project.remove", args: map[string]string{"thread": "s-c", "project": "r-api"},
 			current: inWS, checkouts: inPlatform,
-			wantMsg: "removed r-api from thread fix (s-c) (1 project); its checkout stays on disk; it no longer follows workspace platform (w-plat) " +
+			wantMsg: "removed api from thread fix (s-c) (1 project); its checkout stays on disk; it no longer follows workspace platform (w-plat) " +
 				"(thread edit --workspace has it follow one again); Claude restarts for it once idle, resuming the conversation",
 			wantReq: commandtest.RemoveThreadProject{ID: "s-c", Project: "r-api"}},
 		{name: "no thread in the GUI", cmd: "thread.project.add", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"project": "api"}, wantErr: command.ErrUnavailable},
@@ -61,6 +64,10 @@ func TestThreadProjectSet(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, b, _ := newLifecycleRegistry(t)
+			// A call may name the project by its id: the message says its name.
+			reg.SetProjectNames(func(context.Context) (map[string]string, error) {
+				return map[string]string{"r-web": "web", "r-api": "api", "r-lib": "lib"}, nil
+			})
 			if tt.current != nil {
 				b.Current = proto.CloneOf(tt.current)
 			}

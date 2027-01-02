@@ -11,7 +11,7 @@ import (
 
 // asksAlways asks before every call.
 var asksAlways = []string{
-	"artifact.delete", "plugin.uninstall", "project.delete",
+	"artifact.delete", "project.delete",
 	"project.remove", "skill.uninstall", "workspace.remove", "worktree.cleanup", "worktree.delete",
 }
 
@@ -21,6 +21,7 @@ var asksAlways = []string{
 var asksWhen = []string{
 	"app.restart", "artifact.save", "daemon.stop", "dictation.model.remove", "git.branch.delete", "memory.remove", "page.export", "plugin.act",
 	"plugin.enable", "plugin.install", "plugin.secrets.delete",
+	"plugin.uninstall", // not a built-in, which is refused without a question
 	"pr.auto-merge", "pr.close", "pr.merge", "pr.revert", "search.remove", "settings.set", "skill.enable", "space.remove", "tab.close", "terminal.remove", "theme.delete", "thread.archive",
 	"thread.remove", "thread.restart", "thread.unsubscribe",
 	"workspace.edit", // taking a project out

@@ -57,7 +57,7 @@ import {
 import { devPluginAsk, enablePluginAsk, folderPath, installPluginAsk, installRefused, runsFolder, updatePluginAsk, updatesOn } from "../pluginAsks";
 import type { MockPage } from "../plugins";
 import type { ConsentParts } from "../pluginManifests";
-import { SHOT, takeoverOf } from "../pluginStore";
+import { isBuiltInPackage, SHOT, takeoverOf } from "../pluginStore";
 import { ConfirmNeeded, type World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 
@@ -559,6 +559,8 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("plugin.uninstall", {
+      // A built-in is refused at once rather than after its question (the daemon's ConfirmIf).
+      confirmIf: (_ctx, a) => !isBuiltInPackage(a.plugin ?? ""),
       confirm: (_ctx, a) => uninstallConfirm(plugins.uninstallFacts(a.plugin ?? ""), a.plugin ?? "", yes(a, "purge"), plugins.threadCount(a.plugin ?? "")),
       run: (_ctx, a) => {
         const name = a.plugin ?? "";

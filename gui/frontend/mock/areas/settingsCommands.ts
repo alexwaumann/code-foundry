@@ -13,6 +13,7 @@ import { DENY_LABEL, shown as shownToUser, type MockAsk } from "../requests";
 import type { SettingsSnapshotInit } from "../settings";
 import { parseTyped, publicSetting, typed } from "../settingValue";
 import { conformPreview, parseMode } from "../layout";
+import { refuseViewChoice } from "../viewChoice";
 import { type World } from "../world";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { othersAsked } from "../othersAsked";
@@ -215,6 +216,7 @@ export function settingsCommands(world: World): CommandEntry[] {
           settingChange(world, ctx, f);
           if (f.key in values) throw new CommandError("invalid", `argument "key": ${f.key} is given twice`);
           values[f.key] = parseTyped(f.key, f.type, p.value);
+          refuseViewChoice(world, f.key, values[f.key]);
           fields.push(f);
         }
         const snap = world.settings.update(values);

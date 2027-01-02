@@ -1612,7 +1612,8 @@
       "confirmLabel": "Uninstall",
       "speaksForUser": true,
       "computed": [
-        "confirm"
+        "confirm",
+        "confirmIf"
       ],
       "args": {
         "plugin": {
