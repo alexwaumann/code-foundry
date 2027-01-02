@@ -37,7 +37,7 @@ import (
 // removalProjects is the project store as a removal uses it.
 type removalProjects interface {
 	Snapshot() *project.Snapshot
-	Unregister(ctx context.Context, id string) error
+	UnregisterAt(ctx context.Context, id, path string) error
 	RepositoryOf(id string) (project.Repository, bool)
 	RegistrationChecked(ctx context.Context, r project.Registration) (undo.Where, string)
 	Restore(ctx context.Context, r project.Registration) (project.Project, error)
@@ -142,7 +142,9 @@ func (r *projectRemoval) Remove(ctx context.Context, id string) error {
 		// No undo: the worktrees go now, as they always did.
 		r.cleanNow(ctx, id)
 	}
-	if err := r.projects.Unregister(ctx, id); err != nil {
+	// Only where it was when its parts were read: a locate that finished since would leave the
+	// undo at the folder the project left.
+	if err := r.projects.UnregisterAt(ctx, id, p.Path); err != nil {
 		undo.Happened(ctx)
 		return err
 	}
