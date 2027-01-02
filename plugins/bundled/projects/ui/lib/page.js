@@ -2,9 +2,16 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight } from "@cf/icons";
 import { view } from "@cf/view";
-/** Moves the tab to another page (the index with neither). */
+/** Moves to another page (the index with neither), after a click or key press in this one. */
 export const GoContext = createContext(() => undefined);
 export const useGo = () => useContext(GoContext);
+/**
+ * Moves this page's own tab, for a move that no click in the page started: the app's commands act
+ * on the current space and take a click, so such a move through them could land in another
+ * space's tab, or be refused and leave the page where it was.
+ */
+export const PlaceContext = createContext(() => undefined);
+export const usePlace = () => useContext(PlaceContext);
 export function useWidth() {
     const ref = useRef(null);
     const [width, measure] = useState(1200);
@@ -122,7 +129,7 @@ export function Crumb() {
 }
 /** A page shown for something that went goes back to the index; only once it was there, as one just added comes after its page. */
 export function useGoneToIndex(loaded, exists) {
-    const go = useGo();
+    const go = usePlace();
     const [seen, setSeen] = useState(exists);
     if (exists && !seen)
         setSeen(true);

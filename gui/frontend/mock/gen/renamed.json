@@ -140,6 +140,7 @@
   "project.get": "`project.get` is now `project.list \u003cproject\u003e`",
   "project.git.init": "`project.git.init` is now `git.init`",
   "project.github.publish": "`project.github.publish` is now `project.publish`",
+  "project.open --workspace": "`project.open --workspace` is now `workspace.open \u003cworkspace\u003e`",
   "project.refresh": "`project.refresh` is now `git.fetch --project \u003cproject\u003e`",
   "project.unregister": "`project.unregister` is now `project.remove`",
   "project.worktree.cleanup": "`project.worktree.cleanup` is now `worktree.cleanup`",

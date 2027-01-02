@@ -4,7 +4,9 @@ import { applyLayoutEvent, resetLayout } from "@/stores/layout";
 import { addPageDialog, usePageDialogsStore } from "@/stores/pageDialogs";
 import { resetShellView, takeFocusRequest, useShellViewStore } from "@/stores/shellView";
 import { useUiStore } from "@/stores/ui";
-import { followKeyboard, keyboardHeld, resetKeyboardFollows } from "./keyboardFollows";
+import { shellBodyDomId } from "./domIds";
+import { pageTellsKeyboard, resetKeyboardAt } from "./keyboardAt";
+import { followKeyboard, keyboardHeld, keyboardInTabKey, resetKeyboardFollows } from "./keyboardFollows";
 
 const tab = (id: string, kind: string, thread = ""): LayoutTabView => ({ id, kind, thread, key: `${kind}:${id}`, params: {}, title: "", name: "", preview: false });
 const pane = (id: string, tabs: LayoutTabView[], active = tabs[0]?.id ?? ""): LayoutNodeView => ({ t: "pane", id, tabs, active });
@@ -27,9 +29,33 @@ function moved(keyboardTab: string, rev = 2): Extract<LayoutEventView, { kind: "
   return { kind: "delta", rev, clientId: "", keyboardTab, delta: { spaces: l.spaces, removedSpaceIds: [], spaceOrder: ["sp-a"], currentSpaceId: "sp-a", defaultSpaceId: "sp-a", threads: [], removedThreadIds: [] } };
 }
 
-/** As stores/events.ts does: the keyboard follows a delta applied as it arrived. */
+/**
+ * A commit that left the focus in p-a, naming `keyboardTab`: the Projects tab's params changed
+ * (`tabs` the pane's tabs after it, the first active).
+ */
+function stayed(keyboardTab: string, tabs: LayoutTabView[] = [{ ...tab("t-p", "projects"), params: { project: "repo-cf" } }], rev = 2): Extract<LayoutEventView, { kind: "delta" }> {
+  const l = layout("p-a");
+  const space = l.spaces[0];
+  if (space?.root?.t !== "split") throw new Error("layout");
+  const root = { ...space.root, kids: [pane("p-a", tabs), ...space.root.kids.slice(1)] };
+  return { kind: "delta", rev, clientId: "", keyboardTab, delta: { spaces: [{ ...space, root }], removedSpaceIds: [], spaceOrder: ["sp-a"], currentSpaceId: "sp-a", defaultSpaceId: "sp-a", threads: [], removedThreadIds: [] } };
+}
+
+/** As stores/events.ts does: the keyboard follows a delta applied as it arrived, unless it was in the tab before and the tab shows the same. */
 function arrive(ev: LayoutEventView): void {
-  if (applyLayoutEvent(ev) && ev.kind === "delta") followKeyboard(ev);
+  const kept = ev.kind === "delta" ? keyboardInTabKey(ev.keyboardTab) : "";
+  if (applyLayoutEvent(ev) && ev.kind === "delta") followKeyboard(ev, kept);
+}
+
+/** The body of pane `id` as PaneView draws it, with a field in it (`field`). */
+function body(id: string): { body: HTMLElement; field: HTMLInputElement } {
+  const el = document.createElement("div");
+  el.id = shellBodyDomId(id);
+  el.setAttribute("role", "tabpanel");
+  const field = document.createElement("input");
+  el.append(field);
+  document.body.append(el);
+  return { body: el, field };
 }
 
 const request = () => useShellViewStore.getState().focusRequest;
@@ -44,6 +70,7 @@ beforeEach(() => {
 afterEach(() => {
   useUiStore.setState({ palette: { open: false, query: "", commandName: null, page: "commands", returnTo: "content" }, renamingThreadId: null });
   usePageDialogsStore.setState({ list: [] });
+  resetKeyboardAt();
   document.body.innerHTML = "";
 });
 
@@ -90,6 +117,45 @@ describe("the keyboard follows a focus moved from outside the window", () => {
   it("served when nothing was pressed", () => {
     arrive(moved("t-t"));
     expect(takeFocusRequest(request().seq, "open")).toBe(true);
+  });
+});
+
+describe("a commit for the tab that had the focus before it", () => {
+  it("moves no keyboard while the keyboard is in that tab's body: only its params changed", () => {
+    body("p-a").field.focus();
+    arrive(stayed("t-p"));
+    expect(request().seq).toBe(0);
+  });
+
+  it("nor while its page has it, in a web view of its own that the shell's focus does not show", () => {
+    const slot = document.createElement("div");
+    body("p-a").body.append(slot);
+    pageTellsKeyboard(slot, () => true);
+    arrive(stayed("t-p"));
+    expect(request().seq).toBe(0);
+  });
+
+  it("moves it in when the keyboard is elsewhere", () => {
+    body("p-a");
+    const elsewhere = document.createElement("input");
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    arrive(stayed("t-p"));
+    expect(request().paneId).toBe("p-a");
+  });
+
+  it("moves it into the same tab when that shows something else now: a thread's tab that took another thread", () => {
+    const thread = (id: string) => ({ ...tab("t-p", "thread", id), key: `thread:${id}` });
+    arrive(stayed("", [thread("s-1")]));
+    body("p-a").field.focus();
+    arrive(stayed("t-p", [thread("s-2")], 3));
+    expect(request().paneId).toBe("p-a");
+  });
+
+  it("moves it into another tab of the same pane, though the keyboard was in that pane's body", () => {
+    body("p-a").field.focus();
+    arrive(stayed("t-q", [tab("t-q", "prs"), tab("t-p", "projects")]));
+    expect(request().paneId).toBe("p-a");
   });
 });
 

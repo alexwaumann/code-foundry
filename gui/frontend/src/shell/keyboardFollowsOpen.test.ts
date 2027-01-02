@@ -16,6 +16,8 @@ const { resetLayout } = await import("@/stores/layout");
 const { requestPaneFocus, resetShellView, useShellViewStore } = await import("@/stores/shellView");
 const { askPageKeyboard, onPageKeyboardAsk, resetPageKeyboard, takePageKeyboard } = await import("./pageKeyboard");
 const { layoutOf, pane, row, seedLayout, space, tab } = await import("@/test/shellLayout");
+const { pageTellsKeyboard, resetKeyboardAt } = await import("./keyboardAt");
+const { shellBodyDomId } = await import("./domIds");
 
 const ctx = { activeTerminalId: "", activeThreadId: "", activeProjectId: "", activeWorktreePath: "", activeView: "", activeWorkspaceId: "" };
 const request = () => useShellViewStore.getState().focusRequest;
@@ -75,7 +77,19 @@ afterEach(() => {
   stop();
   unlisten();
   vi.useRealTimers();
+  resetKeyboardAt();
+  document.body.replaceChildren();
 });
+
+/** Pane p-a's body showing a page, which has the keyboard while `has` says so. */
+function pageInFront(has: () => boolean): void {
+  const body = document.createElement("div");
+  body.id = shellBodyDomId("p-a");
+  const slot = document.createElement("div");
+  body.append(slot);
+  document.body.append(body);
+  pageTellsKeyboard(slot, has);
+}
 
 describe("a command the window ran for the user", () => {
   it("that brought a tab to the front of the focused pane moves the keyboard into it", async () => {
@@ -206,6 +220,28 @@ describe("a page's act that opens a tab, after the user's press in the page", ()
     await seed("t-b", "p-a", 2);
     await settle();
     expect(asked()).toEqual(none);
+  });
+
+  it("asks nothing when it named its own tab and its page kept the keyboard: the page moved itself", async () => {
+    pageInFront(() => true);
+    keyboardToOpened({ tabId: "t-a", revision: 1 }, "t-a");
+    await settle();
+    expect(asked()).toEqual(none);
+  });
+
+  it("asks its own tab's page when the keyboard went elsewhere meanwhile", async () => {
+    pageInFront(() => false);
+    keyboardToOpened({ tabId: "t-a", revision: 1 }, "t-a");
+    await settle();
+    expect(asked()).toEqual({ tabs: ["t-a"], n: 1 });
+  });
+
+  it("asks the page of a tab it opened, though its own page had the keyboard in the same pane", async () => {
+    pageInFront(() => true);
+    keyboardToOpened({ tabId: "t-b", revision: 2 }, "t-a");
+    await seed("t-b", "p-a", 2);
+    await settle();
+    expect(asked()).toEqual({ tabs: ["t-b"], n: 1 });
   });
 
   it("leaves it where it is when the tab it names is not in front of the focused pane by then", async () => {

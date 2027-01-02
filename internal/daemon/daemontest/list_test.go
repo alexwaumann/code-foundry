@@ -34,7 +34,7 @@ var nothing = map[reason]string{
 		terminal.cycle terminal.open
 		thread.agent.up thread.diff thread.find thread.find.next thread.find.previous
 		thread.goto thread.info thread.next thread.open thread.pr.link.pick
-		project.open
+		project.open workspace.open
 		thread.space.move
 		app.open palette.open usage.open
 		view.back view.find view.forward

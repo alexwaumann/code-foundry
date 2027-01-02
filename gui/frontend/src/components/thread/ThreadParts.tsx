@@ -71,7 +71,7 @@ function ParentSegment({ parent }: { parent: CrumbParent }) {
  * and name, a workspace's layers and name, an unnamed set's folders and "api +8", or home
  * and "No project"; then the parent thread (its creator, or what it was forked from),
  * which opens on a click. Muted, each segment followed by "›". The place opens its page on
- * the Projects view on a click (project.open --workspace or --project: the workspace's,
+ * the Projects view on a click (workspace.open or project.open --project: the workspace's,
  * else the primary project's); no project, or a removed one, is plain text. The branch and
  * the rest of the place are the thread info card's.
  *
@@ -94,8 +94,8 @@ export function ThreadCrumb({ id, run }: { id: string; run?: { parent: ReactNode
   // No project: the place opens the move picker (MoveCrumb); while it moves, "Moving to <name>…".
   const movable = useCanMove(id) && icon === "house" && run === undefined;
   const moving = useMovingTo(id);
-  // project.open' args (--workspace or --project); null: plain text.
-  const args: Record<string, string> | null = workspace ? { workspace } : project ? { project } : null;
+  // What a click opens: the workspace's page or the project's; null: plain text.
+  const open: [string, Record<string, string>] | null = workspace ? ["workspace.open", { workspace }] : project ? ["project.open", { project }] : null;
   const Icon = icon === "folder" ? null : crumbIcons[icon];
   const content = (
     <>
@@ -109,13 +109,13 @@ export function ThreadCrumb({ id, run }: { id: string; run?: { parent: ReactNode
     <span className="flex min-w-0 shrink items-center gap-1 text-label text-cf-text-muted" data-testid="thread-crumb" data-icon={icon}>
       {movable && moving === null ? (
         <MoveCrumb threadId={id}>{content}</MoveCrumb>
-      ) : args ? (
+      ) : open ? (
         <button
           type="button"
           className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-sm px-1 outline-none [--wails-draggable:no-drag] hover:bg-cf-control-hover hover:text-cf-text focus-visible:ring-1 focus-visible:ring-cf-focus"
           data-testid="thread-crumb-place-link"
           onClick={() => {
-            void runCommand("project.open", args);
+            void runCommand(...open);
           }}
         >
           {content}

@@ -12,7 +12,7 @@ import { applyGitOpsEvent } from "./gitops";
 import { useHealthStore } from "./health";
 import { applyIntent } from "./intents";
 import { applyLayoutEvent } from "./layout";
-import { followKeyboard } from "@/shell/keyboardFollows";
+import { followKeyboard, keyboardInTabKey } from "@/shell/keyboardFollows";
 import { applyMemoryEvent } from "./memory";
 import { applyNotificationEvent } from "./notifications";
 import { applyPageEvent } from "./pageAnswers";
@@ -114,7 +114,9 @@ const handlers: Handlers = {
   theme: applyThemeEvent,
   // The window's layout (stores/layout.ts); the keyboard follows a focus a call from outside moved (shell/keyboardFollows.ts).
   layout: (ev) => {
-    if (applyLayoutEvent(ev) && ev.kind === "delta") followKeyboard(ev);
+    // Where the keyboard is, read before the layout moves: a tab that has it and shows the same keeps it.
+    const kept = ev.kind === "delta" ? keyboardInTabKey(ev.keyboardTab) : "";
+    if (applyLayoutEvent(ev) && ev.kind === "delta") followKeyboard(ev, kept);
   },
   // The bell's notifications (stores/notifications.ts) and their arrival toasts.
   notification: (ev) => {

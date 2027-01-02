@@ -2280,7 +2280,6 @@ type ProjectNewArgs struct
 ProjectNewArgs.Name string `json:"name"`
 type ProjectOpenArgs struct
 ProjectOpenArgs.Project string `json:"project,omitempty"`
-ProjectOpenArgs.Workspace string `json:"workspace,omitempty"`
 ProjectOpenArgs.Worktree string `json:"worktree,omitempty"`
 type ProjectPublishArgs struct
 ProjectPublishArgs.Name string `json:"name,omitempty"`
@@ -4181,6 +4180,8 @@ WorkspaceNewArgs.Name string `json:"name,omitempty"`
 WorkspaceNewArgs.Primary string `json:"primary,omitempty"`
 WorkspaceNewArgs.Projects []string `json:"projects,omitempty"`
 WorkspaceNewArgs.Root string `json:"root,omitempty"`
+type WorkspaceOpenArgs struct
+WorkspaceOpenArgs.Workspace string `json:"workspace"`
 type WorkspaceRemoveArgs struct
 WorkspaceRemoveArgs.Workspace string `json:"workspace"`
 type WorkspaceRenameArgs struct
@@ -4502,6 +4503,7 @@ var UsageOpen = action[UsageOpenArgs, *ShownInWindows]("usage.open", AnyPage)
 var WorkspaceEdit = action[WorkspaceEditArgs, *WorkspaceSummary]("workspace.edit", AnyPage)
 var WorkspaceList = watch[WorkspaceListArgs, WorkspaceListResult]("workspace.list", AnyPage)
 var WorkspaceNew = action[WorkspaceNewArgs, *WorkspaceSummary]("workspace.new", AnyPage)
+var WorkspaceOpen = navigation[WorkspaceOpenArgs, NavigationResult]("workspace.open", AnyPage)
 var WorkspaceRemove = action[WorkspaceRemoveArgs, None]("workspace.remove", AnyPage)
 var WorkspaceRename = action[WorkspaceRenameArgs, *WorkspaceSummary]("workspace.rename", AnyPage)
 var WorktreeCleanable = read[WorktreeCleanableArgs, CleanableWorktrees]("worktree.cleanable", AnyPage)

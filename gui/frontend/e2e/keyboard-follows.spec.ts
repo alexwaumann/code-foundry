@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { MOCK_TOKEN } from "../playwright.config";
 import { invokeAs, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
-import { openProjectsLayout, pageList, projectsTab } from "./projectsPages";
+import { openProjectsLayout, pageList, pageSection, projectsTab } from "./projectsPages";
 import { openLayout } from "./shell-pages";
 import { focusedPane, paneNode, paneOf, rowNode, threadTab } from "./shell";
 
@@ -31,10 +31,14 @@ async function focusFromAnotherWindow(pane: string): Promise<void> {
 const prompt = (page: Page, pane: string) => paneOf(page, pane).getByTestId("composer-input");
 const keyboardInFrame = (page: Page) => page.evaluate(() => document.activeElement?.tagName === "IFRAME");
 
-/** The Projects page in p-1 with the keyboard in its frame, thread s-1 in p-2. */
+/**
+ * The Projects page in p-1 with the keyboard in its frame, thread s-1 in p-2. The click on a row
+ * opens that project's page through project.open: its commit has come once the index is gone.
+ */
 async function keyboardInProjectsPage(page: Page): Promise<void> {
   const frame = await openProjectsLayout(page, rowNode([paneNode("p-1", [projectsTab()]), paneNode("p-2", [threadTab("s-1")])]), "p-1");
   await pageList(frame).locator('[role="option"]').first().click();
+  await expect(pageSection(frame, "Projects")).toHaveCount(0);
   await expect.poll(() => keyboardInFrame(page)).toBe(true);
 }
 
@@ -45,6 +49,30 @@ async function keyboardInComposerWithText(page: Page): Promise<void> {
   await page.keyboard.type("half a thought");
   await expect(prompt(page, "p-1")).toBeFocused();
 }
+
+// A page's own move (project.open from a click in it) changes only its tab's params: the keyboard
+// stays in the page the whole time, so a key pressed then is not lost.
+test("a click from the Projects index to a project leaves the keyboard in the page: no blur", async ({ page }) => {
+  const frame = await openProjectsLayout(page, rowNode([paneNode("p-1", [projectsTab()]), paneNode("p-2", [threadTab("s-1")])]), "p-1");
+  const row = pageList(frame).locator('[role="option"]').first();
+  await row.click();
+  await expect.poll(() => keyboardInFrame(page)).toBe(true);
+  // From here the page's window hears each focus and blur: the crumb back to the index and the row
+  // again are both the page's own moves.
+  await frame.locator("body").evaluate(() => {
+    const w = window as unknown as { moves: string[] };
+    w.moves = [];
+    for (const k of ["focus", "blur"]) window.addEventListener(k, () => w.moves.push(k));
+  });
+  await frame.locator(".crumb").click();
+  await expect(pageSection(frame, "Projects")).toBeVisible();
+  await row.click();
+  await expect(pageSection(frame, "Projects")).toHaveCount(0);
+  // An ask for the page's keyboard would be served a task after the commit, well within two frames.
+  await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => { requestAnimationFrame(r); }); }));
+  expect(await frame.locator("body").evaluate(() => (window as unknown as { moves: string[] }).moves)).toEqual([]);
+  expect(await keyboardInFrame(page)).toBe(true);
+});
 
 test("the user's CLI opening a thread takes the keyboard out of a page's frame", async ({ page }) => {
   await keyboardInProjectsPage(page);

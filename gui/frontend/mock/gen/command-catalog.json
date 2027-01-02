@@ -9395,7 +9395,7 @@
       "title": "Show Projects",
       "kind": "action",
       "category": "View",
-      "description": "Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; --project or --workspace opens that one's page, and --worktree with --project picks the worktree's row there.",
+      "description": "Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; --project opens that project's page, and --worktree with it picks the worktree's row there. workspace.open opens a workspace's page.",
       "args": [
         {
           "name": "focus",
@@ -9408,12 +9408,6 @@
           "name": "project",
           "type": "string",
           "description": "Open this project's page: Project id, name, or a path inside it",
-          "values": []
-        },
-        {
-          "name": "workspace",
-          "type": "string",
-          "description": "Open this workspace's page: its id or name",
           "values": []
         },
         {
@@ -18200,6 +18194,41 @@
         "managedDir",
         "instructions",
         "skills"
+      ]
+    },
+    {
+      "name": "workspace.open",
+      "title": "Show Workspace",
+      "kind": "action",
+      "category": "View",
+      "description": "Show a workspace's page in the Projects tab of the current space: its projects, with their worktrees and threads, and its instructions. project.open shows the list of all of them.",
+      "args": [
+        {
+          "name": "workspace",
+          "type": "string",
+          "description": "The workspace: its id or its name",
+          "required": true,
+          "positional": true,
+          "values": []
+        },
+        {
+          "name": "focus",
+          "type": "bool",
+          "description": "Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there",
+          "values": [],
+          "commandLine": true
+        },
+        {
+          "name": "pane",
+          "type": "string",
+          "description": "Open the tab in this pane (the pane's + menu); a linked tab that is already open is focused where it is (or a unique suffix of 4+ characters)",
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "existing",
+        "focused"
       ]
     },
     {

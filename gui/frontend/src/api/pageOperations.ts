@@ -1157,7 +1157,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["project.open", {
     kind: "navigation", watch: false, needs: "", args: {
       project: { type: "string", required: false },
-      workspace: { type: "string", required: false },
       worktree: { type: "string", required: false },
     },
     argsLimit: 8192,
@@ -2007,6 +2006,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
     changes: ["project.list", "workspace.list", "worktree.list"],
+  }],
+  ["workspace.open", {
+    kind: "navigation", watch: false, needs: "", args: {
+      workspace: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get"],
   }],
   ["workspace.remove", {
     kind: "action", watch: false, needs: "", args: {

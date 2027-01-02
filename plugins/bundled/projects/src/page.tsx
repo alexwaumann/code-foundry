@@ -8,9 +8,16 @@ export interface Place {
   workspace?: string;
 }
 
-/** Moves the tab to another page (the index with neither). */
+/** Moves to another page (the index with neither), after a click or key press in this one. */
 export const GoContext = createContext<(to: Place) => void>(() => undefined);
 export const useGo = () => useContext(GoContext);
+/**
+ * Moves this page's own tab, for a move that no click in the page started: the app's commands act
+ * on the current space and take a click, so such a move through them could land in another
+ * space's tab, or be refused and leave the page where it was.
+ */
+export const PlaceContext = createContext<(to: Place) => void>(() => undefined);
+export const usePlace = () => useContext(PlaceContext);
 
 export function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
@@ -139,7 +146,7 @@ export function Crumb() {
 
 /** A page shown for something that went goes back to the index; only once it was there, as one just added comes after its page. */
 export function useGoneToIndex(loaded: boolean, exists: boolean) {
-  const go = useGo();
+  const go = usePlace();
   const [seen, setSeen] = useState(exists);
   if (exists && !seen) setSeen(true);
   useEffect(() => {

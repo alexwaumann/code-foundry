@@ -120,7 +120,7 @@ export function toggleView(name: "settings" | "usage"): boolean {
 /**
  * Shows a named view (UiIntent.ShowView.name). Returns false for an unknown name. Pages
  * only show: one already open stays (toggleView is the window's own toggle). `params`
- * pick the page: help.open shortcuts, project.open --project or --workspace (that one's page on Projects).
+ * pick the page: help.open shortcuts.
  */
 export function showView(name: string, params?: Readonly<Record<string, string>>): boolean {
   // theme.open <theme>: the Themes page in edit mode on one of the user's themes.

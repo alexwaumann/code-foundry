@@ -38,7 +38,28 @@ export function pageKeyEnded(el?: HTMLElement): void {
   if (el === undefined || place === el) end();
 }
 
+/**
+ * The pages on screen, by their places, each with whether its page has the keyboard now or is
+ * about to (NativePage's watch): a page's own web view, which the shell's focus does not show.
+ */
+const pages = new Map<HTMLElement, () => boolean>();
+
+/** The page whose place is `el` tells whether it has the keyboard. Returns the end of that. */
+export function pageTellsKeyboard(el: HTMLElement, has: () => boolean): () => void {
+  pages.set(el, has);
+  return () => {
+    if (pages.get(el) === has) pages.delete(el);
+  };
+}
+
+/** Whether a page whose place is inside `within` has the keyboard. */
+export function keyboardInPageWithin(within: Element): boolean {
+  for (const [el, has] of pages) if (within.contains(el) && has()) return true;
+  return false;
+}
+
 /** Tests: nothing stands for the keyboard. */
 export function resetKeyboardAt(): void {
   end();
+  pages.clear();
 }
