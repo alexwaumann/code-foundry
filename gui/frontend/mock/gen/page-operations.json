@@ -603,6 +603,9 @@
     "workspace.edit": {
       "result": "WorkspaceSummary"
     },
+    "workspace.instructions.edit": {
+      "result": "NavigationResult"
+    },
     "workspace.list": {
       "result": "WorkspaceListResult"
     },

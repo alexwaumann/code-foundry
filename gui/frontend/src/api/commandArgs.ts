@@ -31,7 +31,7 @@ export interface CommandArgNames {
   "composer.draft.open": "draft" | "focus";
   "composer.draft.start": "id" | "label" | "tab";
   "composer.history": never;
-  "composer.open": "attachments" | "beside" | "edge" | "focus" | "index" | "like" | "no-project" | "outer" | "pane" | "project" | "size" | "space" | "text" | "workspace" | "worktree";
+  "composer.open": "attachments" | "beside" | "edge" | "focus" | "index" | "like" | "no-project" | "outer" | "pane" | "primary" | "project" | "size" | "space" | "text" | "workspace" | "worktree";
   "composer.stage": "attachments" | "quote-file" | "quote-lines" | "quote-text" | "text" | "thread";
   "composer.take": "thread";
   "daemon.start": never;
@@ -295,6 +295,7 @@ export interface CommandArgNames {
   "view.find": "in" | "to";
   "view.forward": never;
   "workspace.edit": "add-project" | "dialog" | "name" | "primary" | "reason" | "remove-project" | "root" | "window" | "workspace";
+  "workspace.instructions.edit": "focus" | "workspace";
   "workspace.list": "select" | "watch" | "workspace";
   "workspace.new": "dialog" | "name" | "primary" | "projects" | "root" | "window";
   "workspace.open": "focus" | "pane" | "workspace";

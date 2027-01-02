@@ -3409,6 +3409,14 @@
         }
       }
     },
+    "workspace.instructions.edit": {
+      "args": {
+        "workspace": {
+          "context": "workspace",
+          "required": true
+        }
+      }
+    },
     "workspace.list": {
       "noKeybinding": true
     },

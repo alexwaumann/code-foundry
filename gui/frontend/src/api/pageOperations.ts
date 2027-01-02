@@ -241,6 +241,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       like: { type: "string", required: false },
       noProject: { type: "boolean", required: false },
       worktree: { type: "string", required: false },
+      primary: { type: "string", required: false },
       text: { type: "string", required: false, max: 16384 },
       attachments: { type: "strings", required: false },
       focus: { type: "boolean", required: false },
@@ -2001,6 +2002,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
     changes: ["undo.list", "workspace.list"],
+  }],
+  ["workspace.instructions.edit", {
+    kind: "navigation", watch: false, needs: "", args: {
+      workspace: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get"],
   }],
   ["workspace.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {

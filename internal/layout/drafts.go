@@ -36,9 +36,14 @@ const WorktreeParam = "worktree"
 // composer, which otherwise stays.
 const WorktreeChosenParam = "worktreeChosen"
 
+// PrimaryParam is the empty composer's param that holds where the thread starts in its workspace
+// (NewThread.Primary): a member project's id, or "workspace" for the workspace's folder. As
+// WorktreeParam holds a checkout, the window makes it the composer's pick and drops it.
+const PrimaryParam = "primary"
+
 // fillParams are the empty composer's params that fill it in once: what the window takes from
 // them is the composer's, and they never say which composer it is or what its draft keeps.
-var fillParams = []string{TextParam, AttachmentsParam, WorktreeParam, WorktreeChosenParam}
+var fillParams = []string{TextParam, AttachmentsParam, WorktreeParam, WorktreeChosenParam, PrimaryParam}
 
 // MaxDraftLabel is the most runes a draft's label keeps.
 const MaxDraftLabel = 80
@@ -197,7 +202,8 @@ func followDrafts(st *State) {
 // Text fills the composer in (TextParam): the text the user reads, edits and sends. Attachments
 // are its files (AttachmentsParam), as the window reads them: JSON, a list of the staged copy's
 // path and the file's name. Worktree is the checkout the thread starts in (WorktreeParam), and
-// WorktreeChosen that the user chose it (WorktreeChosenParam).
+// WorktreeChosen that the user chose it (WorktreeChosenParam). Primary is where the thread starts
+// in its workspace (PrimaryParam).
 type NewThread struct {
 	Space          string            `json:"space,omitempty"`
 	Pane           string            `json:"pane,omitempty"`
@@ -210,6 +216,7 @@ type NewThread struct {
 	Attachments    string            `json:"attachments,omitempty"`
 	Worktree       string            `json:"worktree,omitempty"`
 	WorktreeChosen bool              `json:"worktreeChosen,omitempty"`
+	Primary        string            `json:"primary,omitempty"`
 	Focus          bool              `json:"focus,omitempty"`
 	W              float64           `json:"w,omitempty"`
 	H              float64           `json:"h,omitempty"`
@@ -236,7 +243,7 @@ func (o *NewThread) apply(t *tx) (Result, error) {
 			Index: o.Index, Edge: o.Edge, Frac: o.Frac, W: o.W, H: o.H}
 		res, err = op.apply(t)
 	}
-	if err != nil || o.Text == "" && o.Attachments == "" && o.Worktree == "" {
+	if err != nil || o.Text == "" && o.Attachments == "" && o.Worktree == "" && o.Primary == "" {
 		return res, err
 	}
 	_, _, tb := t.st.FindTab(res.Tab)
@@ -251,7 +258,7 @@ func (o *NewThread) apply(t *tx) (Result, error) {
 	if o.WorktreeChosen && o.Worktree != "" {
 		chosen = "true"
 	}
-	for k, v := range map[string]string{TextParam: o.Text, AttachmentsParam: o.Attachments, WorktreeParam: o.Worktree, WorktreeChosenParam: chosen} {
+	for k, v := range map[string]string{TextParam: o.Text, AttachmentsParam: o.Attachments, WorktreeParam: o.Worktree, WorktreeChosenParam: chosen, PrimaryParam: o.Primary} {
 		if v != "" {
 			tb.Params[k] = v
 		}

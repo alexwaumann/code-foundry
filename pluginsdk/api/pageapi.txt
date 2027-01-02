@@ -583,6 +583,7 @@ ComposerOpenArgs.Attachments []string `json:"attachments,omitempty"`
 ComposerOpenArgs.Focus *bool `json:"focus,omitempty"`
 ComposerOpenArgs.Like string `json:"like,omitempty"`
 ComposerOpenArgs.NoProject bool `json:"noProject,omitempty"`
+ComposerOpenArgs.Primary string `json:"primary,omitempty"`
 ComposerOpenArgs.Project string `json:"project,omitempty"`
 ComposerOpenArgs.Text string `json:"text,omitempty" max:"16384"`
 ComposerOpenArgs.Workspace string `json:"workspace,omitempty"`
@@ -4224,6 +4225,8 @@ WorkspaceEditArgs.Primary string `json:"primary,omitempty"`
 WorkspaceEditArgs.RemoveProject []string `json:"removeProject,omitempty"`
 WorkspaceEditArgs.Root string `json:"root,omitempty"`
 WorkspaceEditArgs.Workspace string `"json:\"workspace,omitempty\" doc:\"Workspace id or name (default, or `active`: the active workspace)\""`
+type WorkspaceInstructionsEditArgs struct
+WorkspaceInstructionsEditArgs.Workspace string `json:"workspace"`
 type WorkspaceListArgs struct
 WorkspaceListArgs.Workspace string `json:"workspace,omitempty"`
 type WorkspaceListResult struct
@@ -4556,6 +4559,7 @@ var UndoRun = action[UndoRunArgs, *UndoRan]("undo.run", AnyPage)
 var UsageGet = watch[UsageGetArgs, UsageReport]("usage.get", AnyPage)
 var UsageOpen = action[UsageOpenArgs, *ShownInWindows]("usage.open", AnyPage)
 var WorkspaceEdit = action[WorkspaceEditArgs, *WorkspaceSummary]("workspace.edit", AnyPage)
+var WorkspaceInstructionsEdit = navigation[WorkspaceInstructionsEditArgs, NavigationResult]("workspace.instructions.edit", AnyPage)
 var WorkspaceList = watch[WorkspaceListArgs, WorkspaceListResult]("workspace.list", AnyPage)
 var WorkspaceNew = action[WorkspaceNewArgs, *WorkspaceSummary]("workspace.new", AnyPage)
 var WorkspaceOpen = navigation[WorkspaceOpenArgs, NavigationResult]("workspace.open", AnyPage)

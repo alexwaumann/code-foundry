@@ -18,6 +18,7 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/refuse"
 	composerstore "github.com/alexwaumann/code-foundry/internal/store/composer"
+	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -65,6 +66,8 @@ func (l layout) composerCommands() []Command {
 				{Name: "no-project", Type: Bool, Description: "The thread starts in no project, in your home folder"},
 				{Name: "worktree", Type: Path, Description: "The checkout the thread starts in: a project's registered checkout (worktree list). " +
 					"It names the project, and with --project has to be that project's"},
+				{Name: "primary", Type: String, Description: "With --workspace: where the thread starts, a project of the workspace (id or name) or " +
+					"workspace for its folder (a project named workspace wins over the keyword). Picked in the composer, where the user can change it"},
 				{Name: "text", Type: String, FileOrStdin: true, Description: "Text in the composer, not sent: a draft the user reads, edits and sends" + FileInput},
 				{Name: "attachments", Type: Path, Repeatable: true, Description: "An image or PDF in the composer (at most 10)"},
 				focusArg,
@@ -101,6 +104,10 @@ func (l layout) composerCommands() []Command {
 					}
 					params["workspace"] = w.GetId()
 				}
+				primary, err := l.composerPrimary(ctx, a, params["workspace"])
+				if err != nil {
+					return Result{}, err
+				}
 				worktree := a.String("worktree")
 				if worktree != "" {
 					for _, other := range []string{"workspace", "like", "no-project"} {
@@ -108,7 +115,6 @@ func (l layout) composerCommands() []Command {
 							return Result{}, InvalidArg("worktree", "a checkout is of one project: not with --%s", other)
 						}
 					}
-					var err error
 					if params["project"], worktree, err = l.checkoutOf(ctx, worktree, params["project"]); err != nil {
 						return Result{}, err
 					}
@@ -117,14 +123,13 @@ func (l layout) composerCommands() []Command {
 				if n := utf8.RuneCountInString(text); n > composerStageMost {
 					return Result{}, InvalidArg("text", "is %d characters, more than %d", n, composerStageMost)
 				}
-				op := &core.NewThread{Space: a.String("space"), Params: params, Text: text, Worktree: worktree, Focus: wantsFocus(uctx, a)}
+				op := &core.NewThread{Space: a.String("space"), Params: params, Text: text, Worktree: worktree, Primary: primary, Focus: wantsFocus(uctx, a)}
 				// The user chose the checkout: a click in a page, or their own window or CLI. A thread's
 				// call, even one that takes them there, leaves a pick of theirs as it is.
 				op.WorktreeChosen = op.Focus && (uctx.Origin == OriginPage || uctx.Origin == OriginPlugin || uctx.ByUser())
 				if err := l.composerPlace(a, op); err != nil {
 					return Result{}, err
 				}
-				var err error
 				if op.Attachments, err = l.composerFiles(ctx, a); err != nil {
 					return Result{}, err
 				}
@@ -330,4 +335,40 @@ func (l layout) composerFiles(ctx context.Context, a Args) (string, error) {
 	}
 	b, err := json.Marshal(out)
 	return string(b), err
+}
+
+// composerPrimary is composer.open's --primary as the composer picks it: a member project's id, or
+// workspace.PrimaryWorkspace for the workspace's folder, as workspace.edit --primary reads it (a
+// project named workspace wins over the keyword). It needs --workspace, whose id is ws; "" when
+// not given.
+func (l layout) composerPrimary(ctx context.Context, a Args, ws string) (string, error) {
+	ref := strings.TrimSpace(a.String("primary"))
+	switch {
+	case !a.Given("primary"):
+		return "", nil
+	case ref == "":
+		return "", InvalidArg("primary", "give a project of the workspace, or workspace")
+	case ws == "":
+		return "", InvalidArg("primary", "a primary needs --workspace: it is where a workspace's thread starts")
+	case l.workspaces == nil || l.projects == nil:
+		return "", connect.NewError(connect.CodeUnimplemented, errors.New("composer.open --primary is not available here"))
+	}
+	w, err := findWorkspace(ctx, l.workspaces, ws)
+	if err != nil {
+		return "", err
+	}
+	list, err := l.projects.List(ctx)
+	if err != nil {
+		return "", err
+	}
+	// Among the workspace's projects, by id or name.
+	for _, p := range list {
+		if slices.Contains(w.GetMembers(), p.GetId()) && (p.GetId() == ref || p.GetName() == ref) {
+			return p.GetId(), nil
+		}
+	}
+	if strings.EqualFold(ref, workspace.PrimaryWorkspace) {
+		return workspace.PrimaryWorkspace, nil
+	}
+	return "", InvalidArg("primary", "%s is no project of workspace %s (code-foundry workspace list)", legible(ref), legible(w.GetName()))
 }

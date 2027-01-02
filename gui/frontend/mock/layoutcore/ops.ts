@@ -17,6 +17,7 @@ import {
   ATTACHMENTS_PARAM,
   WORKTREE_PARAM,
   WORKTREE_CHOSEN_PARAM,
+  PRIMARY_PARAM,
   FILL_PARAMS,
   dropPane,
   emptyComposer,
@@ -746,6 +747,7 @@ function newThread(t: Tx, o: Op): Result {
   const fill = {
     [TEXT_PARAM]: str(o, "text"), [ATTACHMENTS_PARAM]: str(o, "attachments"),
     [WORKTREE_PARAM]: worktree, [WORKTREE_CHOSEN_PARAM]: worktree && bool(o, "worktreeChosen") ? "true" : "",
+    [PRIMARY_PARAM]: str(o, "primary"),
   };
   if (!Object.values(fill).some(Boolean)) return res;
   const tb = findTab(t.st, res.tab ?? "")?.tab ?? fail("not_found", `the composer ${res.tab ?? ""} it opened is gone`);
