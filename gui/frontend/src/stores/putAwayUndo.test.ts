@@ -658,6 +658,70 @@ describe("keys while an undo toast shows", () => {
       expect(works?.now()).toBe(false);
     });
 
+    describe("a change made in a dialog", () => {
+      const open = '<div data-slot="dialog-content" data-state="open"><button>Forget</button></div>';
+      /** Puts s-2 away from a button in a dialog; returns the button and the toast's chord. */
+      async function inDialog() {
+        dismissUndo();
+        const panel = add(open);
+        const button = panel.querySelector("button") as HTMLElement;
+        button.focus();
+        await archiveThread("s-2", true);
+        invokeCommand.mockClear();
+        return { panel, button, works: lastUndo().action?.chordWorks };
+      }
+
+      it("takes cmd+z while that dialog is on top, and not while one opened since is over it; Escape stays the dialog's", async () => {
+        const { button, works } = await inDialog();
+        expect(works?.now()).toBe(true);
+        expect(press("Escape", false, button).defaultPrevented).toBe(false);
+        expect(undoShowing()).toBe(true);
+        const over = add(open);
+        await vi.waitFor(() => {
+          expect(works?.now()).toBe(false);
+        });
+        expect(press("z", true, over).defaultPrevented).toBe(false);
+        expect(undoShowing()).toBe(true);
+        over.remove();
+        await vi.waitFor(() => {
+          expect(works?.now()).toBe(true);
+        });
+        expect(press("z", true, button).defaultPrevented).toBe(true);
+        expect(undoShowing()).toBe(false);
+        await vi.waitFor(() => {
+          expect(invoked()).toContainEqual({ name: "thread.archive", args: { thread: "s-2", archived: "false" } });
+        });
+      });
+
+      it("once that dialog closed, takes cmd+z with no dialog on top, and leaves it to one opened after", async () => {
+        const { panel, works } = await inDialog();
+        panel.setAttribute("data-state", "closed");
+        await vi.waitFor(() => {
+          expect(works?.now()).toBe(true);
+        });
+        // Shown again, it is a dialog opened after the change.
+        panel.setAttribute("data-state", "open");
+        await vi.waitFor(() => {
+          expect(works?.now()).toBe(false);
+        });
+        expect(press("z", true, panel).defaultPrevented).toBe(false);
+        panel.remove();
+        await vi.waitFor(() => {
+          expect(works?.now()).toBe(true);
+        });
+      });
+
+      it("still yields cmd+z to a field typed in since", async () => {
+        const { panel, works } = await inDialog();
+        const input = panel.appendChild(document.createElement("input"));
+        input.focus();
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        expect(works?.now()).toBe(false);
+        expect(press("z", true, input).defaultPrevented).toBe(false);
+        expect(undoShowing()).toBe(true);
+      });
+    });
+
     it("an edit before the toast showed does not count", async () => {
       dismissUndo();
       const el = field();

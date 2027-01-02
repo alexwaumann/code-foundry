@@ -25,6 +25,7 @@ import { AlarmClock, Archive, Bookmark } from "lucide-react";
 import type { UiContextView } from "@/api/command";
 import type { ThreadView } from "@/api/threads";
 import { applyLayoutOp } from "@/api/layout";
+import { topModal } from "@/lib/modalFocus";
 import { snoozeUntilPhrase } from "@/lib/snooze";
 import { snoozeEventArgs } from "@/lib/snoozeEvents";
 import { severalThreads, threadTargets } from "@/lib/threadBatch";
@@ -138,10 +139,11 @@ export function undoDescription(names: readonly string[], workers = 0): string {
 
 const ICONS = { snooze: AlarmClock, save: Bookmark, archive: Archive } as const;
 
-/** Shows the undo toast for p, in place of one showing. */
-export function showUndo(p: PutAway, now = Date.now()): void {
+/** Shows the undo toast for p, in place of one showing; `madeIn` as UndoToast's. */
+export function showUndo(p: PutAway, now = Date.now(), madeIn: Element | null = null): void {
   showUndoToast({
     position: "bottom-left",
+    madeIn,
     icon: createElement(ICONS[p.kind]),
     title: p.summary ?? undoTitle(p, now),
     description: createElement("span", { className: "block truncate", "data-undo-names": "" }, undoDescription(p.names, p.workers?.length ?? 0)),
@@ -308,6 +310,8 @@ export function startPutAwayUndo(): () => void {
     // from before the call, but only for rows the daemon actually put away.
     const { byId } = useThreadsStore.getState();
     const layout = useLayoutStore.getState();
+    // The dialog it was run in, read before a question of its own opens (stores/undos.ts startUndos).
+    const madeIn = topModal();
     return ({ batch }) => {
       const done = batch && new Set(batch.done);
       const ids = done ? a.ids.filter((id) => done.has(id)) : a.ids;
@@ -316,7 +320,7 @@ export function startPutAwayUndo(): () => void {
       if (batch?.failed.length) p.summary = batch.summary;
       // The archive no longer asks before it ends a turn that works: it says so instead.
       if (a.kind === "archive" && ids.some((id) => byId[id]?.status === "busy")) p.stopped = true;
-      showUndo(p);
+      showUndo(p, Date.now(), madeIn);
       return true;
     };
   });
