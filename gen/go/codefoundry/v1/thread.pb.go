@@ -1228,16 +1228,20 @@ type ThemeItem struct {
 	// When applied: what the slot showed immediately before this save, which Undo puts
 	// back: another theme's id, or this theme's own id with previous_version when the save
 	// replaced the theme the slot already showed. Empty when there is nothing to undo
-	// (unknown, or a save that changed no colour). Undo is offered only while the slot
-	// still shows this card's colours.
+	// (unknown, or a save that changed no colour). The card's Undo is undo_id's.
 	Previous string `protobuf:"bytes,3,opt,name=previous,proto3" json:"previous,omitempty"`
 	// With previous = this theme's id: the version of its file this save replaced, kept in
 	// the themes directory's history (theme.restore puts it back).
 	PreviousVersion string `protobuf:"bytes,4,opt,name=previous_version,json=previousVersion,proto3" json:"previous_version,omitempty"`
 	// What previous (and previous_version) name was not there to put back when the card was
-	// made (a slot on a theme that is gone, a version that could not be kept). The GUI
-	// checks again against the themes it has (a theme deleted since, a version dropped).
-	PreviousGone  bool `protobuf:"varint,5,opt,name=previous_gone,json=previousGone,proto3" json:"previous_gone,omitempty"`
+	// made (a slot on a theme that is gone, a version that could not be kept).
+	PreviousGone bool `protobuf:"varint,5,opt,name=previous_gone,json=previousGone,proto3" json:"previous_gone,omitempty"`
+	// The save's undo (undo.run), which the card offers while undo.list has it: where it stands
+	// says whether to (as-left), or that it is back already (as-before). Empty for a card with
+	// nothing to put back, and for one saved before the daemon kept undos.
+	UndoId string `protobuf:"bytes,6,opt,name=undo_id,json=undoId,proto3" json:"undo_id,omitempty"`
+	// The undo was used and put the save back, by whoever: the card says "Undone" for good.
+	Undone        bool `protobuf:"varint,7,opt,name=undone,proto3" json:"undone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1303,6 +1307,20 @@ func (x *ThemeItem) GetPreviousVersion() string {
 func (x *ThemeItem) GetPreviousGone() bool {
 	if x != nil {
 		return x.PreviousGone
+	}
+	return false
+}
+
+func (x *ThemeItem) GetUndoId() string {
+	if x != nil {
+		return x.UndoId
+	}
+	return ""
+}
+
+func (x *ThemeItem) GetUndone() bool {
+	if x != nil {
+		return x.Undone
 	}
 	return false
 }
@@ -4694,13 +4712,15 @@ const file_codefoundry_v1_thread_proto_rawDesc = "" +
 	"artifactId\x120\n" +
 	"\x04kind\x18\t \x01(\x0e2\x1c.codefoundry.v1.ArtifactKindR\x04kind\x12\x14\n" +
 	"\x05files\x18\n" +
-	" \x03(\tR\x05files\"\xc2\x01\n" +
+	" \x03(\tR\x05files\"\xf3\x01\n" +
 	"\tThemeItem\x12/\n" +
 	"\x05theme\x18\x01 \x01(\v2\x19.codefoundry.v1.UserThemeR\x05theme\x12\x18\n" +
 	"\aapplied\x18\x02 \x01(\bR\aapplied\x12\x1a\n" +
 	"\bprevious\x18\x03 \x01(\tR\bprevious\x12)\n" +
 	"\x10previous_version\x18\x04 \x01(\tR\x0fpreviousVersion\x12#\n" +
-	"\rprevious_gone\x18\x05 \x01(\bR\fpreviousGone\"\xd0\x04\n" +
+	"\rprevious_gone\x18\x05 \x01(\bR\fpreviousGone\x12\x17\n" +
+	"\aundo_id\x18\x06 \x01(\tR\x06undoId\x12\x16\n" +
+	"\x06undone\x18\a \x01(\bR\x06undone\"\xd0\x04\n" +
 	"\x0fUserMessageItem\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12 \n" +
 	"\vattachments\x18\x02 \x03(\tR\vattachments\x12#\n" +

@@ -118,9 +118,10 @@ func undoRun(r *Registry, s UndoStore, codeOf func(error) pageapi.ErrorCode) Com
 		return nil
 	}
 	return Command{
-		Name:  "undo.run",
-		JSON:  reflect.TypeFor[pageapi.UndoRan](),
-		Page:  &PageAction{Changes: []string{"dictation.vocabulary.list", "project.list", "undo.list", "workspace.list"}},
+		Name: "undo.run",
+		JSON: reflect.TypeFor[pageapi.UndoRan](),
+		// thread.read: the item that carries an undo says undone (a theme card).
+		Page:  &PageAction{Changes: []string{"dictation.vocabulary.list", "project.list", "settings.get", "theme.list", "thread.read", "undo.list", "workspace.list"}},
 		Title: "Undo",
 		Description: "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, " +
 			"and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.",
@@ -164,7 +165,8 @@ func undoRun(r *Registry, s UndoStore, codeOf func(error) pageapi.ErrorCode) Com
 
 // runWayBack puts back each part of u that still stands as the change left it, as the caller of
 // undo.run. left are the parts refused for a reason that may pass, which the undo keeps for
-// another run (ran.Kept names them); the rest of a refusal is final. err is a question that the
+// another run (ran.Kept names them), and for an undo without an expiry those that moved on; the
+// rest of a refusal is final. err is a question that the
 // first way back asks after all (the state moved between undo.run's question and its run), with
 // nothing done: the undo keeps every part.
 func runWayBack(ctx context.Context, r *Registry, uctx Context, u undo.Undo, codeOf func(error) pageapi.ErrorCode) (ran pageapi.UndoRan, left []undo.Part, err error) {
@@ -179,7 +181,9 @@ func runWayBack(ctx context.Context, r *Registry, uctx Context, u undo.Undo, cod
 	for _, p := range u.Parts {
 		refuse := func(code pageapi.ErrorCode, why string) {
 			ran.Refused = append(ran.Refused, pageapi.UndoRefusal{Part: p.ID, Code: code, Error: why})
-			if passes(code) {
+			// One that lasts as long as what it puts back keeps a part that moved on: it may stand
+			// as the change left it again, as a theme slot put back on the theme does.
+			if passes(code) || (u.ExpiresAt.IsZero() && code == pageapi.Changed) {
 				ran.Kept = append(ran.Kept, p.ID)
 				left = append(left, p)
 			}

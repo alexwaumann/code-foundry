@@ -61,9 +61,10 @@ const listed = (id: string): boolean => useUndosStore.getState().list?.some((u) 
 /**
  * undo.run for u: what it asks is asked as any command's question is. Where it put back only some
  * of the change, a toast says what it left; where it put back nothing (used, run out, refused), a
- * toast under the change's own words says why. Only a question the user declined says nothing.
+ * toast under the change's own words says why. Only a question the user declined says nothing. The
+ * toast's Undo and a theme card's run it.
  */
-async function takeBack(u: UndoView): Promise<void> {
+export async function takeBack(u: UndoView): Promise<void> {
   const res = await runCommandForResult("undo.run", { undo: u.id }, {
     undo: true,
     quiet: true,

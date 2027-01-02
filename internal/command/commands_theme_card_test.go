@@ -69,14 +69,10 @@ func TestThemeSaveCardAndToast(t *testing.T) {
 	if recoloured == data || paired == data {
 		t.Fatal("the variants did not change the file")
 	}
-	notify := func(edit, undo string) *v1.UiIntent_Notify {
-		n := &v1.UiIntent_Notify{Level: v1.UiIntent_Notify_LEVEL_INFO, Title: "Ocean Dusk applied to dark", UnlessShowing: "themes"}
-		if undo != "" {
-			n.Link, n.LinkLabel, n.SecondaryLink, n.SecondaryLinkLabel = undo, "Undo", edit, "Edit"
-		} else {
-			n.Link, n.LinkLabel = edit, "Edit"
-		}
-		return n
+	// The toast has Edit alone: the Undo is the card's (commands_theme_undo_test.go).
+	notify := func(edit string) *v1.UiIntent_Notify {
+		return &v1.UiIntent_Notify{Level: v1.UiIntent_Notify_LEVEL_INFO, Title: "Ocean Dusk applied to dark", UnlessShowing: "themes",
+			Link: edit, LinkLabel: "Edit"}
 	}
 	type step struct {
 		uctx  command.Context
@@ -84,8 +80,7 @@ func TestThemeSaveCardAndToast(t *testing.T) {
 		card  bool   // a card was asked for
 		apply bool   // the card says applied
 		prev  string // the card's previous
-		// own: previous is the theme's own id with the version this save replaced, and
-		// the toast's Undo restores it.
+		// own: previous is the theme's own id with the version this save replaced.
 		own   bool
 		toast *v1.UiIntent_Notify
 	}
@@ -93,24 +88,24 @@ func TestThemeSaveCardAndToast(t *testing.T) {
 		name  string
 		steps []step
 	}{
-		{"from a thread with --apply: card and toast with Undo", []step{
+		{"from a thread with --apply: card and toast", []step{
 			{uctx: thread, args: map[string]string{"data": data, "apply": "true"}, card: true, apply: true, prev: "github-dark",
-				toast: notify("theme-edit:ocean-dusk", "theme-undo:dark:ocean-dusk:github-dark")},
+				toast: notify("theme-edit:ocean-dusk")},
 		}},
 		{"saved without --apply: a card, not applied, no toast", []step{
 			{uctx: thread, args: map[string]string{"data": data}, card: true},
 		}},
 		{"a refinement of the theme in use counts as applied", []step{
 			{uctx: thread, args: map[string]string{"data": data, "apply": "true"}, card: true, apply: true, prev: "github-dark",
-				toast: notify("theme-edit:ocean-dusk", "theme-undo:dark:ocean-dusk:github-dark")},
-			// New colours repaint the slot: a toast, whose Undo puts the colours before
-			// back (the version the store kept).
+				toast: notify("theme-edit:ocean-dusk")},
+			// New colours repaint the slot: a toast; the card's previous is the version
+			// the store kept.
 			{uctx: thread, args: map[string]string{"data": recoloured}, card: true, apply: true, prev: "ocean-dusk", own: true,
-				toast: notify("theme-edit:ocean-dusk", "theme-undo:dark:ocean-dusk:ocean-dusk:")},
+				toast: notify("theme-edit:ocean-dusk")},
 		}},
 		{"a save that changes no colour of the theme in use: a card, no toast", []step{
 			{uctx: thread, args: map[string]string{"data": data, "apply": "true"}, card: true, apply: true, prev: "github-dark",
-				toast: notify("theme-edit:ocean-dusk", "theme-undo:dark:ocean-dusk:github-dark")},
+				toast: notify("theme-edit:ocean-dusk")},
 			// Only pair set (the pair turn re-saves the first theme): applied, nothing
 			// repainted, nothing to undo.
 			{uctx: thread, args: map[string]string{"data": paired, "apply": "true"}, card: true, apply: true},
@@ -120,7 +115,7 @@ func TestThemeSaveCardAndToast(t *testing.T) {
 		{"--apply of a theme saved before but not in use: the slot changes, a toast", []step{
 			{uctx: thread, args: map[string]string{"data": data}, card: true},
 			{uctx: thread, args: map[string]string{"data": data, "apply": "true"}, card: true, apply: true, prev: "github-dark",
-				toast: notify("theme-edit:ocean-dusk", "theme-undo:dark:ocean-dusk:github-dark")},
+				toast: notify("theme-edit:ocean-dusk")},
 		}},
 		{"from the GUI: no card, no toast", []step{
 			{uctx: gui, args: map[string]string{"data": data, "apply": "true"}},
@@ -139,7 +134,6 @@ func TestThemeSaveCardAndToast(t *testing.T) {
 				wantVer := ""
 				if s.own {
 					wantVer = was.Version()
-					s.toast.Link += wantVer
 				}
 				res, err := env.invoke(t, s.uctx, "theme.save", s.args)
 				if err != nil {

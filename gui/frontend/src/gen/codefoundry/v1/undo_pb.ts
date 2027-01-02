@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/undo.proto.
  */
 export const file_codefoundry_v1_undo: GenFile = /*@__PURE__*/
-  fileDesc("Chljb2RlZm91bmRyeS92MS91bmRvLnByb3RvEg5jb2RlZm91bmRyeS52MSIwCglVbmRvRXZlbnQSIwoFdW5kb3MYASADKAsyFC5jb2RlZm91bmRyeS52MS5VbmRvIsABCgRVbmRvEgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEg4KBmFjdGlvbhgDIAEoCRINCgVsb3NlcxgEIAEoCRIuCgpleHBpcmVzX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdjb21tYW5kGAYgASgJEg0KBWNsYXNzGAcgASgJEi4KCmNyZWF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQsEBChJjb20uY29kZWZvdW5kcnkudjFCCVVuZG9Qcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Chljb2RlZm91bmRyeS92MS91bmRvLnByb3RvEg5jb2RlZm91bmRyeS52MSIwCglVbmRvRXZlbnQSIwoFdW5kb3MYASADKAsyFC5jb2RlZm91bmRyeS52MS5VbmRvIt0BCgRVbmRvEgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEg4KBmFjdGlvbhgDIAEoCRINCgVsb3NlcxgEIAEoCRIuCgpleHBpcmVzX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdjb21tYW5kGAYgASgJEg0KBWNsYXNzGAcgASgJEi4KCmNyZWF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnN0YW5kcxgJIAEoCRILCgN3aHkYCiABKAlCwQEKEmNvbS5jb2RlZm91bmRyeS52MUIJVW5kb1Byb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * UndoEvent carries every change that the user may still take back (internal/store/undo), the
@@ -95,6 +95,21 @@ export type Undo = Message<"codefoundry.v1.Undo"> & {
    * @generated from field: google.protobuf.Timestamp created_at = 8;
    */
   createdAt?: Timestamp | undefined;
+
+  /**
+   * For one without expires_at, which lasts as long as what it puts back: whether that stands as
+   * the change left it (as-left), as it was before (as-before), moved or gone. Empty otherwise.
+   *
+   * @generated from field: string stands = 9;
+   */
+  stands: string;
+
+  /**
+   * Why it stands so, unless as-left.
+   *
+   * @generated from field: string why = 10;
+   */
+  why: string;
 };
 
 /**

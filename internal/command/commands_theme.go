@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -39,8 +40,11 @@ type ThemeBackend interface {
 	Get(id string) (f theme.File, user bool, err error)
 	Save(f theme.File) (usertheme.Saved, error)
 	Duplicate(id, name, createdBy string) (usertheme.Saved, error)
-	// Restore puts back a kept version of a user theme (a card's Undo).
+	// Restore puts back a kept version of a user theme.
 	Restore(id, version string) (usertheme.Saved, error)
+	// PutBack puts back what a save changed in a slot, only while it still stands as the save
+	// left it (a card's Undo, commands_theme_undo.go).
+	PutBack(c usertheme.Change, slots usertheme.Slots) (restored usertheme.Saved, done bool, err error)
 	Delete(id string) (theme.File, error)
 	// DeleteFile removes a file that did not load, by its name or the id of its name.
 	DeleteFile(name string) (usertheme.Issue, error)
@@ -152,17 +156,20 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 	}
 	userIDs := userThemeIDs(themes)
 	showing := func(vals map[string]string) string { return themeShowing(d, vals) }
+	// slotShows says what a scheme's slot shows in vals.
+	slotShows := func(vals map[string]string, scheme string) (string, string) {
+		t, _ := set().ByID(vals[themeSlotKey[scheme]])
+		msg := fmt.Sprintf("%s theme = %s (%s)", scheme, t.Name, t.ID) + themeSchemeNote(vals[keyThemeScheme], showing(vals), scheme)
+		return msg, t.ID
+	}
 	// setSlot writes a scheme's slot and says what it shows now.
 	setSlot := func(ctx context.Context, scheme, id string) (string, string, error) {
-		key := themeSlotKey[scheme]
-		res, err := b.Update(ctx, map[string]string{key: id})
+		res, err := b.Update(ctx, map[string]string{themeSlotKey[scheme]: id})
 		if err != nil {
 			return "", "", err
 		}
-		vals := res.GetValues()
-		t, _ := set().ByID(vals[key])
-		msg := fmt.Sprintf("%s theme = %s (%s)", scheme, t.Name, t.ID) + themeSchemeNote(vals[keyThemeScheme], showing(vals), scheme)
-		return msg, t.ID, nil
+		msg, id := slotShows(res.GetValues(), scheme)
+		return msg, id, nil
 	}
 	anyTheme := ArgSpec{Name: "theme", Type: Enum, Required: true, Positional: true,
 		EnumFunc: func() []string {
@@ -232,6 +239,24 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 				if !ok {
 					return Result{}, InvalidArg("theme", "no theme %q (theme list prints the ids)", a.String("theme"))
 				}
+				// A card's Undo: the slot goes back only while it shows what the save left there.
+				if c, back, err := undoingTheme(ctx); err != nil || back {
+					if err != nil {
+						return Result{}, Failed(err)
+					}
+					if err := needThemes(); err != nil {
+						return Result{}, err
+					}
+					if _, _, err := themes.PutBack(c, themeSlots{ctx, b}); err != nil {
+						return Result{}, themeErr("theme", err)
+					}
+					vals, err := values(ctx)
+					if err != nil {
+						return Result{}, err
+					}
+					msg, id := slotShows(vals, c.Scheme)
+					return themeResult(ctx, r, msg, id)
+				}
 				msg, id, err := setSlot(ctx, t.Scheme, t.ID)
 				if err != nil {
 					return Result{}, err
@@ -240,8 +265,10 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 			},
 		},
 		Command{
-			Name:      "theme.save",
-			Page:      &PageAction{Changes: []string{"settings.get", "theme.list"}},
+			Name: "theme.save",
+			// thread.read: a thread's save puts its card in the thread.
+			Page:      &PageAction{Changes: []string{"settings.get", "theme.list", "thread.read", "undo.list"}},
+			Undo:      themeSaveUndo(d, set),
 			JSON:      reflect.TypeFor[pageapi.ThemeSaved](),
 			NoPalette: true,
 			Title:     "Save Theme File",
@@ -289,8 +316,17 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 				case by != "":
 					f.CreatedBy = by
 				}
+				// A thread's card offers what the save changed in the slot: recorded before the
+				// act, which writes two files (the theme, then the slot).
+				var change *usertheme.Change
+				var warnings []string
+				if by != "" {
+					change = themeChangeOf(a.Bool("apply"), before, was, existed, f)
+					warnings = themeRecord(ctx, change)
+				}
 				saved, err := themes.Save(f)
 				if err != nil {
+					undo.Happened(ctx)
 					return Result{}, themeErr(arg, err)
 				}
 				lines := themeSaved(saved, set())
@@ -305,15 +341,15 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 						lines = append(lines, "applied: "+msg)
 					}
 				}
-				var warnings []string
 				if by != "" {
 					// The card says applied when the slot shows the theme; the toast only
 					// when the save changed what the slot shows: another theme, or new
 					// colours. A save that only sets pair repaints nothing.
 					applied := (a.Bool("apply") && applyErr == nil) || before == saved.File.ID
 					repaint := before != saved.File.ID || !existed || !theme.SameColours(was, saved.File)
-					undo := themeUndoOf(applied, before, was, existed, saved, set())
-					warnings = showThemeCard(ctx, d, by, saved.File, applied, undo, applied && repaint)
+					prev := themeUndoOf(applied, before, was, existed, saved, set())
+					undoID := themeHappened(ctx, change, applied, saved)
+					warnings = append(warnings, showThemeCard(ctx, d, by, saved.File, applied, prev, undoID, applied && repaint)...)
 				}
 				// Last, so the card and the window's repaint do not wait on it. From the
 				// app (its editor) there is no wait: the editor shows the report itself.
@@ -345,7 +381,21 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 				if err := needThemes(); err != nil {
 					return Result{}, err
 				}
-				saved, err := themes.Restore(a.String("theme"), a.String("version"))
+				var saved usertheme.Saved
+				// A card's Undo: the colours go back only while the theme has the save's.
+				c, back, err := undoingTheme(ctx)
+				switch {
+				case err != nil:
+					return Result{}, Failed(err)
+				case back:
+					var done bool
+					saved, done, err = themes.PutBack(c, themeSlots{ctx, b})
+					if err == nil && !done { // as before already
+						return themeResult(ctx, r, fmt.Sprintf("%s has its earlier colors", c.Theme), c.Theme)
+					}
+				default:
+					saved, err = themes.Restore(a.String("theme"), a.String("version"))
+				}
 				if err != nil {
 					return Result{}, themeErr("version", err)
 				}

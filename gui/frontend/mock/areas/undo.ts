@@ -31,10 +31,14 @@ export function commands(world: World): CommandEntry[] {
         const u = world.undos.take(id, undoPrincipal(ctx));
         if (!u) throw new CommandError("notfound", `no undo ${id} that you may use (undo list has yours)`);
         const ran = await u.back();
-        const result = { undoId: u.id, ...ran, kept: [] };
-        const message = ran.refused.length === 0 ? `undid: ${u.label}`
+        // One without an expiry keeps a part that moved on: it may stand as the change left it again.
+        const kept = u.stands ? ran.refused.filter((f) => f.code === "changed").map((f) => f.part) : [];
+        if (kept.length > 0) world.undos.keep(u);
+        const result = { undoId: u.id, ...ran, kept };
+        const said = ran.refused.length === 0 ? `undid: ${u.label}`
           : ran.done.length === 0 ? `nothing put back of ${u.label}: ${ran.refused.map((f) => `${f.part}: ${f.error}`).join("; ")}`
           : `put back ${String(ran.done.length)} of ${String(ran.done.length + ran.refused.length)} of ${u.label}; left as it is: ${ran.refused.map((f) => `${f.part}: ${f.error}`).join("; ")}`;
+        const message = kept.length > 0 ? `${said} (the undo keeps ${kept.join(", ")}: code-foundry undo run ${u.id} tries again)` : said;
         return { message, resultJson: JSON.stringify(result), ...(ran.refused.length > 0 && { exitCode: 1 }) };
       },
     }),

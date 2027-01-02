@@ -12,7 +12,7 @@ import (
 // (code-foundry theme save from the thread).
 func (h *Thread) ShowTheme(ctx context.Context, threadID string, t *v1.ThemeItem) (*v1.ThreadItem, error) {
 	card := thread.ThemeCard{File: theme.FromProto(t.GetTheme()), Applied: t.GetApplied(), Previous: t.GetPrevious(),
-		PreviousVersion: t.GetPreviousVersion(), PreviousGone: t.GetPreviousGone()}
+		PreviousVersion: t.GetPreviousVersion(), PreviousGone: t.GetPreviousGone(), UndoID: t.GetUndoId()}
 	it, err := h.store.ShowTheme(ctx, threadID, card)
 	if err != nil {
 		return nil, threadError(err)

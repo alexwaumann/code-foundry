@@ -1,8 +1,10 @@
+import { create } from "@bufbuild/protobuf";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { UndoEventSchema } from "@/gen/codefoundry/v1/undo_pb";
 import type { ThemeBase, UserThemeFile } from "@/themes";
 
-// A thread's theme card over the app's themes and slots; its buttons go through the
+// A thread's theme card over the app's themes, slots and undo list; its buttons go through the
 // registry. The Undo rule itself: stores/themeCards.test.ts.
 const runCommandForResult = vi.hoisted(() => vi.fn(() => Promise.resolve({ message: "", resultJson: "{}" })));
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));
@@ -12,6 +14,9 @@ const { TooltipProvider } = await import("@/components/ui/tooltip");
 const { setUserThemes, themeById } = await import("@/themes");
 const { useThemesStore } = await import("@/stores/themes");
 const { useSettingsStore } = await import("@/stores/settings");
+const { useUndosStore, applyUndoEvent } = await import("@/stores/undos");
+const { toUndoEventView } = await import("@/api/undo");
+type UndoView = import("@/api/undo").UndoView;
 
 function baseOf(id: string, edit: Partial<Omit<ThemeBase, "terminal">>): ThemeBase {
   const t = themeById.get(id);
@@ -47,16 +52,24 @@ function themes(files: UserThemeFile[], history: Record<string, string[]> = Obje
   });
 }
 
-type Card = { file: UserThemeFile; applied: boolean; previous?: string; version?: string };
+type Card = { file: UserThemeFile; applied: boolean; previous?: string; undoId?: string; undone?: boolean };
 function show(...cards: Card[]) {
   return render(
     <TooltipProvider>
       {cards.map((c, i) => (
-        <ThemeCard key={i} file={c.file} applied={c.applied} undo={{ scheme: c.file.scheme, id: c.file.id, previous: c.applied ? (c.previous ?? "") : "", version: c.version ?? "" }} />
+        <ThemeCard key={i} file={c.file} applied={c.applied} undo={{ scheme: c.file.scheme, id: c.file.id, previous: c.previous ?? "", undoId: c.undoId ?? "", undone: c.undone ?? false }} />
       ))}
     </TooltipProvider>,
   );
 }
+/** The window's undos, as the events stream's undo source sends them (api/undo_events.go). */
+function undos(...list: UndoView[]): void {
+  const e = create(UndoEventSchema, { undos: list.map((u) => ({ id: u.id, label: u.label, action: u.action, stands: u.stands ?? "", why: u.why ?? "" })) });
+  act(() => {
+    applyUndoEvent(toUndoEventView(e));
+  });
+}
+const lasting = (id: string, stands: UndoView["stands"] = "as-left", why = ""): UndoView => ({ id, label: "Ocean Dusk applied to dark", action: "Undo", stands, ...(why && { why }) });
 const cards = () => screen.getAllByTestId("thread-theme-card");
 const undoOf = (card: HTMLElement) => within(card).queryByTestId<HTMLButtonElement>("thread-theme-undo");
 const tipOf = async (card: HTMLElement) => {
@@ -73,6 +86,7 @@ const ran = () => (runCommandForResult.mock.calls as unknown as [string, Record<
 beforeEach(() => {
   runCommandForResult.mockClear();
   useSettingsStore.setState({ snapshot: null });
+  useUndosStore.setState({ list: [] });
   themes([OCEAN, LATTE]);
   slots({ "appearance.theme_dark": "ocean-dusk", "appearance.theme_light": "github-light" });
 });
@@ -95,20 +109,25 @@ describe("ThemeCard", () => {
     expect(within(card).getByTestId("thread-theme-summary").textContent).toMatch(/^1 pinned · (contrast ok|\d+ contrast issues?)$/);
   });
 
-  it("Undo puts the slot back and turns into Undone; Edit opens the editor on the theme", async () => {
-    show({ file: OCEAN, applied: true, previous: "catppuccin-mocha" });
+  it("Undo runs the save's undo and turns into Undone once used; Edit opens the editor on the theme", async () => {
+    undos(lasting("u-1"));
+    show({ file: OCEAN, applied: true, previous: "catppuccin-mocha", undoId: "u-1" });
     const [card] = cards();
     if (!card) throw new Error("no card");
     const undo = undoOf(card);
     expect(undo?.textContent).toBe("Undo");
+    expect(await tipOf(card)).toBe("Back to Catppuccin Mocha");
     fireEvent.click(undo as HTMLButtonElement);
-    expect(ran()).toEqual([["theme.set", { theme: "catppuccin-mocha" }]]);
-    slots({ "appearance.theme_dark": "catppuccin-mocha" });
-    await waitFor(() => {
-      expect(undoOf(card)?.textContent).toBe("Undone");
-    });
-    expect(undoOf(card)?.disabled).toBe(true);
-    fireEvent.click(within(card).getByTestId("thread-theme-edit"));
+    expect(ran()).toEqual([["undo.run", { undo: "u-1" }]]);
+    // Used: it leaves the list, and the card's item says undone.
+    cleanup();
+    undos();
+    show({ file: OCEAN, applied: true, previous: "catppuccin-mocha", undoId: "u-1", undone: true });
+    const [again] = cards();
+    if (!again) throw new Error("no card");
+    expect(undoOf(again)?.textContent).toBe("Undone");
+    expect(undoOf(again)?.disabled).toBe(true);
+    fireEvent.click(within(again).getByTestId("thread-theme-edit"));
     expect(ran().at(-1)).toEqual(["theme.open", { theme: "ocean-dusk" }]);
   });
 
@@ -126,42 +145,32 @@ describe("ThemeCard", () => {
     expect(within(card).queryByTestId("thread-theme-apply")).toBeNull();
   });
 
-  it("Undo hides once the slot moves on and comes back with it; a refinement's Undo restores the colours before", () => {
-    // The first card applied Ocean Dusk over GitHub Dark; the refinement (v2) replaced v1's colours.
-    const warmer: UserThemeFile = { ...OCEAN, version: "v2", base: { ...OCEAN.base, accent: "#e0a060" } };
-    show({ file: OCEAN, applied: true, previous: "github-dark" }, { file: warmer, applied: true, previous: "ocean-dusk", version: "v1" });
-    const [first, second] = cards();
-    if (!first || !second) throw new Error("no cards");
-    // Before the refinement lands, the slot shows the first card's colours.
-    expect(undoOf(first)?.textContent).toBe("Undo");
-    slots({ "appearance.theme_dark": "nord" });
-    expect(undoOf(first)).toBeNull();
-    slots({ "appearance.theme_dark": "ocean-dusk" });
-    expect(undoOf(first)?.disabled).toBe(false);
-
-    // The refinement lands: the first card hides (the slot no longer shows its colours).
-    themes([warmer, LATTE], { "ocean-dusk": ["v1"] });
-    expect(undoOf(first)).toBeNull();
-    expect(undoOf(second)?.textContent).toBe("Undo");
-    // Its own colours back: "Undo" says it all, so no tooltip (a Tip without a label marks no data-tip).
-    expect(within(second).getByTestId("thread-theme-undo-tip").hasAttribute("data-tip")).toBe(false);
-    fireEvent.click(undoOf(second) as HTMLButtonElement);
-    expect(ran().at(-1)).toEqual(["theme.restore", { theme: "ocean-dusk", version: "v1" }]);
-    // v1 is back: the refinement reads Undone, and the first card's Undo is offered again.
-    themes([OCEAN, LATTE], { "ocean-dusk": ["v2"] });
-    expect(undoOf(second)?.textContent).toBe("Undone");
-    expect(undoOf(first)?.textContent).toBe("Undo");
-  });
-
-  it("Undo is disabled, with why, once the theme it goes back to is deleted", async () => {
-    themes([OCEAN, LATTE, NORD_COPY]);
-    show({ file: OCEAN, applied: true, previous: "nord-copy" });
+  it("Undo follows where the undo stands: hidden once moved on, Undone once back, disabled with why once gone", async () => {
+    undos(lasting("u-1"));
+    show({ file: OCEAN, applied: true, previous: "ocean-dusk", undoId: "u-1" });
     const [card] = cards();
     if (!card) throw new Error("no card");
+    expect(undoOf(card)?.textContent).toBe("Undo");
+    // Its own colours back: "Undo" says it all, so no tooltip (a Tip without a label marks no data-tip).
+    expect(within(card).getByTestId("thread-theme-undo-tip").hasAttribute("data-tip")).toBe(false);
+    undos(lasting("u-1", "moved", "the dark theme is Nord now"));
+    expect(undoOf(card)).toBeNull();
+    undos(lasting("u-1"));
     expect(undoOf(card)?.disabled).toBe(false);
-    themes([OCEAN, LATTE]);
+    undos(lasting("u-1", "as-before", "Ocean Dusk has its previous colors again"));
+    expect(undoOf(card)?.textContent).toBe("Undone");
+    undos(lasting("u-1", "gone", "the previous colors of Ocean Dusk are no longer kept"));
     expect(undoOf(card)?.disabled).toBe(true);
     expect(undoOf(card)?.dataset.undo).toBe("gone");
-    expect(await tipOf(card)).toBe("nord-copy was deleted");
+    expect(await tipOf(card)).toBe("The previous colors of Ocean Dusk are no longer kept");
+  });
+
+  it("a card without an undo (nothing to put back, or from before undos) has no Undo", () => {
+    show({ file: OCEAN, applied: true, previous: "github-dark" }, { file: NORD_COPY, applied: true, previous: "ocean-dusk", undoId: "u-9" });
+    const [old, unlisted] = cards();
+    if (!old || !unlisted) throw new Error("no cards");
+    expect(undoOf(old)).toBeNull();
+    // Its undo is not in the list (it ended): no Undo either.
+    expect(undoOf(unlisted)).toBeNull();
   });
 });

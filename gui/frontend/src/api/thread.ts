@@ -239,11 +239,11 @@ export type ThreadItemView = ItemBase &
         artifactId?: string; artifactKind?: ArtifactKindView; imageCount?: number }
     /**
      * A theme the thread saved (code-foundry theme save): the file as saved (null when the
-     * GUI's rules refuse it), whether the save changed what a slot shows, and what Undo puts
-     * back: previous is another theme, or the theme's own id with previousVersion; "" for
-     * none; previousGone when the daemon found nothing to put back.
+     * GUI's rules refuse it), whether the save changed what a slot shows, what the slot showed
+     * before (another theme, or the theme's own id for its earlier colors; "" for none), and
+     * the undo that puts that back (undo.list has it), "" for none; undone once it was used.
      */
-    | { kind: "theme"; theme: UserThemeFile | null; applied: boolean; previous: string; previousVersion: string; previousGone: boolean }
+    | { kind: "theme"; theme: UserThemeFile | null; applied: boolean; previous: string; undoId: string; undone: boolean }
   );
 
 export type ThreadItemKind = ThreadItemView["kind"];
@@ -448,7 +448,7 @@ export function toThreadItemView(it: ThreadItem): ThreadItemView | null {
         ...(p.value.artifactId ? { artifactId: p.value.artifactId } : {}), artifactKind: toArtifactKind(p.value.kind), imageCount: p.value.files.length };
     case "theme":
       return { ...base, kind: "theme", theme: p.value.theme ? toUserThemeFile(p.value.theme) : null, applied: p.value.applied, previous: p.value.previous,
-        previousVersion: p.value.previousVersion, previousGone: p.value.previousGone };
+        undoId: p.value.undoId, undone: p.value.undone };
     default:
       return null;
   }

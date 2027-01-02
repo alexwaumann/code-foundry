@@ -1538,7 +1538,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       replace: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["settings.get", "theme.list"],
+    changes: ["settings.get", "theme.list", "thread.read", "undo.list"],
   }],
   ["theme.set", {
     kind: "action", watch: false, needs: "", args: {
@@ -1964,7 +1964,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       undo: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["dictation.vocabulary.list", "project.list", "undo.list", "workspace.list"],
+    changes: ["dictation.vocabulary.list", "project.list", "settings.get", "theme.list", "thread.read", "undo.list", "workspace.list"],
   }],
   ["url.open", {
     kind: "action", watch: false, needs: "", args: {

@@ -187,6 +187,8 @@ export interface ThreadWorld {
   stagedSize(path: string): number | undefined;
   /** One of the user's themes as a theme card's file (mock/userThemes.ts), for the scripted theme state. */
   themeCard(id: string): ThemeItemInit["theme"];
+  /** The undo of thread id's save that moved theme's slot off previous (mock/themeUndo.ts): its id, "" for none. */
+  themeUndo(id: string, theme: string, previous: string): string;
   /** Puts a scheme's slot on a theme (the settings), as theme save --apply does. */
   setThemeSlot(scheme: "dark" | "light", id: string): void;
 }
@@ -1060,6 +1062,15 @@ export class MockThreadLogs {
     if (it) this.update(id, f(it));
   }
 
+  /** thread.Manager.MarkUndone: the theme item of thread id that carries the undo undoId says undone; false for none. */
+  markUndone(id: string, undoId: string): boolean {
+    const it = this.log(id).items.find((x) => x.payload?.case === "theme" && x.payload.value.undoId === undoId);
+    if (it?.payload?.case !== "theme") return false;
+    const value: ThemeItemInit = { ...it.payload.value, $typeName: undefined, undone: true };
+    this.update(id, { ...it, $typeName: undefined, payload: { case: "theme", value } });
+    return true;
+  }
+
   /** A new streaming text item (e.g. a subagent's reply arriving while a prompt waits); /delta extends it. */
   stream(id: string, text: string): void {
     this.append(id, this.item(id, { case: "assistantText", value: { text } }, { streaming: true }));
@@ -1646,7 +1657,7 @@ export class MockThreadLogs {
       tool("Write", { file_path: "/Users/dev/.code-foundry/artifacts/s-r1/ocean-dusk.json", content: '{ "id": "ocean-dusk", … }' }, { output: "File created successfully" }, { at: ago(1, 50) });
       tool("Bash", { command: "code-foundry theme save --file ~/.code-foundry/artifacts/s-r1/ocean-dusk.json --apply" }, { output: "saved Ocean Dusk (ocean-dusk), a dark theme\napplied: dark theme = Ocean Dusk (ocean-dusk)" }, { at: ago(1, 45) });
       const card = this.world.themeCard("ocean-dusk");
-      if (card) it({ case: "theme", value: { theme: card, applied: true, previous: "catppuccin-mocha" } }, { at: ago(1, 45) });
+      if (card) it({ case: "theme", value: { theme: card, applied: true, previous: "catppuccin-mocha", undoId: this.world.themeUndo(id, "ocean-dusk", "catppuccin-mocha") } }, { at: ago(1, 45) });
       it(
         {
           case: "assistantText",
@@ -2197,9 +2208,9 @@ export class MockThreadLogs {
 
   /**
    * theme.save (code-foundry theme save from the thread): a theme item at
-   * the end of the log. Its Undo is what the slot showed just before the save, as the
+   * the end of the log. Previous is what the slot showed just before the save, as the
    * daemon's store keeps it: none when not applied, the replaced version when previous is
-   * the theme itself.
+   * the theme itself. undoId is the save's undo (mock/themeUndo.ts).
    */
   showTheme(id: string, theme: ThemeItemInit): ItemInit {
     const themeId = theme.theme?.id ?? "";

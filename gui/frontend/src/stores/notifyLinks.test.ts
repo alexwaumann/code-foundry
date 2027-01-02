@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { answeredToast, notifyLinkAction, showingPage } from "./notifyLinks";
 import { useViewsStore } from "./views";
 
-const theme = vi.hoisted(() => ({ edit: vi.fn<(id: string) => Promise<boolean>>(), undo: vi.fn<(target: string) => void>() }));
-vi.mock("./themeCards", () => ({ undoFromLink: theme.undo }));
+const theme = vi.hoisted(() => ({ edit: vi.fn<(id: string) => Promise<boolean>>() }));
 vi.mock("./themePicker", async (orig) => ({ ...(await orig<typeof import("./themePicker")>()), editTheme: theme.edit }));
 const open = vi.hoisted(() => vi.fn<(id: string) => void>());
 vi.mock("./openThread", () => ({ openThread: open }));
@@ -24,13 +23,12 @@ describe("notifyLinkAction", () => {
     expect(notifyLinkAction(link)).toBeNull();
   });
 
-  it("theme-edit:<id> edits the theme; theme-undo:<…> is the card's Undo", () => {
+  it("theme-edit:<id> edits the theme; a theme's Undo is its card's, with no link", () => {
     theme.edit.mockResolvedValue(true);
     notifyLinkAction("theme-edit:ocean-dusk")?.();
     expect(theme.edit).toHaveBeenCalledWith("ocean-dusk");
-    notifyLinkAction("theme-undo:dark:ocean-dusk:catppuccin-mocha")?.();
-    expect(theme.undo).toHaveBeenCalledWith("dark:ocean-dusk:catppuccin-mocha");
-    // The old link kind is gone.
+    // The old link kinds are gone.
+    expect(notifyLinkAction("theme-undo:dark:ocean-dusk:catppuccin-mocha")).toBeNull();
     expect(notifyLinkAction("theme-set:dark:nord")).toBeNull();
   });
 

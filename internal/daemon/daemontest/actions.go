@@ -516,6 +516,11 @@ var threads = []Action{
 		Changes: "artifact.list layout.get"},
 	{Name: "artifact.delete", Args: Args{"artifact": "$notes"},
 		Changes: "artifact.list"},
+	// A thread's theme, whose card offers its undo, and the user's press of it.
+	{Name: "theme.save", As: "$lead", Args: Args{"data": strings.Replace(myTheme, `"id":"mine","name":"Mine"`, `"id":"leads","name":"Lead's"`, 1), "apply": true},
+		Changes: "settings.get theme.list thread.read undo.list"},
+	{Name: "undo.run", Args: Args{"undo": "$undo"}, Before: steps{read("undo", "undo.list", "items.undoId")},
+		Changes: "settings.get theme.list thread.read undo.list"},
 	{Name: "thread.respond", Args: Args{"thread": "$thread", "answer": "Red"}, Until: []string{finished},
 		Changes: "thread.list thread.read", Later: "thread.list thread.read"},
 	// The lead gets the question with its other wakes, once it can take one.

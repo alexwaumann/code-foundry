@@ -39,6 +39,7 @@ type itemData struct {
 	Compaction    *Compaction  `json:"compaction,omitempty"`
 	HTML          *HTMLPage    `json:"html,omitempty"`
 	Theme         *ThemeCard   `json:"theme,omitempty"`
+	Undo          *ItemUndo    `json:"undo,omitempty"`
 }
 
 // execer is a *sql.DB or a *sql.Tx.
@@ -81,7 +82,7 @@ func saveItem(ctx context.Context, db *sql.DB, threadID string, it Item, ix sear
 func writeItem(ctx context.Context, db execer, threadID string, it Item) error {
 	data, err := json.Marshal(itemData{Text: it.Text, Attachments: it.Attachments, Composer: it.ComposerText,
 		Origin: string(it.Origin), WakeTitle: it.WakeTitle, WakeJSON: it.WakeJSON, SentBy: it.SentBy, Relation: it.SenderRelation, Reply: it.Reply, Sent: it.Sent, ResumeNote: it.ResumeNote, SeedPrefix: it.SeedPrefix, MemoryNote: it.MemoryNote,
-		NoteCreatedBy: it.NoteCreatedBy, APIError: it.APIError, Queued: it.Queued, PlacedAfter: it.PlacedAfter, ReadAtMs: millis(it.ReadAt), Unsent: it.Unsent, Cancelled: it.Cancelled, Tool: it.Tool, Request: it.Request, Turn: it.Turn, Compaction: it.Compaction, HTML: it.HTML, Theme: it.Theme})
+		NoteCreatedBy: it.NoteCreatedBy, APIError: it.APIError, Queued: it.Queued, PlacedAfter: it.PlacedAfter, ReadAtMs: millis(it.ReadAt), Unsent: it.Unsent, Cancelled: it.Cancelled, Tool: it.Tool, Request: it.Request, Turn: it.Turn, Compaction: it.Compaction, HTML: it.HTML, Theme: it.Theme, Undo: it.Undo})
 	if err != nil {
 		return fmt.Errorf("thread: encode item %s: %w", it.ID, err)
 	}
@@ -164,7 +165,7 @@ func decodeItem(itemID string, ordinal int64, kind, parent string, created, upda
 	it.Queued, it.PlacedAfter, it.APIError, it.Unsent, it.Cancelled = d.Queued, d.PlacedAfter, d.APIError, d.Unsent, d.Cancelled
 	it.ReadAt = fromMillis(d.ReadAtMs)
 	it.Text, it.Attachments, it.Tool, it.Request, it.Turn, it.Compaction = d.Text, d.Attachments, d.Tool, d.Request, d.Turn, d.Compaction
-	it.HTML, it.Theme = d.HTML, d.Theme
+	it.HTML, it.Theme, it.Undo = d.HTML, d.Theme, d.Undo
 	it.SenderRelation, it.Reply, it.Sent = d.Relation, d.Reply, d.Sent
 	return it, nil
 }

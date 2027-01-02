@@ -86,8 +86,13 @@ type Undo struct {
 	// The verb that made the change.
 	Command string `protobuf:"bytes,6,opt,name=command,proto3" json:"command,omitempty"`
 	// How much of the change it puts back: exact, compensating or retry.
-	Class         string                 `protobuf:"bytes,7,opt,name=class,proto3" json:"class,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Class     string                 `protobuf:"bytes,7,opt,name=class,proto3" json:"class,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// For one without expires_at, which lasts as long as what it puts back: whether that stands as
+	// the change left it (as-left), as it was before (as-before), moved or gone. Empty otherwise.
+	Stands string `protobuf:"bytes,9,opt,name=stands,proto3" json:"stands,omitempty"`
+	// Why it stands so, unless as-left.
+	Why           string `protobuf:"bytes,10,opt,name=why,proto3" json:"why,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -178,13 +183,27 @@ func (x *Undo) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Undo) GetStands() string {
+	if x != nil {
+		return x.Stands
+	}
+	return ""
+}
+
+func (x *Undo) GetWhy() string {
+	if x != nil {
+		return x.Why
+	}
+	return ""
+}
+
 var File_codefoundry_v1_undo_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_undo_proto_rawDesc = "" +
 	"\n" +
 	"\x19codefoundry/v1/undo.proto\x12\x0ecodefoundry.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"7\n" +
 	"\tUndoEvent\x12*\n" +
-	"\x05undos\x18\x01 \x03(\v2\x14.codefoundry.v1.UndoR\x05undos\"\x80\x02\n" +
+	"\x05undos\x18\x01 \x03(\v2\x14.codefoundry.v1.UndoR\x05undos\"\xaa\x02\n" +
 	"\x04Undo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x16\n" +
@@ -195,7 +214,10 @@ const file_codefoundry_v1_undo_proto_rawDesc = "" +
 	"\acommand\x18\x06 \x01(\tR\acommand\x12\x14\n" +
 	"\x05class\x18\a \x01(\tR\x05class\x129\n" +
 	"\n" +
-	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAtB\xc1\x01\n" +
+	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x16\n" +
+	"\x06stands\x18\t \x01(\tR\x06stands\x12\x10\n" +
+	"\x03why\x18\n" +
+	" \x01(\tR\x03whyB\xc1\x01\n" +
 	"\x12com.codefoundry.v1B\tUndoProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
 var (

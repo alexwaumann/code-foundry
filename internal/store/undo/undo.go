@@ -19,6 +19,7 @@ package undo
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -108,6 +109,21 @@ type Undo struct {
 	ExpiresAt time.Time
 	// EndedAt is when it was used or ran out; zero before.
 	EndedAt time.Time
+	// Stands is where what it took stands now, worked out by List for an undo without an expiry
+	// only; nil otherwise.
+	Stands *Standing
+}
+
+// Standing is where what an undo took stands, and why, as the user reads it ("" as left).
+type Standing struct {
+	Where Where
+	Why   string
+}
+
+// ThreadOf is the thread whose own calls principal names, ok false for another principal.
+func ThreadOf(principal string) (string, bool) {
+	t, ok := strings.CutPrefix(principal, threadPrefix)
+	return t, ok && t != ""
 }
 
 // Changed is published once an undo was made, was taken, ended, or went back to live.

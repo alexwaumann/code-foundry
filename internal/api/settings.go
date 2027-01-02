@@ -68,6 +68,16 @@ func (h *Settings) Update(ctx context.Context, values map[string]string) (*v1.Se
 	return settingsSnapshotToProto(snap), nil
 }
 
+// UpdateIf writes one key only while it holds want (a way back that must not overwrite a change
+// made since): a key that holds another value is Aborted, and nothing is written.
+func (h *Settings) UpdateIf(ctx context.Context, key, want, value string) (*v1.SettingsSnapshot, error) {
+	snap, err := h.store.UpdateIf(ctx, key, want, value)
+	if err != nil {
+		return nil, settingsError(err)
+	}
+	return settingsSnapshotToProto(snap), nil
+}
+
 var settingTypes = map[settings.Type]v1.SettingType{
 	settings.String:     v1.SettingType_SETTING_TYPE_STRING,
 	settings.Int:        v1.SettingType_SETTING_TYPE_INT,
@@ -89,6 +99,8 @@ func settingsError(err error) error {
 			out.AddDetail(d)
 		}
 		return out
+	case errors.Is(err, settings.ErrNotAsExpected):
+		return connect.NewError(connect.CodeAborted, err)
 	case errors.Is(err, settings.ErrFileInvalid):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, context.Canceled):

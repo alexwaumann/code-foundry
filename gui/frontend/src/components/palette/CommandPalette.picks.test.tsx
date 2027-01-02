@@ -399,4 +399,27 @@ describe("Undo…", () => {
     expect(useUiStore.getState().palette.open).toBe(false);
     expect(invocationsOf("undo.run")).toEqual([expect.objectContaining({ args: { undo: "u-1" }, context: ctxWith({ activeProjectId: "repo-sk", activeView: "projects" }) })]);
   });
+
+  it("offers only what can be taken back now, and is not offered when nothing can", async () => {
+    useUndosStore.setState({
+      list: [
+        { id: "u-4", label: "Made Lead's the dark theme", action: "Undo", stands: "moved", why: "the dark theme is Nord now" },
+        { id: "u-3", label: "New colors for Tide Pool", action: "Undo", stands: "as-left" },
+        { id: "u-2", label: "Made Ocean the light theme", action: "Undo", stands: "as-before", why: "the light theme is Dawn again" },
+        { id: "u-1", label: "Made Nord the dark theme", action: "Undo", stands: "gone", why: "Dawn was deleted" },
+      ],
+    });
+    await openPalette();
+    fireEvent.click(row("undo.run …") as HTMLElement);
+    await settle();
+    expect(pickRows()).toEqual(["New colors for Tide Pool"]);
+    act(() => {
+      useUiStore.getState().closePalette();
+    });
+    cleanup();
+
+    useUndosStore.setState({ list: (useUndosStore.getState().list ?? []).filter((u) => u.stands !== "as-left") });
+    await openPalette();
+    expect(row("undo.run …")).toBeNull();
+  });
 });

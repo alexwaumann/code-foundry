@@ -216,8 +216,8 @@ describe("notify", () => {
       level: "info" as const,
       title: "Ocean Dusk applied to dark",
       body: "",
-      link: "theme-undo:dark:ocean-dusk:nord",
-      linkLabel: "Undo",
+      link: "thread:s-0123456789ab",
+      linkLabel: "Show thread",
       secondaryLink: "theme-edit:ocean-dusk",
       secondaryLinkLabel: "Edit",
       unlessShowing: "themes",
@@ -225,7 +225,7 @@ describe("notify", () => {
     applyIntent(intent);
     const opts = notify.mock.calls[0]?.[0];
     expect(opts?.title).toBe("Ocean Dusk applied to dark");
-    expect(opts?.action?.label).toBe("Undo");
+    expect(opts?.action?.label).toBe("Show thread");
     expect(opts?.cancel?.label).toBe("Edit");
     notify.mockClear();
     useViewsStore.setState({ themesOpen: true });

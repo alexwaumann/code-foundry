@@ -188,6 +188,8 @@ type Item struct {
 	HTML *HTMLPage
 	// Theme: a theme item's card (theme.go).
 	Theme *ThemeCard
+	// Undo: the undo of the change the item shows, and whether it was used (undone.go).
+	Undo *ItemUndo
 }
 
 // ToolCall is a tool_call item's payload.
@@ -822,6 +824,10 @@ func cloneItem(it Item) Item {
 		c := *it.Theme
 		c.File = c.File.Clone()
 		it.Theme = &c
+	}
+	if it.Undo != nil {
+		u := *it.Undo
+		it.Undo = &u
 	}
 	it.Attachments = slices.Clone(it.Attachments)
 	return it

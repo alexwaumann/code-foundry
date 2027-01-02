@@ -155,7 +155,7 @@ func Item(m *v1.ThreadItem, whole bool) pageapi.TranscriptItem {
 		t := p.Theme
 		out.Theme = &pageapi.TranscriptTheme{
 			ID: t.GetTheme().GetId(), Name: t.GetTheme().GetName(), Applied: t.GetApplied(), Previous: t.GetPrevious(),
-			PreviousVersion: t.GetPreviousVersion(), PreviousGone: t.GetPreviousGone(),
+			PreviousVersion: t.GetPreviousVersion(), PreviousGone: t.GetPreviousGone(), UndoID: t.GetUndoId(), Undone: t.GetUndone(),
 		}
 	}
 	return out

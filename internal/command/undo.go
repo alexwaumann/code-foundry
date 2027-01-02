@@ -157,6 +157,19 @@ func PublicUndo(u undo.Undo) pageapi.Undo {
 	return pageapi.Undo{UndoID: u.ID, Class: pageapi.UndoClass(u.Class), Action: u.Action, Label: u.Label, Loses: u.Loses, ExpiresAt: u.ExpiresAt}
 }
 
+// PublicStanding is where what a lasting undo took stands, and why, as undo.list and the events
+// stream say it; empty for an undo with an expiry, whose standing nobody computes.
+func PublicStanding(u undo.Undo) (pageapi.UndoStands, string) {
+	if u.Stands == nil {
+		return "", ""
+	}
+	return publicStands[u.Stands.Where], u.Stands.Why
+}
+
+var publicStands = map[undo.Where]pageapi.UndoStands{
+	undo.AsLeft: pageapi.UndoAsLeft, undo.AsBefore: pageapi.UndoAsBefore, undo.Moved: pageapi.UndoMoved, undo.Gone: pageapi.UndoGone,
+}
+
 // confirmIf is whether this call of c asks its question (Confirm): as ConfirmIf says, and for a
 // command whose undo lets it go (Undo.AskedUnlessToast), not where that undo puts everything back
 // and the caller shows the toast with it. An undo's way back is let go there too: it takes back

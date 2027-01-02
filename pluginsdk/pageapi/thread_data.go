@@ -364,6 +364,8 @@ type TranscriptTheme struct {
 	Previous        string `json:"previous,omitempty" doc:"The id of the theme that the app showed before."`
 	PreviousVersion string `json:"previousVersion,omitempty"`
 	PreviousGone    bool   `json:"previousGone,omitempty"`
+	UndoID          string `json:"undoId,omitempty" doc:"The undo that puts back what it replaced, while undo.list has it (undo.run)."`
+	Undone          bool   `json:"undone,omitempty" doc:"That undo was used."`
 }
 
 // MessageOrigin is who sent a message.
