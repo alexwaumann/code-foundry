@@ -279,6 +279,56 @@ static int cfHarnessDraws(void *window, double x, double y) {
 	return CGPathContainsPoint(shape.path, NULL, inMask, [shape.fillRule isEqual:kCAFillRuleEvenOdd]) ? 1 : 0;
 }
 
+// cfHarnessSnapshot draws what the view's document draws in the shell's CSS pixels (x, y, w, h), one
+// pixel to a CSS pixel, into out (w*h RGBA, not premultiplied): its own pixels only, transparent where
+// it draws nothing, neither another view's nor its mask. false if no picture came in five seconds.
+static bool cfHarnessSnapshot(void *window, const char *which, double x, double y, int w, int h, unsigned char *out) {
+	@autoreleasepool {
+		NSWindow *win = (__bridge NSWindow *)window;
+		WKWebView *view = cfHarnessView(win, which);
+		if (!view) return false;
+		NSRect inWindow = NSMakeRect(x, y, w, h);
+		NSView *content = win.contentView;
+		if (!content.isFlipped) inWindow.origin.y = NSHeight(content.bounds) - y - h;
+		NSRect local = [view convertRect:inWindow fromView:content];
+		WKSnapshotConfiguration *config = [[[WKSnapshotConfiguration alloc] init] autorelease];
+		config.rect = local;
+		config.snapshotWidth = @(w);
+		config.afterScreenUpdates = YES;
+		__block NSImage *picture = nil;
+		__block bool done = false;
+		[view takeSnapshotWithConfiguration:config completionHandler:^(NSImage *image, NSError *error) {
+			picture = [image retain];
+			done = true;
+		}];
+		NSDate *until = [NSDate dateWithTimeIntervalSinceNow:5];
+		while (!done && until.timeIntervalSinceNow > 0) cfHarnessTurn(0.01);
+		if (!picture) return false;
+		CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+		CGContextRef ctx = CGBitmapContextCreate(out, w, h, 8, w * 4, space, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+		CGColorSpaceRelease(space);
+		memset(out, 0, (size_t)w * h * 4);
+		CGImageRef image = [picture CGImageForProposedRect:NULL context:nil hints:nil];
+		if (ctx && image) CGContextDrawImage(ctx, CGRectMake(0, 0, w, h), image);
+		if (ctx) CGContextRelease(ctx);
+		[picture release];
+		// Back from premultiplied.
+		for (int i = 0; i < w * h; i++) {
+			unsigned char *p = out + i * 4;
+			if (p[3] && p[3] < 255) {
+				for (int c = 0; c < 3; c++) p[c] = (unsigned char)MIN(255, (p[c] * 255 + p[3] / 2) / p[3]);
+			}
+		}
+		return image != NULL;
+	}
+}
+
+// cfHarnessAlpha is the top dialog's view's alpha: 1 on screen, 0 out of sight; -1 with no dialog.
+static double cfHarnessAlpha(void *window) {
+	NSView *dialog = cfHarnessView((__bridge NSWindow *)window, "dialog");
+	if (!dialog) return -1;
+	return dialog.hidden ? 0 : dialog.alphaValue;
+}
 
 static void cfHarnessClose(void *window) {
 	NSWindow *win = (__bridge NSWindow *)window;
@@ -290,6 +340,7 @@ static void cfHarnessClose(void *window) {
 import "C"
 
 import (
+	"fmt"
 	"unsafe"
 )
 
@@ -358,6 +409,55 @@ func (h *dialogHarness) press(x, y float64) { C.cfHarnessMouse(h.win, C.double(x
 // draws: 1 the top dialog's view draws at (x, y), 0 it does not, -1 there is none.
 func (h *dialogHarness) draws(x, y float64) int {
 	return int(C.cfHarnessDraws(h.win, C.double(x), C.double(y)))
+}
+
+// rgba is a pixel, not premultiplied.
+type rgba struct{ r, g, b, a uint8 }
+
+// snapshot is what a view's document draws in the shell's CSS pixels (x, y, w, h), row by row: its
+// own pixels only.
+func (h *dialogHarness) snapshot(view string, x, y float64, w, hgt int) ([]rgba, bool) {
+	v := C.CString(view)
+	defer C.free(unsafe.Pointer(v))
+	buf := make([]byte, w*hgt*4)
+	if !C.cfHarnessSnapshot(h.win, v, C.double(x), C.double(y), C.int(w), C.int(hgt), (*C.uchar)(unsafe.Pointer(&buf[0]))) {
+		return nil, false
+	}
+	out := make([]rgba, w*hgt)
+	for i := range out {
+		out[i] = rgba{buf[i*4], buf[i*4+1], buf[i*4+2], buf[i*4+3]}
+	}
+	return out, true
+}
+
+// alpha is the top dialog's view's alpha: 1 on screen, 0 out of sight, -1 with no dialog.
+func (h *dialogHarness) alpha() float64 { return float64(C.cfHarnessAlpha(h.win)) }
+
+// composite is what the window shows in the shell's CSS pixels (x, y, w, h): the top dialog's view,
+// through its mask and at its alpha, over the shell's. The two documents draw in processes of their
+// own, and WindowServer lays one over the other as this does.
+func (h *dialogHarness) composite(x, y float64, w, hgt int) ([]rgba, error) {
+	shell, ok := h.snapshot("shell", x, y, w, hgt)
+	if !ok {
+		return nil, fmt.Errorf("no picture of the shell")
+	}
+	dialog, ok := h.snapshot("dialog", x, y, w, hgt)
+	if !ok {
+		return nil, fmt.Errorf("no picture of the dialog")
+	}
+	alpha := h.alpha()
+	out := make([]rgba, len(shell))
+	for i := range shell {
+		px, py := x+float64(i%w)+0.5, y+float64(i/w)+0.5
+		under, over := shell[i], dialog[i]
+		a := float64(over.a) / 255 * alpha
+		if h.draws(px, py) != 1 {
+			a = 0
+		}
+		mix := func(o, u uint8) uint8 { return uint8(float64(o)*a + float64(u)*(1-a) + 0.5) }
+		out[i] = rgba{mix(over.r, under.r), mix(over.g, under.g), mix(over.b, under.b), 255}
+	}
+	return out, nil
 }
 
 func (h *dialogHarness) close() { C.cfHarnessClose(h.win) }

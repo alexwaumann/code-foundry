@@ -4,7 +4,7 @@ package main
 
 /*
 #cgo CFLAGS: -x objective-c
-#cgo LDFLAGS: -framework Cocoa -framework CoreGraphics -framework ScreenCaptureKit -framework WebKit
+#cgo LDFLAGS: -framework Cocoa -framework CoreGraphics -framework ScreenCaptureKit -framework CoreMedia -framework CoreImage -framework WebKit
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -14,6 +14,7 @@ extern void cfDriveInput(void *window, const char *json, uintptr_t token);
 extern void cfDriveFocus(void *window, bool simulate, uintptr_t token);
 extern void cfDriveStartBehind(void);
 extern void cfDriveShot(void *window, const char *file, uintptr_t token);
+extern void cfDriveFrames(void *window, const char *dir, double x, double y, double w, double h, double seconds, uintptr_t token);
 extern void cfDriveQuit(uint32_t reason);
 */
 import "C"
@@ -130,6 +131,11 @@ func driveDone(token uintptr, result []byte, why string) {
 
 // ask runs start on the main thread and waits for its driveDone.
 func (s *DriveService) ask(out any, start func(window unsafe.Pointer, token C.uintptr_t)) error {
+	return s.askFor(driveTimeout, out, start)
+}
+
+// askFor is ask with a wait of its own, for a call that takes longer by design.
+func (s *DriveService) askFor(wait time.Duration, out any, start func(window unsafe.Pointer, token C.uintptr_t)) error {
 	ch := make(chan driveResult, 1)
 	driveRequests.Lock()
 	driveRequests.next++
@@ -143,11 +149,11 @@ func (s *DriveService) ask(out any, start func(window unsafe.Pointer, token C.ui
 			return r.err
 		}
 		return json.Unmarshal(r.json, out)
-	case <-time.After(driveTimeout):
+	case <-time.After(wait):
 		driveRequests.Lock()
 		delete(driveRequests.open, token)
 		driveRequests.Unlock()
-		return fmt.Errorf("no answer in %s: a page is busy, or a native menu or dialog is open", driveTimeout)
+		return fmt.Errorf("no answer in %s: a page is busy, or a native menu or dialog is open", wait)
 	}
 }
 
@@ -493,6 +499,23 @@ func (s *DriveService) Quit(reason string) error {
 	}
 	C.cfDriveQuit(C.uint32_t(code))
 	return nil
+}
+
+// Frames records the window's region (x, y, w, h: points from its content's top left) for seconds, as
+// the window server puts its views together, one PNG to a frame in dir (an absolute path), and says
+// how many came and when, in ms from the first. Under simulated focus too: behind the user's windows.
+func (s *DriveService) Frames(dir string, x, y, w, h, seconds float64) (map[string]any, error) {
+	if seconds <= 0 || seconds > 10 {
+		return nil, fmt.Errorf("seconds %v: from more than 0 to 10", seconds)
+	}
+	var out map[string]any
+	// The run, and then its PNGs written.
+	err := s.askFor(time.Duration(seconds*float64(time.Second))+30*time.Second, &out, func(window unsafe.Pointer, token C.uintptr_t) {
+		d := C.CString(dir)
+		defer C.free(unsafe.Pointer(d))
+		C.cfDriveFrames(window, d, C.double(x), C.double(y), C.double(w), C.double(h), C.double(seconds), token)
+	})
+	return out, err
 }
 
 // Shot writes a PNG of the window to an absolute path.

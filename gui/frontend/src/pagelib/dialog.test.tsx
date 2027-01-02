@@ -113,14 +113,18 @@ function Release({ onClose = vi.fn(), keep = false }: { onClose?: (reason?: Dial
 }
 
 describe("Dialog (pagelib/dialog.tsx)", () => {
-  it("draws all of it in its own window, titled, the field with the keyboard, and says once it is drawn", async () => {
+  it("draws its frame in its own window, titled, the field with the keyboard, and says once it is drawn", async () => {
     const { api, doc } = fakeWindows();
     render(<Release />);
     const frame = await drawn(doc);
     expect(frame.getAttribute("role")).toBe("dialog");
     expect(doc().getElementById(frame.getAttribute("aria-labelledby") ?? "")?.textContent).toBe("Edit v0.30.0");
     expect(doc().activeElement?.getAttribute("aria-label")).toBe("Notes");
-    expect(doc().querySelector("[data-dialog-backdrop]")).not.toBeNull();
+    // Its backdrop takes a press beside the frame, and draws nothing: the app draws the dim under the
+    // window, with its toasts over it (components/plugin/PageDialogs.tsx).
+    const backdrop = must(doc().querySelector<HTMLElement>("[data-dialog-backdrop]"), "backdrop");
+    expect(backdrop.className).not.toContain("bg-cf-scrim");
+    expect(backdrop.className).not.toContain("backdrop-blur");
     // No ×: the row has its Cancel.
     expect(doc().querySelectorAll("button").length).toBe(5);
     expect(api.drawn).toHaveBeenCalledExactlyOnceWith("d1");
@@ -269,6 +273,8 @@ describe("Dialog (pagelib/dialog.tsx)", () => {
     render(<Release onClose={onClose} />);
     const frame = await drawn(() => document);
     expect(frame.closest("[data-dialog-root]")?.parentElement).toBe(document.body);
+    // It dims the pane under it itself.
+    expect(document.querySelector("[data-dialog-backdrop]")?.className).toContain("bg-cf-scrim");
     expect(api.drawn).toHaveBeenCalledExactlyOnceWith("p1");
     act(() => { on[0]?.gone(); });
     expect(onClose).toHaveBeenCalledExactlyOnceWith("owner-gone");

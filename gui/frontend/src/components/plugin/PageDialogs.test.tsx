@@ -23,6 +23,11 @@ function appDialog() {
   return el;
 }
 
+/** Animation frames going by. */
+async function frames(n: number) {
+  for (let i = 0; i < n; i++) await act(async () => { await new Promise((done) => { requestAnimationFrame(done); }); });
+}
+
 afterEach(() => {
   cleanup();
   usePageDialogsStore.setState({ list: [] });
@@ -42,12 +47,59 @@ describe("PageDialogs", () => {
     expect(topModal()).toBeNull();
   });
 
-  it("tells the window where to lay the dialog, and to show it once the page drew it", () => {
+  it("tells the window where to lay the dialog, and to show it once the page drew it and the dim under it is on screen", async () => {
     render(<PageDialogs />);
     const { layouts } = dialog();
     expect(layouts().at(-1)).toMatchObject({ type: "dialog-layout", key: "d1", top: true, shown: false });
     act(() => { updatePageDialog("doc:d1", { drawn: true }); });
+    // The dim is drawn in this commit, and on screen after the frame that follows it.
+    expect(document.querySelector("[data-page-dim]")).not.toBeNull();
+    expect(layouts().at(-1)).toMatchObject({ top: true, shown: false });
+    await frames(1);
+    expect(layouts().at(-1)).toMatchObject({ shown: false });
+    await frames(1);
     expect(layouts().at(-1)).toMatchObject({ top: true, shown: true });
+  });
+
+  it("draws the dialog's dim in the app's window, as the app's own dialogs draw theirs, once the page drew the dialog", () => {
+    render(<PageDialogs />);
+    dialog();
+    const overlay = () => document.querySelector<HTMLElement>('[data-slot="dialog-overlay"][data-plugin-dialog="doc:d1"]');
+    expect(overlay()?.className).not.toContain("bg-cf-scrim");
+    act(() => { updatePageDialog("doc:d1", { drawn: true }); });
+    expect(overlay()?.className).toContain("bg-cf-scrim");
+    expect(overlay()?.className).toContain("backdrop-blur");
+    // Not an element of its own for VoiceOver.
+    expect(overlay()?.getAttribute("aria-hidden")).toBe("true");
+    // It goes with the dialog: no dim stays behind to block the app.
+    act(() => { removePageDialog("doc:d1"); });
+    expect(document.querySelector('[data-slot="dialog-overlay"]')).toBeNull();
+  });
+
+  it("keeps the dim under one of the app's dialogs over it, and shows the frame again at once after it", async () => {
+    render(<PageDialogs />);
+    const { layouts } = dialog({ drawn: true });
+    await frames(2);
+    const question = appDialog();
+    await act(async () => { await Promise.resolve(); });
+    expect(layouts().at(-1)).toMatchObject({ top: false, shown: true });
+    expect(document.querySelector("[data-page-dim]")).not.toBeNull();
+    act(() => { question.dataset.state = "closed"; });
+    await act(async () => { await Promise.resolve(); });
+    expect(layouts().at(-1)).toMatchObject({ top: true, shown: true });
+  });
+
+  it("draws one dim under a page dialog opened from a page dialog, the lower one's, and hands it on when that goes first", () => {
+    render(<PageDialogs />);
+    dialog({ drawn: true });
+    dialog({ id: "doc:d2", key: "d2", drawn: true });
+    // index.css draws no backdrop for a dialog overlay after a page dialog's dim.
+    const undimmed = (id: string) =>
+      document.querySelector(`[data-slot="dialog-overlay"][data-plugin-dialog="${id}"]`)?.matches('[data-page-dim] ~ [data-slot="dialog-overlay"]');
+    expect(undimmed("doc:d1")).toBe(false);
+    expect(undimmed("doc:d2")).toBe(true);
+    act(() => { removePageDialog("doc:d1"); });
+    expect(undimmed("doc:d2")).toBe(false);
   });
 
   it("has the window cut a hole where a toast floats over it, rounded as its corners, and the dialog whole again once it went", async () => {
@@ -69,6 +121,7 @@ describe("PageDialogs", () => {
   it("goes under one of the app's questions and takes no input meanwhile, and comes on top after it", async () => {
     render(<PageDialogs />);
     const { layouts, request } = dialog({ drawn: true });
+    await frames(2);
     const question = appDialog();
     await act(async () => { await Promise.resolve(); });
     expect(layouts().at(-1)).toMatchObject({ top: false, shown: true });
@@ -96,10 +149,12 @@ describe("PageDialogs", () => {
     expect(request).toHaveBeenCalledExactlyOnceWith("outside");
   });
 
-  it("dims nothing in the app's window, where the page's own window draws the backdrop", () => {
+  it("draws no dim of the app's own in a browser beyond the one around the pane: the page dims its pane itself", () => {
     render(<PageDialogs />);
-    dialog();
-    expect(document.querySelector('[data-slot="dialog-overlay"]')?.className).not.toContain("bg-cf-scrim");
+    dialog({ inPane: true, drawn: true });
+    const overlay = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]');
+    expect(overlay?.className).not.toContain("backdrop-blur");
+    expect(overlay?.hasAttribute("data-page-dim")).toBe(false);
   });
 
   describe("hides the rest of the app from VoiceOver", () => {

@@ -2,9 +2,10 @@
  * `Dialog` of @cf/ui: in a plugin's page, a dialog over the whole app window, drawn by the page's own
  * React tree, with the page's state, data and calls at hand. The page portals it into a window that
  * it opens for it (pageClient.js `dialogWindows`), a view over the whole app window (pageview_darwin.m).
- * That window draws all of it, the backdrop, the frame and the content, and shows it only once its
+ * That window draws the frame and the content, and the app draws the dim under it, as under its own
+ * dialogs and its toasts (components/plugin/PageDialogs.tsx); the window shows it only once its
  * document says it is drawn at its size, so that it comes on screen whole. In a browser it is drawn in
- * the page, over its pane, and the app dims the rest (browserPageViews.ts).
+ * the page, over its pane, with its own dim there, and the app dims the rest (browserPageViews.ts).
  *
  *   <Dialog open={open} onOpenChange={setOpen}>
  *     <DialogContent width={448}>
@@ -82,6 +83,9 @@ const NO_WINDOWS: DialogWindows = {
 };
 
 interface Target { key: string; win: Window; root: HTMLElement; stop: () => void }
+
+/** The backdrop in a window of its own: where DIALOG_BACKDROP is, drawing nothing. */
+const OWN_WINDOW_BACKDROP = "fixed inset-0 z-50";
 
 
 export function DialogContent({ width = "sm", height = "auto", className, children }: {
@@ -226,7 +230,9 @@ export function DialogContent({ width = "sm", height = "auto", className, childr
     <PortalContainerContext.Provider value={target.root}>
       <FrameContext.Provider value={frame}>
         <ArmedContext.Provider value={armed}>
-          <div data-dialog-backdrop="" aria-hidden className={DIALOG_BACKDROP} />
+          {/* In a window of its own the app draws the dim under it (PageDialogs.tsx), with its toasts over
+              that: this one only takes a press beside the frame. Over the page, in a browser, it dims. */}
+          <div data-dialog-backdrop="" aria-hidden className={target.win === window ? DIALOG_BACKDROP : OWN_WINDOW_BACKDROP} />
           {/* Radix's Content as the dismissable layer only (the root is not modal, page-dialog.tsx): ordered
               with the selects, menus and dialogs in it. */}
           <DismissableDialogLayer
