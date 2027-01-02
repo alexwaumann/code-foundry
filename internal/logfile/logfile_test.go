@@ -80,3 +80,16 @@ func TestNewOpensOnFirstWrite(t *testing.T) {
 		t.Fatalf("file = %q", got)
 	}
 }
+
+// A log makes its own folder again, not the ones above it: a line logged after the daemon's
+// home was deleted does not make the home again.
+func TestWriteMakesNoParentAgain(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home")
+	f := New(filepath.Join(home, "logs", "p.log"), 1<<10)
+	if _, err := f.Write([]byte("x\n")); err == nil {
+		t.Error("wrote a line into a home that is gone")
+	}
+	if _, err := os.Stat(home); !os.IsNotExist(err) {
+		t.Errorf("the home is there again: %v", err)
+	}
+}

@@ -76,6 +76,25 @@ func TestLedgerNeverHoldsAChildUp(t *testing.T) {
 	}
 }
 
+// A child started after the daemon's home was deleted is not recorded, and the home is not made
+// again for it.
+func TestLedgerMakesNoHomeAgain(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home")
+	var log bytes.Buffer
+	l := NewLedger(filepath.Join(home, "children"), slog.New(slog.NewTextHandler(&log, nil)))
+	p, err := Start(Spec{Argv: []string{"/bin/echo", "ran"}, Ledger: l})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-p.Done()
+	if _, err := os.Stat(home); !os.IsNotExist(err) {
+		t.Errorf("the home is there again: %v", err)
+	}
+	if !strings.Contains(log.String(), "a child process is not recorded") {
+		t.Errorf("log %s", log.String())
+	}
+}
+
 // StopLeft stops only what a record names exactly and drops every record it is done with.
 func TestStopLeft(t *testing.T) {
 	dir := t.TempDir()

@@ -4,7 +4,9 @@
 package logfile
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -30,7 +32,7 @@ type Option func(*File)
 func OnRotate(fn func(*os.File)) Option { return func(f *File) { f.onRotate = fn } }
 
 // New returns the log at path, capped at maxBytes. It opens the file on the first
-// write, creating its directory.
+// write, creating its directory, whose parent must exist.
 func New(path string, maxBytes int64, opts ...Option) *File {
 	f := &File{path: path, maxBytes: maxBytes}
 	for _, o := range opts {
@@ -93,7 +95,9 @@ func (f *File) Close() error {
 
 // open opens the live file for appending. f.mu held.
 func (f *File) open() error {
-	if err := os.MkdirAll(filepath.Dir(f.path), 0o700); err != nil {
+	// Its own folder, not the ones above it: a line logged after the daemon's home was deleted
+	// does not make the home again.
+	if err := os.Mkdir(filepath.Dir(f.path), 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return fmt.Errorf("create log dir: %w", err)
 	}
 	h, err := os.OpenFile(f.path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
