@@ -1,7 +1,8 @@
 import { expect, test, type FrameLocator, type Locator, type Page, type Route } from "@playwright/test";
-import { BACKGROUND, CF, composeProject, invokeAs, invoked, mockPost, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { BACKGROUND, CF, composeProject, invokeAs, invoked, mockPost, openApp, resetMock, SHOWN_PAGE, threadsOpenAsTabs } from "./fixtures";
+import { nativePages } from "./page-port";
 import { pageIn } from "./prPages";
-import { chooseProjectsPlugin, goToProject, navRow, openProjectsLayout, openProjectsPage, pageList, pageSection, projectsTab, shownProjectsPage } from "./projectsPages";
+import { goToProject, navRow, openProjectsLayout, openProjectsPage, pageList, pageSection, projectsTab, shownProjectsPage } from "./projectsPages";
 import { layoutState, openShellApp, paneNode, paneOf, rowNode } from "./shell";
 import { sizePane } from "./shell-pages";
 
@@ -438,11 +439,88 @@ test("a checkout's New thread here opens the composer on that worktree, with the
 });
 
 test("Esc on an empty composer shows its project's page in the Projects tab", async ({ page }) => {
-  await chooseProjectsPlugin(page);
+  await nativePages(page);
   await openApp(page);
   await composeProject(page, 3);
   await expect(page.getByTestId("composer-project-name")).toHaveText("ghostty-playground");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("composer")).toHaveCount(0);
   await expect(pageSection(await shownProjectsPage(page), "ghostty-playground")).toBeVisible();
+});
+
+// While the user tries the package, the original is one switch away (PluginSurface.test.tsx has
+// the switch itself): what the browser shows is the page giving way to it in the pane, and coming
+// back. The keyboard goes back to the tab, as after any item of its menu (shell/menuReturn.ts).
+test("the tab menu switches to the original and back to the built-in", async ({ page }) => {
+  await openProjectsPage(page, { project: "repo-cf" });
+  const pane = paneOf(page, "p-1");
+  const tab = pane.locator('[data-testid="shell-tab"][data-kind="projects"]');
+  const shownPages = () => page.locator(SHOWN_PAGE).evaluateAll((frames) => frames.filter((f) => f.getBoundingClientRect().width > 0).length);
+  await tab.click({ button: "right" });
+  await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name: "Switch to Original" }).click();
+  const original = pane.locator('[data-testid="projects-page"][data-page="project"][data-project="repo-cf"]');
+  await expect(original).toBeVisible();
+  await expect.poll(shownPages).toBe(0);
+  await tab.click({ button: "right" });
+  await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name: "Switch to Built-in" }).click();
+  await expect(original).toHaveCount(0);
+  await expect(pageSection(await pageIn(page, "p-1"), "code-foundry")).toBeVisible();
+});
+
+// Never an empty tab: what the card offers is StateNotice.test.tsx's and elsewhere.test.ts's.
+test("a page whose document dies has the app's card in its place: why, Open in Finder and Retry", async ({ page }) => {
+  await openProjectsPage(page, { project: "repo-cf" });
+  await page.evaluate(() => { (window as unknown as { webkit: { messageHandlers: { pageViews: { crash: () => void } } } }).webkit.messageHandlers.pageViews.crash(); });
+  const pane = paneOf(page, "p-1");
+  await expect(pane.getByTestId("builtin-failed")).toBeVisible();
+  await expect(pane.getByTestId("builtin-reason")).toHaveText("The page's process ended");
+  await pane.getByTestId("builtin-elsewhere").click();
+  expect((await invoked("file.open-in")).args).toMatchObject({ base: CF });
+  await pane.getByTestId("builtin-retry").click();
+  await expect(pageSection(await pageIn(page, "p-1"), "code-foundry")).toBeVisible();
+});
+
+/** Whether the page's document has the keyboard. Its list takes it from there as the window gives it
+ * to the page, which the browser's stand-in for the page views does not always tell the page early
+ * (pull-requests-page.spec.ts has the same). */
+const pageHasKeyboard = (frame: FrameLocator) => frame.locator("body").evaluate(() => document.hasFocus());
+
+test("the sidebar's Projects row and project.open --worktree show the tab; cmd+[ and cmd+] from inside the page walk back and forward", async ({ page }) => {
+  await nativePages(page);
+  await openApp(page);
+  const thread = page.locator('[data-testid="thread-pane"][data-thread-id="s-1"]');
+  await page.locator('[data-row-key="s:s-1"]').click();
+  await expect(thread).toBeVisible();
+  await page.getByTestId("nav-projects").click();
+  let frame = await shownProjectsPage(page);
+  await expect(pageSection(frame, "Projects")).toBeVisible();
+  await expect.poll(() => pageHasKeyboard(frame)).toBe(true);
+  await page.keyboard.press("Meta+BracketLeft");
+  await expect(thread).toBeVisible();
+  await page.keyboard.press("Meta+BracketRight");
+  frame = await shownProjectsPage(page);
+  await expect.poll(() => pageHasKeyboard(frame)).toBe(true);
+  // As a thread opens a project's page on a checkout it made: the cursor goes to that row, which
+  // then leaves the tab's params (stores/projectsAsk.ts).
+  await page.locator('[data-row-key="s:s-1"]').click();
+  await expect(thread).toBeVisible();
+  expect((await invokeAs("s-1", "project.open", { project: "repo-cf", worktree: FIX_RESIZE, focus: "true" })).ok).toBe(true);
+  frame = await shownProjectsPage(page);
+  await expect(navRow(frame, `pw:${FIX_RESIZE}`)).toHaveAttribute("aria-selected", "true");
+  await expect.poll(async () => JSON.stringify((await layoutState()).spaces)).not.toContain(FIX_RESIZE);
+});
+
+test("cmd+K from inside a project's page offers that project's commands, and runs them on it", async ({ page }) => {
+  const frame = await openProjectsPage(page, { project: "repo-gp" });
+  await expect.poll(() => pageHasKeyboard(frame)).toBe(true);
+  await page.keyboard.press("Meta+k");
+  await page.keyboard.type("Rename Project");
+  await page.getByTestId("palette").locator('[data-command="project.rename"]').click();
+  // The project is the page's: only the name is asked.
+  await page.keyboard.type("playground");
+  await page.keyboard.press("Enter");
+  const renamed = await invoked("project.rename");
+  expect(renamed.args).toEqual({ name: "playground" });
+  expect(renamed.context?.activeProjectId).toBe("repo-gp");
+  await expect(pageSection(frame, "playground")).toBeVisible();
 });

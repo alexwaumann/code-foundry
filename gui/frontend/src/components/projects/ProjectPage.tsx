@@ -16,14 +16,13 @@ import { PROJECTS_INDEX, useUiStore } from "@/stores/ui";
 import { KindIcon, SectionHeader } from "./bits";
 import { CheckoutsTable } from "./CheckoutsTable";
 import { LeftoverWorktrees } from "./LeftoverWorktrees";
-import { useCheckoutOrder, useLeftoverPaths, usePageScroll } from "./pageHooks";
+import { useCheckoutOrder, useFocusOnMount, useLeftoverPaths, usePageScroll } from "./pageHooks";
 import { ProjectsCrumb, PagePicker } from "./PagePicker";
 import { ProjectDetails } from "./ProjectDetails";
 import { ProjectNameEditor } from "./ProjectNameEditor";
 import { ProjectSearch } from "./ProjectSearch";
 import { ProjectTitle } from "./ProjectTitle";
 import { openCursorRowMenu } from "@/components/menus/rowMenu";
-import { useServesFocusRequests } from "@/shell/paneContext";
 
 /** A note card at the top of a project page (no remote, no git) with its setup button. */
 function KindNote({ icon, children, action }: { icon: React.ReactNode; children: React.ReactNode; action: React.ReactNode }) {
@@ -122,12 +121,7 @@ export function ProjectPage({ projectId, pageKey, reveal = "", onRevealed }: { p
   }, [asked, onRevealed]);
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = usePageScroll(pageKey, widthRef);
-  // On mount the page takes the keyboard, unless it opens in a shell pane without the focus.
-  const takesFocus = useServesFocusRequests();
-  useEffect(() => {
-    if (takesFocus) rootRef.current?.focus({ preventScroll: true });
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, []);
+  useFocusOnMount(rootRef);
 
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-region="content" aria-label={name} data-testid="projects-page" data-page="project" data-project={projectId} data-kind={kind} data-compact={compact || undefined}>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import { emptyContext } from "@/stores/context";
-import type { SurfaceManifest } from "@/stores/plugins";
+import { usePluginsStore, type SurfaceManifest } from "@/stores/plugins";
 import { startSurfaceWatch, watchKeyOf } from "@/stores/pluginSurfaces";
 import { scopesOf, useViewChoice, type ProvidedView } from "@/stores/pluginViews";
 import { usePanelKey } from "@/shell/panelKeyContext";
@@ -34,7 +34,8 @@ interface ViewProps {
   /** In place of the plugin's page while the daemon refuses it the tab's file, which pages may never
    * read (PluginSurfaceBody). Without it the app's own view shows then. */
   neverShownView?: ReactNode;
-  /** The app's own view, for a view that has no built-in, and until the plugins are known. */
+  /** The app's own view, for a view that has no built-in. While the app still has the original that
+   * a built-in replaced (Projects), this is it: one switch away in the built-in's tab menu. */
   children?: ReactNode;
 }
 
@@ -42,8 +43,10 @@ interface ViewProps {
  * this tab still use the host's resource identity in the current space.
  *
  * What draws the body: the plugin chosen in Settings while it can, else the view's built-in, with
- * why the chosen one cannot above it, else (a view with no built-in, or before the plugins are
- * known) `children`.
+ * why the chosen one cannot above it, else (a view with no built-in) `children`, and nothing
+ * before the plugins are known. While a view that has a built-in still has `children`, its
+ * original, the built-in's tab menu switches to it, for the user's trial; not where the built-in
+ * only stands behind a chosen plugin.
  *
  * The page of a view with a target is told the thread that the tab is linked to, never the one
  * that is selected. A global view is of no thread. */
@@ -53,8 +56,11 @@ export function DefaultView({ view, ...props }: ViewProps & { view: ProvidedView
   const threadId = !scopesOf(view).includes("global") && linked.startsWith("thread:") ? linked.slice("thread:".length) : "";
   const { chosen, builtIn, standIn } = useViewChoice(view, images ?? (target.startsWith("file:") ? target.slice("file:".length) : undefined));
   const hidden = useShellPane()?.background;
-  const own = builtIn ? <BuiltInBody view={view} panel={builtIn} threadId={threadId} {...props} above={standIn ? <>{props.above}<StandInNotice kind={standIn} /></> : props.above} /> : children;
-  if (!chosen) return builtIn ? own : hidden ? null : children;
+  // Until the plugins are known the app cannot tell an original from the built-in that replaced it:
+  // drawing the original then would only swap it for the page a moment later.
+  const known = usePluginsStore((s) => s.loaded);
+  const own = builtIn ? <BuiltInBody view={view} panel={builtIn} threadId={threadId} {...props} above={standIn ? <>{props.above}<StandInNotice kind={standIn} /></> : props.above}>{chosen ? null : children}</BuiltInBody> : children;
+  if (!chosen) return builtIn ? own : hidden || !known ? null : children;
   const watchKey = watchKeyOf([view, chosen.kind, threadId, target].join("/"), tabId);
   return <ProvidedBody key={watchKey} view={view} panel={chosen} watchKey={watchKey} threadId={threadId} {...props} originalIsBuiltIn={!!builtIn}>{own}</ProvidedBody>;
 }
@@ -82,6 +88,7 @@ function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, images, 
       originalView={builtIn ? undefined : children}
       originalIsBuiltIn={originalIsBuiltIn}
       builtIn={builtIn}
+      original={builtIn ? children : undefined}
       notShownView={notShownView}
       neverShownView={neverShownView}
       above={above}

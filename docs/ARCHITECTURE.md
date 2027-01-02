@@ -376,14 +376,12 @@ There are no single permissions, since a backend runs as the user and could get 
 
 A plugin's view can stand in for one of the app's own. The roles are declared once, in
 `pluginsdk/unstable/hostkit/view_role.go`: the pull requests dashboard, a pull request, a file, the
-diff of a checkout and the diff of a pull request. A setting chooses the plugin for each. Only the
-user can change it.
+diff of a checkout and the diff of a pull request, and the Projects pages. A setting chooses the
+plugin for each. Only the user can change it.
 
-Their packages ship with the app, in `plugins/bundled`. Those of the pull requests, the diff and
-the file are built-in plugins (below): always on, and what opens unless the user chose another. The
-Projects package is an ordinary plugin, which starts disabled and asks for consent, and the Projects
-pages draw their original meanwhile. An HTML file shown Rendered stays with the app's own view,
-which gives its Source to the chosen one.
+Their packages ship with the app, in `plugins/bundled`, and are built-in plugins (below): always on,
+and what opens unless the user chose another. An HTML file shown Rendered stays with the app's own
+view, which gives its Source to the chosen one.
 
 ### On disk
 
@@ -518,7 +516,8 @@ A built-in plugin:
 **The originals are deleted one view at a time.** The built-in gets a list of what the original
 does, passes it, and becomes the default. Then the original goes, in a step of its own, once the user
 has tried the built-in. Code that core still uses moves out first. The pull request, diff and file
-views' originals are gone; the Projects pages, which have no built-in yet, keep theirs.
+views' originals are gone; the Projects pages' is one switch away in the built-in's tab menu while
+the user tries it.
 
 ### Ember's code
 

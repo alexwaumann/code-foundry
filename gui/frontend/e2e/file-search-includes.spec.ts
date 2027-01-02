@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openApp, openProjectPage, resetMock } from "./fixtures";
+import { openApp, openProjectPage, originalProjectsViews, resetMock } from "./fixtures";
 
 /**
  * Ignored files to include, in the GUI, for what only the whole app shows: the project
@@ -15,6 +15,8 @@ const addField = (page: Page) => search(page).getByTestId("include-add-input");
 
 test.beforeEach(async () => {
   await resetMock();
+  // The original Projects pages, which the app keeps one switch away while the user tries the built-in.
+  await originalProjectsViews();
 });
 
 test("the project page's add field keeps its keys: arrows pick a suggestion, Enter adds it for this project, cmd+Enter for all", async ({ page }) => {

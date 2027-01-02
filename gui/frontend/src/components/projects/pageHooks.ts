@@ -5,6 +5,21 @@ import { checkoutThreads, sortCheckouts } from "@/lib/projects";
 import { useThreadsStore } from "@/stores/threads";
 import { savedScrollTop, saveScrollTop } from "@/stores/projectsPage";
 import { useProjectsStore } from "@/stores/projects";
+import { useServesFocusRequests } from "@/shell/paneContext";
+
+/**
+ * On mount the page takes the keyboard, unless it opens in a shell pane without the focus, or late
+ * (the original, switched to from its built-in's tab menu or standing in) while a menu the user
+ * opened has it. A menu closing as the page mounts, the pick that opened it, still hands it over:
+ * Radix marks that one data-state="closed".
+ */
+export function useFocusOnMount(ref: React.RefObject<HTMLElement | null>): void {
+  const takesFocus = useServesFocusRequests();
+  useEffect(() => {
+    if (takesFocus && !document.activeElement?.closest('[role="menu"][data-state="open"]')) ref.current?.focus({ preventScroll: true });
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, []);
+}
 
 /**
  * The page's scroll box: starts at the offset it had when the page (its panel key) was

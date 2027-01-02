@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { create } from "@bufbuild/protobuf";
 import { afterEach, expect, it } from "vitest";
 import { PluginSchema, PluginState, SurfaceRefSchema } from "../src/gen/codefoundry/v1/plugin_pb";
-import { builtInsOn, mockBuiltIns, resetBuiltIns } from "./pluginStore";
+import { builtInsOff, mockBuiltIns, resetBuiltIns } from "./pluginStore";
 import { World } from "./world";
 
 // internal/store/plugin's bundled.go includeBuiltIn: the package of a built-in view comes with the
@@ -39,22 +39,22 @@ it("leaves a seeded plugin that a test names as a built-in as it is", () => {
   expect(world.plugins.pluginMsg("hello")?.install?.kind).toBe("path");
 });
 
-it("turns on a coming built-in after the reset, its package then listed as the seed lists the app's", () => {
+it("drops the package of a built-in turned off after the reset, so that its original draws, and the reset brings it back", () => {
   const world = new World();
-  expect(world.plugins.pluginMsg("projects")).toBeUndefined();
-  builtInsOn(["projects"]);
-  world.plugins.builtInsChanged();
   expect(world.plugins.builtInKind("projects")).toBe("plugin.projects.page");
-  expect(world.plugins.pluginMsg("projects")).toMatchObject({ enabled: true, state: PluginState.RUNNING, builtIn: true, needsConsent: false });
+  builtInsOff(["projects"]);
+  world.plugins.builtInsChanged();
+  expect(world.plugins.builtInKind("projects")).toBe("");
+  expect(world.plugins.pluginMsg("projects")).toBeUndefined();
   resetBuiltIns();
   world.plugins.reset();
-  expect(world.plugins.pluginMsg("projects")).toBeUndefined();
+  expect(world.plugins.pluginMsg("projects")).toMatchObject({ enabled: true, state: PluginState.RUNNING, builtIn: true, needsConsent: false });
 });
 
-it("refuses a kind it does not know, and changes nothing", () => {
+it("refuses a kind that has no original left, and changes nothing", () => {
   const before = structuredClone(mockBuiltIns);
-  expect(() => { builtInsOn(["project"]); }).toThrow("no coming built-in for project");
-  // The app's own built-ins are already on.
-  expect(() => { builtInsOn(["prs"]); }).toThrow("no coming built-in for prs");
+  expect(() => { builtInsOff(["projects", "project"]); }).toThrow("no original for project");
+  // The other views' originals are gone: there is nothing to draw instead of their built-in.
+  expect(() => { builtInsOff(["prs"]); }).toThrow("no original for prs");
   expect(mockBuiltIns).toEqual(before);
 });
