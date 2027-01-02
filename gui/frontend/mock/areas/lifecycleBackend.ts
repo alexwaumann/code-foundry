@@ -23,7 +23,7 @@ import {
   type ThreadFilter,
   type ThreadPendingDetailSchema,
 } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import { CommandError, passing } from "../errors";
+import { CommandError, gone, passing } from "../errors";
 import { goQuote } from "../invoke";
 import type { MockThread, World } from "../world";
 import { midTurn as midTurnOf } from "./lifecycleWords";
@@ -658,7 +658,7 @@ function snoozeUntilEvent(w: World, s: MockThread, ev: NonNullable<SnoozeAsk["ev
     if (!SNOOZE_CONDITIONS.includes(c)) throw invalidArgument(`a snooze takes checks-done, review, merged, comment, head-pushed, closed, review-requested, checks-passed or checks-failed, not "${c}"`);
     const p = lookupPr(w, target);
     const n = target.slice(target.lastIndexOf("#"));
-    if (!p) throw precondition(`pull request ${target} does not exist, or this GitHub login cannot see it`);
+    if (!p) throw gone(`failed precondition: pull request ${target} does not exist, or this GitHub login cannot see it`);
     if (alreadyMet(c, p)) throw precondition(`${alreadyWords(c, p)}; there is nothing to wait for`);
     if (cannotFire(c, p)) throw precondition(`${n} is ${p.state}, so it can no longer ${canNoLonger(c)}`);
     next = { kind: "pr", target, condition: c, args: {}, title: p.title, pluginName: "", label: `${n} ${COND_LABEL[c] ?? c}`, waitingFor: waitingFor(c, n), since: new Date() };

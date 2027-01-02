@@ -32,6 +32,8 @@ func TestCommandErrorCodes(t *testing.T) {
 		{"unavailable", fmt.Errorf("x.y: %w", command.ErrUnavailable), connect.CodeFailedPrecondition, "", pageapi.Unavailable},
 		{"absent", &command.AbsentError{Name: "hello.hi", Why: "Hello is disabled"}, connect.CodeFailedPrecondition, "", pageapi.Unavailable},
 		{"a passing refusal of a store", fmt.Errorf("x.y: %w", refuse.Passing("thread s-1 is starting")), connect.CodeFailedPrecondition, "", pageapi.Unavailable},
+		{"a store's refusal of what changed since", fmt.Errorf("x.y: %w", refuse.Changed("pull request #1 has new commits")), connect.CodeFailedPrecondition, "", pageapi.Changed},
+		{"a store's refusal of what is gone", fmt.Errorf("x.y: %w", refuse.Gone("folder /w is missing")), connect.CodeFailedPrecondition, "", pageapi.NotFound},
 		{"backend connect error keeps its code", fmt.Errorf("wrapped: %w", backend), connect.CodeNotFound, "", ""},
 		{"backend unimplemented", connect.NewError(connect.CodeUnimplemented, errors.New("nope")), connect.CodeUnimplemented, "", ""},
 		{"canceled", context.Canceled, connect.CodeCanceled, "", ""},

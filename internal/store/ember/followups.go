@@ -126,7 +126,7 @@ func (f FollowUp) canReschedule(action string, now time.Time, proposal bool) err
 		// A batch must still match its preview. A direct cancellation or
 		// move may win the race with a due, as yet unclaimed, wake.
 		if proposal && !f.At.After(now) {
-			return fmt.Errorf("%w: follow-up %s is already due, refresh and try again", ErrFailedPrecondition, f.ID)
+			return refuse.Changed("%w: follow-up %s is already due, refresh and try again", ErrFailedPrecondition, f.ID)
 		}
 		return nil
 	case "missed":

@@ -342,7 +342,7 @@ Give the user one combined update, respecting any conditions on notification.`,
 				}
 			}
 			if matched != len(receipts) {
-				return fmt.Errorf("%w: follow-up changed", thread.ErrFailedPrecondition)
+				return refuse.Changed("%w: follow-up changed", thread.ErrFailedPrecondition)
 			}
 			return nil
 		},

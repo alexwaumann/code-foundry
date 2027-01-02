@@ -2,7 +2,8 @@ package thread
 
 import (
 	"context"
-	"fmt"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // A spawn's working directory. Claude is exec'd with the thread's cwd as its directory,
@@ -34,5 +35,5 @@ func (m *Manager) ensureCwd(ctx context.Context, s Thread) error {
 
 // missingCwd is the error for a spawn whose cwd is gone.
 func missingCwd(path string) error {
-	return fmt.Errorf("%w: working directory %s is missing", ErrFailedPrecondition, path)
+	return refuse.Gone("%w: working directory %s is missing", ErrFailedPrecondition, path)
 }

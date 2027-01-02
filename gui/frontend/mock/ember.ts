@@ -653,7 +653,7 @@ export class MockEmber {
     const t = this.tasks.find((x) => x.id === id);
     if (!t) throw new EmberError("notfound", `no task ${id}`);
     if (u.receipt && (t.state !== EmberTaskState.DONE || u.receipt !== `${id}@${String(t.updatedAt.getTime())}`)) {
-      throw new EmberError("precondition", "the reviewed result is no longer current");
+      throw new EmberError("changed", "the reviewed result is no longer current");
     }
     const next = { ...t };
     if (u.title !== undefined) next.title = cleanTitle(u.title);
@@ -902,8 +902,8 @@ export interface TaskUpdate {
 /** An Ember store error: its message is the daemon's, with the sentinel's words in front. */
 export class EmberError extends Error {
   constructor(
-    /** passing: a refusal that may pass once what it waits on is over (refuse.Passing). */
-    readonly kind: "invalid" | "notfound" | "precondition" | "passing",
+    /** passing: a refusal that may pass once what it waits on is over (refuse.Passing); changed: made over what moved on since (refuse.Changed). */
+    readonly kind: "invalid" | "notfound" | "precondition" | "passing" | "changed",
     readonly words: string,
   ) {
     super(`${kind === "invalid" ? "invalid argument" : kind === "notfound" ? "not found" : "failed precondition"}: ${words}`);

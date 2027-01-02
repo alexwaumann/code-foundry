@@ -293,9 +293,10 @@ func commandError(name string, err error) error {
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, command.ErrInvalidArgs):
 		return connect.NewError(connect.CodeInvalidArgument, err)
-	case errors.Is(err, command.ErrUnavailable) && !errors.As(err, &ce):
-		// A plugin that does not run, or a store's refusal that may pass, as it is: it says so
-		// in the detail, since FailedPrecondition alone is not-applicable.
+	case !errors.As(err, &ce) && (errors.Is(err, command.ErrUnavailable) || errors.Is(err, refuse.ErrChanged) || errors.Is(err, refuse.ErrGone)):
+		// A plugin that does not run, or a store's refusal that may pass, that was made over what
+		// has changed since, or of what is gone, as it is: it says so in the detail, since
+		// FailedPrecondition alone is not-applicable.
 		return refuse.Connect(connect.CodeFailedPrecondition, err)
 	case errors.As(err, &ce):
 		return marked(withWords(err, ce), err)

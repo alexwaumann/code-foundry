@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
@@ -172,7 +173,7 @@ func (m *Manager) ensureWorktree(ctx context.Context, s Thread) (*recreatedWorkt
 // project and branch, and resuming in another directory would lose Claude's transcript.
 func (m *Manager) recreateWorktree(ctx context.Context, s Thread) (recreatedWorktree, error) {
 	gone := func(why string) error {
-		return fmt.Errorf("%w: worktree %s is gone and cannot be recreated: %s", ErrFailedPrecondition, s.WorktreePath, why)
+		return refuse.Gone("%w: worktree %s is gone and cannot be recreated: %s", ErrFailedPrecondition, s.WorktreePath, why)
 	}
 	r, ok := m.opts.Projects.Snapshot().Project(s.ProjectID)
 	if !ok {

@@ -25,7 +25,7 @@ import {
 import type { GhEvent_PullRequestChangedSchema } from "../../../src/gen/codefoundry/v1/gh_pb";
 import { type MessageInitShape } from "@bufbuild/protobuf";
 import { verb, type CommandEntry } from "../../command";
-import { CommandError } from "../../errors";
+import { CommandError, changed } from "../../errors";
 import { givenArg, goQuote } from "../../invoke";
 import { wakePR } from "../wakePR";
 import type { UiContext } from "../../../src/gen/codefoundry/v1/command_pb";
@@ -1713,7 +1713,7 @@ function stopWaitingRun(world: World, a: Record<string, string>) {
   if (shown !== "") {
     const ids = shown.split(",");
     if (stopping(world, a).some((sh) => !ids.includes(sh.taskId ?? ""))) {
-      throw new CommandError("refused", "the thread's background shells changed since you were asked; nothing was stopped, so ask again");
+      throw changed("the thread's background shells changed since you were asked; nothing was stopped, so ask again");
     }
   }
   const res = stopWaiting(world, id, a.shells === "true");

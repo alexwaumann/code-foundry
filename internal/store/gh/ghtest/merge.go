@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 )
 
@@ -51,7 +52,7 @@ func (s *Store) MergePullRequest(_ context.Context, slug string, number int, r g
 		return gh.MergeResult{}, fmt.Errorf("%w: pull request #%d: method %s not allowed", gh.ErrFailedPrecondition, number, r.Method)
 	case r.ExpectedHeadSHA != "" && r.ExpectedHeadSHA != d.PullRequest.HeadSHA:
 		s.mu.Unlock()
-		return gh.MergeResult{}, fmt.Errorf("%w: pull request #%d changed since it was shown; refresh and try again", gh.ErrFailedPrecondition, number)
+		return gh.MergeResult{}, refuse.Changed("%w: pull request #%d changed since it was shown; refresh and try again", gh.ErrFailedPrecondition, number)
 	}
 	res := gh.MergeResult{Merged: true, SHA: fmt.Sprintf("merge-%d", number)}
 	res.Message = fmt.Sprintf("Merged #%d (%s)", number, res.SHA[:7])

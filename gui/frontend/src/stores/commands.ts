@@ -243,7 +243,7 @@ export function amendCommands(a: CommandAmender): () => void {
 }
 
 /** What runCommandForResult takes besides the call (see there). */
-export type RunOptions = { ctx?: UiContextView; quiet?: boolean; onError?: (message: string) => void; expected?: (err: unknown) => boolean; caller?: string; asked?: boolean; yes?: boolean; undo?: boolean } & CommandSource;
+export type RunOptions = { ctx?: UiContextView; quiet?: boolean; onError?: (message: string, err: unknown) => void; expected?: (err: unknown) => boolean; caller?: string; asked?: boolean; yes?: boolean; undo?: boolean } & CommandSource;
 
 /** Where a command was run from, for its success toast. */
 export interface CommandSource {
@@ -307,7 +307,7 @@ export async function runCommandForResult(name: string, args: Record<string, str
     return result;
   } catch (err) {
     const refusal = commandRefusal(name, err);
-    opts.onError?.(refusal);
+    opts.onError?.(refusal, err);
     if (!isGitOpFailure(err) && !opts.expected?.(err)) notify({ level: "error", title: `${title} failed`, description: refusal });
     return null;
   } finally {

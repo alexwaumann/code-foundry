@@ -9,7 +9,7 @@
 import { TerminalState } from "../src/gen/codefoundry/v1/terminal_pb";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { verb, type CommandEntry } from "./command";
-import { CommandError, commandPassing } from "./errors";
+import { CommandError, commandPassing, gone } from "./errors";
 import { HOME } from "./filesystem";
 import type { InvokeOut } from "./gitops";
 import { askingThread, callerIsUser, callerThread, givenArg, goQuote } from "./invoke";
@@ -463,7 +463,7 @@ function workspaceAlone(a: Record<string, string>): void {
 function workspaceShellOwner(world: World, ctx: UiContext | undefined, ref: string): ShellOwner {
   const w = findWorkspace(world, ref);
   const dir = world.workspaceDirOf(w);
-  if (w.rootMissing) failedPrecondition(`workspace ${w.name}'s folder ${dir} is missing: workspace edit --root sets where it went`);
+  if (w.rootMissing) throw gone(`workspace ${w.name}'s folder ${dir} is missing: workspace edit --root sets where it went`);
   if (ctx?.activeThreadId) return shellOwner(world, ctx, dir, "", "");
   const id = w.members.find((m) => world.projects.has(m));
   if (!id) failedPrecondition(`workspace ${w.name} has no registered project to own a shell`);

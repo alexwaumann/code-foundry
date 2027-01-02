@@ -288,6 +288,20 @@ describe("a refusal", () => {
     expect(reviews()).toHaveLength(2);
   });
 
+  it("pushed to since it was shown: GitHub's changed has it read the pull request again and say what changed, with the words beside it", async () => {
+    await open(139, { verdict: "comment" });
+    fireEvent.change(input(), { target: { value: "Nice" } });
+    // GitHub has the push; the window's copy does not yet.
+    world.update(139, pushTo(pushed));
+    fireEvent.click(confirm());
+    await settle();
+    expect(invocationsOf("pr.get").filter((i) => i.args.fresh === "true")).toHaveLength(1);
+    // The daemon announces what its fresh read found.
+    await change(139, (d) => d);
+    expect(byTestId("pr-review-dialog-reason").textContent).toBe("New commits since this opened (a139000 → bbbbbbb): look at them, then open the review again");
+    expect(byTestId("pr-review-dialog-error").textContent).toMatch(/^pull request #139 has new commits since it was shown/);
+  });
+
   it("goes when the pull request changes", async () => {
     await open(139);
     world.failNext.add("pr.review");

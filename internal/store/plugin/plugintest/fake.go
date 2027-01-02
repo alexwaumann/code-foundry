@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"slices"
 	"strings"
@@ -183,7 +184,7 @@ func (f *Fake) EnableShown(ctx context.Context, name, shown string) (plugin.Enab
 		f.mu.Lock()
 		f.calls = append(f.calls, fmt.Sprintf("enable %s refused: consent text changed", name))
 		f.mu.Unlock()
-		return plugin.EnableResult{}, fmt.Errorf("%w: plugin %s: it changed since you were asked; review it again", plugin.ErrFailedPrecondition, name)
+		return plugin.EnableResult{}, refuse.Changed("%w: plugin %s: it changed since you were asked; review it again", plugin.ErrFailedPrecondition, name)
 	}
 	return f.Enable(ctx, name, true)
 }

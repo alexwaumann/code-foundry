@@ -61,7 +61,7 @@ func (m *Manager) PageCredential(ctx context.Context, req PageCredentialRequest)
 		return info, nil
 	}
 	if req.ExpectedUpdatedAtMS != at {
-		return PageCredentialInfo{}, fmt.Errorf("%w: credential changed while the editor was open", ErrFailedPrecondition)
+		return PageCredentialInfo{}, refuse.Changed("%w: credential changed while the editor was open", ErrFailedPrecondition)
 	}
 	if err := m.writeSecretLocked(ctx, name, req.Key, *req.Value); err != nil {
 		return PageCredentialInfo{}, err

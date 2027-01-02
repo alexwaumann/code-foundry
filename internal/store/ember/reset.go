@@ -139,7 +139,7 @@ func (s *Store) reviewOrReset(ctx context.Context, token string) (review ResetRe
 			return
 		}
 		if current.ConversationSeq != items.ConversationSeq {
-			return review, result, fmt.Errorf("%w: the conversation changed. Review the reset again", ErrFailedPrecondition)
+			return review, result, refuse.Changed("%w: the conversation changed. Review the reset again", ErrFailedPrecondition)
 		}
 		err = s.opts.Threads.ResetResident(ctx, res.ID, items, s.resetSeed(), prepare)
 	} else {
@@ -228,7 +228,7 @@ func (s *Store) authorizeResetLocked(token string, res thread.Thread, items thre
 		return r, refuse.Passing("%w: finish active work before resetting Ember", ErrFailedPrecondition)
 	}
 	if !current || token != s.review.token {
-		return r, fmt.Errorf("%w: Ember changed or the review expired. Review the reset again", ErrFailedPrecondition)
+		return r, refuse.Changed("%w: Ember changed or the review expired. Review the reset again", ErrFailedPrecondition)
 	}
 	s.review = resetReviewProof{}
 	s.resetting.Store(true)

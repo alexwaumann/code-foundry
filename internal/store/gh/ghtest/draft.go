@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 )
 
@@ -78,7 +79,7 @@ func (s *Store) SetPullRequestAutoMerge(_ context.Context, slug string, number i
 		return gh.AutoMergeResult{}, s.err
 	}
 	d, ok := s.detail.full[key]
-	refuse := func(why string) (gh.AutoMergeResult, error) {
+	refused := func(why string) (gh.AutoMergeResult, error) {
 		s.mu.Unlock()
 		return gh.AutoMergeResult{}, fmt.Errorf("%w: pull request #%d %s", gh.ErrFailedPrecondition, number, why)
 	}
@@ -87,18 +88,19 @@ func (s *Store) SetPullRequestAutoMerge(_ context.Context, slug string, number i
 		s.mu.Unlock()
 		return gh.AutoMergeResult{}, fmt.Errorf("%w: %s", gh.ErrNotFound, key)
 	case d.PullRequest.State != gh.PullRequestOpen:
-		return refuse("is not open")
+		return refused("is not open")
 	case d.AutoMerge == r.Enabled:
-		return refuse("already has auto-merge " + map[bool]string{true: "on", false: "off"}[r.Enabled])
+		return refused("already has auto-merge " + map[bool]string{true: "on", false: "off"}[r.Enabled])
 	case !r.Enabled:
 	case d.PullRequest.Draft:
-		return refuse("is a draft")
+		return refused("is a draft")
 	case !d.AutoMergeAllowed:
-		return refuse("cannot use auto-merge: the repository does not allow it")
+		return refused("cannot use auto-merge: the repository does not allow it")
 	case len(d.MergeMethods) > 0 && !slices.Contains(d.MergeMethods, r.Method):
-		return refuse("cannot be merged with " + string(r.Method))
+		return refused("cannot be merged with " + string(r.Method))
 	case r.ExpectedHeadSHA != "" && r.ExpectedHeadSHA != d.PullRequest.HeadSHA:
-		return refuse("changed since it was shown; refresh and try again")
+		s.mu.Unlock()
+		return gh.AutoMergeResult{}, refuse.Changed("%w: pull request #%d changed since it was shown; refresh and try again", gh.ErrFailedPrecondition, number)
 	}
 	d.AutoMerge, d.AutoMergeMethod = r.Enabled, r.Method
 	s.detail.full[key] = d

@@ -26,8 +26,11 @@ export interface PrDialogShowing {
   opening: number;
   /** A run did the work and the dialog is done: why, when an earlier opening's try did it (unavailable to its caller); null for its own. */
   landed: (overtaken: string | null) => void;
-  /** A run was refused (message; null: declined), about the pull request as it was then (facts). */
-  refused: (message: string | null, facts: string) => void;
+  /**
+   * A run was refused (message; null: declined), about the pull request as it was then (facts).
+   * `changed`: the daemon said that the pull request has moved on since it was shown.
+   */
+  refused: (message: string | null, facts: string, changed: boolean) => void;
 }
 
 /** One run: what it is (what the dialog says while it runs), what it sends, and what it says. */
@@ -105,7 +108,7 @@ export function createPrDialogRuns<W>(): PrDialogRuns<W> {
       if (r.succeeded(end.value)) at?.landed(mine() ? null : r.overtaken);
       return;
     }
-    at?.refused(end.refusal, r.facts);
+    at?.refused(end.refusal, r.facts, end.changed === true);
   }
 
   return {

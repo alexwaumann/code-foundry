@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/procscan"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Servers: the TCP ports a thread's background shells listen on, for the thread info
@@ -420,7 +421,7 @@ func (m *Manager) endShellStop(k shellKey) {
 // shell ended, another process took its number) is never signalled.
 func (m *Manager) shellGroupNow(ctx context.Context, id string, sh BackgroundShell) (int, error) {
 	if pid := m.claudePID(id); pid == 0 || pid != sh.ClaudePID {
-		return 0, fmt.Errorf("%w: background shell %s of thread %s: the Claude process that started it is gone", ErrFailedPrecondition, sh.TaskID, id)
+		return 0, refuse.Gone("%w: background shell %s of thread %s: the Claude process that started it is gone", ErrFailedPrecondition, sh.TaskID, id)
 	}
 	groups, err := m.opts.ServerProbe.ShellGroups(ctx, sh.ClaudePID)
 	if err != nil {
@@ -428,7 +429,7 @@ func (m *Manager) shellGroupNow(ctx context.Context, id string, sh BackgroundShe
 	}
 	pgid := groups[sh.TaskID]
 	if pgid <= 1 || (sh.PGID != 0 && pgid != sh.PGID) {
-		return 0, fmt.Errorf("%w: background shell %s of thread %s: its process was not found", ErrFailedPrecondition, sh.TaskID, id)
+		return 0, refuse.Gone("%w: background shell %s of thread %s: its process was not found", ErrFailedPrecondition, sh.TaskID, id)
 	}
 	return pgid, nil
 }

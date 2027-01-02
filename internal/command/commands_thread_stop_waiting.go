@@ -6,10 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -128,7 +127,7 @@ func stopWaiting(ctx context.Context, b ThreadBackend, a Args, stopping func(con
 		ids := strings.Split(shown, ",")
 		for _, sh := range stopping(ctx, a) {
 			if !slices.Contains(ids, sh.GetTaskId()) {
-				return Result{}, connect.NewError(connect.CodeFailedPrecondition, errShellsChanged)
+				return Result{}, refuse.Said(pageapi.Changed, errShellsChanged)
 			}
 		}
 	}

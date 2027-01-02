@@ -750,7 +750,7 @@ func (m *Manager) EnableShown(ctx context.Context, name, shown string) (EnableRe
 // errConsentChanged refuses a consent given to another consent text than the plugin's
 // current one (EnableShown, DevShown).
 func errConsentChanged(name string) error {
-	return fmt.Errorf("%w: plugin %s: it changed since you were asked; review it again", ErrFailedPrecondition, name)
+	return refuse.Changed("%w: plugin %s: it changed since you were asked; review it again", ErrFailedPrecondition, name)
 }
 
 func (m *Manager) enableLocked(ctx context.Context, name string, consent bool, shown string) (EnableResult, error) {

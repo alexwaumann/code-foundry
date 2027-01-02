@@ -56,7 +56,7 @@ func (m *Manager) RunIn(_ context.Context, id string, t RunInTarget) (Thread, er
 		return Thread{}, err
 	}
 	if c.Missing {
-		return Thread{}, fmt.Errorf("%w: checkout %s of project %s does not exist", ErrFailedPrecondition, c.Path, cmp.Or(c.ProjectName, c.ProjectID))
+		return Thread{}, refuse.Gone("%w: checkout %s of project %s does not exist", ErrFailedPrecondition, c.Path, cmp.Or(c.ProjectName, c.ProjectID))
 	}
 	mem := struct{ ProjectID, WorktreePath string }{c.ProjectID, c.Path}
 	if mem.ProjectID == workspace.PrimaryWorkspace {

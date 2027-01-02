@@ -108,7 +108,7 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 		if headDiffers(&d, r) {
 			// The client shows other commits than GitHub has: it must re-read first.
 			s.invalidateFull(ctx, k)
-			return MergeResult{}, fmt.Errorf("%w: pull request #%d changed since it was shown (head %s, shown %s); refresh and try again",
+			return MergeResult{}, refuse.Changed("%w: pull request #%d changed since it was shown (head %s, shown %s); refresh and try again",
 				ErrFailedPrecondition, k.number, short(pr.HeadSHA), short(r.ExpectedHeadSHA))
 		}
 		head = r.ExpectedHeadSHA
@@ -304,10 +304,10 @@ func mergeRefused(k fullKey, pr *PullRequest, pe *PartialError) error {
 	}
 	switch branchMoved(pe) {
 	case "head":
-		return fmt.Errorf("%w: pull request #%d changed on GitHub since it was loaded (%s has new commits); "+
+		return refuse.Changed("%w: pull request #%d changed on GitHub since it was loaded (%s has new commits); "+
 			"refresh and review it before merging", ErrFailedPrecondition, k.number, pr.HeadRef)
 	case "base":
-		return fmt.Errorf("%w: pull request #%d: its base branch %s changed on GitHub during the merge; "+
+		return refuse.Changed("%w: pull request #%d: its base branch %s changed on GitHub during the merge; "+
 			"refresh and try again", ErrFailedPrecondition, k.number, pr.BaseRef)
 	}
 	return err

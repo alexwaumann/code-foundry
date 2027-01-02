@@ -156,7 +156,7 @@ func (s Thread) AfterResidentReset(current, expected ItemsSnapshot, o ReseedOpti
 		return Thread{}, err
 	}
 	if expected.ThreadID != s.ID || current.ThreadID != s.ID || current.ConversationSeq != expected.ConversationSeq || !reflect.DeepEqual(current.Items, expected.Items) {
-		return Thread{}, fmt.Errorf("%w: the resident conversation changed before reset", ErrFailedPrecondition)
+		return Thread{}, refuse.Changed("%w: the resident conversation changed before reset", ErrFailedPrecondition)
 	}
 	if len(current.Pending) != 0 {
 		return Thread{}, errResidentWorking

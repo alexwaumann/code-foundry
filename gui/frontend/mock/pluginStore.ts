@@ -26,6 +26,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ArgType, CallOrigin, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import {
+  PageCallFailureSchema,
   PluginDevBuildSchema,
   PluginDevBuildState,
   PluginInstallPhase,
@@ -115,6 +116,10 @@ function invalid(msg: string): ConnectError {
 }
 function precondition(msg: string): ConnectError {
   return new ConnectError(`failed precondition: ${msg}`, Code.FailedPrecondition);
+}
+/** ErrFailedPrecondition marked with refuse.Changed: what the user was asked about moved on since. */
+function changedPrecondition(msg: string): ConnectError {
+  return new ConnectError(`failed precondition: ${msg}`, Code.FailedPrecondition, undefined, [{ desc: PageCallFailureSchema, value: { code: "changed" } }]);
 }
 
 /** command.TakeoverError: a name another source's plugin left its data behind under, which plugin.install asks about. */
@@ -1191,7 +1196,7 @@ export class MockPlugins {
     if (!row.origin) row.origin = this.currentOrigin(p);
     const text = consentText(p.manifest, row.origin);
     if (needs && !consent) return { plugin: this.msg(p), needsConsent: true, consentText: text };
-    if (needs && shown && confirmDigestOf(text) !== shown) throw precondition(`plugin ${name}: it changed since you were asked; review it again`);
+    if (needs && shown && confirmDigestOf(text) !== shown) throw changedPrecondition(`plugin ${name}: it changed since you were asked; review it again`);
     if (needs) row.consentedAt = new Date();
     this.rows.set(name, row);
     if (needs) this.log(name, `enabled with your consent, from ${originWords(row.origin)}`);
@@ -1638,7 +1643,7 @@ export class MockPlugins {
         consent: parts,
       };
     }
-    if (needs && o.shown && confirmDigestOf(text) !== o.shown) throw precondition(`plugin ${name}: it changed since you were asked; review it again`);
+    if (needs && o.shown && confirmDigestOf(text) !== o.shown) throw changedPrecondition(`plugin ${name}: it changed since you were asked; review it again`);
     const claimed = this.claim(name, origin, o.force);
     const p = this.place(m, real, { kind: "path", source: real, version: m.version, sha256: "", installedAt: new Date() });
     p.warnings = warnings;

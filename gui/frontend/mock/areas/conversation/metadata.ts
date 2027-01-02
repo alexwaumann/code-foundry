@@ -11,7 +11,7 @@ import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { ThreadReportStatus } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { MessageOrigin, ThreadRequestState } from "../../../src/gen/codefoundry/v1/thread_pb";
 import { verb, type CommandEntry } from "../../command";
-import { CommandError } from "../../errors";
+import { CommandError, gone } from "../../errors";
 import type { World } from "../../world";
 import { askingThread, goTable, plural, questionsOf, threadLabel, type ItemInit, type ThreadInit } from "./format";
 import { plainResult } from "./rpc";
@@ -168,7 +168,7 @@ export function passUp(world: World, req: { leadThreadId: string; workerId: stri
   const pending = world.logs.pendingOf(worker).filter((p) => !p.fromThreadId);
   let target = requestId ? pending.find((p) => p.requestId === requestId) : pending.find((p) => !passed.has(p.requestId ?? ""));
   if (requestId) {
-    if (!target) throw new CommandError("refused", `failed precondition: thread ${worker} has no pending request ${requestId}`);
+    if (!target) throw gone(`failed precondition: thread ${worker} has no pending request ${requestId}`);
     if (passed.has(requestId)) throw already();
   }
   const reqId = `pu-${Math.random().toString(16).slice(2, 14)}`;
@@ -180,7 +180,7 @@ export function passUp(world: World, req: { leadThreadId: string; workerId: stri
   if (target) {
     const it = world.logs.itemsOf(worker).find((x) => x.id === target.itemId);
     const r = it?.payload?.case === "question" || it?.payload?.case === "permission" ? it.payload : undefined;
-    if (!r || r.value.state !== ThreadRequestState.PENDING) throw new CommandError("refused", `failed precondition: thread ${worker}'s request ${target.requestId ?? ""} is no longer open`);
+    if (!r || r.value.state !== ThreadRequestState.PENDING) throw gone(`failed precondition: thread ${worker}'s request ${target.requestId ?? ""} is no longer open`);
     if (r.case === "permission") {
       kind = "permission";
       const v = r.value;
@@ -199,7 +199,7 @@ export function passUp(world: World, req: { leadThreadId: string; workerId: stri
       throw new CommandError("refused", `failed precondition: thread ${worker} has no open question or permission prompt to pass up`);
     }
     if ((st.passedAsk.get(worker) ?? -1) >= a.at) throw already();
-    if (askAnswered(world, worker, a.at)) throw new CommandError("refused", `failed precondition: thread ${worker}'s ask was answered: a message from you came after it; nothing to pass up`);
+    if (askAnswered(world, worker, a.at)) throw gone(`failed precondition: thread ${worker}'s ask was answered: a message from you came after it; nothing to pass up`);
     kind = "ask";
     question = a.question;
     st.passedAsk.set(worker, a.at);

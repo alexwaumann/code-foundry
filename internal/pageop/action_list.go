@@ -134,8 +134,11 @@ func actionError(err error) error {
 		code = refusalCode(err, nil)
 	case errors.Is(err, action.ErrNotFound):
 		code = pageapi.NotFound
-	case errors.Is(err, action.ErrInvalidArgument), errors.Is(err, action.ErrFailedPrecondition):
+	case errors.Is(err, action.ErrInvalidArgument):
 		code = pageapi.Invalid
+	case errors.Is(err, action.ErrFailedPrecondition):
+		// Well formed, but not for what it names as that is now, such as an action of another project.
+		code = pageapi.NotApplicable
 	case errors.Is(err, action.ErrClosed):
 		code = pageapi.Unavailable
 	case errors.Is(err, context.DeadlineExceeded):

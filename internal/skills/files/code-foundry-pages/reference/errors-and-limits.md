@@ -22,8 +22,10 @@ as `failed`. Show `error` in the page where it happened (that row, that button);
     closed because what it asked about went meanwhile (the message says what): show nothing.
   - `untrusted`: the user does not trust the page (any more): every call gets it.
   - `invalid`: a wrong or missing arg, or no such verb or action: fix the call (`code-foundry help <verb>`).
-  - `not-found`: no such thread, PR or repo (gone or misnamed), or none the user may see.
-  - `changed`: what the args pin (a head commit) is no longer current: read it again, then ask anew.
+  - `not-found`: no such thread, PR or repo (gone or misnamed), or none the user may see; also a
+    folder or checkout that was moved, or a request that is no longer open.
+  - `changed`: what the args pin (a head commit, a file the user was asked about) is no longer
+    current: read it again, then ask anew.
   - `unavailable`: not now, for a reason that may pass while the call stays the same: offline,
     signed out, rate limited, no app window, a plugin that does not run, something under way that
     ends (a thread that is starting, a search that runs), a second question while one is open or

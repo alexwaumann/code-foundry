@@ -16,7 +16,7 @@ import type { FilesystemService } from "../../src/gen/codefoundry/v1/filesystem_
 import { PageAccessSchema, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
 import { resolvedPage } from "../artifactResources";
 import { verb, type CommandEntry } from "../command";
-import { CommandError } from "../errors";
+import { changed, CommandError } from "../errors";
 import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
 import { askingThread, blankArg, byteSize, byUser, callSignal, confirmedIn, fromWindow, givenArg, goQuote, callerUnnamed, viewFile, viewOf } from "../invoke";
@@ -549,8 +549,8 @@ function pageExportCommand(world: World): CommandEntry {
       } catch (err) {
         throw exportError(err);
       }
-      if (written.conflict && replaces !== "") throw new ConnectError(`${t.path} changed since you were asked; nothing was written, so ask again`, Code.FailedPrecondition);
-      if (written.conflict) throw new ConnectError(`${t.path} exists now; nothing was written, so ask again`, Code.FailedPrecondition);
+      if (written.conflict && replaces !== "") throw changed(`${t.path} changed since you were asked; nothing was written, so ask again`);
+      if (written.conflict) throw changed(`${t.path} exists now; nothing was written, so ask again`);
       const size = Number(written.size ?? 0n), out = written.resolvedPath ?? t.path;
       return Promise.resolve({
         message: [`wrote ${out} (${byteSize(size)})`, ...warnings.map((w) => `warning: ${w}`)].join("\n"),

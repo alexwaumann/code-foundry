@@ -754,7 +754,7 @@ func (s *Store) Promote(ctx context.Context, id string) (string, error) {
 	})
 	if err != nil {
 		if errors.Is(err, thread.ErrTranscriptMissing) {
-			return "", fmt.Errorf("%w: search %s's conversation is gone (Claude deleted its transcript)", ErrFailedPrecondition, id)
+			return "", refuse.Gone("%w: search %s's conversation is gone (Claude deleted its transcript)", ErrFailedPrecondition, id)
 		}
 		return "", err
 	}
