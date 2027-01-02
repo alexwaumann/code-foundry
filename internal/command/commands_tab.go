@@ -118,7 +118,7 @@ func (l layout) tabFocus(ctx context.Context, uctx Context, a Args) (Result, err
 		n := len(p.Tabs)
 		tab = p.Tabs[(p.TabIndex(p.Active)+step+n)%n].ID
 	}
-	c, err := l.apply(ctx, &core.FocusTab{Tab: tab}, !wantsFocus(uctx, a))
+	c, err := l.take(ctx, uctx, &core.FocusTab{Tab: tab}, wantsFocus(uctx, a))
 	if err != nil {
 		return Result{}, err
 	}
@@ -145,7 +145,7 @@ func (l layout) tabMove(ctx context.Context, uctx Context, a Args) (Result, erro
 	case to.Pane == from.ID && to.Edge != "" && len(from.Tabs) < 2:
 		return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("pane %s has one tab: nothing to split off", from.ID))
 	}
-	c, err := l.apply(ctx, &core.MoveTab{Tab: tb.ID, Space: space, Pane: to.Pane, Index: to.Index, Edge: to.Edge, Frac: to.Size}, !wantsFocus(uctx, a))
+	c, err := l.take(ctx, uctx, &core.MoveTab{Tab: tb.ID, Space: space, Pane: to.Pane, Index: to.Index, Edge: to.Edge, Frac: to.Size}, wantsFocus(uctx, a))
 	if err != nil {
 		return Result{}, err
 	}

@@ -215,7 +215,12 @@ message LayoutEvent {
     Layout snapshot = 2;
     LayoutDelta delta = 3;
   }
-  // 4 is kept for a focus request (move the keyboard into a tab), set by ops that ask.
+  // The tab a call that may take the user's focus moved it to (the user's CLI, --focus, a page
+  // just after a click in it): the windows move the keyboard into it. Empty for a focus that
+  // moved by itself (a tab or pane closed, an open without focus, the daemon's own placing, a
+  // restore), for a window's own controls (which move their keyboard themselves), and on every
+  // snapshot: a replayed or resent layout moves no keyboard.
+  string keyboard_tab = 4;
   // ApplyLayoutRequest.client_id of the call that made the commit; empty when the daemon
   // made it on its own.
   string client_id = 5;

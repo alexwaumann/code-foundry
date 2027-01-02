@@ -3,6 +3,7 @@ import { chordFromEvent } from "@/keys/chord";
 import { keyTarget } from "@/lib/keyTarget";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { PaneError } from "@/components/error/fallbacks";
+import { noteOutsideRequest } from "@/lib/focusMoves";
 import { lastInputWasKeyboard } from "@/lib/inputModality";
 import { heldByModal } from "@/lib/modalFocus";
 import { cn } from "@/lib/utils";
@@ -15,7 +16,7 @@ import { focusPaneBody } from "@/shell/paneBox";
 import { askPageKeyboard } from "@/shell/pageKeyboard";
 import { shellSurfaceOf } from "@/shell/surfaces/registry";
 import { useLayoutStore, usePane, useTab, type TabEntry } from "@/stores/layout";
-import { takeFocusRequest, useShellViewStore } from "@/stores/shellView";
+import { outsideMarkOf, takeFocusRequest, useShellViewStore } from "@/stores/shellView";
 import { floatingThreadOf, useFloatingTarget, useFullscreenPane } from "@/shell/fullscreen";
 import { useUiStore } from "@/stores/ui";
 import { shellBodyDomId, shellTabDomId } from "@/shell/domIds";
@@ -51,9 +52,11 @@ function PaneTabBody({ tabId, pane, background }: { tabId: string; pane: ShellPa
  * the focused pane's thread serves: shell/paneContext.ts), the composer's prompt, else the page's
  * focus root, else the body itself.
  */
-function focusInto(body: HTMLElement, kind: string): void {
+function focusInto(body: HTMLElement, kind: string, outside: number | undefined): void {
   if (kind === "thread") {
     useUiStore.setState((s) => ({ promptFocusSeq: s.promptFocusSeq + 1 }));
+    // The prompt, which may mount later, takes it only while the user has pressed nothing since.
+    if (outside !== undefined) noteOutsideRequest(outside);
     return;
   }
   if (kind === "compose") {
@@ -119,9 +122,10 @@ function OpenPane({ paneId, rect, focused, retained }: { paneId: string; rect: P
     if (!rect || !bodyRef.current || !takeFocusRequest(request, "open")) return;
     // A dialog that opened after the request (the update dialog over a launch) keeps the keyboard.
     if (heldByModal(document.activeElement, bodyRef.current)) return;
-    focusInto(bodyRef.current, kind);
+    const outside = outsideMarkOf(request);
+    focusInto(bodyRef.current, kind, outside);
     // A plugin's page in the tab takes it from there, once it is drawn (shell/pageKeyboard.ts).
-    if (tab) askPageKeyboard(tab.id);
+    if (tab) askPageKeyboard(tab.id, outside);
     // Only a new request moves the keyboard, once; a tab switching under it or a remount does not.
     // oxlint-disable-next-line react/exhaustive-deps
   }, [request]);

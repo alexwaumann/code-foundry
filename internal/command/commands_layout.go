@@ -94,10 +94,28 @@ func (l layout) state() (*layoutstore.Snapshot, error) {
 
 // apply runs op. keep runs it without moving the user's focus.
 func (l layout) apply(ctx context.Context, op core.Op, keep bool) (layoutstore.Commit, error) {
+	return l.applyWith(ctx, op, layoutstore.ApplyOptions{KeepFocus: keep})
+}
+
+// take runs op for a verb that takes the user's focus when focus is set (wantsFocus): then the
+// keyboard goes there too (takesKeyboard), else the op keeps the user's focus where it is.
+func (l layout) take(ctx context.Context, uctx Context, op core.Op, focus bool) (layoutstore.Commit, error) {
+	return l.applyWith(ctx, op, layoutstore.ApplyOptions{KeepFocus: !focus, Keyboard: takesKeyboard(uctx, focus)})
+}
+
+// takesKeyboard is whether a call that moves the user's focus (focus) asks the windows to move
+// the keyboard there (layoutstore.ApplyOptions.Keyboard): the user's CLI, --focus, a page just
+// after a click. Not a window's own controls, which move their keyboard themselves; and nothing
+// that moves the focus by itself, as a closing tab does.
+func takesKeyboard(uctx Context, focus bool) bool {
+	return focus && !uctx.FromWindow()
+}
+
+func (l layout) applyWith(ctx context.Context, op core.Op, opts layoutstore.ApplyOptions) (layoutstore.Commit, error) {
 	if l.store == nil {
 		return layoutstore.Commit{}, errNoLayout
 	}
-	c, err := l.store.Apply(ctx, op, layoutstore.ApplyOptions{KeepFocus: keep})
+	c, err := l.store.Apply(ctx, op, opts)
 	if err != nil {
 		return c, layoutErr(err)
 	}

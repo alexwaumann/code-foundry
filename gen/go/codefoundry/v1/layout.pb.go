@@ -1124,7 +1124,12 @@ type LayoutEvent struct {
 	//	*LayoutEvent_Snapshot
 	//	*LayoutEvent_Delta
 	Change isLayoutEvent_Change `protobuf_oneof:"change"`
-	// 4 is kept for a focus request (move the keyboard into a tab), set by ops that ask.
+	// The tab a call that may take the user's focus moved it to (the user's CLI, --focus, a page
+	// just after a click in it): the windows move the keyboard into it. Empty for a focus that
+	// moved by itself (a tab or pane closed, an open without focus, the daemon's own placing, a
+	// restore), for a window's own controls (which move their keyboard themselves), and on every
+	// snapshot: a replayed or resent layout moves no keyboard.
+	KeyboardTab string `protobuf:"bytes,4,opt,name=keyboard_tab,json=keyboardTab,proto3" json:"keyboard_tab,omitempty"`
 	// ApplyLayoutRequest.client_id of the call that made the commit; empty when the daemon
 	// made it on its own.
 	ClientId      string `protobuf:"bytes,5,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
@@ -1192,6 +1197,13 @@ func (x *LayoutEvent) GetDelta() *LayoutDelta {
 		}
 	}
 	return nil
+}
+
+func (x *LayoutEvent) GetKeyboardTab() string {
+	if x != nil {
+		return x.KeyboardTab
+	}
+	return ""
 }
 
 func (x *LayoutEvent) GetClientId() string {
@@ -4776,11 +4788,12 @@ const file_codefoundry_v1_layout_proto_rawDesc = "" +
 	"\x04frac\x18\x03 \x01(\x01R\x04frac\"5\n" +
 	"\rFreshTerminal\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
-	"\x03ran\x18\x02 \x01(\tR\x03ran\"\xb1\x01\n" +
+	"\x03ran\x18\x02 \x01(\tR\x03ran\"\xd4\x01\n" +
 	"\vLayoutEvent\x12\x10\n" +
 	"\x03rev\x18\x01 \x01(\x04R\x03rev\x124\n" +
 	"\bsnapshot\x18\x02 \x01(\v2\x16.codefoundry.v1.LayoutH\x00R\bsnapshot\x123\n" +
-	"\x05delta\x18\x03 \x01(\v2\x1b.codefoundry.v1.LayoutDeltaH\x00R\x05delta\x12\x1b\n" +
+	"\x05delta\x18\x03 \x01(\v2\x1b.codefoundry.v1.LayoutDeltaH\x00R\x05delta\x12!\n" +
+	"\fkeyboard_tab\x18\x04 \x01(\tR\vkeyboardTab\x12\x1b\n" +
 	"\tclient_id\x18\x05 \x01(\tR\bclientIdB\b\n" +
 	"\x06change\"\xe0\x02\n" +
 	"\vLayoutDelta\x123\n" +

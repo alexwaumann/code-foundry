@@ -158,7 +158,12 @@ export interface LayoutDeltaView {
 /** The EventService layout source: the whole layout on connect, then one delta per commit. */
 export type LayoutEventView =
   | { kind: "snapshot"; rev: number; layout: LayoutView; clientId: string }
-  | { kind: "delta"; rev: number; delta: LayoutDeltaView; clientId: string };
+  /**
+   * `keyboardTab`: the tab a call that may take the user's focus moved it to (the user's CLI,
+   * --focus, a page just after a click); the keyboard follows it there (shell/keyboardFollows.ts).
+   * "" for a focus that moved by itself, or a window's own. A snapshot never carries one.
+   */
+  | { kind: "delta"; rev: number; delta: LayoutDeltaView; clientId: string; keyboardTab: string };
 
 const dirs: Record<LayoutDir, "row" | "col" | null> = {
   [LayoutDir.UNSPECIFIED]: null,
@@ -273,7 +278,7 @@ export function toLayoutEventView(ev: LayoutEvent): LayoutEventView | null {
       return { kind: "snapshot", rev, layout: { ...layout, rev }, clientId: ev.clientId };
     }
     case "delta":
-      return { kind: "delta", rev, delta: toDeltaView(ev.change.value), clientId: ev.clientId };
+      return { kind: "delta", rev, delta: toDeltaView(ev.change.value), clientId: ev.clientId, keyboardTab: ev.keyboardTab };
     default:
       return null;
   }

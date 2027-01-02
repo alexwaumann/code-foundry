@@ -97,7 +97,7 @@ func (d ThreadNextDeps) run(ctx context.Context, uctx Context, a Args) (Result, 
 	g, err := d.Orders.Next(a.String("window"), among, a.Bool("back"),
 		func() (sidebar.Where, error) { return d.where(ctx) },
 		func(g sidebar.Go) (err error) {
-			commit, err = d.move(ctx, g, a.String("dismissed"))
+			commit, err = d.move(ctx, uctx, g, a.String("dismissed"))
 			return err
 		})
 	switch {
@@ -172,7 +172,7 @@ func (d ThreadNextDeps) anchor(ctx context.Context, id string) (string, error) {
 // move takes the user to g: its Needs you popup, or the thread's tab, focused or opened as the
 // window's own open does (thread.open --focus), with an open popup closed when it was a waiting
 // round's.
-func (d ThreadNextDeps) move(ctx context.Context, g sidebar.Go, dismissed string) (layoutstore.Commit, error) {
+func (d ThreadNextDeps) move(ctx context.Context, uctx Context, g sidebar.Go, dismissed string) (layoutstore.Commit, error) {
 	if g.Popup {
 		d.popup(g.Thread, g.PopupSeq, dismissed)
 		return layoutstore.Commit{}, nil
@@ -186,7 +186,7 @@ func (d ThreadNextDeps) move(ctx context.Context, g sidebar.Go, dismissed string
 		op.Archived = th.GetArchivedAt() != nil
 		op.Snoozed = th.GetSnoozedUntil() != nil || th.GetSavedAt() != nil
 	}
-	c, err := d.Layout.Apply(ctx, op, layoutstore.ApplyOptions{})
+	c, err := d.Layout.Apply(ctx, op, layoutstore.ApplyOptions{Keyboard: takesKeyboard(uctx, true)})
 	if err != nil {
 		return c, layoutErr(err)
 	}

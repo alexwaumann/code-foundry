@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 )
 
 // spaceCommands are space.new, space.rename, space.remove, space.focus and space.move.
@@ -21,7 +22,8 @@ func (l layout) spaceCommands() []Command {
 			Description: "Make a new, empty space after the others. Without a name it is called \"Space <n>\".",
 			Args:        []ArgSpec{{Name: "name", Type: String, Description: "Its name"}, windowFocusArg},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				c, err := l.apply(ctx, &core.NewSpace{Name: a.String("name"), Switch: wantsFocus(uctx, a)}, false)
+				switchTo := wantsFocus(uctx, a)
+				c, err := l.applyWith(ctx, &core.NewSpace{Name: a.String("name"), Switch: switchTo}, layoutstore.ApplyOptions{Keyboard: takesKeyboard(uctx, switchTo)})
 				if err != nil {
 					return Result{}, err
 				}
@@ -76,7 +78,7 @@ func (l layout) spaceCommands() []Command {
 				if err != nil {
 					return Result{}, err
 				}
-				c, err := l.apply(ctx, &core.SwitchSpace{Space: id}, false)
+				c, err := l.take(ctx, uctx, &core.SwitchSpace{Space: id}, true)
 				if err != nil {
 					return Result{}, err
 				}

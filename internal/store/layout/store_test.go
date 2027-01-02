@@ -578,3 +578,33 @@ func TestReopensInTheCurrentSpace(t *testing.T) {
 		t.Errorf("reopened in %q after removing the current space; want %q", got, main)
 	}
 }
+
+// A commit made for a call that takes the user's focus names the tab the focus went to, for the
+// windows' keyboard; one that keeps the focus, or was not made so, names none.
+func TestEventKeyboard(t *testing.T) {
+	db := dbtest.Open(t)
+	b := bus.New()
+	sub := bus.Subscribe[Event](b, 16)
+	defer sub.Close()
+	m := open(t, db, b, nil)
+	ctx := context.Background()
+	step := func(name string, op core.Op, opts ApplyOptions) (Commit, string) {
+		t.Helper()
+		c, err := m.Apply(ctx, op, opts)
+		if err != nil || !c.Changed {
+			t.Fatalf("%s: %+v, %v", name, c, err)
+		}
+		return c, (<-sub.C()).Keyboard
+	}
+
+	prs, got := step("keeps the focus", &core.OpenSurface{Tab: &core.Tab{Kind: "prs", Key: "prs"}}, ApplyOptions{Keyboard: true, KeepFocus: true})
+	if got != "" {
+		t.Errorf("a commit that keeps the focus: Keyboard = %q, want none", got)
+	}
+	if _, got = step("not a call that takes it", &core.OpenSurface{Tab: &core.Tab{Kind: "projects", Key: "projects"}, Focus: true}, ApplyOptions{}); got != "" {
+		t.Errorf("a commit not made for such a call: Keyboard = %q, want none", got)
+	}
+	if _, got = step("a call that takes it", &core.FocusTab{Tab: prs.Result.Tab}, ApplyOptions{Keyboard: true}); got != prs.Result.Tab {
+		t.Errorf("a call that takes the focus: Keyboard = %q, want %q", got, prs.Result.Tab)
+	}
+}

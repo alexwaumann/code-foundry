@@ -40,14 +40,16 @@ useUiStore.subscribe((s, prev) => {
  * unless a non-explicit intent names a thread hidden from the sidebar (lib/inSidebar.ts
  * threadFocus): an agent creating its children must not take the user's view. An
  * `explicit` one (thread.open --focus, an open verb's --focus) selects it anyway. One not
- * in the list yet is decided when it arrives.
+ * in the list yet is decided when it arrives. A new thread's prompt takes the keyboard; an
+ * explicit one's commit carries the keyboard already (shell/keyboardFollows.ts), so that one
+ * focus is not moved by two messages.
  */
 function focusThread(id: string, explicit: boolean): void {
   clearPendingFocus();
   const decide = (): boolean => {
     const byId = useThreadsStore.getState().byId;
     const d = threadFocus(byId[id], byId, explicit);
-    if (d === "select") useUiStore.getState().select({ kind: "thread", id }, { focusPrompt: true });
+    if (d === "select") useUiStore.getState().select({ kind: "thread", id }, explicit ? {} : { focusPrompt: true });
     return d !== "wait";
   };
   if (decide()) return;

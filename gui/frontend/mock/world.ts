@@ -1268,8 +1268,8 @@ export class World {
     registries: () => this.settings.list("plugins.registries"),
     hostVersion: () => this.update.status.currentVersion,
     showView: (name) => this.emitTo({ intent: { case: "showView", value: { name } } }),
-    openTab: (tab, focus, pane, by) => {
-      const { result, rev } = this.layout.apply({ op: "open_surface", tab, focus, by, ...(pane ? { pane } : {}) }, "", { keep_focus: !focus });
+    openTab: (tab, focus, pane, by, keyboard?: boolean) => {
+      const { result, rev } = this.layout.apply({ op: "open_surface", tab, focus, by, ...(pane ? { pane } : {}) }, "", { keep_focus: !focus }, keyboard === true);
       return { ...result, rev };
     },
     thread: (id) => {

@@ -58,6 +58,11 @@ type ApplyOptions struct {
 	// KeepFocus runs the op without moving the user's focus (core.Options.KeepFocus): a
 	// call from inside a thread.
 	KeepFocus bool
+	// Keyboard: a call that may take the user's focus and that no window's own controls made (the
+	// user's CLI, --focus, a page just after a click). The commit's Event names the tab the focus is
+	// on, and the windows move the keyboard there; a window's own controls move theirs themselves.
+	// Ignored with KeepFocus.
+	Keyboard bool
 	// Committed runs once a commit that changed the layout is made and before anyone hears of it
 	// or reads it, with the layout it made, its rev and the op's result: for what has to be in
 	// place by then. It runs under the store's lock, so it must not call the store.
@@ -84,6 +89,9 @@ type Event struct {
 	Rev      uint64
 	ClientID string
 	Delta    Delta
+	// Keyboard is the current space's focused tab after a commit made with ApplyOptions.Keyboard,
+	// else "": the windows move the keyboard into it (LayoutEvent.keyboard_tab).
+	Keyboard string
 	// Op is the name of the op that made the commit, and Result what it reported: the
 	// daemon's glue ends the terminals of the tabs it closed and starts the fresh shells it
 	// restored. Neither reaches a client.

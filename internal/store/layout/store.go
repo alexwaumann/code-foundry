@@ -180,7 +180,7 @@ func (m *Manager) Apply(ctx context.Context, op core.Op, opts ApplyOptions) (Com
 		opts.Committed(next, rev, res)
 	}
 	m.snap.Store(m.snapshot())
-	m.publish(prev, opts.ClientID, op.OpName(), res)
+	m.publish(prev, opts.ClientID, KeyboardTab(next, opts), op.OpName(), res)
 	return Commit{Rev: rev, Changed: true, Result: res}, nil
 }
 
@@ -219,8 +219,20 @@ func (m *Manager) snapshot() *Snapshot {
 }
 
 // publish announces the commit that took prev to the state now. Callers hold m.mu.
-func (m *Manager) publish(prev *core.State, client, op string, res core.Result) {
-	bus.Publish(m.opts.Bus, Event{Rev: m.rev, ClientID: client, Delta: Diff(prev, m.state), Op: op, Result: res, State: m.state})
+func (m *Manager) publish(prev *core.State, client, keyboard, op string, res core.Result) {
+	bus.Publish(m.opts.Bus, Event{Rev: m.rev, ClientID: client, Keyboard: keyboard, Delta: Diff(prev, m.state), Op: op, Result: res, State: m.state})
+}
+
+// KeyboardTab is Event.Keyboard for a commit that made st with opts: the current space's
+// focused tab when the call may take the user's focus, else "".
+func KeyboardTab(st *core.State, opts ApplyOptions) string {
+	if !opts.Keyboard || opts.KeepFocus {
+		return ""
+	}
+	if tb := core.FocusedTab(st); tb != nil {
+		return tb.ID
+	}
+	return ""
 }
 
 // later makes sure a write of the state is coming. Callers hold m.mu.

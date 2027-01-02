@@ -128,7 +128,9 @@ type PluginPlacement struct {
 	Edge  core.Edge
 	Size  float64
 	Focus bool
-	By    string
+	// Keyboard: with Focus, the windows move the keyboard there too (takesKeyboard).
+	Keyboard bool
+	By       string
 }
 
 func pluginOpen(b PluginSurfaceBackend, lay layoutstore.Store) Command {
@@ -156,7 +158,7 @@ func pluginOpen(b PluginSurfaceBackend, lay layoutstore.Store) Command {
 				return Result{}, err
 			}
 			res, err := backend.OpenPluginTab(ctx, ref, PluginPlacement{Pane: p.Pane, Index: p.Index, Edge: p.Edge, Size: p.Size,
-				Focus: wantsFocus(c, a), By: c.AskingThread()})
+				Focus: wantsFocus(c, a), Keyboard: takesKeyboard(c, wantsFocus(c, a)), By: c.AskingThread()})
 			if tab, ok := res.JSON.(PluginTab); ok {
 				// What a page's plugin.open gives: the message has the tab's ids.
 				res = navigated(res, tab.Existing, tab.Focused, tab.Tab, tab.Revision)
