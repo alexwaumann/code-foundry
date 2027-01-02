@@ -406,6 +406,23 @@ export interface ContentDismiss {
   onInteractOutside: (e: CustomEvent<{ originalEvent: PointerEvent }> | CustomEvent<{ originalEvent: FocusEvent }>) => void
 }
 
+/** The Escape of each app dialog that is open, by its content (useContentDismiss). */
+const escapes = new WeakMap<Element, (e: KeyboardEvent) => void>()
+
+/**
+ * The Escape of the dialog the keyboard is in, when that is another dialog opened over `mine` (after it
+ * in the document, as portals go); else null, and `mine` takes the Escape. Radix says which layer is on
+ * top as each one renders, and a dialog that has just opened is drawn and has the keyboard a few
+ * frames before the layers render again: on a busy Mac an Escape then went to the dialog under it (the
+ * Settings sheet closed under its Logs).
+ */
+function escapeAbove(mine: Element | null, target: EventTarget | null): ((e: KeyboardEvent) => void) | null {
+  const theirs = target instanceof Element ? target.closest("[data-slot=dialog-content]") : null
+  if (!mine || !theirs || theirs === mine || mine.contains(theirs) || theirs.contains(mine)) return null
+  if (!(mine.compareDocumentPosition(theirs) & Node.DOCUMENT_POSITION_FOLLOWING)) return null
+  return escapes.get(theirs) ?? null
+}
+
 /**
  * The handlers of Radix's dialog Content for both hosts: Escape and a press outside go to the close
  * path with their reason (dialogDismiss), focus going out closes nothing, and Radix's own dismiss never
@@ -425,6 +442,18 @@ export function useContentDismiss(
   const latest = React.useRef({ request, at })
   React.useLayoutEffect(() => {
     latest.current = { request, at }
+  })
+  // Its Escape, for a dialog under it that Radix still takes for the top one (escapeAbove).
+  const escapeRef = React.useRef<(e: KeyboardEvent) => void>(() => undefined)
+  React.useLayoutEffect(() => {
+    const { content } = latest.current.at()
+    if (!doc || !content) return
+    escapes.set(content, (e) => {
+      escapeRef.current(e)
+    })
+    return () => {
+      escapes.delete(content)
+    }
   })
   const layerAtPress = React.useRef(false)
   React.useEffect(() => {
@@ -449,10 +478,22 @@ export function useContentDismiss(
       () => latest.current.at(),
       () => layerAtPress.current,
     )
+  const escape = (e: KeyboardEvent) => {
+    own.onEscapeKeyDown?.(e)
+    if (!e.defaultPrevented) dismiss().escape(e)
+  }
+  React.useLayoutEffect(() => {
+    escapeRef.current = escape
+  })
   return {
     onEscapeKeyDown: (e) => {
-      own.onEscapeKeyDown?.(e)
-      if (!e.defaultPrevented) dismiss().escape(e)
+      const above = escapeAbove(latest.current.at().content ?? null, e.target)
+      if (above) {
+        above(e)
+        e.preventDefault()
+        return
+      }
+      escape(e)
     },
     onFocusOutside: (e) => {
       focusOut.add(e)
