@@ -6,12 +6,14 @@ package layouttest
 
 import (
 	"context"
+	"database/sql"
 	"slices"
 	"sync"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // Fake implements layout.Store.
@@ -25,6 +27,9 @@ type Fake struct {
 	// Creators is the thread-to-creator map the ops run with (core.Options.Creators). Set it
 	// before the fake is used.
 	Creators map[string]string
+	// DB, when set, is where a commit records the undo of its call (ApplyOptions.Parts), as
+	// the store's save does.
+	DB *sql.DB
 
 	mu    sync.Mutex
 	ids   core.SeqIDs
@@ -71,12 +76,17 @@ func (f *Fake) Snapshot() *layout.Snapshot {
 }
 
 // Apply implements layout.Store.
-func (f *Fake) Apply(_ context.Context, op core.Op, opts layout.ApplyOptions) (layout.Commit, error) {
+func (f *Fake) Apply(ctx context.Context, op core.Op, opts layout.ApplyOptions) (layout.Commit, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.ops = append(f.ops, op.OpName())
 	if f.Err != nil {
 		return layout.Commit{}, f.Err
+	}
+	if opts.Stands != nil {
+		if err := opts.Stands(f.snap.State); err != nil {
+			return layout.Commit{}, err
+		}
 	}
 	vp := f.viewport()
 	core.WithArea(op, vp.Width, vp.Height)
@@ -86,6 +96,19 @@ func (f *Fake) Apply(_ context.Context, op core.Op, opts layout.ApplyOptions) (l
 	}
 	if layout.Unchanged(f.snap.State, next) {
 		return layout.Commit{Rev: f.snap.Rev, Result: res}, nil
+	}
+	if f.DB != nil && opts.Parts != nil {
+		tx, err := f.DB.BeginTx(ctx, nil)
+		if err != nil {
+			return layout.Commit{}, err
+		}
+		if err := undo.Record(ctx, tx, opts.Parts(f.snap.State, next)...); err != nil {
+			_ = tx.Rollback()
+			return layout.Commit{}, err
+		}
+		if err := tx.Commit(); err != nil {
+			return layout.Commit{}, err
+		}
 	}
 	if opts.Committed != nil {
 		opts.Committed(next, f.snap.Rev+1, res)

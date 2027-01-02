@@ -11,6 +11,7 @@ const { startUndos, offerUndo, applyUndoEvent, useUndosStore } = await import(".
 const { runCommandForResult } = await import("./commands");
 const { dismissUndo, UNDO_TOAST_ID, undoShowing } = await import("./undoToast");
 const { installKeybindings } = await import("@/keys/bindings");
+const { useUiStore } = await import("./ui");
 
 const removed: UndoView = { id: "u-000000000001", label: "Removed api from “Shop”", action: "Undo" };
 const invoked = () => invokeCommand.mock.calls.map((c) => ({ name: c[0] as string, args: c[2] as Record<string, string> }));
@@ -24,6 +25,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   stop();
+  useUiStore.getState().setRenaming(null);
 });
 
 describe("the daemon's undo in the window", () => {
@@ -80,6 +82,49 @@ describe("the daemon's undo in the window", () => {
       expect(toasts().at(-1)).toEqual(expect.objectContaining({ level: "error", title: "Removed api from “Shop”", description: expect.stringContaining("was used already") as unknown }));
     });
     expect(toasts().filter((t) => t.level === "error")).toHaveLength(1);
+  });
+
+  it("is not offered where the control that ran it is its own way back, nor toasted as a success", async () => {
+    await runCommandForResult("thread.edit", { thread: "s-1", model: "opus" }, { inView: true, undoToast: false });
+    expect(toasts()).toEqual([]);
+  });
+
+  it("has the caller's buttons after its Undo, which stays first with its chord", async () => {
+    const go = vi.fn();
+    await runCommandForResult("thread.space.move", { thread: "s-1", space: "sp-b" }, { quiet: true, undoToast: { more: [{ label: "Go to space", onClick: go }] } });
+    const t = toasts()[0];
+    expect(t?.action).toBeUndefined();
+    expect(t?.buttons?.map((b) => [b.label, b.chord])).toEqual([
+      ["Undo", "cmd+z"],
+      ["Go to space", undefined],
+    ]);
+    t?.buttons?.[1]?.onClick();
+    expect(go).toHaveBeenCalledOnce();
+    expect(invoked().some((c) => c.name === "undo.run")).toBe(false);
+  });
+
+  it("says how many a call on several threads did, and Undo takes back those", async () => {
+    invokeCommand.mockResolvedValueOnce({ message: "", resultJson: JSON.stringify({ done: ["s-1"], failed: [{ id: "s-2", error: "no such thread" }] }), exitCode: 1, undo: removed });
+    await runCommandForResult("thread.space.move", { thread: "s-1,s-2", space: "sp-b" }, { inView: true });
+    expect(toasts().map((t) => [t.id, t.level, t.title, t.description])).toEqual([[UNDO_TOAST_ID, "warning", "1 moved, 1 failed", "no such thread"]]);
+  });
+
+  it("waits while a thread's name field is open, and shows once it closes", () => {
+    useUiStore.getState().setRenaming("s-2");
+    offerUndo(removed);
+    expect(toasts()).toEqual([]);
+    applyUndoEvent([removed]);
+    useUiStore.getState().setRenaming(null);
+    expect(toasts().map((t) => t.title)).toEqual(["Removed api from “Shop”"]);
+  });
+
+  it("is not shown after the name field closes once it left undo.list meanwhile", () => {
+    useUiStore.getState().setRenaming("s-2");
+    offerUndo(removed);
+    applyUndoEvent([removed]);
+    applyUndoEvent([]); // used elsewhere, or ran out
+    useUiStore.getState().setRenaming(null);
+    expect(toasts()).toEqual([]);
   });
 
   it("is not offered for an undo's own way back", async () => {

@@ -382,6 +382,9 @@ type ThreadBackend interface {
 	// ProjectSetBackend backs thread.project.add and thread.project.remove
 	// (commands_thread_project.go).
 	ProjectSetBackend
+	// ThreadUndoBackend backs the undo of thread.rename, thread.edit and the two above
+	// (commands_thread_undo.go).
+	ThreadUndoBackend
 	// PullRequestLinkBackend backs thread.pr.link (commands_thread_prlink.go).
 	PullRequestLinkBackend
 	// PullRequestTaskBackend backs pr.task's forward (commands_prtask_forward.go).

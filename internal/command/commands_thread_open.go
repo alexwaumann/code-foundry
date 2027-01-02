@@ -1,6 +1,7 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"reflect"
@@ -10,6 +11,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -303,7 +305,7 @@ func (l layout) threadCommands() []Command {
 		},
 		{
 			Name: "thread.space.move", Title: "Move Thread to Space", Category: layoutCategory,
-			Page: &PageAction{Changes: []string{"layout.get", "thread.list"}},
+			Page: &PageAction{Changes: []string{"layout.get", "thread.list", "undo.list"}},
 			JSON: reflect.TypeFor[pageapi.SpaceMoveResult](),
 			Description: "Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that " +
 				"space's focused pane; nothing switches spaces.",
@@ -312,6 +314,7 @@ func (l layout) threadCommands() []Command {
 				{Name: "space", Type: String, ID: SpaceID, Required: true, Description: "The space (an id, a unique id suffix, or its name)"},
 			},
 			NoKeybinding: true,
+			Undo:         l.spaceMoveUndo(),
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				ids, err := targetThreads(uctx, a)
 				if err != nil {
@@ -324,7 +327,11 @@ func (l layout) threadCommands() []Command {
 				if err != nil {
 					return Result{}, err
 				}
-				c, err := l.apply(ctx, &core.MoveThreadToSpace{Thread: id, Space: a.String("space")}, !uctx.FromUser())
+				opts, err := spaceMoveOptions(ctx, uctx)
+				if err != nil {
+					return Result{}, err
+				}
+				c, err := l.applyWith(ctx, &core.MoveThreadToSpace{Thread: id, Space: a.String("space")}, opts)
 				if err != nil {
 					return Result{}, err
 				}
@@ -342,8 +349,12 @@ func (l layout) threadCommands() []Command {
 // are resolved by Invoke (an IDList arg), so a typo moves none.
 func (l layout) moveThreadsToSpace(ctx context.Context, uctx Context, ids []string, space string) (Result, error) {
 	var last layoutstore.Commit
+	opts, err := spaceMoveOptions(ctx, uctx)
+	if err != nil {
+		return Result{}, err
+	}
 	res := eachThread(ctx, ids, "moved", func(ctx context.Context, id string) error {
-		c, err := l.apply(ctx, &core.MoveThreadToSpace{Thread: id, Space: space}, !uctx.FromUser())
+		c, err := l.applyWith(ctx, &core.MoveThreadToSpace{Thread: id, Space: space}, opts)
 		if err == nil {
 			last = c
 		}
@@ -353,6 +364,65 @@ func (l layout) moveThreadsToSpace(ctx context.Context, uctx Context, ids []stri
 	out, _ := res.JSON.(pageapi.ThreadBatch)
 	res.JSON = pageapi.SpaceMoveResult{ThreadBatch: out, Revision: int(last.Rev), Changed: last.Changed}
 	return res, nil
+}
+
+// spaceMoveOptions are how thread.space.move applies a move for uctx's call: each thread that
+// it moves goes in the call's undo, in the transaction that saves the move (one undo however
+// many threads move, one commit each), and a way back moves the thread only while it is in the
+// space that the move it takes back left it in.
+func spaceMoveOptions(ctx context.Context, uctx Context) (layoutstore.ApplyOptions, error) {
+	opts := layoutstore.ApplyOptions{KeepFocus: !uctx.FromUser(), Parts: layoutstore.SpaceMoves}
+	if p, ok := UndoingIn(ctx); ok {
+		c, err := layoutstore.ParseSpaceMove(p)
+		if err != nil {
+			return opts, err
+		}
+		opts.Stands = c.Refuse
+	}
+	return opts, nil
+}
+
+// spaceMoveUndo is the undo of thread.space.move: each thread that it moved goes back to the
+// space it was in with thread.space.move, whose linked tabs go with it again.
+func (l layout) spaceMoveUndo() *Undo {
+	return &Undo{
+		Class: undo.Exact,
+		Prepare: func(ctx context.Context, c Context, a Args) (UndoPlan, error) {
+			ids, err := targetThreads(c, a)
+			if err != nil {
+				return UndoPlan{}, err
+			}
+			to := "“" + cmp.Or(spaceName(l, a.String("space")), a.String("space")) + "”"
+			if len(ids) > 1 {
+				return UndoPlan{Label: fmt.Sprintf("Moved %d threads to %s", len(ids), to)}, nil
+			}
+			what := ids[0]
+			if l.thread != nil {
+				if t, err := l.thread.Get(ctx, ids[0], false); err == nil {
+					what = "“" + threadNameOrID(t) + "”"
+				}
+			}
+			return UndoPlan{Label: "Moved " + what + " to " + to}, nil
+		},
+		Stands: func(_ context.Context, p undo.Part) (undo.Where, string) {
+			c, err := layoutstore.ParseSpaceMove(p)
+			if err != nil {
+				return undo.Moved, err.Error()
+			}
+			snap, err := l.state()
+			if err != nil {
+				return undo.Moved, err.Error()
+			}
+			return c.StandsIn(snap.State)
+		},
+		Back: func(_ context.Context, p undo.Part) (UndoCall, error) {
+			c, err := layoutstore.ParseSpaceMove(p)
+			if err != nil {
+				return UndoCall{}, err
+			}
+			return UndoCall{Command: "thread.space.move", Args: map[string]string{"thread": c.Thread, "space": c.From}}, nil
+		},
+	}
 }
 
 // notMoved is thread.open's word for what it did not show (an item, a subagent run): the user

@@ -55,7 +55,7 @@ func (m *Manager) SetEffort(ctx context.Context, id, effort string) (Thread, err
 			break
 		}
 		// Not running: the row has it, the next spawn passes it (claudeCommand).
-		s, ok, err := m.updateStopped(id, func(s *Thread) { s.Effort, s.EffortPending = effort, false })
+		s, ok, err := m.updateStopped(ctx, id, func(s *Thread) { s.Effort, s.EffortPending = effort, false })
 		if err != nil {
 			return Thread{}, err
 		}
@@ -64,7 +64,7 @@ func (m *Manager) SetEffort(ctx context.Context, id, effort string) (Thread, err
 			return s, nil
 		}
 	}
-	cmd := threadCmd{effort: &effort, reply: make(chan threadReply, 1)}
+	cmd := threadCmd{ctx: ctx, effort: &effort, reply: make(chan threadReply, 1)}
 	select {
 	case r.st.cmds <- cmd:
 	case <-r.done:
@@ -83,16 +83,30 @@ func (m *Manager) SetEffort(ctx context.Context, id, effort string) (Thread, err
 // restarting: a restart is under way.
 func (r *runner) restarting() bool { return r.st.restart != restartNone }
 
-// setEffort records the wanted effort on the row; maybeRestart applies it.
-func (r *runner) setEffort(effort string) Thread {
+// setEffort records the wanted effort on the row for ctx's call; maybeRestart applies it. A way
+// back that finds the effort changed since is refused, and nothing is asked of Claude.
+func (r *runner) setEffort(ctx context.Context, effort string) (Thread, error) {
 	st := r.st
+	m := r.m
+	m.mu.Lock()
+	rec, err := m.record(r.id)
+	if err == nil {
+		err = m.changeLocked(ctx, rec, func(rec *record) {
+			rec.s.Effort = effort
+			rec.s.EffortPending = effort != st.effort
+		})
+	}
+	var s Thread
+	if err == nil {
+		s = rec.s
+	}
+	m.mu.Unlock()
+	if err != nil {
+		return Thread{}, err
+	}
 	st.wantEffort = effort
 	r.log().info("thread effort change requested", "effort", effort, "running", st.effort)
-	s, _ := r.m.update(r.id, true, func(rec *record) {
-		rec.s.Effort = effort
-		rec.s.EffortPending = effort != st.effort
-	})
-	return s
+	return s, nil
 }
 
 // maybeRestart begins a restart for a pending effort change (or a changed project set,

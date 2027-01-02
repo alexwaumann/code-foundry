@@ -53,9 +53,9 @@ func (f *Fake) createMetadata(s *thread.Thread, o thread.CreateOptions, call *st
 
 // Label records "Label <id> add=<a,b> remove=<c> clear=<bool>" and edits the labels
 // like the store (thread.EditLabels).
-func (f *Fake) Label(_ context.Context, id string, add, remove []string, clear bool) (thread.Thread, error) {
+func (f *Fake) Label(ctx context.Context, id string, add, remove []string, clear bool) (thread.Thread, error) {
 	call := fmt.Sprintf("Label %s add=%s remove=%s clear=%t", id, strings.Join(add, ","), strings.Join(remove, ","), clear)
-	return f.mutate(call, id, func(s *thread.Thread) error {
+	return f.mutateFor(ctx, call, id, func(s *thread.Thread) error {
 		labels, err := thread.EditLabels(s.Labels, add, remove, clear)
 		if err != nil {
 			return err
@@ -93,8 +93,8 @@ func (f *Fake) Ask(_ context.Context, id, _, _ string) (thread.Thread, bool, err
 
 // SetBudget records "SetBudget <id> <usd>" and sets BudgetUSD, re-arming the stop
 // (BudgetHitUSD 0) when the budget is 0 or above the thread's cost, like the store.
-func (f *Fake) SetBudget(_ context.Context, id string, usd float64) (thread.Thread, error) {
-	return f.mutate("SetBudget "+id+" "+strconv.FormatFloat(usd, 'f', -1, 64), id, func(s *thread.Thread) error {
+func (f *Fake) SetBudget(ctx context.Context, id string, usd float64) (thread.Thread, error) {
+	return f.mutateFor(ctx, "SetBudget "+id+" "+strconv.FormatFloat(usd, 'f', -1, 64), id, func(s *thread.Thread) error {
 		if err := thread.CheckBudget(usd); err != nil {
 			return err
 		}

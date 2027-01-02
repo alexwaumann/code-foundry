@@ -80,7 +80,7 @@ func (m *Manager) Reseed(ctx context.Context, id string, o ReseedOptions) (t Thr
 			}
 		}
 		// Not running (or closing): its next start is fresh.
-		s, ok, err := m.updateStopped(id, func(s *Thread) {
+		s, ok, err := m.updateStopped(ctx, id, func(s *Thread) {
 			s.applySeed(sd)
 			s.resetContext()
 		})

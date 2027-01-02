@@ -101,7 +101,8 @@ export async function saveThreadAsWorkspace(threadId: string, name: string): Pro
   const workspaceId = createdWorkspaceId(created.resultJson);
   if (!workspaceId) return null;
   // A failure here is toasted by runCommandForResult: the workspace exists, the thread just does not reference it.
-  const set = await runCommandForResult(THREAD_COMMANDS.edit, { workspace: workspaceId }, { quiet: true, ctx: threadContext(threadId) });
+  // Its toast is the save's: no Undo toast of its own beside it.
+  const set = await runCommandForResult(THREAD_COMMANDS.edit, { workspace: workspaceId }, { quiet: true, undoToast: false, ctx: threadContext(threadId) });
   if (set) notify({ level: "success", title: `Saved workspace ${name.trim()}` });
   return null;
 }

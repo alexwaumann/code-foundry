@@ -96,7 +96,7 @@ func (m *Manager) liveOrStopped(ctx context.Context, id string) (*runner, Thread
 // a closing process is never restarted) and commits it, persisted. It reports false,
 // changing nothing, when the thread is live or a start is reserved: the caller looks
 // again (liveOrStopped).
-func (m *Manager) updateStopped(id string, fn func(*Thread)) (Thread, bool, error) {
+func (m *Manager) updateStopped(ctx context.Context, id string, fn func(*Thread)) (Thread, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec, err := m.record(id)
@@ -106,8 +106,9 @@ func (m *Manager) updateStopped(id string, fn func(*Thread)) (Thread, bool, erro
 	if rec.reserved != nil || (rec.run != nil && rec.s.State != StateClosing) {
 		return rec.s, false, nil
 	}
-	fn(&rec.s)
-	m.commitLocked(rec, true)
+	if err := m.changeLocked(ctx, rec, func(rec *record) { fn(&rec.s) }); err != nil {
+		return Thread{}, false, err
+	}
 	return rec.s, true, nil
 }
 
@@ -264,7 +265,7 @@ func (m *Manager) startStopped(ctx context.Context, id string, o startOpts) (Ite
 		}
 		if l.resume == "" {
 			r.s.ClaudeSessionID = ""
-			r.namingTried = r.s.namedForGood()
+			r.namingTried, r.namingMsg = r.s.namedForGood(), ""
 			r.s.FreshStart = false // a reseed's fresh start is this one (reseed.go)
 		}
 		r.s.TranscriptMissing = false // resumed or fresh: there is a conversation again

@@ -17,6 +17,7 @@ import (
 	"slices"
 
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // ErrClosed is an Apply after Close.
@@ -67,6 +68,12 @@ type ApplyOptions struct {
 	// or reads it, with the layout it made, its rev and the op's result: for what has to be in
 	// place by then. It runs under the store's lock, so it must not call the store.
 	Committed func(next *core.State, rev uint64, res core.Result)
+	// Stands refuses the op before it runs, under the store's lock, with the layout as it is: a
+	// way back of an undo whose thing no longer stands as the change left it (undo.ErrMoved).
+	Stands func(st *core.State) error
+	// Parts are the parts of the undo of ctx's call that the commit from prev to next makes,
+	// written in the transaction that saves it (undo.Record).
+	Parts func(prev, next *core.State) []undo.Part
 }
 
 // Commit is what an Apply did.

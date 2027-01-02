@@ -17,6 +17,8 @@ import (
 	"errors"
 	"slices"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // Errors returned by Store methods. They are wrapped with detail; test with errors.Is.
@@ -703,6 +705,11 @@ type Store interface {
 	Get(ctx context.Context, id string) (Thread, error)
 	// Rename sets a user-chosen name and disables auto-naming.
 	Rename(ctx context.Context, id, name string) (Thread, error)
+	// Stands is how the field of c, a part of an undo of a change of the thread's settings,
+	// stands now (StandsIn). A way back carries its part in ctx (Undoing).
+	Stands(c Change) (undo.Where, string)
+	// WorkspaceName is the name of workspace ref (an id or a name); ref when it is not known.
+	WorkspaceName(ref string) string
 	// RegenerateName names the thread again with the utility model from its most recent
 	// turns, replacing any name, and returns it renamed (regenerate.go). It ignores
 	// threads.auto_name. ErrFailedPrecondition for a resident thread, one with no user

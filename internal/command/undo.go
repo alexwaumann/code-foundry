@@ -12,9 +12,10 @@ import (
 )
 
 // Undo is how a command's change is taken back, declared on the command beside Confirm and
-// Asks. The registry records it for each call that succeeds and whose caller it can name
-// (principal), in the store's own transaction (undo.Record), and puts it in the answer
-// (Result.Undo). undo.run takes it back, part by part, with calls of verbs.
+// Asks. The registry records it for each call whose caller it can name (principal), in the
+// store's own transaction (undo.Record), and puts it in the answer (Result.Undo). A call that
+// fails after some of its writes keeps the undo of those, in undo.list. undo.run takes it back,
+// part by part, with calls of verbs.
 type Undo struct {
 	Class undo.Class
 	// Action is the button's words; "" for "Undo".

@@ -104,7 +104,7 @@ func (m *Manager) RegenerateName(ctx context.Context, id string) (Thread, error)
 	if err == nil {
 		title, err = cleanName(n.Title, false)
 	}
-	s, ok := m.update(id, err == nil, func(rec *record) {
+	s, ok := m.updateFor(ctx, id, err == nil, func(rec *record) {
 		rec.s.Naming = false
 		if err == nil {
 			rec.s.Name, rec.s.AutoNamed, rec.s.NameProvisional, rec.namingTried = title, true, false, true

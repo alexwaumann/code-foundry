@@ -335,9 +335,13 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				{Name: "auto", Type: Bool, Description: "Name it again by its overall task instead"},
 			},
 			When: hasThread,
+			Undo: threadUndo(b, renameUndoLabel(b)),
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				var res *v1.Thread
-				var err error
+				ctx, err := undoingThread(ctx)
+				if err != nil {
+					return Result{}, err
+				}
 				switch name := a.String("name"); {
 				case a.Bool("auto") && name != "":
 					return Result{}, InvalidArg("auto", "give a name or auto, not both")

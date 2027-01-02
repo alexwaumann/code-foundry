@@ -187,7 +187,7 @@ var (
 	// ThreadCompact is thread.compact.
 	ThreadCompact = action[ThreadCompactArgs, *TranscriptItem]("thread.compact", AnyPage, changes("layout.get", "mcp.list", "notification.list", "thread.list", "thread.read"), "Send /compact to a thread; a stopped one starts with it. Refused mid-turn.", takes(time.Minute))
 	// ThreadEdit is thread.edit.
-	ThreadEdit = action[ThreadEditArgs, *ThreadSummary]("thread.edit", AnyPage, changes("thread.list", "thread.read", "worktree.list"), "Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none.", takes(time.Minute))
+	ThreadEdit = action[ThreadEditArgs, *ThreadSummary]("thread.edit", AnyPage, changes("thread.list", "thread.read", "undo.list", "worktree.list"), "Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none.", takes(time.Minute))
 	// ThreadFork is thread.fork.
 	ThreadFork = action[ThreadForkArgs, *ThreadSummary]("thread.fork", AnyPage, changes("thread.list"), "Start a new thread that continues this thread's conversation, all of it or, with at, up to and including one finished turn. The fork works in this thread's checkouts as they are now: files are never rewound to that turn.")
 	// ThreadGoto is thread.goto.
@@ -209,9 +209,9 @@ var (
 	// ThreadPRLink is thread.pr.link.
 	ThreadPRLink = action[ThreadPRLinkArgs, *PullRequestLinked]("thread.pr.link", AnyPage, changes("pr.get", "thread.list"), "Link a pull request to a thread by hand. linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app's thread pick.")
 	// ThreadProjectAdd is thread.project.add.
-	ThreadProjectAdd = action[ThreadProjectAddArgs, *ThreadSummary]("thread.project.add", AnyPage, changes("thread.list", "thread.read", "worktree.list"), "Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle.", takes(6*time.Minute))
+	ThreadProjectAdd = action[ThreadProjectAddArgs, *ThreadSummary]("thread.project.add", AnyPage, changes("thread.list", "thread.read", "undo.list", "worktree.list"), "Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle.", takes(6*time.Minute))
 	// ThreadProjectRemove is thread.project.remove.
-	ThreadProjectRemove = action[ThreadProjectRemoveArgs, *ThreadSummary]("thread.project.remove", AnyPage, changes("thread.list", "thread.read", "worktree.list"), "Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace.")
+	ThreadProjectRemove = action[ThreadProjectRemoveArgs, *ThreadSummary]("thread.project.remove", AnyPage, changes("thread.list", "thread.read", "undo.list", "worktree.list"), "Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace.")
 	// ThreadRemove is thread.remove.
 	ThreadRemove = action[ThreadRemoveArgs, *ThreadBatch]("thread.remove", AnyPage, changes("command.list", "mcp.list", "thread.agents", "thread.list", "thread.read", "thread.subscriptions", "usage.get", "worktree.list"), "Forget a thread, stopping Claude first if it runs.")
 	// ThreadReportOp is thread.report.
@@ -227,7 +227,7 @@ var (
 	// ThreadSnooze is thread.snooze.
 	ThreadSnooze = action[ThreadSnoozeArgs, *ThreadBatch]("thread.snooze", AnyPage, changes("layout.get", "thread.list"), "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.")
 	// ThreadSpaceMove is thread.space.move.
-	ThreadSpaceMove = action[ThreadSpaceMoveArgs, *SpaceMoveResult]("thread.space.move", AnyPage, changes("layout.get", "thread.list"), "Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that space's focused pane; nothing switches spaces.")
+	ThreadSpaceMove = action[ThreadSpaceMoveArgs, *SpaceMoveResult]("thread.space.move", AnyPage, changes("layout.get", "thread.list", "undo.list"), "Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that space's focused pane; nothing switches spaces.")
 	// ThreadSubscribe is thread.subscribe.
 	ThreadSubscribe = action[ThreadSubscribeArgs, *Subscribed]("thread.subscribe", AnyPage, changes("thread.subscriptions"), "Wake a thread with a message when another thread settles, an action run finishes, a pull request's checks finish, a plugin wake fires (plugin list <plugin>), or at a time or every interval (at, every). Fires on each change into the condition, and at once when already met; once by default, every time with repeat. Refuses a wake that cannot fire; warns when it may not.")
 	// ThreadUnread is thread.unread.
@@ -237,7 +237,7 @@ var (
 	// ThreadVisualAdd is thread.visual.add.
 	ThreadVisualAdd = action[ThreadVisualAddArgs, *VisualResult]("thread.visual.add", AnyPage, changes("thread.read"), "Append an immutable HTML visual to a reply. What it may hold: the code-foundry skill's reference/rendering.md.")
 	// UndoRun is undo.run.
-	UndoRun = action[UndoRunArgs, *UndoRan]("undo.run", AnyPage, changes("dictation.vocabulary.list", "project.list", "settings.get", "theme.list", "thread.read", "undo.list", "workspace.list"), "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.")
+	UndoRun = action[UndoRunArgs, *UndoRan]("undo.run", AnyPage, changes("dictation.vocabulary.list", "layout.get", "project.list", "settings.get", "theme.list", "thread.list", "thread.read", "undo.list", "workspace.list", "worktree.list"), "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.")
 	// UsageOpen is usage.open.
 	UsageOpen = action[UsageOpenArgs, *ShownInWindows]("usage.open", AnyPage, changes(), "Show the Usage page in every app window: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers.")
 	// WorkspaceEdit is workspace.edit.

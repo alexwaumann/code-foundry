@@ -5,7 +5,7 @@
  * newer one replaces the one showing, and cmd+z undoes only that.
  */
 import type { ReactNode } from "react";
-import { dismissNotice, notify, type ChordWorks, type NoticeLevel } from "@/lib/notify";
+import { dismissNotice, notify, type ChordWorks, type NoticeButton, type NoticeLevel } from "@/lib/notify";
 
 /** The one id every undo toast has: a newer one replaces the one showing. */
 export const UNDO_TOAST_ID = "put-away-undo";
@@ -20,6 +20,8 @@ export interface UndoToast {
   level?: NoticeLevel | "neutral";
   position?: "bottom-left";
   undo: () => void;
+  /** Buttons after Undo, which stays the first and strong one (Go to space after a move). */
+  more?: readonly NoticeButton[];
   /** Called once it closes, however (not when a newer one replaces it). */
   onClose?: () => void;
   /**
@@ -150,6 +152,14 @@ export function showUndoToast(t: UndoToast): () => void {
   edited = false;
   madeIn = t.madeIn ?? null;
   showingChanged();
+  const undo: NoticeButton = {
+    label: "Undo",
+    chord: UNDO_CHORD,
+    chordWorks: undoKey,
+    onClick: () => {
+      runUndo();
+    },
+  };
   notify({
     level: t.level ?? "neutral",
     id: UNDO_TOAST_ID,
@@ -157,14 +167,7 @@ export function showUndoToast(t: UndoToast): () => void {
     ...(t.icon !== undefined && { icon: t.icon }),
     title: t.title,
     ...(t.description !== undefined && { description: t.description }),
-    action: {
-      label: "Undo",
-      chord: UNDO_CHORD,
-      chordWorks: undoKey,
-      onClick: () => {
-        runUndo();
-      },
-    },
+    ...(t.more?.length ? { buttons: [undo, ...t.more] } : { action: undo }),
     closable: true,
     onClose: () => {
       if (showing === t) {

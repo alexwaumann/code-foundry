@@ -14,6 +14,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/model"
 	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -371,7 +372,7 @@ func threadError(err error) error {
 		code = connect.CodeNotFound
 	case errors.Is(err, thread.ErrInvalidArgument):
 		code = connect.CodeInvalidArgument
-	case errors.Is(err, thread.ErrFailedPrecondition):
+	case errors.Is(err, thread.ErrFailedPrecondition), errors.Is(err, undo.ErrMoved):
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, thread.ErrPermissionDenied):
 		code = connect.CodePermissionDenied

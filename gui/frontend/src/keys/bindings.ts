@@ -789,15 +789,16 @@ const ESCAPE_LAYER = '[role="menu"][data-state="open"], [data-slot="popover-cont
 const ESCAPE_OWNER = 'input, textarea, select, [aria-controls]:not([role="tab"]), [data-keys-local], [data-terminal-host]';
 
 /**
- * Whether the Undo toast takes this cmd+z or Escape. cmd+z: not under a dialog or the palette,
- * but for the dialog its change was made in, while that one is still on top (a Forget in Ember's
- * memory panel); one opened since keeps the key. From the untouched composer a put-away leaves,
- * but not once the user has typed in a field since the toast showed (the field's undo is wanted
- * then). Escape: never under a dialog, which it closes; elsewhere only where nothing else on
- * screen owns it (ESCAPE_LAYER, ESCAPE_OWNER, an inline rename); from a bare prompt or a pane
- * body the toast takes it.
+ * Whether the Undo toast takes this cmd+z or Escape. Neither while a thread's name field is open:
+ * both are the field's. cmd+z: not under a dialog or the palette, but for the dialog its change
+ * was made in, while that one is still on top (a Forget in Ember's memory panel); one opened
+ * since keeps the key. From the untouched composer a put-away leaves, but not once the user has
+ * typed in a field since the toast showed (the field's undo is wanted then). Escape: never under
+ * a dialog, which it closes; elsewhere only where nothing else on screen owns it (ESCAPE_LAYER,
+ * ESCAPE_OWNER); from a bare prompt or a pane body the toast takes it.
  */
 function undoTakes(chord: string, target: Element | null): boolean {
+  if (useUiStore.getState().renamingThreadId !== null) return false;
   const modal = topModal();
   if (chord === UNDO_CHORD) {
     const madeIn = undoMadeIn();
@@ -805,7 +806,7 @@ function undoTakes(chord: string, target: Element | null): boolean {
     return !(undoFieldEdited() && (isEditable(target) || target?.closest("[data-terminal-host]")));
   }
   if (modal !== null) return false;
-  if (document.querySelector(ESCAPE_LAYER) !== null || useUiStore.getState().renamingThreadId !== null) return false;
+  if (document.querySelector(ESCAPE_LAYER) !== null) return false;
   return !target?.closest(ESCAPE_OWNER);
 }
 

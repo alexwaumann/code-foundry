@@ -12,6 +12,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // FirstSpaceName is the name of the space a new database starts with (internal/layout's
@@ -156,6 +157,11 @@ func (m *Manager) Apply(ctx context.Context, op core.Op, opts ApplyOptions) (Com
 		return Commit{}, ErrClosed
 	}
 	prev := m.state
+	if opts.Stands != nil {
+		if err := opts.Stands(prev); err != nil {
+			return Commit{}, err
+		}
+	}
 	vp := m.Viewport()
 	core.WithArea(op, vp.Width, vp.Height)
 	next, res, err := core.ApplyWith(prev, op, m.opts.IDs, m.coreOptions(opts))
@@ -169,7 +175,11 @@ func (m *Manager) Apply(ctx context.Context, op core.Op, opts ApplyOptions) (Com
 	if FocusOnly(prev, next) {
 		m.later()
 	} else {
-		if err := m.save(context.WithoutCancel(ctx), m.disk, next, rev); err != nil {
+		var parts []undo.Part
+		if opts.Parts != nil {
+			parts = opts.Parts(prev, next)
+		}
+		if err := m.save(context.WithoutCancel(ctx), m.disk, next, rev, parts...); err != nil {
 			return Commit{}, err
 		}
 		m.disk, m.diskRev = next, rev
@@ -275,11 +285,11 @@ func (m *Manager) flush(ctx context.Context) error {
 
 // save writes what changed from prev to next (db.go save), unless a newer build wrote the
 // stored layout: then nothing is written over it.
-func (m *Manager) save(ctx context.Context, prev, next *core.State, rev uint64) error {
+func (m *Manager) save(ctx context.Context, prev, next *core.State, rev uint64, parts ...undo.Part) error {
 	if len(m.newer) > 0 {
 		return nil
 	}
-	return save(ctx, m.opts.DB, prev, next, rev, m.opts.Now())
+	return save(ctx, m.opts.DB, prev, next, rev, m.opts.Now(), parts...)
 }
 
 // Close writes a focus change still waiting and refuses later Applies.

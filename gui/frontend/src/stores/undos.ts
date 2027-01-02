@@ -4,14 +4,18 @@
  * this window ran for the user (stores/commands.ts watchCommands) and a page's act after the user's
  * click in it, which the window relays (stores/bridgeHost.ts, components/plugin/frontendAction.ts).
  * Every window has the list on its one events stream (the undo source, stores/events.ts), and the
- * toast goes when its undo leaves the list: it was taken back elsewhere, or ran out.
+ * toast goes when its undo leaves the list: it was taken back elsewhere, or ran out. While a
+ * thread's name field is open, an undo waits to be offered until it closes: nothing shows up
+ * beside the name being typed.
  */
 import type { ReactNode } from "react";
 import { create } from "zustand";
 import type { UndoView } from "@/api/undo";
 import { topModal } from "@/lib/modalFocus";
-import { notify, type NoticeLevel } from "@/lib/notify";
+import { notify, type NoticeButton, type NoticeLevel } from "@/lib/notify";
+import type { ThreadBatch } from "@/lib/threadBatch";
 import { commandSuccessNotice, runCommandForResult, watchCommands } from "./commands";
+import { useUiStore } from "./ui";
 import { showUndoToast } from "./undoToast";
 
 interface UndosSlice {
@@ -37,18 +41,45 @@ export interface UndoOffer {
   title?: string;
   level?: NoticeLevel | "neutral";
   icon?: ReactNode;
+  /** Buttons after Undo (Go to space). */
+  more?: readonly NoticeButton[];
+  /** A call on several threads that some refused: the toast says how many, and Undo takes back the rest. */
+  batch?: ThreadBatch;
 }
 
-/** Offers u in the Undo toast, in place of the one showing. */
-export function offerUndo(u: UndoView, { madeIn = null, title, level, icon }: UndoOffer = {}): void {
+/** An undo that waits for the name field to close, whether undo.list has had it, and the end of that wait. */
+let waiting: { u: UndoView; listed: boolean; stop: () => void } | null = null;
+
+/** Offers u in the Undo toast, in place of the one showing; once no thread's name field is open. */
+export function offerUndo(u: UndoView, how: UndoOffer = {}): void {
+  waiting?.stop();
+  waiting = null;
+  if (useUiStore.getState().renamingThreadId === null) {
+    show(u, how);
+    return;
+  }
+  const stop = useUiStore.subscribe((s) => {
+    if (s.renamingThreadId !== null) return;
+    const w = waiting;
+    stop();
+    waiting = null;
+    // Taken back elsewhere or run out meanwhile (listed, and left the list): nothing is left to offer.
+    if (w && (!w.listed || listed(u.id))) show(u, how);
+  });
+  waiting = { u, listed: listed(u.id), stop };
+}
+
+function show(u: UndoView, { madeIn = null, title, level, icon, more, batch }: UndoOffer): void {
+  const refused = title === undefined ? batch?.failed[0] : undefined;
   const withdraw = showUndoToast({
-    // The change is done, as the draft's Undo toast says (stores/compose.ts).
-    level: level ?? "success",
-    title: title ?? u.label,
+    ...(refused && batch
+      ? { level: "warning", title: batch.summary, description: refused.error }
+      : // The change is done, as the draft's Undo toast says (stores/compose.ts).
+        { level: level ?? "success", title: title ?? u.label, ...(u.loses && { description: u.loses }) }),
     ...(icon !== undefined && { icon }),
-    ...(u.loses && { description: u.loses }),
     madeIn,
     undo: () => void takeBack(u),
+    ...(more && { more }),
     onClose: () => {
       if (offered?.id === u.id) offered = null;
     },
@@ -79,6 +110,7 @@ export async function takeBack(u: UndoView): Promise<void> {
 /** The events stream's undo source: the toast goes once its undo, which the list had, is out of it. */
 export function applyUndoEvent(list: UndoView[]): void {
   useUndosStore.setState({ list });
+  if (waiting && list.some((u) => u.id === waiting?.u.id)) waiting.listed = true;
   if (!offered) return;
   // The answer may come before the list has the undo: only one that was listed has left it.
   if (list.some((u) => u.id === offered?.id)) offered.listed = true;
@@ -90,13 +122,20 @@ export function applyUndoEvent(list: UndoView[]): void {
 
 /** Starts offering the undos of the commands this window runs; returns the stop. */
 export function startUndos(): () => void {
-  return watchCommands(() => {
+  const stop = watchCommands((_name, _args, _ctx, opts) => {
+    const toast = opts.undoToast;
+    if (toast === false) return null;
     // Read as the command starts: a dialog opened while it runs is not the one it was run in.
     const madeIn = topModal();
     return (res) => {
       if (!res.undo) return false;
-      offerUndo(res.undo, { madeIn });
-      return true; // the toast says what the command did
+      offerUndo(res.undo, { ...(toast?.more && { more: toast.more }), ...(res.batch?.failed.length ? { batch: res.batch } : {}), madeIn });
+      return true; // the toast says what the command did, and what it did not
     };
   });
+  return () => {
+    stop();
+    waiting?.stop();
+    waiting = null;
+  };
 }

@@ -121,7 +121,7 @@ func undoRun(r *Registry, s UndoStore, codeOf func(error) pageapi.ErrorCode) Com
 		Name: "undo.run",
 		JSON: reflect.TypeFor[pageapi.UndoRan](),
 		// thread.read: the item that carries an undo says undone (a theme card).
-		Page:  &PageAction{Changes: []string{"dictation.vocabulary.list", "project.list", "settings.get", "theme.list", "thread.read", "undo.list", "workspace.list"}},
+		Page:  &PageAction{Changes: []string{"dictation.vocabulary.list", "layout.get", "project.list", "settings.get", "theme.list", "thread.list", "thread.read", "undo.list", "workspace.list", "worktree.list"}},
 		Title: "Undo",
 		Description: "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, " +
 			"and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.",

@@ -105,6 +105,9 @@ type Recorder struct {
 	failed bool
 	// vouched: the call's question went because of this undo, so it may not go on without one.
 	vouched bool
+	// dropped: a later write's parts took the undo over MaxParts, and it was deleted: the call
+	// records no more, as an undo of only some of what it did would mislead.
+	dropped bool
 	warning string
 }
 
@@ -158,6 +161,10 @@ func Recorded(ctx context.Context) string {
 // thing the act touched. A call that records none, or no parts, writes nothing. Parts over
 // MaxParts write nothing, and the call goes on without an undo, with a warning (Made); for a
 // call whose question went because of its undo (Vouch), it is ErrTooLarge, and the act fails.
+//
+// A call whose act is several writes (thread.edit's fields, a move of several threads) records
+// in each write's transaction: a later Record adds its parts to the undo that an earlier one
+// wrote, so that the call has one undo, of what it did so far, whatever stops it.
 func Record(ctx context.Context, tx *sql.Tx, parts ...Part) error {
 	r := From(ctx)
 	if r == nil || len(parts) == 0 {
@@ -165,7 +172,44 @@ func Record(ctx context.Context, tx *sql.Tx, parts ...Part) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.write(ctx, tx, Live, parts)
+	if r.dropped {
+		return nil
+	}
+	if r.id == "" || r.pending {
+		return r.write(ctx, tx, Live, parts)
+	}
+	var raw string
+	switch err := tx.QueryRowContext(ctx, `SELECT parts FROM undos WHERE id = ? AND state = ?`, r.id, string(Live)).Scan(&raw); {
+	case errors.Is(err, sql.ErrNoRows):
+		// The earlier write did not commit, or the undo was taken meanwhile: this one starts anew.
+		r.id = ""
+		return r.write(ctx, tx, Live, parts)
+	case err != nil:
+		return fmt.Errorf("undo: record %s: %w", r.plan.Command, err)
+	}
+	var before []Part
+	if err := json.Unmarshal([]byte(raw), &before); err != nil {
+		return fmt.Errorf("undo: record %s: %w", r.plan.Command, err)
+	}
+	all, err := json.Marshal(append(before, parts...))
+	if err != nil {
+		return fmt.Errorf("undo: record %s: %w", r.plan.Command, err)
+	}
+	if len(all) > MaxParts {
+		if r.vouched {
+			return fmt.Errorf("%w: what it changes is over %d KiB, so it asks first: run it again and answer its question", ErrTooLarge, MaxParts>>10)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM undos WHERE id = ?`, r.id); err != nil {
+			return fmt.Errorf("undo: record %s: %w", r.plan.Command, err)
+		}
+		r.dropped = true
+		r.warning = "this cannot be undone: too large to record"
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE undos SET parts = ? WHERE id = ?`, string(all), r.id); err != nil {
+		return fmt.Errorf("undo: record %s: %w", r.plan.Command, err)
+	}
+	return nil
 }
 
 // RecordPending writes the undo of ctx's call before an act that touches the disk or GitHub, which
@@ -286,6 +330,31 @@ func (r *Recorder) write(ctx context.Context, db execer, state State, parts []Pa
 	}
 	r.id = id
 	return nil
+}
+
+// Forget deletes what the call recorded so far, for a command that put back all it had done
+// itself (thread.edit, when one of its changes fails): nothing is left to take back. A call
+// that put back only some keeps its undo.
+func (r *Recorder) Forget(ctx context.Context) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	id := r.id
+	r.id = ""
+	r.mu.Unlock()
+	if id == "" {
+		return
+	}
+	m := r.m
+	m.mu.Lock()
+	_, err := m.opts.DB.ExecContext(context.WithoutCancel(ctx), `DELETE FROM undos WHERE id = ? AND state = ?`, id, string(Live))
+	m.mu.Unlock()
+	if err != nil {
+		m.log.Warn("undo: forget", "undo", id, "err", err)
+		return
+	}
+	m.changed(Undo{ID: id, Principal: r.plan.Principal})
 }
 
 // Warn says why the call goes on without an undo, such as a Prepare that failed.

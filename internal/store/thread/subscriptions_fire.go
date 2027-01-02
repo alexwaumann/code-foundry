@@ -411,7 +411,7 @@ func (m *Manager) wakeLimitReached(id string) {
 			return
 		}
 		now := m.opts.Now()
-		_, ok, err := m.updateStopped(id, func(s *Thread) { s.setStatus(StatusNeedsAttention, ReasonWakeLimit, now) })
+		_, ok, err := m.updateStopped(context.Background(), id, func(s *Thread) { s.setStatus(StatusNeedsAttention, ReasonWakeLimit, now) })
 		if err != nil {
 			return
 		}

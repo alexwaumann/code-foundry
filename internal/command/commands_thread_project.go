@@ -57,7 +57,7 @@ func threadProjectAdd(r *Registry, b ThreadBackend) Command {
 	return Command{
 		Name: "thread.project.add",
 		Page: &PageAction{
-			Changes: []string{"thread.list", "thread.read", "worktree.list"},
+			Changes: []string{"thread.list", "thread.read", "undo.list", "worktree.list"},
 			// Its checkout as worktree.new.
 			Takes: 6 * time.Minute,
 		},
@@ -70,7 +70,13 @@ func threadProjectAdd(r *Registry, b ThreadBackend) Command {
 			{Name: "project", Type: String, Required: true, Positional: true, Description: "Project id or name"},
 		},
 		When: hasThread,
+		// Taking it out again leaves a worktree that the add made on disk, as thread.project.remove does.
+		Undo: threadUndo(b, projectUndoLabel(r, b, true)),
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			ctx, err := undoingThread(ctx)
+			if err != nil {
+				return Result{}, err
+			}
 			before := threadWorkspaceOf(ctx, b, a.String("thread"))
 			s, err := b.AddProject(ctx, a.String("thread"), a.String("project"))
 			if err != nil {
@@ -87,7 +93,7 @@ func threadProjectAdd(r *Registry, b ThreadBackend) Command {
 func threadProjectRemove(r *Registry, b ThreadBackend) Command {
 	return Command{
 		Name:        "thread.project.remove",
-		Page:        &PageAction{Changes: []string{"thread.list", "thread.read", "worktree.list"}},
+		Page:        &PageAction{Changes: []string{"thread.list", "thread.read", "undo.list", "worktree.list"}},
 		JSON:        threadRecord,
 		Title:       "Remove Project from Thread",
 		Description: "Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace.",
@@ -99,7 +105,12 @@ func threadProjectRemove(r *Registry, b ThreadBackend) Command {
 		// Asks nothing: the checkout stays on disk with its work, and thread.project.add puts the
 		// project back on the same checkout.
 		When: hasThread,
+		Undo: threadUndo(b, projectUndoLabel(r, b, false)),
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			ctx, err := undoingThread(ctx)
+			if err != nil {
+				return Result{}, err
+			}
 			before := threadWorkspaceOf(ctx, b, a.String("thread"))
 			s, err := b.RemoveProject(ctx, a.String("thread"), a.String("project"))
 			if err != nil {

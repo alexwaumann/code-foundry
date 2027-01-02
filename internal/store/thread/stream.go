@@ -882,7 +882,7 @@ func (r *runner) onThreadCmd(cmd threadCmd) {
 		rep.item, rep.err = r.sendMessage(cmd.send)
 		r.publishStatusNow()
 	case cmd.effort != nil:
-		rep.thread = r.setEffort(*cmd.effort)
+		rep.thread, rep.err = r.setEffort(cmd.ctx, *cmd.effort)
 	case cmd.restart:
 		rep.thread, rep.restarted = r.requestRestart()
 	case cmd.reseed != nil:

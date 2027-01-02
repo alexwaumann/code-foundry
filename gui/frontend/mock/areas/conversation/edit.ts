@@ -15,6 +15,7 @@ import { formatBudget, formatUSD, parseUSD, setBudget } from "./metadata";
 import { plainResult } from "./rpc";
 import { threadRecord } from "../../publicRecords";
 import { trimSpace } from "../../goStrings";
+import { editUndoLabel, threadShot, withThreadUndo } from "../threadUndo";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
 const splitList = (s: string | undefined) => (s ?? "").split(/[,\n]/).map((x) => trimSpace(x)).filter(Boolean);
@@ -194,5 +195,15 @@ async function editThread(world: World, a: Record<string, string>): Promise<{ me
 }
 
 export function editCommands(world: World): CommandEntry[] {
-  return [verb("thread.edit", { when: hasThread, asks: (ctx, a) => editThreadAsk(world, ctx, a), run: (_ctx, a) => editThread(world, a) })];
+  return [
+    verb("thread.edit", {
+      when: hasThread,
+      asks: (ctx, a) => editThreadAsk(world, ctx, a),
+      run: async (ctx, a) => {
+        const id = a.thread ?? "";
+        const before = threadShot(world, id), label = editUndoLabel(world, id, a);
+        return withThreadUndo(world, ctx, "thread.edit", id, before, label, await editThread(world, a));
+      },
+    }),
+  ];
 }

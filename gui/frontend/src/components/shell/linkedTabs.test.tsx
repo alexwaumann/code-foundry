@@ -462,11 +462,11 @@ describe("the thread's header in a shell pane", () => {
     fireEvent.click(review);
     await settle();
     expect(runs).toEqual([{ name: "thread.space.move", args: { thread: "s-1", space: "sp-b" }, thread: "s-1" }]);
-    // The thread's tab leaves this space and nothing here shows where it went: a toast that goes there.
-    expect(notify).toHaveBeenCalledTimes(1);
-    const n = notify.mock.calls[0]?.[0] as { level: string; title: string; action: { label: string; onClick: () => void } };
-    expect(n).toMatchObject({ level: "success", title: "Moved to Review", action: { label: "Go to space" } });
-    n.action.onClick();
+    // The thread's tab leaves this space and nothing here shows where it went: the Undo toast (stores/undos.ts) has a Go to space.
+    const opts = runCommandForResult.mock.calls[0]?.[2] as { undoToast: { more: { label: string; onClick: () => void }[] } };
+    const go = opts.undoToast.more[0];
+    expect(go?.label).toBe("Go to space");
+    go?.onClick();
     await settle();
     expect(runs.at(-1)).toEqual({ name: "space.focus", args: { space: "sp-b", focus: "true" }, thread: "" });
   });

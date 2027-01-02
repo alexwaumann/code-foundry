@@ -47,11 +47,15 @@ func (m *Manager) AddProject(ctx context.Context, id, ref string) (Thread, error
 	if slices.Contains(cur.Projects(), r.ID) {
 		return Thread{}, fmt.Errorf("%w: project %s is already one of thread %s's projects", ErrFailedPrecondition, r.Name, id)
 	}
+	// A way back that is refused makes no worktree (changeMembers checks it again under the lock).
+	if err := m.refuseMovedNow(ctx, id); err != nil {
+		return Thread{}, err
+	}
 	path, made, err := m.placeMember(ctx, cur, r)
 	if err != nil {
 		return Thread{}, err
 	}
-	s, left, err := m.changeMembers(id, func(s Thread) (Thread, error) {
+	s, left, err := m.changeMembers(ctx, id, func(s Thread) (Thread, error) {
 		if slices.Contains(s.Projects(), r.ID) {
 			return s, fmt.Errorf("%w: project %s is already one of thread %s's projects", ErrFailedPrecondition, r.Name, id)
 		}
@@ -69,6 +73,9 @@ func (m *Manager) AddProject(ctx context.Context, id, ref string) (Thread, error
 		if _, err := trustWorktree(m.opts.Paths.Config, path); err != nil {
 			m.log.Warn("pre-trust added member", "thread", id, "path", path, "err", err)
 		}
+	}
+	if c, ok := UndoingIn(ctx, id); ok {
+		m.linkPullRequests(id, c.Links) // the branch links that went with it (RemoveProject)
 	}
 	m.log.Info("project added to thread", "thread", id, "project", r.ID, "path", path, "made", made != nil, "left_workspace", left)
 	if made != nil && m.opts.WorktreeCreated != nil {
@@ -94,7 +101,7 @@ func (m *Manager) RemoveProject(ctx context.Context, id, ref string) (Thread, er
 	}
 	var path string
 	var dropped []LinkedPullRequest
-	s, left, err := m.changeMembers(id, func(s Thread) (Thread, error) {
+	s, left, err := m.changeMembers(ctx, id, func(s Thread) (Thread, error) {
 		if !slices.Contains(s.Projects(), pid) {
 			return s, fmt.Errorf("%w: %s is not one of thread %s's projects", ErrFailedPrecondition, name, id)
 		}
@@ -185,7 +192,7 @@ func (m *Manager) placeMember(ctx context.Context, s Thread, r project.Project) 
 // is closing or starting, and tells a live process its --add-dir list changed (a
 // restart once it is quiet; noteMembers sends it). left is the workspace the thread
 // stopped referencing, "" when it referenced none.
-func (m *Manager) changeMembers(id string, fn func(Thread) (Thread, error)) (Thread, string, error) {
+func (m *Manager) changeMembers(ctx context.Context, id string, fn func(Thread) (Thread, error)) (Thread, string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec, err := m.record(id)
@@ -201,13 +208,17 @@ func (m *Manager) changeMembers(id string, fn func(Thread) (Thread, error)) (Thr
 	if err := CheckMembersChange(rec.s); err != nil {
 		return Thread{}, "", err
 	}
+	if err := m.refuseMoved(ctx, rec.s); err != nil {
+		return Thread{}, "", err
+	}
 	next, err := fn(rec.s)
 	if err != nil {
 		return Thread{}, "", err
 	}
 	left := rec.s.WorkspaceID
-	rec.s = next
-	m.commitLocked(rec, true)
+	if err := m.changeLocked(ctx, rec, func(rec *record) { rec.s = next }); err != nil {
+		return Thread{}, "", err
+	}
 	if rec.run != nil {
 		rec.run.dirsStale.Store(true) // its next quiet moment restarts it (maybeRestart)
 	}
