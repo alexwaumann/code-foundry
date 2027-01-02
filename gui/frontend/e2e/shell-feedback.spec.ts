@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appPath, CF, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { nativePages } from "./page-port";
 
 /**
  * The owner's test feedback on the shell, what only a browser shows: at the window's minimum
@@ -72,6 +73,11 @@ test.beforeEach(async () => {
   await resetMock();
   // A spec about thread tabs: a reset is a new home, on Panes.
   await threadsOpenAsTabs();
+});
+
+// Its Projects tab draws as the app draws it: the package, in its page view.
+test.beforeEach(async ({ page }) => {
+  await nativePages(page);
 });
 
 test("at the minimum width, the middle column folds whole instead of being drawn at half its minimum", async ({ page }) => {

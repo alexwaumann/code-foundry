@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appPath, CF, invocations, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { nativePages } from "./page-port";
 
 /**
  * Collapsing a pane on demand and dividers that say they stopped, what only a browser shows: the chord
@@ -84,6 +85,11 @@ test.beforeEach(async () => {
   await resetMock();
   // A spec about thread tabs: a reset is a new home, on Panes.
   await threadsOpenAsTabs();
+});
+
+// Its Projects tab draws as the app draws it: the package, in its page view.
+test.beforeEach(async ({ page }) => {
+  await nativePages(page);
 });
 
 test("cmd+shift+m collapses the focused pane to a rail, its neighbours take its room by their proportions, and it opens again", async ({ page }) => {

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { invocations, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { focusedPane, layoutState, openShellApp, paneNode, paneOf, rowNode, seedLayout, tabOfKind, threadTab } from "./shell";
+import { nativePages } from "./page-port";
 
 /**
  * The Undo toast after a put-away, and the pane a put-away keeps. What the toast says, which
@@ -19,6 +20,11 @@ test.beforeEach(async () => {
   await resetMock();
   // A spec about thread tabs: a reset is a new home, on Panes.
   await threadsOpenAsTabs();
+});
+
+// Its Projects tab draws as the app draws it: the package, in its page view.
+test.beforeEach(async ({ page }) => {
+  await nativePages(page);
 });
 
 const undoToast = (page: Page): Locator => page.locator("[data-sonner-toast]").filter({ hasText: "Undo" });

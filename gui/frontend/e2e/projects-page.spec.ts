@@ -1,5 +1,5 @@
 import { expect, test, type FrameLocator, type Locator, type Page, type Route } from "@playwright/test";
-import { CF, composeProject, invokeAs, mockPost, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { BACKGROUND, CF, composeProject, invokeAs, invoked, mockPost, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { pageIn } from "./prPages";
 import { chooseProjectsPlugin, goToProject, navRow, openProjectsLayout, openProjectsPage, pageList, pageSection, projectsTab, shownProjectsPage } from "./projectsPages";
 import { layoutState, openShellApp, paneNode, paneOf, rowNode } from "./shell";
@@ -407,14 +407,34 @@ for (const scheme of ["dark", "light"] as const) {
   });
 }
 
-// What composer.open does with the worktree and what a send runs: e2e/threads.spec.ts on the original's menu.
-test("a checkout's New thread here opens the composer on that worktree, with the keyboard", async ({ page }) => {
+test("a checkout's New thread here opens the composer on that worktree, with the keyboard; a send starts the thread there", async ({ page }) => {
   const frame = await openProjectsPage(page, { project: "repo-cf" });
   await navRow(frame, `pw:${FIX_RESIZE}`).click({ button: "right" });
   await frame.locator(".menu").getByRole("menuitem", { name: "New thread here" }).click();
   await expect(page.getByTestId("composer-project-name")).toHaveText("code-foundry");
   await expect(page.getByTestId("composer-worktree")).toHaveText("fix/resize");
+  // No base ref for an existing worktree.
+  await expect(page.getByTestId("composer-base")).toHaveCount(0);
   await expect(page.getByTestId("composer-input")).toBeFocused();
+  await page.keyboard.type("Fix the resize race");
+  await page.keyboard.press("Enter");
+  const last = await invoked("thread.new");
+  // compose: the window shell's composer tab, which becomes the thread's tab.
+  expect(last.args).toEqual({ ...BACKGROUND, project: "repo-cf", worktree: FIX_RESIZE, model: "claude-opus-5-5[1m]", effort: "medium", permission: "auto", prompt: "Fix the resize race", compose: expect.any(String) as unknown as string });
+  // The thread is the newest row, in that worktree, selected and shown.
+  const created = page.locator('[data-row-kind="thread"][aria-selected="true"]');
+  await expect(created).toBeVisible();
+  await expect(created.getByTestId("row-branch")).toHaveText("fix/resize");
+  const key = await created.getAttribute("data-row-key");
+  // Starting, it sits under Working; once idle it is the newest idle thread: first in its
+  // group, right below the waiting ones.
+  const firstIdle = () =>
+    page
+      .getByTestId("thread-list")
+      .locator('[data-row-key][data-section="idle"]')
+      .evaluateAll((els) => els[0]?.getAttribute("data-row-key"));
+  await expect.poll(firstIdle).toBe(key);
+  await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", (key ?? "").slice(2));
 });
 
 test("Esc on an empty composer shows its project's page in the Projects tab", async ({ page }) => {

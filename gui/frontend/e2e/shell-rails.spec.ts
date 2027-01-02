@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appPath, CF, invocations, mockUrl, openStreams, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { nativePages } from "./page-port";
 
 /**
  * Rails in a small window, what only a browser shows: the window shrinking folds panes to rails in
@@ -73,6 +74,11 @@ test.beforeEach(async () => {
   await resetMock();
   // A spec about thread tabs: a reset is a new home, on Panes.
   await threadsOpenAsTabs();
+});
+
+// Its Projects tab draws as the app draws it: the package, in its page view.
+test.beforeEach(async ({ page }) => {
+  await nativePages(page);
 });
 
 test("shrinking the window folds panes to rails in order, growing unfolds them, and the stored layout does not change", async ({ page }) => {

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appPath, CF, mockUrl, resetMock } from "./fixtures";
+import { nativePages } from "./page-port";
 
 /**
  * A click on a rail's empty area opens the pane, what only a browser shows: a real pointer on the
@@ -73,6 +74,11 @@ async function openShell(page: Page, width = 2200, height = 900): Promise<void> 
 
 test.beforeEach(async () => {
   await resetMock();
+});
+
+// Its Projects tab draws as the app draws it: the package, in its page view.
+test.beforeEach(async ({ page }) => {
+  await nativePages(page);
 });
 
 test("a click on the empty part of a collapsed rail in a row, and of a collapsed strip in a column, opens it on its selected tab", async ({ page }) => {

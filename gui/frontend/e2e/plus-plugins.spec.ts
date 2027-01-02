@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { nativePages } from "./page-port";
 
 /**
  * Plugin surfaces in a pane's "+" menu, against the mock's layout: a pick runs the surface's
@@ -35,6 +36,11 @@ test.beforeEach(async () => {
   await resetMock();
   // A spec about thread tabs: a reset is a new home, on Panes.
   await threadsOpenAsTabs();
+});
+
+// Its Projects tab draws as the app draws it: the package, in its page view.
+test.beforeEach(async ({ page }) => {
+  await nativePages(page);
 });
 
 test("a plugin surface picked in a pane's + opens as a tab in that pane", async ({ page }) => {

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appPath, invocations, mockPost, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { nativePages } from "./page-port";
 
 /**
  * The shell's sidebar, what only a browser shows: a title wrapping to two lines at full width
@@ -57,6 +58,11 @@ test.beforeEach(async () => {
   // A spec about thread tabs: a reset is a new home, on Panes.
   await threadsOpenAsTabs();
   await mockPost("shell-sidebar");
+});
+
+// Its Projects tab draws as the app draws it: the package, in its page view.
+test.beforeEach(async ({ page }) => {
+  await nativePages(page);
 });
 
 test("a title wraps at the row's full width and is cut after two lines", async ({ page }) => {

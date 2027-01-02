@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { composeProject, invocations, mockPost, openApp, resetMock, row } from "./fixtures";
 import { paneNode, paneOf, rowNode } from "./shell";
 import { openLayout, PROJECTS_TAB, sizePane } from "./shell-pages";
+import { nativePages } from "./page-port";
 
 /**
  * The composers' model pill and its popover (components/compose/ModelControls.tsx). Which
@@ -16,6 +17,11 @@ const THREAD_PANE = "p-t";
 
 test.beforeEach(async () => {
   await resetMock();
+});
+
+// Its Projects tab draws as the app draws it: the package, in its page view.
+test.beforeEach(async ({ page }) => {
+  await nativePages(page);
 });
 
 /** Thread s-r1 in a pane of `width` px beside the Projects page. */
