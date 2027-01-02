@@ -36,6 +36,9 @@ type Fake struct {
 	// refs backs ListRefs; nil until SetRefs.
 	refs map[string]project.Refs
 
+	// LocatableErr is what Locatable says of every project: nil, the default, lets a folder be asked for.
+	LocatableErr error
+
 	// WorktreeRoot is where CreateWorktree puts worktrees without a path, like
 	// project.Options.WorktreeRoot. New sets it to DefaultWorktreeRoot.
 	WorktreeRoot string

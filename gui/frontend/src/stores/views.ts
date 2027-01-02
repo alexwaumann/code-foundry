@@ -19,6 +19,7 @@ import { presentSearch } from "./threadSearch";
 import { presentGotoThread } from "./gotoThread";
 import { presentGotoPullRequest } from "./gotoPullRequest";
 import { paletteOpen, pickerBusy, pickForCaller } from "./gotoPick";
+import { presentAskedLocate } from "./locateStep";
 import { presentPageFind } from "./pageFind";
 import { presentTerminalFind } from "@/stores/terminalFind";
 import { presentThreadFind } from "./threadFind";
@@ -249,6 +250,10 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       // project.add with ask: the Add Project dialog on the tab asked for (with a repository, the
       // GitHub tab on it), which leaves the window where it is once the project is added.
       presentAskedAddProject(params);
+      return true;
+    case "project.locate":
+      // project.locate with ask: the palette at its folder prompt, for the project the call names.
+      presentAskedLocate(params);
       return true;
     case "project.publish":
       // project.publish with ask: the publish dialog for its project, with what the call gave.

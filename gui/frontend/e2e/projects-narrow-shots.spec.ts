@@ -74,6 +74,11 @@ for (const scheme of ["dark", "light"] as const) {
       await shot(page, "gone-overview");
       await open(page, { project: "repo-gp" }, "ghostty-playground");
       await shot(page, "gone-project");
+      // Locate's folder step, over the page.
+      await pageSection(await pageIn(page, "p-1"), "ghostty-playground").getByRole("button", { name: "Locate project folder…" }).click();
+      await expect(page.getByRole("dialog").getByText("The folder the project is in now").first()).toBeVisible();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${String(process.env.SHOTS)}/gone-locate-step-560-${scheme}.png` });
     });
   });
 }

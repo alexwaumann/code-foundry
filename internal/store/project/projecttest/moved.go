@@ -7,6 +7,13 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
+// Locatable implements project.Registry: LocatableErr, nil when unset.
+func (f *Fake) Locatable(string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.LocatableErr
+}
+
 // Locate implements project.Registry: the project's path, and its worktrees' inside it, become
 // path's. It checks only that the path is not another project's; the folder and repository
 // rules are the real store's (moved.go), tested there.

@@ -1996,6 +1996,9 @@
         "when"
       ],
       "args": {
+        "dialog": {
+          "internal": "window"
+        },
         "path": {
           "required": true
         },
@@ -2003,6 +2006,9 @@
           "context": "project",
           "required": true,
           "id": "project"
+        },
+        "window": {
+          "internal": "window"
         }
       }
     },

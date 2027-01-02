@@ -425,6 +425,9 @@ type Registry interface {
 	// Locate points a project at the folder it moved to (moved.go's rules), keeping its id,
 	// and waits for the reconcile there.
 	Locate(ctx context.Context, id, path string) (Located, error)
+	// Locatable is why Locate would refuse project id whatever folder it is given: its folder is
+	// still where it was added. nil when a folder may be asked for; an unknown id is Locate's to say.
+	Locatable(id string) error
 }
 
 // GitReader reads a project's refs and the contents of its worktrees from git. Nothing in

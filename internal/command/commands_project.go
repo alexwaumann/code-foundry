@@ -122,6 +122,9 @@ type ProjectBackend interface {
 	SetIncludeIgnored(ctx context.Context, id string, patterns []string) (*v1.Project, error)
 	// Locate points a project at the folder it moved to (project.locate).
 	Locate(ctx context.Context, id, path string) (Located, error)
+	// Locatable is why Locate would refuse the project whatever folder it is given: nil when
+	// project.locate's folder step may open for it.
+	Locatable(id string) error
 	// Refresh reads a project's Git status again now (git.fetch --project).
 	Refresh(ctx context.Context, id string) error
 	// WorktreeDetail is a worktree's changed files against its base, kept fresh while asked for

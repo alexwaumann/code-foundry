@@ -27,6 +27,8 @@ export interface Project {
   includeIgnored: readonly string[];
   /** Why its folder cannot be read, such as that it was moved or deleted; "" when it can. worktree.list refuses it then. */
   error: string;
+  /** Its folder is not there (error says so too): project.locate can point it at where it went. */
+  folderGone: boolean;
   /** The default branch's checks, once a poll read them. */
   checks?: { branch: string; rollup: CheckRollup; failingUrl: string };
 }

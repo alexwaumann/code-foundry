@@ -53,6 +53,8 @@ export const removeWorktree = (worktree) => void runAsked(view.invoke("worktree.
 export const publish = (project) => void runAsked(view.invoke("project.publish", { project }, { ask: true }));
 export const initGit = (project) => void run(view.invoke("git.init", { project }));
 export const removeProject = (project) => void run(view.invoke("project.remove", { project }));
+/** The app asks for the folder the project went to. Once it is there, project.list no longer names the folder gone. */
+export const locateProject = (project) => void runAsked(view.invoke("project.locate", { project }, { ask: true }));
 export const removeWorkspace = (workspace) => void run(view.invoke("workspace.remove", { workspace }));
 /**
  * worktree.cleanup in the app's Clean Up Worktrees dialog, where the user picks which go. From the

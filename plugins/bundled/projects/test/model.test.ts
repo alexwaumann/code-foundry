@@ -19,7 +19,7 @@ function thread(id: string, extra: Partial<Thread> = {}): Thread {
     statusChangedAt: null, createdAt: null, lastActivityAt: null, branch: "", agent: false, ...extra,
   };
 }
-const project = (id: string, extra: Partial<Project> = {}): Project => ({ id, name: id, path: `/u/src/${id}`, repo: "", remotes: [], git: true, defaultBranch: "main", includeIgnored: [], error: "", ...extra });
+const project = (id: string, extra: Partial<Project> = {}): Project => ({ id, name: id, path: `/u/src/${id}`, repo: "", remotes: [], git: true, defaultBranch: "main", includeIgnored: [], error: "", folderGone: false, ...extra });
 
 it("says how old the git state is: a failure, a cached read, a fetch, or nothing", () => {
   expect(freshness({ error: "lock held", readAt: NOW - 14 * MIN, fetchedAt: NOW - MIN }, NOW)).toEqual({ text: "Refresh failed · 14m ago", failed: true });

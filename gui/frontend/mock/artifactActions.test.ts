@@ -142,6 +142,15 @@ it("leaves to the app's dialog what a call with ask leaves out, and refuses it w
   ]);
 });
 
+// As internal/api pageCallError: the registry's refusal of ask, which the page hears as refused
+// arguments in the command's words, not as a failure of the app.
+it("refuses ask for a command without a dialog as the daemon does", async () => {
+  const { invoke, actAs } = fixture();
+  const err = await actAs("pr.revert", { repo: "org/repo", number: 7 }, true).then(() => undefined, (e: unknown) => e as ConnectError);
+  expect([err?.code, err?.rawMessage, err?.findDetails(PageCallFailureSchema)[0]?.code]).toEqual([Code.InvalidArgument, "pr.revert has no dialog in the app: give its arguments", "invalid"]);
+  expect(invoke).not.toHaveBeenCalled();
+});
+
 it.each([true, false])("honors an answer only while the page is trusted (%s)", async allowed => {
   const { run, decide, invoke, approve } = fixture();
   const { id } = asked(await run());

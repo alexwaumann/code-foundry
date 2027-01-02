@@ -15,6 +15,9 @@ type Locate struct {
 	ID, Path string
 }
 
+// Locatable is LocatableErr, nil when unset.
+func (f *Project) Locatable(string) error { return f.LocatableErr }
+
 // Locate records the request and returns the project with that id (from Projects) at path,
 // with Left as the worktrees it left; NotFound for another id.
 func (f *Project) Locate(_ context.Context, id, path string) (command.Located, error) {

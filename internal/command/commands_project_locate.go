@@ -37,7 +37,7 @@ func locateCommand(b ProjectBackend, projectArg ArgSpec) Command {
 			Takes: time.Minute},
 		JSON: reflect.TypeFor[pageapi.ProjectLocated](),
 		// The palette asks for the project, then for the folder, with the path prompt's folders
-		// and the folder picker.
+		// and the folder picker. With ask, a page that names the project opens that folder step.
 		Title:        "Locate Project Folder…",
 		NoKeybinding: true,
 		Description: "Tell a project where its folder went after it was moved or renamed outside the app. " +
@@ -45,6 +45,7 @@ func locateCommand(b ProjectBackend, projectArg ArgSpec) Command {
 			"The folder it was added at must be gone from there, and the new one must be the same repository: the same origin, or without one the commit last checked out. " +
 			"There is no undo: locate it again to correct a wrong folder.",
 		Category: "Project",
+		Dialog:   locateStep(b),
 		Args: []ArgSpec{
 			projectArg,
 			{Name: "path", Type: Path, Required: true, Description: "The folder the project is in now"},
@@ -68,4 +69,29 @@ func locateCommand(b ProjectBackend, projectArg ArgSpec) Command {
 			return Result{Message: msg, JSON: out}, nil
 		},
 	}
+}
+
+// ViewProjectLocate is the ShowView name that opens project.locate's folder step for a project:
+// the palette at the command's folder prompt, with the project given.
+const ViewProjectLocate = "project.locate"
+
+// locateStep is project.locate's dialog, which a page opens for the project it shows. The folder
+// is what the user gives there. A project whose folder is still where it was added is refused here,
+// before anything opens, in the store's words: no folder the user picks would do.
+func locateStep(b ProjectBackend) *AppDialog {
+	dlg := &AppDialog{View: ViewProjectLocate, Name: "the folder step", Shows: "project.list"}
+	dlg.Params = func(_ context.Context, _ Context, a Args) (map[string]string, error) {
+		id := a.String("project")
+		if id == "" {
+			return nil, InvalidArg("project", "name the project whose folder step opens")
+		}
+		if err := notInDialog(a, dlg, "path"); err != nil {
+			return nil, err
+		}
+		if err := b.Locatable(id); err != nil {
+			return nil, err
+		}
+		return map[string]string{"project": id}, nil
+	}
+	return dlg
 }
