@@ -35,6 +35,7 @@ import { retiredUsage } from "../usage";
 import { SNOOZE_DEFAULTS, TRANSCRIPT_MISSING_MESSAGE, type MockThread, type World } from "../world";
 import type { AreaCommands } from "./area";
 import * as B from "./lifecycleBackend";
+import { threadNamed, threadShot, withThreadUndo } from "./threadUndo";
 import { readFor } from "../readRegistry";
 import { snoozeChoices, threadRecord } from "../publicRecords";
 import { cutList, formatThreadReports } from "./conversation/metadata";
@@ -897,15 +898,17 @@ export const commands: AreaCommands = (w) => {
     // thread.rename, or with auto named again by the utility model (commands_thread_rename.go).
     verb("thread.rename", {
       when: hasThread,
-      run: async (_c, a) => {
+      run: async (c, a) => {
+        const id = a.thread ?? "";
+        const before = threadShot(w, id), of = threadNamed(w, id);
         if (bool(a, "auto")) {
           if (has(a, "name")) throw B.argError("give a name or auto, not both");
-          const s = msg(w, await B.regenerateName(w, a.thread ?? ""));
-          return result(`renamed thread ${threadLabel(s)}`, json(s));
+          const s = msg(w, await B.regenerateName(w, id));
+          return withThreadUndo(w, c, "thread.rename", id, before, `Renamed ${of} by its task`, result(`renamed thread ${threadLabel(s)}`, json(s)));
         }
         if (!has(a, "name")) throw B.argError("give the new name, or auto to have it named again");
-        const s = msg(w, B.rename(w, a.thread ?? "", a.name ?? ""));
-        return result(`renamed thread ${threadLabel(s)}`, json(s));
+        const s = msg(w, B.rename(w, id, a.name ?? ""));
+        return withThreadUndo(w, c, "thread.rename", id, before, `Renamed ${of} to “${trimSpace(a.name ?? "")}”`, result(`renamed thread ${threadLabel(s)}`, json(s)));
       },
     }),
     verb("thread.fork", {
@@ -1061,20 +1064,24 @@ export const commands: AreaCommands = (w) => {
     }),
     verb("thread.project.add", {
       when: hasThread,
-      run: (_c, a) => {
-        const before = w.thread(a.thread ?? "");
+      run: (c, a) => {
+        const id = a.thread ?? "";
+        const before = w.thread(id);
         const ws = before.workspaceId ? `${w.workspaces.get(before.workspaceId)?.name ?? before.workspaceId} (${before.workspaceId})` : "";
-        const s = msg(w, B.addProject(w, a.thread ?? "", a.project ?? ""));
-        return out(result(`added ${projectNamer(w)(a.project ?? "")} to thread ${threadLabel(s)} (${s.projectIds.length === 1 ? "1 project" : `${String(s.projectIds.length)} projects`})${setChangeNote(ws, s)}`, json(s)));
+        const shot = threadShot(w, id), label = `Added ${projectNamer(w)(a.project ?? "")} to ${threadNamed(w, id)}`;
+        const s = msg(w, B.addProject(w, id, a.project ?? ""));
+        return out(withThreadUndo(w, c, "thread.project.add", id, shot, label, result(`added ${projectNamer(w)(a.project ?? "")} to thread ${threadLabel(s)} (${s.projectIds.length === 1 ? "1 project" : `${String(s.projectIds.length)} projects`})${setChangeNote(ws, s)}`, json(s))));
       },
     }),
     verb("thread.project.remove", {
       when: hasThread,
-      run: (_c, a) => {
-        const before = w.thread(a.thread ?? "");
+      run: (c, a) => {
+        const id = a.thread ?? "";
+        const before = w.thread(id);
         const ws = before.workspaceId ? `${w.workspaces.get(before.workspaceId)?.name ?? before.workspaceId} (${before.workspaceId})` : "";
-        const s = msg(w, B.removeProject(w, a.thread ?? "", a.project ?? ""));
-        return out(result(`removed ${projectNamer(w)(a.project ?? "")} from thread ${threadLabel(s)} (${s.projectIds.length === 1 ? "1 project" : `${String(s.projectIds.length)} projects`}); its checkout stays on disk${setChangeNote(ws, s)}`, json(s)));
+        const shot = threadShot(w, id), label = `Removed ${projectNamer(w)(a.project ?? "")} from ${threadNamed(w, id)}`;
+        const s = msg(w, B.removeProject(w, id, a.project ?? ""));
+        return out(withThreadUndo(w, c, "thread.project.remove", id, shot, label, result(`removed ${projectNamer(w)(a.project ?? "")} from thread ${threadLabel(s)} (${s.projectIds.length === 1 ? "1 project" : `${String(s.projectIds.length)} projects`}); its checkout stays on disk${setChangeNote(ws, s)}`, json(s))));
       },
     }),
     verb("thread.restart", {

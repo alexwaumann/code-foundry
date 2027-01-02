@@ -5,9 +5,9 @@
  */
 import { guardRemoveSpace } from "@/stores/fileEditGuards";
 import { moveThreadGroup } from "@/stores/bulkThreadActions";
-import { notify } from "@/lib/notify";
+import type { NoticeButton } from "@/lib/notify";
 import { errorMessage } from "@/api/stream";
-import { invokeConfirmed, runCommandForResult, type CommandSource } from "@/stores/commands";
+import { invokeConfirmed, runCommandForResult } from "@/stores/commands";
 import { getUiContext } from "@/stores/context";
 import type { AskedRun } from "@/stores/askedOpenDialog";
 import { inOrder, useLayoutStore } from "@/stores/layout";
@@ -51,35 +51,47 @@ export async function newSpace(): Promise<string> {
 
 /**
  * Move to space ▸ <space> from a thread's menu: thread.space.move, which takes its linked tabs
- * along. The thread's tab and row leave this space; unless the menu's row was the place that
- * showed it going (`inView`, the sidebar row's menu), "Moved to <space>" with Go to space. A
- * drop on a space tab (runSpaceDrop) stays silent: the tab it was dropped on is the place.
+ * along. The thread's tab and row leave this space, and the Undo toast says where they went, with
+ * Go to space after its Undo. A drop on a space tab (runSpaceDrop) offers Undo alone: the tab it
+ * was dropped on is the way there.
  */
-export async function moveThreadToSpace(thread: string, space: string, source: CommandSource = {}): Promise<void> {
-  const res = await runCommandForResult("thread.space.move", { thread, space }, { quiet: true, ctx: getUiContext({ kind: "thread", id: thread }) });
-  if (res && !source.inView) noticeMoved(space);
+export async function moveThreadToSpace(thread: string, space: string): Promise<void> {
+  await runCommandForResult("thread.space.move", { thread, space }, { quiet: true, undoToast: goToSpace(space), ctx: getUiContext({ kind: "thread", id: thread }) });
 }
 
-function noticeMoved(space: string): void {
-  const name = useLayoutStore.getState().spaces[space]?.name ?? space;
-  notify({
-    level: "success",
-    title: `Moved to ${name}`,
-    action: {
-      label: "Go to space",
-      onClick: () => {
-        void switchSpace(space);
+/** thread.space.move a,b,c from the selection's menu: every one to the space, with its linked tabs; the window stays where it is, and the Undo toast has Go to space. */
+export async function moveThreadsToSpace(ids: readonly string[], space: string): Promise<boolean> {
+  return (await moveThreadGroup(ids, space, { undoToast: goToSpace(space) })) !== null;
+}
+
+/** The selection's Move to space ▸ New space: a new space after the others (not shown), then every one moves there. */
+export async function moveThreadsToNewSpace(ids: readonly string[]): Promise<boolean> {
+  const made = await runLayoutCommand("space.new", { focus: "false" });
+  if (!made?.spaceId) return false;
+  await afterRev(made.revision);
+  return moveThreadsToSpace(ids, made.spaceId);
+}
+
+/** The Undo toast's Go to space, after a move to `space` from a menu. */
+export function goToSpace(space: string): { more: readonly NoticeButton[] } {
+  return {
+    more: [
+      {
+        label: "Go to space",
+        onClick: () => {
+          void switchSpace(space);
+        },
       },
-    },
-  });
+    ],
+  };
 }
 
 /** Move to space ▸ New space: a new space after the others (not shown), then the thread moves there with its linked tabs (moveThreadToSpace). */
-export async function moveToNewSpace(thread: string, source: CommandSource = {}): Promise<void> {
+export async function moveToNewSpace(thread: string): Promise<void> {
   const made = await runLayoutCommand("space.new", { focus: "false" });
   if (!made?.spaceId) return;
   await afterRev(made.revision);
-  await moveThreadToSpace(thread, made.spaceId, source);
+  await moveThreadToSpace(thread, made.spaceId);
 }
 
 /** Renames a space (space.rename); an empty or unchanged name does nothing. */

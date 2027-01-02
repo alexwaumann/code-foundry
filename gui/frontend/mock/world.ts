@@ -6650,6 +6650,8 @@ export class World {
         emit: (intent) => {
           this.emit(intent);
         },
+        recordUndo: (ctx, command, label, back) => this.undos.record(undoPrincipal(ctx), command, label, back),
+        threadName: (id) => this.threads.get(id)?.name ?? "",
       }),
       verb("composer.history", { run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "composer.history" } } }).cliResult(ctx) }),
       // Like internal/command/commands_theme_pick.go: the Themes page, optionally on a slot.

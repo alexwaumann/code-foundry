@@ -325,7 +325,7 @@ function ProjectRow({ threadId }: { threadId: string }) {
   );
   const remove = (projectId: string) => {
     setOpen(false);
-    void removeThreadProject(threadId, projectId, paths[projectId] ?? "");
+    void removeThreadProject(threadId, projectId);
   };
   return (
     <div className="relative flex flex-col">

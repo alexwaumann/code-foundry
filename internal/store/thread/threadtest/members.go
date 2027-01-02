@@ -12,9 +12,9 @@ import (
 // AddProject records "AddProject <id> <ref>" and adds ref (taken as a project id; the
 // fake has no project store) with its checkout at /worktrees/<ref>, leaving the
 // workspace, with the store's refusals.
-func (f *Fake) AddProject(_ context.Context, id, ref string) (thread.Thread, error) {
+func (f *Fake) AddProject(ctx context.Context, id, ref string) (thread.Thread, error) {
 	ref = strings.TrimSpace(ref)
-	return f.mutate(fmt.Sprintf("AddProject %s %s", id, ref), id, func(s *thread.Thread) error {
+	return f.mutateFor(ctx, fmt.Sprintf("AddProject %s %s", id, ref), id, func(s *thread.Thread) error {
 		if err := thread.CheckMembersChange(*s); err != nil {
 			return err
 		}
@@ -28,9 +28,9 @@ func (f *Fake) AddProject(_ context.Context, id, ref string) (thread.Thread, err
 
 // RemoveProject records "RemoveProject <id> <ref>" and drops member ref, leaving the
 // workspace, with the store's refusals.
-func (f *Fake) RemoveProject(_ context.Context, id, ref string) (thread.Thread, error) {
+func (f *Fake) RemoveProject(ctx context.Context, id, ref string) (thread.Thread, error) {
 	ref = strings.TrimSpace(ref)
-	return f.mutate(fmt.Sprintf("RemoveProject %s %s", id, ref), id, func(s *thread.Thread) error {
+	return f.mutateFor(ctx, fmt.Sprintf("RemoveProject %s %s", id, ref), id, func(s *thread.Thread) error {
 		if err := thread.CheckMembersChange(*s); err != nil {
 			return err
 		}

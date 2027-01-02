@@ -4,6 +4,8 @@ import (
 	"context"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // SetWorkspace sets or clears a thread's workspace reference. The store resolves the
@@ -15,3 +17,9 @@ func (h *Thread) SetWorkspace(ctx context.Context, id, workspace string) (*v1.Th
 	}
 	return threadToProto(s), nil
 }
+
+// Stands is how a part of an undo of a change of a thread's settings stands now.
+func (h *Thread) Stands(c thread.Change) (undo.Where, string) { return h.store.Stands(c) }
+
+// WorkspaceName is the name of workspace ref (an id or a name); ref when it is not known.
+func (h *Thread) WorkspaceName(ref string) string { return h.store.WorkspaceName(ref) }

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { notify } from "@/lib/notify";
+import { notify, type NoticeButton } from "@/lib/notify";
 import { threadBatch, type ThreadBatch } from "@/lib/threadBatch";
 import { callOf, confirmationOf, confirmButtonLabel, confirmWords, invokeCommand, listCommands, type CommandView, type InvokeResultView, type UiContextView } from "@/api/command";
 import type { KnownArgs } from "@/api/commandCall";
@@ -206,9 +206,9 @@ export function commandSuccessNotice(title: string, message: string): { title: s
  * nothing), so it can read the window as it was first (the put-away Undo toast reads the focused
  * tab, stores/putAwayUndo.ts). That answer returns true when it reported the success itself:
  * the generic success toast is then not shown. Nothing is called for a failure or a declined
- * confirmation.
+ * confirmation. It is also given the call's options (the Undo toast reads `undoToast`).
  */
-export type CommandWatcher = (name: string, args: Readonly<Record<string, string>>, ctx: UiContextView) => ((res: CommandResult) => boolean) | null;
+export type CommandWatcher = (name: string, args: Readonly<Record<string, string>>, ctx: UiContextView, opts: RunOptions) => ((res: CommandResult) => boolean) | null;
 
 export interface CommandResult extends InvokeResultView {
   batch?: ThreadBatch;
@@ -243,7 +243,22 @@ export function amendCommands(a: CommandAmender): () => void {
 }
 
 /** What runCommandForResult takes besides the call (see there). */
-export type RunOptions = { ctx?: UiContextView; quiet?: boolean; onError?: (message: string, err: unknown) => void; expected?: (err: unknown) => boolean; caller?: string; asked?: boolean; yes?: boolean; undo?: boolean } & CommandSource;
+export type RunOptions = {
+  ctx?: UiContextView;
+  quiet?: boolean;
+  onError?: (message: string, err: unknown) => void;
+  expected?: (err: unknown) => boolean;
+  caller?: string;
+  asked?: boolean;
+  yes?: boolean;
+  undo?: boolean;
+  /**
+   * The Undo toast of the answer's undo (stores/undos.ts). false: none, as the control that ran it
+   * stays on screen with the new value and is its own way back (the composer's model, effort and
+   * permission pickers); the undo stays in undo.list. `more`: buttons after its Undo (Go to space).
+   */
+  undoToast?: false | { more: readonly NoticeButton[] };
+} & CommandSource;
 
 /** Where a command was run from, for its success toast. */
 export interface CommandSource {
@@ -286,7 +301,7 @@ export async function runCommandForResult(name: string, args: Record<string, str
     const direct = opts.caller === undefined && !opts.undo;
     if (direct) for (const a of amenders) args = { ...args, ...a(name, args, ctx) };
     // A plugin's call (`caller`) is not the user's: what it would end is kept, not asked about.
-    const done = direct ? [...watchers].flatMap((w) => w(name, args, ctx) ?? []) : [];
+    const done = direct ? [...watchers].flatMap((w) => w(name, args, ctx, opts) ?? []) : [];
     const guarded = opts.caller === undefined ? guardCommand(name, args, ctx) : true;
     if (guarded !== true && !(await guarded)) return null;
     // `asked` is the app's own dialog's yes, never a caller's (invokeConfirmed).

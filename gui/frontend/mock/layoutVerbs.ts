@@ -9,7 +9,7 @@ import { CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { byUser, callerIsUser, callerUnnamed, fromWindow, givenArg, takesKeyboard } from "./invoke";
-import { findTab } from "./layoutcore/model";
+import { findTab, spaceOf } from "./layoutcore/model";
 import { paneOf } from "./areas/layout";
 import type { UiIntentInit } from "./world";
 import { afterCount, eachThread, oneThread } from "./areas/lifecycleWords";
@@ -62,6 +62,10 @@ export interface LayoutVerbsWorld {
   viewed?(id: string): boolean;
   /** The id of the project ref names, its id, its name or a path inside it (resolveProjectRef): throws as the daemon does for none. Absent: ref is the id. */
   projectId?(ref: string): string;
+  /** Records an undo for the caller (mock/undos.ts record): the answer's undoJson, undefined for a caller that gets none. Absent: no undo. */
+  recordUndo?(ctx: UiContext | undefined, command: string, label: string, back: () => Promise<{ done: string[]; refused: { part: string; code: string; error: string }[] }>): string | undefined;
+  /** A thread's name, "" without one (the undo's label names it). */
+  threadName?(id: string): string;
   /** The id of the workspace ref names, its id or its name (findWorkspace): throws as the daemon does for none. Absent: ref is the id. */
   workspaceId?(ref: string): string;
   /** The project whose registered checkout is at path, and its path (layout.checkoutOf): throws as the daemon does for none, or for another project's than project. */
@@ -140,6 +144,30 @@ export function layoutCommands(world: LayoutVerbsWorld): CommandEntry[] {
 
 function verbs(world: LayoutVerbsWorld): Entry[] {
   const L = world.layout;
+  /**
+   * out with the undo of thread.space.move (spaceMoveUndo): each thread that it moved out of the
+   * space in `from` goes back there, while it is still in `to` and that space still stands.
+   */
+  const withMoveUndo = <O extends object>(ctx: UiContext | undefined, label: string, from: ReadonlyMap<string, string>, to: string, out: O): O => {
+    const moves = [...from].filter(([t, was]) => was !== to && spaceOf(L.state(), t) === to).sort(([a], [b]) => a.localeCompare(b));
+    if (moves.length === 0 || !world.recordUndo) return out;
+    const undoJson = world.recordUndo(ctx, "thread.space.move", label, () => {
+      const done: string[] = [], refused: { part: string; code: string; error: string }[] = [];
+      for (const [t, was] of moves) {
+        const st = L.state();
+        const now = spaceOf(st, t);
+        if (now === was) done.push(t);
+        else if (!st.spaces.some((x) => x.id === was)) refused.push({ part: t, code: "not-found", error: "the space it was in was removed since" });
+        else if (now !== to) refused.push({ part: t, code: "changed", error: `it is in space ${st.spaces.find((x) => x.id === now)?.name ?? now} since` });
+        else {
+          L.apply({ op: "move_thread", thread: t, space: was }, "", {});
+          done.push(t);
+        }
+      }
+      return Promise.resolve({ done, refused });
+    });
+    return undoJson ? { ...out, undoJson } : out;
+  };
   // l.apply: the op through the store, keep running it without moving the user's focus
   // (ApplyOptions.KeepFocus); layoutResult's JSON.
   // `keyboard`: ApplyOptions.Keyboard (l.take's takesKeyboard).
@@ -286,9 +314,11 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       run: (c, a) => {
         const ids = [...new Set((a.thread ?? "").split(",").map((x) => x.trim()).filter(Boolean))];
         if (ids.length > 1) {
+          const from = new Map(ids.map((t) => [t, spaceOf(L.state(), t)]));
           // Like the daemon given ids (moveThreadsToSpace): one move per thread, in order, past one
           // that fails (eachThread); a ThreadsResult with the last move's revision.
           const sp = resolveSpace(L.state(), a.space ?? "");
+          const label = `Moved ${String(ids.length)} threads to “${sp.name}”`;
           let last = { revision: 0, changed: false };
           const { out, res } = eachThread(ids, "moved", (thread) => {
             try {
@@ -298,17 +328,19 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
               throw layoutRpcError(err) as Error;
             }
           });
-          return { ...afterCount(out, res, "moved", ` to space ${sp.id} "${sp.name}"`), resultJson: JSON.stringify({ ...res, ...last }) };
+          return withMoveUndo(c, label, from, sp.id, { ...afterCount(out, res, "moved", ` to space ${sp.id} "${sp.name}"`), resultJson: JSON.stringify({ ...res, ...last }) });
         }
         implicitThread(c, a);
         const thread = a.thread ?? "";
         if (!thread) refuse("name a thread");
         world.lookupThread(thread);
         const sp = resolveSpace(L.state(), a.space ?? "");
+        const was = new Map([[thread, spaceOf(L.state(), thread)]]);
         const moved = run({ op: "move_thread", thread, space: sp.id }, !fromUser(c), () => `thread ${thread} is in space ${sp.id} ${JSON.stringify(sp.name)}`);
         // SpaceMoveResult: one thread, which it moved, and the layout's revision.
         const { revision, changed } = JSON.parse(moved.resultJson) as { revision: number; changed: boolean };
-        return { ...said(c, moved), resultJson: JSON.stringify({ ...oneThread(thread), revision, changed }) };
+        const name = world.threadName?.(thread) || thread;
+        return withMoveUndo(c, `Moved “${name}” to “${sp.name}”`, was, sp.id, { ...said(c, moved), resultJson: JSON.stringify({ ...oneThread(thread), revision, changed }) });
       },
     },
     {

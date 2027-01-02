@@ -345,7 +345,7 @@ func (m *Manager) setLive(ctx context.Context, id, what string, apply func(conte
 			return Thread{}, err
 		}
 		if r == nil {
-			s, ok, err := m.updateStopped(id, row)
+			s, ok, err := m.updateStopped(ctx, id, row)
 			if err != nil || ok {
 				return s, err
 			}
@@ -362,6 +362,11 @@ func (m *Manager) setLive(ctx context.Context, id, what string, apply func(conte
 		if err != nil {
 			return Thread{}, err
 		}
+		// A way back is checked before Claude is asked, not under the lock across the request:
+		// the row follows what Claude took.
+		if err := m.refuseMovedNow(ctx, id); err != nil {
+			return Thread{}, err
+		}
 		err = m.boundedControl(ctx, what, func(ctx context.Context) error { return apply(ctx, conn) })
 		if errors.Is(err, claudestream.ErrClosed) {
 			// The process ended under the request (an idle stop raced it): once the
@@ -375,7 +380,7 @@ func (m *Manager) setLive(ctx context.Context, id, what string, apply func(conte
 		} else if err != nil {
 			return Thread{}, controlErr(err)
 		}
-		s, _ := m.update(id, true, func(rec *record) { row(&rec.s) })
+		s, _ := m.updateFor(ctx, id, true, func(rec *record) { row(&rec.s) })
 		return s, nil
 	}
 }

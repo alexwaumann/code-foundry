@@ -4,7 +4,9 @@
 package threadtest
 
 import (
+	"cmp"
 	"context"
+	"database/sql"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -15,6 +17,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // Fake implements thread.Store. Every mutation publishes the same events as the real
@@ -37,14 +40,17 @@ type Fake struct {
 	// BeforeRespond, when set, runs at the start of Respond: a test resolves the request
 	// there to stand for an answer landing between a caller's read and its own.
 	BeforeRespond func()
-	mu            sync.Mutex
-	next          int
-	staged        int
-	byID          map[string]thread.Thread
-	snap          *thread.Snapshot
-	calls         []string
-	retired       []thread.UsageBucket
-	items         map[string]*thread.ItemsSnapshot
+	// DB, when set, is where a change of a thread's settings records the undo of its call
+	// (undo.Record, thread.Changes), as the Manager's save does.
+	DB      *sql.DB
+	mu      sync.Mutex
+	next    int
+	staged  int
+	byID    map[string]thread.Thread
+	snap    *thread.Snapshot
+	calls   []string
+	retired []thread.UsageBucket
+	items   map[string]*thread.ItemsSnapshot
 	// bookkeeping is, per thread, the events of items that are no change of its conversation
 	// (thread.ItemsSnapshot.ConversationSeq).
 	bookkeeping map[string]uint64
@@ -156,6 +162,49 @@ func (f *Fake) mutate(call, id string, fn func(*thread.Thread) error) (thread.Th
 	f.mu.Unlock()
 	return s, nil
 }
+
+// mutateFor is mutate for ctx's call: a way back (thread.Undoing) is refused, as the Manager
+// refuses it, unless the thread stands as the change it takes back left it.
+func (f *Fake) mutateFor(ctx context.Context, call, id string, fn func(*thread.Thread) error) (thread.Thread, error) {
+	var before thread.Thread
+	s, err := f.mutate(call, id, func(s *thread.Thread) error {
+		if c, ok := thread.UndoingIn(ctx, id); ok {
+			if w, why := thread.StandsIn(*s, true, c, nil); w != undo.AsLeft {
+				return fmt.Errorf("%w: %s", undo.ErrMoved, cmp.Or(why, "it is as it was before already"))
+			}
+		}
+		before = *s
+		return fn(s)
+	})
+	if err == nil && f.DB != nil {
+		err = recordUndo(ctx, f.DB, thread.Changes(before, s))
+	}
+	return s, err
+}
+
+// recordUndo records parts for ctx's call in a transaction of their own.
+func recordUndo(ctx context.Context, db *sql.DB, parts []undo.Part) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if err := undo.Record(ctx, tx, parts...); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+// Stands implements thread.Store.
+func (f *Fake) Stands(c thread.Change) (undo.Where, string) {
+	f.mu.Lock()
+	s, ok := f.byID[c.Thread]
+	f.mu.Unlock()
+	return thread.StandsIn(s, ok, c, nil)
+}
+
+// WorkspaceName implements thread.Store: the fake has no workspace store, so ref itself.
+func (f *Fake) WorkspaceName(ref string) string { return ref }
 
 func (f *Fake) add(call string, s thread.Thread) (thread.Thread, error) {
 	f.mu.Lock()
@@ -411,12 +460,13 @@ func (f *Fake) Get(_ context.Context, id string) (thread.Thread, error) {
 }
 
 // Rename sets the name and clears AutoNamed and NameProvisional.
-func (f *Fake) Rename(_ context.Context, id, name string) (thread.Thread, error) {
-	return f.mutate("Rename "+id+" "+name, id, func(s *thread.Thread) error {
+func (f *Fake) Rename(ctx context.Context, id, name string) (thread.Thread, error) {
+	c, _ := thread.UndoingIn(ctx, id)
+	return f.mutateFor(ctx, "Rename "+id+" "+name, id, func(s *thread.Thread) error {
 		if strings.TrimSpace(name) == "" {
 			return fmt.Errorf("%w: name is empty", thread.ErrInvalidArgument)
 		}
-		s.Name, s.AutoNamed, s.NameProvisional = strings.TrimSpace(name), false, false
+		s.Name, s.AutoNamed, s.NameProvisional = strings.TrimSpace(name), c.Naming != "", c.Naming == thread.NamedProvisional
 		return nil
 	})
 }
@@ -1113,8 +1163,8 @@ func (f *Fake) ResendMessage(_ context.Context, id, itemID string) (thread.Item,
 }
 
 // SetModel records "SetModel <id> <model>" and sets Model.
-func (f *Fake) SetModel(_ context.Context, id, model string) (thread.Thread, error) {
-	return f.mutate("SetModel "+id+" "+model, id, func(s *thread.Thread) error {
+func (f *Fake) SetModel(ctx context.Context, id, model string) (thread.Thread, error) {
+	return f.mutateFor(ctx, "SetModel "+id+" "+model, id, func(s *thread.Thread) error {
 		s.Model = model
 		return nil
 	})
@@ -1122,8 +1172,8 @@ func (f *Fake) SetModel(_ context.Context, id, model string) (thread.Thread, err
 
 // SetPermissionMode records "SetPermissionMode <id> <n>" and sets PermissionMode;
 // PermissionDefault is refused like the Manager does.
-func (f *Fake) SetPermissionMode(_ context.Context, id string, mode thread.PermissionMode) (thread.Thread, error) {
-	return f.mutate(fmt.Sprintf("SetPermissionMode %s %d", id, mode), id, func(s *thread.Thread) error {
+func (f *Fake) SetPermissionMode(ctx context.Context, id string, mode thread.PermissionMode) (thread.Thread, error) {
+	return f.mutateFor(ctx, fmt.Sprintf("SetPermissionMode %s %d", id, mode), id, func(s *thread.Thread) error {
 		if mode < thread.PermissionSupervised || mode > thread.PermissionAuto {
 			return fmt.Errorf("%w: permission mode %d", thread.ErrInvalidArgument, mode)
 		}
@@ -1134,8 +1184,8 @@ func (f *Fake) SetPermissionMode(_ context.Context, id string, mode thread.Permi
 
 // SetEffort implements thread.Store: the row's effort changes at once (no restart to
 // fake).
-func (f *Fake) SetEffort(_ context.Context, id, effort string) (thread.Thread, error) {
-	return f.mutate(fmt.Sprintf("SetEffort %s %s", id, effort), id, func(s *thread.Thread) error {
+func (f *Fake) SetEffort(ctx context.Context, id, effort string) (thread.Thread, error) {
+	return f.mutateFor(ctx, fmt.Sprintf("SetEffort %s %s", id, effort), id, func(s *thread.Thread) error {
 		if !slices.Contains(thread.Efforts, effort) {
 			return fmt.Errorf("%w: effort %q", thread.ErrInvalidArgument, effort)
 		}

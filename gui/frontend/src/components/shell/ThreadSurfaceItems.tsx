@@ -155,9 +155,8 @@ export function ThreadSurfaceItems({
 /**
  * Move to space ▸: the spaces in the top bar's order, each with its layout glyph, the thread's own
  * marked "here" and disabled; then New space, which makes one (without showing it) and moves the
- * thread there. thread.space.move takes the thread's linked tabs in its space along. Toasted
- * "Moved to <space>" from the header's menu, silent from the sidebar row's (kit.rowInView: the
- * row leaving is the result).
+ * thread there. thread.space.move takes the thread's linked tabs in its space along; its Undo
+ * toast has Go to space.
  */
 export function MoveToSpaceItems({ threadId, kit = dropdownMenuKit }: { threadId: string; kit?: MenuKit }) {
   const spaces = useLayoutStore(useShallow((s) => spaceChoices(s, threadId).map((c) => [c.id, c.name, c.here ? "1" : ""].join(SEP))));
@@ -172,7 +171,7 @@ export function MoveToSpaceItems({ threadId, kit = dropdownMenuKit }: { threadId
             data-testid="move-to-space-item"
             data-space-id={id}
             onSelect={() => {
-              void moveThreadToSpace(threadId, id, { inView: kit.rowInView });
+              void moveThreadToSpace(threadId, id);
             }}
           >
             <SpaceIcon spaceId={id} />
@@ -185,7 +184,7 @@ export function MoveToSpaceItems({ threadId, kit = dropdownMenuKit }: { threadId
       <kit.Item
         data-testid="move-to-new-space"
         onSelect={() => {
-          void moveToNewSpace(threadId, { inView: kit.rowInView });
+          void moveToNewSpace(threadId);
         }}
       >
         <Plus />

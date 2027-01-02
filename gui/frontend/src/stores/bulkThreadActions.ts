@@ -6,16 +6,16 @@
  * count and the busy ones). The rows show the result (they move or go), so no success toast.
  * Only successful rows leave the selection. A declined question keeps it.
  */
-import { afterRev, layoutResultOf, runLayoutCommand, type LayoutCommandResult } from "@/shell/commands";
+import { afterRev, layoutResultOf, type LayoutCommandResult } from "@/shell/commands";
 import { deselectSidebarRows } from "./sidebarSelection";
-import { runCommandForResult, type CommandResult } from "./commands";
+import { runCommandForResult, type CommandResult, type RunOptions } from "./commands";
 import { THREAD_COMMANDS, threadContext } from "./threadActions";
 
 /** Both the menu and a drop deselect only the rows the daemon accepted. */
-async function runSelected(name: string, ids: readonly string[], args: Record<string, string>): Promise<CommandResult | null> {
+async function runSelected(name: string, ids: readonly string[], args: Record<string, string>, opts: RunOptions = {}): Promise<CommandResult | null> {
   const first = ids[0];
   if (first === undefined) return null;
-  const res = await runCommandForResult(name, { ...args, thread: ids.join(",") }, { ctx: threadContext(first), inView: true });
+  const res = await runCommandForResult(name, { ...args, thread: ids.join(",") }, { ...opts, ctx: threadContext(first), inView: true });
   if (res) deselectSidebarRows(res.batch?.done ?? ids);
   return res;
 }
@@ -55,15 +55,11 @@ export function removeThreads(ids: readonly string[]): Promise<boolean> {
   return onIds(THREAD_COMMANDS.remove, ids, {});
 }
 
-/** thread.space.move a,b,c: every one to the space, with its linked tabs; the window stays where it is. */
-export async function moveThreadsToSpace(ids: readonly string[], space: string): Promise<boolean> {
-  return (await moveThreadGroup(ids, space)) !== null;
-}
-
-/** Wait for any committed moves, even on partial failure. Only a complete move
- * returns the revision the space tab can use to verify the destination. */
-export async function moveThreadGroup(ids: readonly string[], space: string): Promise<LayoutCommandResult | null> {
-  const res = await runSelected("thread.space.move", ids, { space });
+/** thread.space.move a,b,c (shell/spaceActions.ts: the menu's and a drop's). Wait for any committed
+ * moves, even on partial failure. Only a complete move returns the revision the space tab can use
+ * to verify the destination. */
+export async function moveThreadGroup(ids: readonly string[], space: string, opts: RunOptions = {}): Promise<LayoutCommandResult | null> {
+  const res = await runSelected("thread.space.move", ids, { space }, opts);
   if (!res) return null;
   // thread.space.move given several threads answers its SpaceMoveResult: the last move's revision.
   const result = layoutResultOf(res.resultJson) ?? { revision: 0, changed: false };
@@ -71,10 +67,3 @@ export async function moveThreadGroup(ids: readonly string[], space: string): Pr
   return res.batch?.failed.length ? null : result;
 }
 
-/** Move to space ▸ New space: a new space after the others (not shown), then every one moves there. */
-export async function moveThreadsToNewSpace(ids: readonly string[]): Promise<boolean> {
-  const made = await runLayoutCommand("space.new", { focus: "false" });
-  if (!made?.spaceId) return false;
-  await afterRev(made.revision);
-  return moveThreadsToSpace(ids, made.spaceId);
-}

@@ -265,7 +265,7 @@ func (m *Manager) creator(id string) (string, string, error) {
 }
 
 // Label implements Store.
-func (m *Manager) Label(_ context.Context, id string, add, remove []string, clear bool) (Thread, error) {
+func (m *Manager) Label(ctx context.Context, id string, add, remove []string, clear bool) (Thread, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec, err := m.record(id)
@@ -276,11 +276,15 @@ func (m *Manager) Label(_ context.Context, id string, add, remove []string, clea
 	if err != nil {
 		return Thread{}, err
 	}
+	if err := m.refuseMoved(ctx, rec.s); err != nil {
+		return Thread{}, err
+	}
 	if slices.Equal(labels, rec.s.Labels) {
 		return rec.s, nil
 	}
-	rec.s.Labels = labels
-	m.commitLocked(rec, true)
+	if err := m.changeLocked(ctx, rec, func(rec *record) { rec.s.Labels = labels }); err != nil {
+		return Thread{}, err
+	}
 	m.log.Info("thread labels changed", "thread", id, "labels", labels)
 	return rec.s, nil
 }
@@ -307,7 +311,7 @@ func (m *Manager) Report(_ context.Context, id string, r Report) (Thread, error)
 // SetBudget implements Store. A budget above the thread's cost re-arms the stop
 // (BudgetHitUSD 0); otherwise the marker stays, and a budget value it did not fire for
 // fires on the thread's next priced response while Claude works (budget.go).
-func (m *Manager) SetBudget(_ context.Context, id string, usd float64) (Thread, error) {
+func (m *Manager) SetBudget(ctx context.Context, id string, usd float64) (Thread, error) {
 	if err := CheckBudget(usd); err != nil {
 		return Thread{}, err
 	}
@@ -317,11 +321,14 @@ func (m *Manager) SetBudget(_ context.Context, id string, usd float64) (Thread, 
 	if err != nil {
 		return Thread{}, err
 	}
-	if usd == 0 || usd > UsageCost(rec.s.Usage) {
-		rec.s.BudgetHitUSD = 0
+	if err := m.changeLocked(ctx, rec, func(rec *record) {
+		if usd == 0 || usd > UsageCost(rec.s.Usage) {
+			rec.s.BudgetHitUSD = 0
+		}
+		rec.s.BudgetUSD = usd
+	}); err != nil {
+		return Thread{}, err
 	}
-	rec.s.BudgetUSD = usd
-	m.commitLocked(rec, true)
 	m.log.Info("thread budget set", "thread", id, "budget_usd", usd)
 	return rec.s, nil
 }

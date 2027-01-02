@@ -11,9 +11,9 @@ import (
 // SetWorkspace records "SetWorkspace <id> <ref>" and sets the thread's workspace
 // reference to ref as given (the fake has no workspace store to resolve names), with
 // the store's refusal for a thread that runs in its workspace's folder.
-func (f *Fake) SetWorkspace(_ context.Context, id, ref string) (thread.Thread, error) {
+func (f *Fake) SetWorkspace(ctx context.Context, id, ref string) (thread.Thread, error) {
 	ref = strings.TrimSpace(ref)
-	return f.mutate(fmt.Sprintf("SetWorkspace %s %s", id, ref), id, func(s *thread.Thread) error {
+	return f.mutateFor(ctx, fmt.Sprintf("SetWorkspace %s %s", id, ref), id, func(s *thread.Thread) error {
 		if err := thread.CheckWorkspaceChange(*s, ref); err != nil {
 			return err
 		}

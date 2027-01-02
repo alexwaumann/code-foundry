@@ -200,7 +200,7 @@ func (m *Manager) setSnoozeEnded(ctx context.Context, id string, mark bool) erro
 			continue
 		}
 		now := m.opts.Now()
-		_, ok, err := m.updateStopped(id, func(s *Thread) {
+		_, ok, err := m.updateStopped(ctx, id, func(s *Thread) {
 			if !mark {
 				clearSnoozeEnded(s, now)
 			} else if s.State == StateDisconnected {

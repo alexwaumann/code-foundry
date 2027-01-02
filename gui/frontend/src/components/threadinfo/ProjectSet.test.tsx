@@ -9,7 +9,7 @@ import { ThreadCrumb } from "@/components/thread/ThreadParts";
 import { useThreadsStore } from "@/stores/threads";
 import { card } from "@/test/cardFakes";
 import { daemon, invocationsOf, resetDaemon } from "@/test/daemonFakes";
-import { addThreads, addWorkspace, addWorktrees, HOME, status, thread, updateWorkspace, worktree } from "@/test/projectsWorld";
+import { addThreads, addWorkspace, addWorktrees, HOME, status, thread, worktree } from "@/test/projectsWorld";
 import { resetCard, selectThread, updateThread } from "@/test/threadInfoWorld";
 import { tooltipText } from "@/test/tooltip";
 import { PlaceGroup } from "./PlaceGroup";
@@ -217,7 +217,7 @@ describe("the card's project set", () => {
     expect(screen.getByTestId("ti-workspace").textContent).toContain("login");
   });
 
-  it("Remove from this thread: a × on every member but the cwd's, no Run in; it goes at once, with a toast and Undo", async () => {
+  it("Remove from this thread: a × on every member but the cwd's, no Run in; it goes at once, its Undo the daemon's", async () => {
     seedMulti(["repo-cf", "repo-gp", "repo-sk"], "repo-gp");
     await renderPlace();
     const menu = await openProjectMenu();
@@ -232,53 +232,20 @@ describe("the card's project set", () => {
     expect(invocationsOf("thread.project.remove").map((i) => [i.args, i.context.activeThreadId, i.confirmed])).toEqual([[{ project: "repo-sk" }, ID, false]]);
     // The × is only a removal: the thread did not run in sketches (the item's own select).
     expect(invocationsOf("thread.move")).toEqual([]);
-    expect(await screen.findByText("sketches is out of this thread")).toBeTruthy();
     expect(screen.queryByTestId("confirm-dialog")).toBeNull();
-    // Undo adds it back.
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    await tick();
-    expect(invocationsOf("thread.project.add").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ project: "repo-sk" }, ID]]);
-    act(() => {
-      dismissNotice();
-    });
+    // No toast of its own: the answer's undo is offered in the Undo toast (stores/undos.ts).
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 
-    // A checkout with uncommitted changes goes as well, and the toast says that they stay on disk.
+    // A checkout with uncommitted changes goes as well, unasked.
     addWorktrees("repo-cf", worktree("repo-cf", worktreeOf(SLUGS["repo-cf"] ?? "repo-cf", "feat/x"), "feat/x", { status: status({ modified: 2, dirty: true }) }));
     const again = await openProjectMenu();
     fireEvent.click(within(runIn(again, "repo-cf")).getByTestId("ti-runin-remove"));
-    expect(await screen.findByText("code-foundry is out of this thread, its changes stay on disk")).toBeTruthy();
+    await tick();
     expect(screen.queryByTestId("confirm-dialog")).toBeNull();
     expect(invocationsOf("thread.project.remove").map((i) => [i.args.project, i.confirmed])).toEqual([
       ["repo-sk", false],
       ["repo-cf", false],
     ]);
-  });
-
-  it("Undo puts back what was there: the project, and the workspace the thread followed while its projects are that workspace's", async () => {
-    addWorkspace("login", ["repo-cf", "repo-gp", "repo-sk"], { id: "w-login" });
-    seedMulti(["repo-cf", "repo-gp", "repo-sk"], "repo-gp", "w-login");
-    await renderPlace();
-    fireEvent.click(within(runIn(await openProjectMenu(), "repo-sk")).getByTestId("ti-runin-remove"));
-    await tick();
-    expect(t().workspaceId).toBe("");
-    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
-    await tick();
-    expect(invocationsOf("thread.project.add").map((i) => i.args)).toEqual([{ project: "repo-sk" }]);
-    expect(invocationsOf("thread.edit").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ workspace: "w-login" }, ID]]);
-    expect(t().workspaceId).toBe("w-login");
-    act(() => {
-      dismissNotice();
-    });
-
-    // A workspace that changed meanwhile is not followed again: the thread keeps its own set.
-    fireEvent.click(within(runIn(await openProjectMenu(), "repo-sk")).getByTestId("ti-runin-remove"));
-    await tick();
-    updateWorkspace("w-login", (w) => ({ ...w, members: w.members.filter((m) => m.projectId !== "repo-cf") }));
-    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
-    await tick();
-    expect(invocationsOf("thread.project.add")).toHaveLength(2);
-    expect(invocationsOf("thread.edit")).toHaveLength(1);
-    expect(t().workspaceId).toBe("");
   });
 
   it("a member whose worktree moved is greyed in Run in with the move in plain words, and still runs there", async () => {

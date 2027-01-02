@@ -10,6 +10,7 @@ import (
 	"time"
 
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // Persistence for layout_spaces, layout_threads and layout_meta (migration 0061): one row
@@ -126,8 +127,9 @@ func load(ctx context.Context, db *sql.DB) (stored, error) {
 }
 
 // save writes what changed from prev (what the tables hold) to next, and rev, in one
-// transaction. A nil prev rewrites every row.
-func save(ctx context.Context, db *sql.DB, prev, next *core.State, rev uint64, now time.Time) (err error) {
+// transaction, with the parts of the undo of ctx's call (undo.Record). A nil prev rewrites every
+// row.
+func save(ctx context.Context, db *sql.DB, prev, next *core.State, rev uint64, now time.Time, parts ...undo.Part) (err error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("layout: save: %w", err)
@@ -199,6 +201,9 @@ func save(ctx context.Context, db *sql.DB, prev, next *core.State, rev uint64, n
 			ON CONFLICT (key) DO UPDATE SET value = excluded.value`, k, v); err != nil {
 			return fmt.Errorf("layout: save %s: %w", k, err)
 		}
+	}
+	if err = undo.Record(ctx, tx, parts...); err != nil {
+		return err
 	}
 	if err = tx.Commit(); err != nil {
 		return fmt.Errorf("layout: save: %w", err)

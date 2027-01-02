@@ -23,8 +23,8 @@ vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice 
 const { putAwayOf, startPutAwayUndo, undoDescription, undoTitle } = await import("./putAwayUndo");
 const { dismissUndo, runUndo, UNDO_TOAST_ID, undoShowing } = await import("./undoToast");
 const { archiveThread, saveThreadForLater, snoozeThread, unsnoozeThread } = await import("./threadActions");
-const { archiveThreads, markThreadsUnread, moveThreadsToSpace, removeThreads, saveThreadsForLater, snoozeThreads, unsnoozeThreads } = await import("./bulkThreadActions");
-const { runSpaceDrop } = await import("@/shell/spaceActions");
+const { archiveThreads, markThreadsUnread, removeThreads, saveThreadsForLater, snoozeThreads, unsnoozeThreads } = await import("./bulkThreadActions");
+const { moveThreadsToSpace, runSpaceDrop } = await import("@/shell/spaceActions");
 const { clearSidebarSelection, selectedSidebarThreads, setSidebarOrder, toggleSidebarRow } = await import("./sidebarSelection");
 const { runCommandForResult } = await import("./commands");
 const { answerConfirm, useConfirmStore } = await import("./confirm");
@@ -737,6 +737,14 @@ describe("keys while an undo toast shows", () => {
     it.each(layers)("cmd+z and Escape with %s open are left alone", (_name, arrange) => {
       const el = field();
       arrange();
+      expect(press("z", true, el).defaultPrevented).toBe(false);
+      expect(press("Escape", false, el).defaultPrevented).toBe(false);
+      expect(undoShowing()).toBe(true);
+    });
+
+    it("cmd+z and Escape in a thread's name field are the field's, typed in or not", () => {
+      useUiStore.setState({ renamingThreadId: "s-2" });
+      const el = add('<input data-testid="rename-input" />');
       expect(press("z", true, el).defaultPrevented).toBe(false);
       expect(press("Escape", false, el).defaultPrevented).toBe(false);
       expect(undoShowing()).toBe(true);

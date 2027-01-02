@@ -12,7 +12,7 @@ import (
 // workspace", thread.edit --workspace). Only the reference changes: the project set,
 // primary and checkouts stay. Any state; persisted; a live process keeps the
 // instructions and add-dirs it started with.
-func (m *Manager) SetWorkspace(_ context.Context, id, ref string) (Thread, error) {
+func (m *Manager) SetWorkspace(ctx context.Context, id, ref string) (Thread, error) {
 	ref = strings.TrimSpace(ref)
 	wsID := ""
 	if ref != "" {
@@ -37,11 +37,15 @@ func (m *Manager) SetWorkspace(_ context.Context, id, ref string) (Thread, error
 	if err := CheckWorkspaceChange(rec.s, wsID); err != nil {
 		return Thread{}, fmt.Errorf("thread %s: %w", id, err)
 	}
+	if err := m.refuseMoved(ctx, rec.s); err != nil {
+		return Thread{}, err
+	}
 	if rec.s.WorkspaceID == wsID {
 		return rec.s, nil
 	}
-	rec.s.WorkspaceID = wsID
-	m.commitLocked(rec, true)
+	if err := m.changeLocked(ctx, rec, func(rec *record) { rec.s.WorkspaceID = wsID }); err != nil {
+		return Thread{}, err
+	}
 	m.log.Info("thread workspace reference", "thread", id, "workspace", wsID)
 	return rec.s, nil
 }

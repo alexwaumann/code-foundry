@@ -5,7 +5,8 @@ import { SpaceIcon } from "@/components/shell/SpaceIcon";
 import { SnoozePresetItems } from "@/components/snooze/SnoozeMenu";
 import { bulkMenuItems, bulkSpaceChoices } from "@/lib/bulkMenu";
 import { openThreadTab } from "@/shell/drag/threadSource";
-import { archiveThreads, markThreadsUnread, moveThreadsToNewSpace, moveThreadsToSpace, removeThreads, unsnoozeThreads } from "@/stores/bulkThreadActions";
+import { moveThreadsToNewSpace, moveThreadsToSpace } from "@/shell/spaceActions";
+import { archiveThreads, markThreadsUnread, removeThreads, unsnoozeThreads } from "@/stores/bulkThreadActions";
 import { spaceOfThread, useLayoutStore } from "@/stores/layout";
 import { useThreadsStore } from "@/stores/threads";
 

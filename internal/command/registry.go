@@ -336,6 +336,10 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	}
 	if err == nil {
 		res = withUndo(ctx, rec, res)
+	} else {
+		// What a call did before it failed can be taken back: its undo stays, in undo.list. A
+		// command that put back all it did forgets it (undo.Recorder.Forget).
+		rec.Made(ctx)
 	}
 	return res, shortIDHint(c.Args, args, err)
 }

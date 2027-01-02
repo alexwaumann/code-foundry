@@ -10,6 +10,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/model"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	threadstore "github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // thread.edit changes what a thread runs with: its model, reasoning, permissions, budget,
@@ -42,7 +43,7 @@ func threadEditCmd(b ThreadBackend) Command {
 		// --permission changes what the thread may do without asking.
 		AnswersForUser: true,
 		Page: &PageAction{
-			Changes: []string{"thread.list", "thread.read", "worktree.list"},
+			Changes: []string{"thread.list", "thread.read", "undo.list", "worktree.list"},
 			// Claude gets 10 s for each of the model and the permissions, and as long to undo one when another fails.
 			Takes: time.Minute,
 		},
@@ -68,6 +69,7 @@ func threadEditCmd(b ThreadBackend) Command {
 		},
 		When: hasThread,
 		Asks: editThreadAsk(b),
+		Undo: threadUndo(b, editUndoLabel(b)),
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			return editThread(ctx, b, a)
 		},
@@ -103,6 +105,13 @@ func editThread(ctx context.Context, b ThreadBackend, a Args) (Result, error) {
 	if len(edits) == 0 {
 		return Result{}, InvalidArg("model", "give what to change: model, effort, permission, budget, add-label, remove-label or workspace")
 	}
+	// Each change is recorded for the call's undo as its store saves it. A failure puts back the
+	// changes before it, unrecorded: when all are back, the undo goes with them, and else it keeps
+	// what stayed changed.
+	rollback := undo.WithRecorder(ctx, nil)
+	if ctx, err = undoingThread(ctx); err != nil {
+		return Result{}, err
+	}
 	var done []edit
 	for _, e := range edits {
 		t, err := e.apply(ctx)
@@ -111,7 +120,11 @@ func editThread(ctx context.Context, b ThreadBackend, a Args) (Result, error) {
 			if !strings.HasPrefix(err.Error(), e.field+":") {
 				err = fmt.Errorf("%s: %w", e.field, err)
 			}
-			return Result{}, undoEdits(ctx, done, err)
+			stayed, err := undoEdits(rollback, done, err)
+			if !stayed {
+				undo.From(ctx).Forget(ctx)
+			}
+			return Result{}, err
 		}
 		s, done = t, append(done, e)
 	}
@@ -122,21 +135,22 @@ func editThread(ctx context.Context, b ThreadBackend, a Args) (Result, error) {
 	return Result{Message: "thread " + threadLabel(s) + ": " + strings.Join(said, "; "), JSON: publicrecord.Thread(s)}, nil
 }
 
-// undoEdits puts back what done changed, the last first, and is err with what stayed changed.
-func undoEdits(ctx context.Context, done []edit, err error) error {
-	var stayed []string
+// undoEdits puts back what done changed, the last first, and is err with what stayed changed;
+// stayed says whether anything did.
+func undoEdits(ctx context.Context, done []edit, err error) (stayed bool, _ error) {
+	var kept []string
 	for i := len(done) - 1; i >= 0; i-- {
 		if done[i].undo(ctx) != nil {
-			stayed = append(stayed, done[i].field)
+			kept = append(kept, done[i].field)
 		}
 	}
-	if len(stayed) > 0 {
-		return fmt.Errorf("%w; %s stayed changed", err, strings.Join(stayed, " and "))
+	if len(kept) > 0 {
+		return true, fmt.Errorf("%w; %s stayed changed", err, strings.Join(kept, " and "))
 	}
 	if len(done) > 0 {
-		return fmt.Errorf("%w; nothing changed", err)
+		return false, fmt.Errorf("%w; nothing changed", err)
 	}
-	return err
+	return false, err
 }
 
 // editBudget is thread.edit's budget in USD, checked; 0 when not given (Has tells them apart).

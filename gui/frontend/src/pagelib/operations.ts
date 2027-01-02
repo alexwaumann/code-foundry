@@ -1779,7 +1779,7 @@ export interface CommandTypes {
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
   }, TranscriptItem | null];
-  /** Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none. A call may take up to a minute. The result waits for the page's watches of thread.list, thread.read, worktree.list. */
+  /** Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none. A call may take up to a minute. The result waits for the page's watches of thread.list, thread.read, undo.list, worktree.list. */
   "thread.edit": [{
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
@@ -1943,14 +1943,14 @@ export interface CommandTypes {
     /** The thread (default: the one this runs in, or the selected one) (or a unique suffix of 4+ characters); a page names the one that the user picked in it, by its whole id */
     thread?: string;
   }, PullRequestLinked | null];
-  /** Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle. A call may take up to 6 minutes. The result waits for the page's watches of thread.list, thread.read, worktree.list. */
+  /** Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle. A call may take up to 6 minutes. The result waits for the page's watches of thread.list, thread.read, undo.list, worktree.list. */
   "thread.project.add": [{
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
     /** Project id or name */
     project: string;
   }, ThreadSummary | null];
-  /** Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace. The result waits for the page's watches of thread.list, thread.read, worktree.list. */
+  /** Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace. The result waits for the page's watches of thread.list, thread.read, undo.list, worktree.list. */
   "thread.project.remove": [{
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
@@ -1962,7 +1962,7 @@ export interface CommandTypes {
     /** The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters) */
     thread: string[];
   }, ThreadBatch | null];
-  /** Renames the thread, or with auto names it again by its overall task. A call may take up to a minute. The result waits for the page's watches of thread.list. */
+  /** Renames the thread, or with auto names it again by its overall task. A call may take up to a minute. The result waits for the page's watches of thread.list, undo.list. */
   "thread.rename": [{
     /** The new name, which turns off automatic naming. Required without auto. */
     name?: string;
@@ -2047,7 +2047,7 @@ export interface CommandTypes {
     /** With plugin, a source arg as name=value; the rest default from the source and this thread (its id, pull request, project) */
     arg?: string[];
   }, ThreadBatch | null];
-  /** Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that space's focused pane; nothing switches spaces. The result waits for the page's watches of layout.get, thread.list. */
+  /** Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that space's focused pane; nothing switches spaces. The result waits for the page's watches of layout.get, thread.list, undo.list. */
   "thread.space.move": [{
     /** The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters) */
     thread: string[];
@@ -2118,7 +2118,7 @@ export interface CommandTypes {
     /** Default: yours */
     thread?: string;
   }, VisualResult | null];
-  /** Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you. The result waits for the page's watches of dictation.vocabulary.list, project.list, settings.get, theme.list, thread.read, undo.list, workspace.list. */
+  /** Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you. The result waits for the page's watches of dictation.vocabulary.list, layout.get, project.list, settings.get, theme.list, thread.list, thread.read, undo.list, workspace.list, worktree.list. */
   "undo.run": [{
     /** The undo's id (u-...), as the change's answer gave it, or undo list */
     undo: string;

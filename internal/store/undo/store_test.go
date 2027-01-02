@@ -157,17 +157,103 @@ func TestRecordGoesInWithTheAct(t *testing.T) {
 	}
 }
 
-func TestRecordedTwiceIsRefused(t *testing.T) {
-	f := newFixture(t)
-	ctx := undo.WithRecorder(context.Background(), f.m.Recorder(plan(undo.User, "twice")))
-	tx, _ := f.db.BeginTx(ctx, nil)
-	defer func() { _ = tx.Rollback() }()
-	if err := undo.Record(ctx, tx, part("a")); err != nil {
+// write is one write of a call whose act is several: its parts go in its own transaction,
+// which commits unless rollback.
+func (f fixture) write(t *testing.T, ctx context.Context, rollback bool, parts ...undo.Part) {
+	t.Helper()
+	tx, err := f.db.BeginTx(ctx, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := undo.Record(ctx, tx, part("b")); err == nil {
-		t.Error("a second record in one call was taken")
+	if err := undo.Record(ctx, tx, parts...); err != nil {
+		_ = tx.Rollback()
+		t.Fatal(err)
 	}
+	if rollback {
+		_ = tx.Rollback()
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func partIDs(u *undo.Undo) string {
+	if u == nil {
+		return "none"
+	}
+	var ids []string
+	for _, p := range u.Parts {
+		ids = append(ids, p.ID)
+	}
+	return strings.Join(ids, " ")
+}
+
+// step is one write of a call: its parts, and whether its transaction rolls back.
+type step struct {
+	parts    []undo.Part
+	rollback bool
+}
+
+// A call that writes several times has one undo, of the writes that committed: each adds its
+// parts in its own transaction.
+func TestSeveralWritesOneUndo(t *testing.T) {
+	big := undo.Part{ID: "big", Data: json.RawMessage(`"` + strings.Repeat("x", undo.MaxParts-100) + `"`)}
+	tests := []struct {
+		name string
+		// writes are the parts of each write, and whether it rolls back.
+		writes        []step
+		want, warning string
+	}{
+		{name: "each write adds its parts", writes: []step{{parts: []undo.Part{part("a")}}, {parts: []undo.Part{part("b"), part("c")}}}, want: "a b c"},
+		{name: "a write that did not commit adds nothing", writes: []step{{parts: []undo.Part{part("a")}}, {parts: []undo.Part{part("b")}, rollback: true}, {parts: []undo.Part{part("c")}}}, want: "a c"},
+		{name: "a first write that did not commit leaves the next to start it", writes: []step{{parts: []undo.Part{part("a")}, rollback: true}, {parts: []undo.Part{part("b")}}}, want: "b"},
+		{name: "over the bound there is none, rather than one of only some", writes: []step{{parts: []undo.Part{part("a")}}, {parts: []undo.Part{big, part("b")}}, {parts: []undo.Part{part("c")}}}, want: "none", warning: "this cannot be undone: too large to record"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			r := f.m.Recorder(plan(undo.User, "several"))
+			ctx := undo.WithRecorder(context.Background(), r)
+			for _, w := range tt.writes {
+				f.write(t, ctx, w.rollback, w.parts...)
+			}
+			u, warning := r.Made(ctx)
+			if got := partIDs(u); got != tt.want || warning != tt.warning {
+				t.Errorf("parts %s, warning %q; want %s, %q", got, warning, tt.want, tt.warning)
+			}
+			if list, _ := f.m.List(ctx, undo.User); len(list) > 1 || (len(list) == 1) != (u != nil) {
+				t.Errorf("listed %+v", list)
+			}
+		})
+	}
+}
+
+// A command that put back all it did forgets its undo; one that writes after that starts anew.
+func TestForget(t *testing.T) {
+	f := newFixture(t)
+	r := f.m.Recorder(plan(undo.User, "rolled back"))
+	ctx := undo.WithRecorder(context.Background(), r)
+	f.write(t, ctx, false, part("a"))
+	heard := bus.Subscribe[undo.Changed](f.bus, 4)
+	defer heard.Close()
+	r.Forget(ctx)
+	if list, _ := f.m.List(ctx, undo.User); len(list) != 0 {
+		t.Errorf("listed %+v after Forget", list)
+	}
+	select {
+	case <-heard.C():
+	case <-time.After(time.Second):
+		t.Error("Forget was not announced: a watch of undo.list that read the record keeps it")
+	}
+	if u, _ := r.Made(ctx); u != nil {
+		t.Errorf("made %+v after Forget", u)
+	}
+	f.write(t, ctx, false, part("b"))
+	if u, _ := r.Made(ctx); partIDs(u) != "b" {
+		t.Errorf("a write after Forget: %s, want b", partIDs(u))
+	}
+	(*undo.Recorder)(nil).Forget(ctx) // a call that records none
 }
 
 func TestTooLargeToRecord(t *testing.T) {

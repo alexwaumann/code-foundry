@@ -22,6 +22,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
@@ -474,6 +475,11 @@ type record struct {
 	s           Thread
 	run         *runner // non-nil while a claude process belongs to the thread
 	namingTried bool    // one naming call per thread (per daemon run)
+	// namingMsg is the first user message the runner handed the namer (startNaming), run or
+	// not, and namerRunning is set while that call is out: a provisional name that a rename's
+	// way back gives back is named from it again (Rename).
+	namingMsg    string
+	namerRunning bool
 	// first is the thread's first prompt, handed to its runner by spawn.
 	first *outgoing
 	// reserved is set while a stopped thread starts and has no runner yet (reserve in
@@ -754,6 +760,12 @@ func (m *Manager) update(id string, persist bool, fn func(*record)) (Thread, boo
 // re-evaluated after the wake subscriptions saw the change (a one-shot that fired is
 // gone by then, its wake queued).
 func (m *Manager) commitLocked(rec *record, persist bool) {
+	m.commitPartsLocked(context.Background(), rec, persist, nil)
+}
+
+// commitPartsLocked is commitLocked for a change that ctx's call can take back: parts, of its
+// undo, go in the transaction that saves the row (saveRow).
+func (m *Manager) commitPartsLocked(ctx context.Context, rec *record, persist bool, parts []undo.Part) {
 	m.putAwayPassUpsLocked(rec) // an archived or removed lead's or worker's pass-ups go (passup.go)
 	m.rehostAppAsksLocked(rec)  // and what it showed for a thread below it (appask.go)
 	if m.applyWaitingLocked(rec) {
@@ -764,7 +776,7 @@ func (m *Manager) commitLocked(rec *record, persist bool) {
 		if rec.wait.passUp {
 			saved = rec.rawThread() // the overlay is the open requests', which a restart loses or opens again
 		}
-		if err := saveThread(context.Background(), m.opts.DB, saved); err != nil {
+		if err := m.saveRow(ctx, saved, parts); err != nil {
 			m.log.Error("persist thread", "thread", rec.s.ID, "err", err)
 		}
 	}
@@ -1338,7 +1350,7 @@ func (m *Manager) claudeCommand(ctx context.Context, s Thread, l launch, g grant
 }
 
 // Rename sets a user-chosen name and disables auto-naming.
-func (m *Manager) Rename(_ context.Context, id, name string) (Thread, error) {
+func (m *Manager) Rename(ctx context.Context, id, name string) (Thread, error) {
 	name, err := cleanName(name, false)
 	if err != nil {
 		return Thread{}, err
@@ -1349,8 +1361,21 @@ func (m *Manager) Rename(_ context.Context, id, name string) (Thread, error) {
 	if err != nil {
 		return Thread{}, err
 	}
-	rec.s.Name, rec.s.AutoNamed, rec.s.NameProvisional, rec.namingTried = name, false, false, true
-	m.commitLocked(rec, true)
+	// A way back gives the name back as it was given: a name the namer gave is the namer's again.
+	c, _ := UndoingIn(ctx, id)
+	provisional := c.Naming == NamedProvisional
+	if err := m.changeLocked(ctx, rec, func(rec *record) {
+		rec.s.Name, rec.s.AutoNamed, rec.s.NameProvisional = name, c.Naming != "", provisional
+		rec.namingTried = !provisional || rec.namerRunning
+	}); err != nil {
+		return Thread{}, err
+	}
+	// A provisional name given back is the namer's to replace, as before the rename: a call
+	// still out lands on it, the runner makes one it has not made yet, and else it starts
+	// here, once this call lets go of the lock.
+	if provisional && !rec.namerRunning && rec.namingMsg != "" {
+		go m.startNaming(id, rec.namingMsg)
+	}
 	return rec.s, nil
 }
 
@@ -1651,11 +1676,14 @@ func (m *Manager) detach(r *runner, fn func(*Thread)) {
 func (m *Manager) startNaming(id, msg string) {
 	m.mu.Lock()
 	rec, ok := m.recs[id]
+	if ok && rec.namingMsg == "" {
+		rec.namingMsg = msg
+	}
 	if !ok || rec.namingTried || rec.s.namedForGood() || m.closed {
 		m.mu.Unlock()
 		return
 	}
-	rec.namingTried = true
+	rec.namingTried, rec.namerRunning = true, true
 	m.wg.Add(1)
 	m.mu.Unlock()
 	go func() {
@@ -1665,12 +1693,20 @@ func (m *Manager) startNaming(id, msg string) {
 		start := time.Now()
 		n, err := m.callNamer(ctx, id, NamingRequest{Message: msg})
 		if err != nil {
+			m.mu.Lock()
+			if rec, ok := m.recs[id]; ok {
+				rec.namerRunning = false
+			}
+			m.mu.Unlock()
 			m.log.Warn("auto-naming failed", "thread", id, "err", err)
 			return
 		}
 		name := n.Title
 		applied := false
-		if _, ok := m.update(id, true, func(rec *record) { applied = rec.s.applyNamerTitle(name) }); !ok {
+		if _, ok := m.update(id, true, func(rec *record) {
+			rec.namerRunning = false
+			applied = rec.s.applyNamerTitle(name)
+		}); !ok {
 			return // removed meanwhile
 		}
 		took := time.Since(start).Round(time.Millisecond).String()

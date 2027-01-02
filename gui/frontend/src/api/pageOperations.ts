@@ -1603,7 +1603,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       workspace: { type: "string", required: false },
     },
     argsLimit: 8192,
-    changes: ["thread.list", "thread.read", "worktree.list"],
+    changes: ["thread.list", "thread.read", "undo.list", "worktree.list"],
   }],
   ["thread.fork", {
     kind: "action", watch: false, needs: "", args: {
@@ -1765,7 +1765,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       project: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["thread.list", "thread.read", "worktree.list"],
+    changes: ["thread.list", "thread.read", "undo.list", "worktree.list"],
   }],
   ["thread.project.remove", {
     kind: "action", watch: false, needs: "", args: {
@@ -1773,7 +1773,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       project: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["thread.list", "thread.read", "worktree.list"],
+    changes: ["thread.list", "thread.read", "undo.list", "worktree.list"],
   }],
   ["thread.read", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -1802,7 +1802,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
-    changes: ["thread.list"],
+    changes: ["thread.list", "undo.list"],
   }],
   ["thread.report", {
     kind: "action", watch: false, needs: "", args: {
@@ -1898,7 +1898,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       space: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["layout.get", "thread.list"],
+    changes: ["layout.get", "thread.list", "undo.list"],
   }],
   ["thread.subscribe", {
     kind: "action", watch: false, needs: "", args: {
@@ -1965,7 +1965,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       undo: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["dictation.vocabulary.list", "project.list", "settings.get", "theme.list", "thread.read", "undo.list", "workspace.list"],
+    changes: ["dictation.vocabulary.list", "layout.get", "project.list", "settings.get", "theme.list", "thread.list", "thread.read", "undo.list", "workspace.list", "worktree.list"],
   }],
   ["url.open", {
     kind: "action", watch: false, needs: "", args: {

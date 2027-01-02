@@ -478,15 +478,21 @@ export async function respondThread(threadId: string, requestId: string, decisio
  * after the running turn (Thread.effortPending says so meanwhile).
  */
 export async function setThreadEffort(threadId: string, effort: string): Promise<boolean> {
-  return (await runCommandForResult(THREAD_COMMANDS.edit, { thread: threadId, effort }, { ctx: threadContext(threadId), quiet: true })) !== null;
+  return (await runCommandForResult(THREAD_COMMANDS.edit, { thread: threadId, effort }, { ctx: threadContext(threadId), ...PICKED })) !== null;
 }
 
-/** Switches the model from the next request (thread.edit --model). From the composer's picker, which shows it: no success toast. */
-export function setThreadModel(threadId: string, model: string): Promise<boolean> {
-  return runCommand(THREAD_COMMANDS.edit, { thread: threadId, model }, threadContext(threadId), { inView: true });
+/**
+ * What the composer's pickers run with: the picker shows the new value and is its own way back, so
+ * neither a success toast nor an Undo toast (the undo stays in undo.list).
+ */
+const PICKED = { inView: true, undoToast: false } as const;
+
+/** Switches the model from the next request (thread.edit --model), from the composer's picker. */
+export async function setThreadModel(threadId: string, model: string): Promise<boolean> {
+  return (await runCommandForResult(THREAD_COMMANDS.edit, { thread: threadId, model }, { ctx: threadContext(threadId), ...PICKED })) !== null;
 }
 
-/** Switches the permission mode (thread.edit --permission); Claude's default cannot be chosen live. From the composer's picker, which shows it: no success toast. */
-export function setThreadPermission(threadId: string, permission: ComposePermission): Promise<boolean> {
-  return runCommand(THREAD_COMMANDS.edit, { thread: threadId, permission }, threadContext(threadId), { inView: true });
+/** Switches the permission mode (thread.edit --permission), from the composer's picker; Claude's default cannot be chosen live. */
+export async function setThreadPermission(threadId: string, permission: ComposePermission): Promise<boolean> {
+  return (await runCommandForResult(THREAD_COMMANDS.edit, { thread: threadId, permission }, { ctx: threadContext(threadId), ...PICKED })) !== null;
 }

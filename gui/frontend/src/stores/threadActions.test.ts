@@ -10,7 +10,7 @@ vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice:
 const levels = () => notify.mock.calls.map(([n]) => n.level);
 
 
-const { archiveThread, renameThread, respondThread, setThreadModel, setThreadPermission, THREAD_COMMANDS } = await import("./threadActions");
+const { archiveThread, renameThread, respondThread, setThreadEffort, setThreadModel, setThreadPermission, THREAD_COMMANDS } = await import("./threadActions");
 const { useThreadStore } = await import("./thread");
 
 type Opts = { expected?: (err: unknown) => boolean };
@@ -43,13 +43,19 @@ describe("archiveThread", () => {
 });
 
 describe("controls that show their own result", () => {
+  it("renameThread (the row's name editor) runs inView: no success toast", async () => {
+    await renameThread("s4", "New name");
+    expect(commands.runCommand).toHaveBeenCalledWith(THREAD_COMMANDS.rename, expect.anything(), { activeThreadId: "s4" }, { inView: true });
+  });
+
   it.each([
-    ["renameThread (the row's name editor)", () => renameThread("s4", "New name"), THREAD_COMMANDS.rename],
-    ["setThreadModel (the composer's picker)", () => setThreadModel("s4", "opus"), THREAD_COMMANDS.edit],
-    ["setThreadPermission (the composer's picker)", () => setThreadPermission("s4", "auto"), THREAD_COMMANDS.edit],
-  ] as const)("%s runs inView: no success toast", async (_what, run, name) => {
-    await run();
-    expect(commands.runCommand).toHaveBeenCalledWith(name, expect.anything(), { activeThreadId: "s4" }, { inView: true });
+    ["setThreadModel", () => setThreadModel("s4", "opus")],
+    ["setThreadPermission", () => setThreadPermission("s4", "auto")],
+    ["setThreadEffort", () => setThreadEffort("s4", "high")],
+  ] as const)("%s (the composer's picker) offers neither a success toast nor an Undo toast", async (_what, run) => {
+    commands.runCommandForResult.mockResolvedValueOnce({ message: "", resultJson: "{}" });
+    expect(await run()).toBe(true);
+    expect(commands.runCommandForResult).toHaveBeenCalledWith(THREAD_COMMANDS.edit, expect.anything(), { ctx: { activeThreadId: "s4" }, inView: true, undoToast: false });
   });
 });
 
