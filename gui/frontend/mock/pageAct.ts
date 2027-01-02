@@ -18,7 +18,17 @@ import { actSettled } from "./pageWatches";
 import type { PageCaller } from "./pageResources";
 import type { MockClients } from "./clients";
 import type { World } from "./world";
-import { upfront } from "./appDialogs";
+import { upfront as upfrontOf } from "./appDialogs";
+
+/** What a page's act says up front, with a refusal of it (ask for a command without a dialog, ask
+ * and yes together) as the daemon answers a page: as the command's refusal (pageCallError). */
+function upfront(name: string, ask: boolean, yes: boolean, pick: boolean) {
+  try {
+    return upfrontOf(name, ask, yes, pick);
+  } catch (err) {
+    throw pageCallError(err);
+  }
+}
 
 type Response = MessageInitShape<typeof InvokeCommandResponseSchema>;
 

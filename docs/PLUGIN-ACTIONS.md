@@ -51,7 +51,7 @@ when they differ, or **new** when nothing does it today.
   filled in, and answers with what the action answers, or `declined` when the user closed it ([PLUGIN-VIEWS.md](PLUGIN-VIEWS.md),
   section 7). What it asks for need not be given, also where it is required without `ask`. Built for `project.add`,
   `workspace.new`, `project.publish`, `action.add`, `action.edit`, `thread.snooze`, `thread.move`, `space.remove`,
-  `worktree.delete`, `worktree.cleanup`, `thread.pr.link`, `pr.merge`, `pr.review` and `pr.comment`.
+  `worktree.delete`, `worktree.cleanup`, `thread.pr.link`, `pr.merge`, `pr.review`, `pr.comment` and `project.locate`.
 - `pick`, on an action that the app has a picker for (`pick` in `command.list`: `thread.goto`, `file.goto` and `pr.goto`),
   answers with what the user picked there, or `declined`, and opens nothing: `{thread: {id, name}}`,
   `{pullRequest: {repo, number, title}}`, `{file: {path, worktree}}`. A file is picked in the checkouts of the page's thread.
@@ -167,7 +167,7 @@ Projects, their checkouts, and what is in them.
 | `project.new` | **name** | Start an empty project. | `project.create` |
 | `project.add` | path or repo, from | Add a folder, or clone a repository first. With `ask`, the user adds one in the Add Project dialog, on the tab that `from` names; with `repo` too, its GitHub tab shows that repository and the clone is the user's click. | `project.clone` |
 | `project.edit` | project, include-ignored | Change a project's own settings: the ignored files that its searches include. `review-in` comes with the setting that it would change, which no project has yet. | `project.files.include` |
-| `project.locate` | project, **path** | Tell a project where its folder went after it was moved or renamed outside the app: it keeps its id, its threads and open tabs follow, and its worktrees are repaired (`left` names those that were not). No undo: locating it again corrects a wrong folder. |  |
+| `project.locate` | project, **path** | Tell a project where its folder went after it was moved or renamed outside the app: it keeps its id, its threads and open tabs follow, and its worktrees are repaired (`left` names those that were not). No undo: locating it again corrects a wrong folder. With `ask`, the user gives the folder in the app's folder step. |  |
 | `project.publish` | project, owner, name, visibility | Put a project on GitHub. With `ask`, the user picks the owner and the visibility in the app's publish dialog. | `project.github.publish` |
 | `project.rename` | **name**, project | Rename a project. |  |
 | `project.remove` ⚿ | project | Stop tracking a project. Clean worktrees that the app made and nobody uses go too, once its undo can no longer bring the project back. The undo brings back the project under its id, its actions and its places in workspaces. | `project.unregister` |

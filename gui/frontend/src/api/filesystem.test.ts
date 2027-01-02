@@ -1,7 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it, vi } from "vitest";
 import { listingMessage } from "@/components/palette/usePathListing";
-import { listSkills, PathRejectedError, searchFiles, SKILL_CHECKOUTS, toSkillView } from "./filesystem";
+import { listDirectories, listSkills, PathRejectedError, searchFiles, SKILL_CHECKOUTS, toSkillView } from "./filesystem";
 import { read } from "./reads";
 
 vi.mock("./reads", () => ({ read: vi.fn() }));
@@ -35,6 +35,13 @@ describe("listingMessage", () => {
   ])("%s", (_name, err, want) => {
     expect(listingMessage(err)).toBe(want);
   });
+});
+
+// The palette's path prompt asks before anything is typed: the home folder, not a refusal.
+it("lists the home folder for an empty input", async () => {
+  vi.mocked(read).mockResolvedValueOnce({ items: [], completion: "~/", more: false });
+  await listDirectories("");
+  expect(vi.mocked(read).mock.lastCall?.slice(0, 2)).toEqual(["file.directories", { prefix: "~" }]);
 });
 
 describe("searchFiles", () => {

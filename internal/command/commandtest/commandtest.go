@@ -176,6 +176,8 @@ type Project struct {
 	Projects          []*v1.Project
 	CreateWorktreeErr error
 	OnCreateWorktree  func(command.CreateWorktreeParams)
+	// LocatableErr is what Locatable says of every project: nil lets project.locate's folder step open.
+	LocatableErr error
 	// Left is what Locate answers it left of the worktrees.
 	Left []command.LeftWorktree
 	// OnCleanup answers CleanupWorktrees (dry runs included); nil answers an empty

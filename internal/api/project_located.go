@@ -8,6 +8,15 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
+// Locatable is why Locate would refuse the project whatever folder it is given
+// (project.Registry.Locatable): nil when a folder may be asked for.
+func (h *Project) Locatable(id string) error {
+	if err := h.projects.Locatable(id); err != nil {
+		return projectError(err)
+	}
+	return nil
+}
+
 // Locate points a project at the folder it moved to (project.Registry.Locate). The path is what
 // a user typed: "~" expands to home.
 func (h *Project) Locate(ctx context.Context, id, path string) (command.Located, error) {

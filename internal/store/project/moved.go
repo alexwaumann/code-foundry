@@ -60,6 +60,28 @@ type LeftWorktree struct {
 	Why  string
 }
 
+// Locatable implements Registry.
+func (g *Git) Locatable(id string) error {
+	st := g.project(id)
+	if st == nil {
+		return nil
+	}
+	return g.stillThere(id, st.meta.Load())
+}
+
+// stillThere refuses to move project id while the folder it was added at is still there. One it
+// was located at may still be there: that was a wrong pick, which is located again.
+func (g *Git) stillThere(id string, prev *projectMeta) error {
+	g.mu.RLock()
+	_, located := g.moved[id]
+	g.mu.RUnlock()
+	if _, err := os.Stat(prev.Path); !errors.Is(err, fs.ErrNotExist) && !located {
+		return fmt.Errorf("%w: %s's folder is still there (%s); a project follows its folder only once it is gone from there",
+			ErrFailedPrecondition, prev.Name, prev.Path)
+	}
+	return nil
+}
+
 // Locate implements Registry.
 func (g *Git) Locate(ctx context.Context, id, path string) (Located, error) {
 	left, err := g.locate(ctx, id, path)
@@ -107,13 +129,8 @@ func (g *Git) locate(ctx context.Context, id, path string) ([]LeftWorktree, erro
 	if mainPath == prev.Path {
 		return nil, fmt.Errorf("%w: %s is already in %s", ErrFailedPrecondition, prev.Name, mainPath)
 	}
-	// Only where it was added: one it was located at may still be there (a wrong pick).
-	g.mu.RLock()
-	_, located := g.moved[id]
-	g.mu.RUnlock()
-	if _, err := os.Stat(prev.Path); !errors.Is(err, fs.ErrNotExist) && !located {
-		return nil, fmt.Errorf("%w: %s's folder is still there (%s); a project follows its folder only once it is gone from there",
-			ErrFailedPrecondition, prev.Name, prev.Path)
+	if err := g.stillThere(id, prev); err != nil {
+		return nil, err
 	}
 	snap := g.Snapshot()
 	for _, p := range snap.Projects {

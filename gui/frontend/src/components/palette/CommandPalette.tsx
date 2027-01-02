@@ -27,6 +27,7 @@ import { jumpsToPullRequests } from "@/stores/gotoPullRequest";
 import { useSearchDialogStore } from "@/stores/searchDialog";
 import { requestPaneFocus } from "@/stores/shellView";
 import { notePaletteClose, useGotoPickStore } from "@/stores/gotoPick";
+import { paletteAnswers, takePaletteAsk } from "@/stores/paletteAsk";
 import { takePaletteRestore, useUiStore } from "@/stores/ui";
 import { cn } from "@/lib/utils";
 
@@ -109,8 +110,11 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
   const invoke = (c: CommandView, values: Record<string, string>) => {
     // Edit Action: its editor, with the action its prompt gave.
     const shown = presentAfterPrompts(callOf(c), values);
+    // Taken before the close, which would answer a caller's ask as closed: this run answers it.
+    const answer = shown ? null : takePaletteAsk(c.name);
     close();
-    if (!shown) invokeStarted(c.name, values, context);
+    if (answer) void answer(values, context);
+    else if (!shown) invokeStarted(c.name, values, context);
   };
 
   const enterPrompt = (p: ArgPrompt) => {
@@ -200,6 +204,8 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
     if (!prompt) return;
     const prev = previousArg(prompt);
     if (prev) enterPrompt(prev);
+    // A caller's step: its command list is not what was asked for, so going back out closes it.
+    else if (paletteAnswers(prompt.command.name)) close();
     else {
       setPrompt(null);
       setQuery("");

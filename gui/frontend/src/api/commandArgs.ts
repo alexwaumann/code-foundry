@@ -181,7 +181,7 @@ export interface CommandArgNames {
   "project.edit": "include-ignored" | "project";
   "project.inspect": "path" | "select";
   "project.list": "project" | "select" | "watch";
-  "project.locate": "path" | "project";
+  "project.locate": "dialog" | "path" | "project" | "window";
   "project.new": "name";
   "project.open": "focus" | "pane" | "project" | "worktree";
   "project.publish": "dialog" | "name" | "owner" | "project" | "visibility" | "window";

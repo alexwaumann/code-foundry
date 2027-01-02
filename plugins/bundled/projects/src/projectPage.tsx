@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Tip, cn,
 } from "@cf/ui";
-import { ChevronDown, CloudUpload, Folder, FolderX, GitBranchPlus, Play, RefreshCw, Trash2 } from "@cf/icons";
-import { initGit, newTerminalIn, newThreadIn, publish, removeProject, run, runAsked } from "./actions.js";
+import { ChevronDown, CloudUpload, Folder, FolderSearch, FolderX, GitBranchPlus, Play, RefreshCw, Trash2 } from "@cf/icons";
+import { initGit, locateProject, newTerminalIn, newThreadIn, publish, removeProject, run, runAsked } from "./actions.js";
 import { Checks, ChecksBadge, CopyPath, DetailRow, KindIcon, MetaDot, NameEditor, SectionHeader, TitleBlock, useNow } from "./bits.js";
 import { ACTION_ICON, CheckoutsTable, Leftovers, worktreeKey } from "./checkouts.js";
 import { useActions, useProjects, useTerminals, useThreadList, useWorkspaces, useWorktrees } from "./data.js";
@@ -279,9 +279,14 @@ export function ProjectPage({ id, reveal, onRevealed }: { id: string; reveal: st
             <>
               <ProjectTitle p={p} main={mainWt} worktrees={worktrees} compact={compact} />
               {p.error && (
-                <KindNote error icon={<FolderX />} action={<Button type="button" variant="outline" size="sm" className="h-7" onClick={() => removeProject(id)}><Trash2 />Remove project</Button>}>
+                <KindNote error icon={<FolderX />} action={<div className="flex flex-wrap gap-2">
+                  {p.folderGone && <Button type="button" variant="outline" size="sm" className="h-7" onClick={() => locateProject(id)}><FolderSearch />Locate project folder…</Button>}
+                  <Button type="button" variant="outline" size="sm" className="h-7" onClick={() => removeProject(id)}><Trash2 />Remove project</Button>
+                </div>}>
                   <span className="block font-medium">{folderProblem(p)}.</span>
-                  <span className="text-cf-text-secondary">Put it back at {tildify(p.path)}, or remove the project.</span>
+                  <span className="text-cf-text-secondary">{p.folderGone
+                    ? <>Put it back at {tildify(p.path)}, locate it where it went, or remove the project.</>
+                    : <>Put it back at {tildify(p.path)}, or remove the project.</>}</span>
                 </KindNote>
               )}
               {step === "publish" && (

@@ -6609,13 +6609,20 @@ export class World {
    * may still be there. The mock's disk has no origins or worktree links, so only a git project
    * moving to a folder without git is refused as another repository, and no worktree is left.
    */
+  /** project.Registry.Locatable: refuses a project whose folder is still where it was added and that
+   * was never located, which no folder can be given for; nothing for an id it does not know. */
+  locatable(id: string): void {
+    const p = this.projects.get(id);
+    if (p && !p.located && folderExists(p.path) && !this.files?.removedTree(p.path)) throw new CommandError("refused", `${p.name}'s folder is still there (${p.path}); a project follows its folder only once it is gone from there`);
+  }
+
   locateProject(id: string, raw: string): MockProject {
     const p = this.projects.get(id);
     if (!p) throw new CommandError("notfound", `no project ${goQuote(id)}`);
     const found = projectFolder(this.folderPath(raw)) ?? { path: this.folderPath(raw), git: false };
     const to = found.path;
     if (to === p.path) throw new CommandError("refused", `${p.name} is already in ${to}`);
-    if (!p.located && folderExists(p.path) && !this.files?.removedTree(p.path)) throw new CommandError("refused", `${p.name}'s folder is still there (${p.path}); a project follows its folder only once it is gone from there`);
+    this.locatable(id);
     const other = [...this.projects.values()].find((r) => r.id !== id && r.path === to);
     if (other) throw new CommandError("refused", `${to} is the folder of project ${other.name}`);
     if (p.git !== false && !found.git) throw new CommandError("refused", `${to} is not a git repository, and ${p.name} is`);

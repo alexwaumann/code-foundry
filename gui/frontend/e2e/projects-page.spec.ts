@@ -527,13 +527,69 @@ test("a project whose folder went says so on its row and its page, and the page 
   await expect(navRow(frame, "p:repo-gp")).toContainText("Its folder is not there: moved or deleted");
   await goToProject(frame, "repo-gp", "ghostty-playground");
   const section = pageSection(frame, "ghostty-playground");
-  await expect(section.getByText("Put it back at ~/src/ghostty-playground, or remove the project.")).toBeVisible();
+  await expect(section.getByText("Put it back at ~/src/ghostty-playground, locate it where it went, or remove the project.")).toBeVisible();
   await expect(section.getByRole("button", { name: "Remove project" })).toBeVisible();
   // Its tables would only be empty.
   await expect(section.getByText("Checkouts", { exact: true })).toHaveCount(0);
   await mockPost(`fs/write?path=${encodeURIComponent(`${gp}/README.md`)}&text=back`);
   await expect(section.getByText("Checkouts", { exact: true })).toBeVisible();
   await expect(section.getByRole("button", { name: "Remove project" })).toHaveCount(0);
+});
+
+// Locate asks for the folder in the app's folder step: the palette at Locate Project Folder…'s
+// prompt for this project. The run there answers the page, so the note goes by itself and the page
+// stays; closing the step says nothing, and a refusal is told once, by the palette.
+test.describe("Locate on a project whose folder went", () => {
+  const gp = "/Users/dev/src/ghostty-playground";
+  const locate = async (page: Page) => {
+    const frame = await openProjectsPage(page);
+    await mockPost(`fs/remove?path=${encodeURIComponent(gp)}`);
+    await expect(navRow(frame, "p:repo-gp")).toContainText("Its folder is not there");
+    await goToProject(frame, "repo-gp", "ghostty-playground");
+    const section = pageSection(frame, "ghostty-playground");
+    await section.getByRole("button", { name: "Locate project folder…" }).click();
+    const palette = page.getByRole("dialog");
+    await expect(palette.getByText("The folder the project is in now").first()).toBeVisible();
+    return { section, palette, input: palette.getByRole("combobox") };
+  };
+  const toasts = (page: Page) => page.locator("[data-sonner-toast]");
+
+  test("the folder given there moves the project, and the page stays on it", async ({ page }) => {
+    const { section, palette, input } = await locate(page);
+    await input.fill("~/Documents/Projects/side-project");
+    await input.press("Enter");
+    await expect(palette).toHaveCount(0);
+    await expect(section.getByText("Checkouts", { exact: true })).toBeVisible();
+    await expect(section.getByRole("button", { name: "Locate project folder…" })).toHaveCount(0);
+    await expect(section.getByText("~/Documents/Projects/side-project")).toBeVisible();
+    await expect(toasts(page).filter({ hasText: "failed" })).toHaveCount(0);
+  });
+
+  for (const [how, close] of [
+    ["Escape", (page: Page) => page.keyboard.press("Escape")],
+    ["going back out of the step", (page: Page) => page.keyboard.press("Backspace")],
+  ] as const) {
+    test(`closing the step by ${how} says nothing`, async ({ page }) => {
+      const { section, palette } = await locate(page);
+      await close(page);
+      await expect(palette).toHaveCount(0);
+      await expect(section.getByRole("button", { name: "Locate project folder…" })).toBeVisible();
+      // The caller's answer has arrived once the mock has it: nothing is told after it.
+      await expect.poll(async () => (await invocations()).filter((i) => i.name === "dialog.answered").map((i) => i.args.answer)).toEqual(["declined"]);
+      await expect(toasts(page)).toHaveCount(0);
+    });
+  }
+
+  test("a refused folder is told once, in the daemon's words", async ({ page }) => {
+    const { section, input } = await locate(page);
+    await input.fill("~/product/notes");
+    await input.press("Enter");
+    const refusal = toasts(page).filter({ hasText: "/Users/dev/product/notes is not a git repository, and ghostty-playground is" });
+    await expect(refusal).toHaveCount(1);
+    await expect.poll(async () => (await invocations()).filter((i) => i.name === "dialog.answered").map((i) => i.args.answer)).toEqual(["refused"]);
+    await expect(toasts(page)).toHaveCount(1);
+    await expect(section.getByRole("button", { name: "Locate project folder…" })).toBeVisible();
+  });
 });
 
 test("a project removed by the CLI while its page is in a space behind leaves the front space as it was, and that space shows the index", async ({ page }) => {

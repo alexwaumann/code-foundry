@@ -14,7 +14,7 @@ const ms = (iso: string | undefined): number | null => {
 };
 
 const PROJECT_FIELDS = [
-  "items.id", "items.name", "items.path", "items.repo", "items.remotes", "items.git", "items.defaultBranch", "items.includeIgnored", "items.error",
+  "items.id", "items.name", "items.path", "items.repo", "items.remotes", "items.git", "items.defaultBranch", "items.includeIgnored", "items.error", "items.folderGone",
   "items.activity.defaultBranch.branch", "items.activity.defaultBranch.checks", "items.activity.defaultBranch.failing.url", "items.activity.defaultBranch.fetchedAt",
 ] as const;
 
@@ -33,6 +33,7 @@ export function useProjects(): { list?: Project[]; byId: ReadonlyMap<string, Pro
         defaultBranch: p.defaultBranch ?? "",
         includeIgnored: p.includeIgnored,
         error: p.error ?? "",
+        folderGone: p.folderGone === true, // left out when false
         ...(d?.fetchedAt && d.checks
           ? { checks: { branch: d.branch, rollup: d.checks, failingUrl: d.failing.find((c) => c.url)?.url ?? "" } }
           : {}),

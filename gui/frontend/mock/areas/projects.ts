@@ -15,6 +15,7 @@ import { createProject, deleteProject, publishProject } from "../create";
 import { CommandError } from "../errors";
 import { HOME } from "../filesystem";
 import { tildePath } from "../requests";
+import { givenArg } from "../invoke";
 import type { InvokeOut } from "../gitops";
 import { appDialog, dialogAnswered, NothingToAsk } from "../appDialogs";
 import { addProjectDialog } from "./projectAddDialog";
@@ -492,6 +493,20 @@ function projectCommands(world: World): CommandEntry[] {
       return { project: dry.projectId, ...(picked.length > 0 && { worktree: picked.join("\n") }) };
     },
     nothing: (params) => nothingToClean(params.project ?? ""),
+  });
+  // The folder step (commands_project_locate.go locateStep): the palette at project.locate's folder
+  // prompt, for the project a page names.
+  appDialog("project.locate", {
+    view: "project.locate",
+    name: "the folder step",
+    shows: "project.list",
+    params: (w, c, a) => {
+      const id = a.project ?? "";
+      if (!id) throw new CommandError("invalid", "name the project whose folder step opens");
+      if (givenArg(c, "path")) throw new CommandError("invalid", `argument "path": the folder step does not ask for path: give it without ask`);
+      w.locatable(id);
+      return { project: id };
+    },
   });
   appDialog("project.publish", {
     view: "project.publish",

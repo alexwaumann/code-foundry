@@ -5165,8 +5165,21 @@
           "type": "ARG_TYPE_PATH",
           "required": true,
           "description": "The folder the project is in now"
+        },
+        {
+          "name": "dialog",
+          "type": "ARG_TYPE_STRING",
+          "description": "The app's dialog that runs it: the ShowView's id",
+          "internal": true
+        },
+        {
+          "name": "window",
+          "type": "ARG_TYPE_STRING",
+          "description": "The window that shows that dialog: its events stream's client id",
+          "internal": true
         }
-      ]
+      ],
+      "dialog": true
     },
     {
       "name": "repo.get",

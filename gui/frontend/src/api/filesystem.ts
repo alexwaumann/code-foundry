@@ -44,7 +44,9 @@ export class PathRejectedError extends Error {
  */
 export async function listDirectories(prefix: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<DirectoryListingView> {
   try {
-    return toDirectoryListingView(await read("file.directories", { prefix }, { conn, signal }));
+    // An empty input lists the home folder, as the daemon's lister reads "" (fsx.Lister.List); the
+    // read itself requires a prefix.
+    return toDirectoryListingView(await read("file.directories", { prefix: prefix || "~" }, { conn, signal }));
   } catch (err) {
     const f = pageFailure(err);
     if (f.code === "invalid") throw new PathRejectedError(f.error.replace(/^(invalid argument: )+/, ""));
