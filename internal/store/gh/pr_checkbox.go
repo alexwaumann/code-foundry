@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Ticking a task-list box of a pull request's description from the panel. GitHub has no
@@ -63,7 +65,7 @@ func (s *Store) SetPullRequestCheckbox(ctx context.Context, slug string, number 
 	if why != "" {
 		// GitHub's description is not the client's: it must re-read.
 		s.invalidateFull(ctx, k)
-		return CheckboxResult{}, fmt.Errorf("%w: pull request #%d %s; look again and retry", ErrFailedPrecondition, k.number, why)
+		return CheckboxResult{}, refuse.Changed("%w: pull request #%d %s; look again and retry", ErrFailedPrecondition, k.number, why)
 	}
 	word := "Unchecked"
 	if r.Checked {

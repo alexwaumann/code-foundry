@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Passing a worker's question up to the user. A worker's question is its lead's to answer;
@@ -144,7 +146,7 @@ func (m *Manager) passUp(ctx context.Context, lead, worker, requestID string, au
 	if !open {
 		// Withdrawn while the item was written (the worker answered it, or went).
 		m.cancelPassUpItem(lead, item.ID, "withdrawn: the worker no longer asks it")
-		return PassUpResult{}, fmt.Errorf("%w: thread %s's request is no longer open", ErrFailedPrecondition, worker)
+		return PassUpResult{}, refuse.Gone("%w: thread %s's request is no longer open", ErrFailedPrecondition, worker)
 	}
 	// The worker's prompt may have been answered between the look and the registration.
 	if pu.kind != PassUpAsk {
@@ -159,7 +161,7 @@ func (m *Manager) passUp(ctx context.Context, lead, worker, requestID string, au
 				return PassUpResult{}, ErrClosed
 			}
 			m.withdrawPassUps(func(p *passUp) bool { return p.reqID == pu.reqID }, "withdrawn: the worker no longer asks it")
-			return PassUpResult{}, fmt.Errorf("%w: thread %s's request is no longer open", ErrFailedPrecondition, worker)
+			return PassUpResult{}, refuse.Gone("%w: thread %s's request is no longer open", ErrFailedPrecondition, worker)
 		}
 	}
 	m.log.Info("request passed up", "lead", lead, "worker", worker, "kind", pu.kind, "request", pu.reqID, "auto", auto)
@@ -197,7 +199,7 @@ func (m *Manager) reservePassUp(lead, worker, requestID string, pending []Pendin
 	case q != nil:
 		cur, ok := log.get(q.ItemID)
 		if !ok || cur.Request == nil || cur.Request.State != RequestPending {
-			return nil, Item{}, fmt.Errorf("%w: thread %s's request %s is no longer open", ErrFailedPrecondition, worker, q.RequestID)
+			return nil, Item{}, refuse.Gone("%w: thread %s's request %s is no longer open", ErrFailedPrecondition, worker, q.RequestID)
 		}
 		pu.workerReq, pass.WorkerRequest = q.RequestID, q.RequestID
 		if q.Kind == KindPermission {
@@ -232,7 +234,7 @@ func (m *Manager) passUpTarget(w *record, requestID string, pending []PendingReq
 		i := slices.IndexFunc(pending, func(p PendingRequest) bool { return p.RequestID == requestID })
 		switch {
 		case i < 0:
-			return nil, fmt.Errorf("%w: thread %s has no pending request %s", ErrFailedPrecondition, id, requestID)
+			return nil, refuse.Gone("%w: thread %s has no pending request %s", ErrFailedPrecondition, id, requestID)
 		case m.passedLocked(id, requestID):
 			return nil, alreadyPassed(id)
 		}
@@ -248,7 +250,7 @@ func (m *Manager) passUpTarget(w *record, requestID string, pending []PendingReq
 		case !w.passUp.passedAsk.Before(a.At):
 			return nil, alreadyPassed(id)
 		case w.passUp.leadSent.After(a.At):
-			return nil, fmt.Errorf("%w: thread %s's ask was answered: a message from you came after it; nothing to pass up", ErrFailedPrecondition, id)
+			return nil, refuse.Gone("%w: thread %s's ask was answered: a message from you came after it; nothing to pass up", ErrFailedPrecondition, id)
 		default:
 			return nil, nil
 		}

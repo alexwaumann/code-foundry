@@ -16,6 +16,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	composerstore "github.com/alexwaumann/code-foundry/internal/store/composer"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -248,7 +249,7 @@ func (l layout) checkoutOf(ctx context.Context, path, project string) (string, s
 			return "", "", InvalidArg("worktree", "%s is a checkout of project %s, not of %s", path, p.GetName(), named)
 		}
 		if _, err := os.Stat(at); err != nil {
-			return "", "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the checkout %s of project %s is gone: its folder is not there", at, p.GetName()))
+			return "", "", refuse.Said(pageapi.NotFound, fmt.Errorf("the checkout %s of project %s is gone: its folder is not there", at, p.GetName()))
 		}
 		return p.GetId(), at, nil
 	}

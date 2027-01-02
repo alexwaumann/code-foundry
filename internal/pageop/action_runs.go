@@ -101,7 +101,7 @@ func (p actionOutput) Read(ctx context.Context, a pageapi.ActionOutputArgs) (pag
 	o, err := p.Actions.Output(ctx, a.Run, action.OutputOptions{Limit: a.Limit, Before: int64(a.Before)})
 	if errors.Is(err, action.ErrFailedPrecondition) {
 		r, _ := p.Actions.Snapshot().Run(a.Run)
-		return pageapi.ActionRunText{}, pageapi.Errorf(pageapi.Invalid, "the run prints to its terminal: read terminal.text with the id %q", r.TerminalID)
+		return pageapi.ActionRunText{}, pageapi.Errorf(pageapi.NotApplicable, "the run prints to its terminal: read terminal.text with the id %q", r.TerminalID)
 	}
 	if err != nil {
 		return pageapi.ActionRunText{}, actionError(err)

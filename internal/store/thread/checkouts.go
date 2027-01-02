@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
@@ -348,7 +349,7 @@ func (m *Manager) requireCheckouts(t Thread) error {
 			continue
 		}
 		if c.Missing {
-			return fmt.Errorf("%w: the checkout of project %s (%s) is missing: %s", ErrFailedPrecondition,
+			return refuse.Gone("%w: the checkout of project %s (%s) is missing: %s", ErrFailedPrecondition,
 				cmp.Or(c.ProjectName, c.ProjectID), c.ProjectID, cmp.Or(c.Path, "no path"))
 		}
 	}

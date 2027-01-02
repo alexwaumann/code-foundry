@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // The setup stage of Create (setup.go): the same work whether the caller waits for it or
@@ -119,7 +121,7 @@ func (m *Manager) failWaitedSetup(j *setupJob, err error, stopping bool) error {
 	m.cleanSetup(j.ctx, j.id)
 	if s, ok := m.Snapshot().Thread(j.id); ok && s.Removing {
 		m.failSetup(j.id, err)
-		return fmt.Errorf("%w: thread %s was removed during its setup", ErrFailedPrecondition, j.id)
+		return refuse.Gone("%w: thread %s was removed during its setup", ErrFailedPrecondition, j.id)
 	}
 	m.discardCreate(j.id)
 	if stopping {

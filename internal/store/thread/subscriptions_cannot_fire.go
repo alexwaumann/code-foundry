@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Wakes that can never fire. Subscribe refuses one when it knows, and warns when the wake
@@ -31,7 +32,7 @@ func (m *Manager) checkPullRequest(caller context.Context, target string, c Cond
 	case caller.Err() != nil:
 		return nil, "", caller.Err()
 	case errors.Is(err, ErrNotFound):
-		return nil, "", fmt.Errorf("%w: pull request %s does not exist, or this GitHub login cannot see it; check the owner, name and number",
+		return nil, "", refuse.Gone("%w: pull request %s does not exist, or this GitHub login cannot see it; check the owner, name and number",
 			ErrFailedPrecondition, target)
 	case err != nil:
 		return nil, fmt.Sprintf("could not check pull request %s on GitHub (%s), so it was subscribed unchecked: it may be closed, merged or missing, and this may never fire",

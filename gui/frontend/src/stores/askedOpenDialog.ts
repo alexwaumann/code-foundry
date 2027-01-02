@@ -9,6 +9,7 @@
  * answer with nothing done.
  */
 import { useEffect, useState } from "react";
+import { pageFailure } from "@/api/pageFailure";
 import { openDialog, openedDialogs, useDialogShown, type DialogDefinition, type OpenDialogOptions } from "@/lib/openDialog";
 import { DialogError, type DialogResult } from "@/lib/dialogResult";
 import { notify } from "@/lib/notify";
@@ -171,8 +172,12 @@ export async function showAsked<P, R>(definition: DialogDefinition<P, R>, props:
   }
 }
 
-/** How a dialog's run ended: done with what it gave, or refused with the daemon's words (null: cancelled, as when the user said no to a question it asked). */
-export type AskedRun<T> = { ok: true; value: T } | { ok: false; refusal: string | null };
+/**
+ * How a dialog's run ended: done with what it gave, or refused with the daemon's words (null:
+ * cancelled, as when the user said no to a question it asked). `changed`: the daemon refused as
+ * what the dialog showed has moved on since (the code changed), so the dialog reads it again.
+ */
+export type AskedRun<T> = { ok: true; value: T } | { ok: false; refusal: string | null; changed?: boolean };
 
 export interface RunAskedOptions<T> {
   /** Whether the dialog still shows (useDialogShown), read once the run has ended. */
@@ -232,13 +237,16 @@ export function answerRefusal(asked: AskedAnswer | null, refusal: string | null,
 export async function commandRun(name: string, args: Record<string, string>, opts: Omit<RunOptions, "quiet" | "onError" | "expected"> = {}): Promise<AskedRun<CommandResult>> {
   // Set by onError, which control flow does not follow.
   let refusal = null as string | null;
+  let changed = false as boolean;
   const res = await runCommandForResult(name, args, {
     ...opts,
     quiet: true,
-    onError: (m) => {
+    onError: (m, err) => {
       refusal = m;
+      changed = pageFailure(err).code === "changed";
     },
     expected: () => true,
   });
-  return res ? { ok: true, value: res } : { ok: false, refusal };
+  if (res) return { ok: true, value: res };
+  return changed ? { ok: false, refusal, changed } : { ok: false, refusal };
 }

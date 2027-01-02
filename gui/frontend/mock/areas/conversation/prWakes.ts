@@ -17,7 +17,7 @@ import {
   type PullRequestSchema,
 } from "../../../src/gen/codefoundry/v1/gh_pb";
 import { ThreadSubscriptionCondition as C } from "../../../src/gen/codefoundry/v1/thread_subscriptions_pb";
-import { CommandError } from "../../errors";
+import { CommandError, gone } from "../../errors";
 import type { WakeChecks, WakePR, WakePRChange } from "../../wakeText";
 import type { World } from "../../world";
 import { trimSpace } from "../../goStrings";
@@ -173,7 +173,7 @@ export function matchPullRequest(c: C | undefined, p: WakePR, changes: readonly 
  */
 export function checkPullRequest(world: World, target: string, c: C | undefined, cond: string): { pr: WakePR; warning: string } {
   const p = lookupPullRequest(world, target);
-  if (!p) throw new CommandError("refused", `failed precondition: pull request ${target} does not exist, or this GitHub login cannot see it; check the owner, name and number`);
+  if (!p) throw gone(`failed precondition: pull request ${target} does not exist, or this GitHub login cannot see it; check the owner, name and number`);
   if (!prCannotFire(c, p)) {
     return { pr: p, warning: p.state === "closed" && c === C.CHANGED ? `pull request ${target} is closed, so this fires only if it reopens or its title changes` : "" };
   }

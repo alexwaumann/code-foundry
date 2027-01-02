@@ -13,6 +13,7 @@
  * then `seedPrWorld()` in beforeEach. Nothing here imports a store or a mocked module, so the
  * factories may import it; the stores are reset by the test.
  */
+import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { CommandView } from "@/api/command";
 import type {
@@ -31,6 +32,8 @@ import type {
 import { mergeabilityOf, mergeRefusalOf } from "../../mock/prMergeability";
 import { needsOf, statusOf, type NeedFacts } from "../../mock/prNeeds";
 import { setTaskLine, taskMessage } from "../../mock/taskBody";
+import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
+import type { PageErrorCode } from "@/pagelib/operations";
 import { daemon, needsConfirm, type Invocation } from "./daemonFakes";
 
 export const SLUG = "alexwaumann/code-foundry";
@@ -627,8 +630,10 @@ class PrWorld {
     return [slug, n, d];
   }
 
-  private refuse(why: string): ConnectError {
-    return new ConnectError(`failed precondition: ${why}`, Code.FailedPrecondition);
+  /** The daemon's refusal; `said`, the code it says of itself (internal/refuse), such as changed. */
+  private refuse(why: string, said?: PageErrorCode): ConnectError {
+    const details = said ? [{ desc: PageCallFailureSchema, value: create(PageCallFailureSchema, { code: said }) }] : [];
+    return new ConnectError(`failed precondition: ${why}`, Code.FailedPrecondition, undefined, details);
   }
 
   /** Registers the pr.* commands' handlers and their titles in daemonFakes' daemon. */
@@ -691,16 +696,18 @@ class PrWorld {
       // --auto (the app's dialog only): auto-merge on, unless GitHub can merge it now (ErrMergeableNow), which merges it at once.
       if (inv.args.auto === "true" && pr.mergeState !== "clean") {
         if (inv.args["delete-branch"] === "true") throw new ConnectError("auto-merge cannot delete the branch: the repository's own setting does", Code.InvalidArgument);
-        if (this.failNext.delete("pr.merge")) throw this.refuse(`pull request #${String(n)} changed since it was shown (head ${pr.headSha.slice(0, 7)}, shown ${(inv.args.head ?? "").slice(0, 7)}); refresh and try again`);
+        if (this.failNext.delete("pr.merge")) throw this.refuse(`pull request #${String(n)} changed since it was shown (head ${pr.headSha.slice(0, 7)}, shown ${(inv.args.head ?? "").slice(0, 7)}); refresh and try again`, "changed");
         this.details.set(key(slug, n), { ...d, autoMergeEnabled: true, autoMergeMethod: method as PullRequestDetailView["autoMergeMethod"], fetchedAtMs: Date.now() });
         return { message: `Auto-merge on for #${String(n)}`, resultJson: JSON.stringify({ merged: false, branchDeleted: false, autoMerge: true }) };
       }
       // The daemon holds every caller to the detail's mergeability (mergeRefusal).
       const why = mergeRefusalOf({ ...d.mergeability, blocker: d.mergeability.blocker ?? "" });
-      if (why) throw this.refuse(`pull request #${String(n)}: ${why}`);
-      if (this.failNext.delete("pr.merge")) throw this.refuse(`pull request #${String(n)} changed on GitHub since it was loaded (${pr.headRef} has new commits); refresh and review it before merging`);
+      // Required checks may still run, or a review may come: it may pass (pr_merge.go).
+      if (why) throw this.refuse(`pull request #${String(n)}: ${why}`, d.mergeability.blocker === "blocked" ? "unavailable" : undefined);
+      // GitHub's own no, as about the pull request as the dialog showed it.
+      if (this.failNext.delete("pr.merge")) throw this.refuse(`pull request #${String(n)}: GitHub refused the merge: Repository rule violations found`);
       const shown = inv.args.head ?? "";
-      if (shown !== "" && shown !== pr.headSha) throw this.refuse(`pull request #${String(n)} changed on GitHub since it was loaded (${pr.headRef} has new commits); refresh and review it before merging`);
+      if (shown !== "" && shown !== pr.headSha) throw this.refuse(`pull request #${String(n)} changed on GitHub since it was loaded (${pr.headRef} has new commits); refresh and review it before merging`, "changed");
       const sha = `e2e${String(n).padStart(4, "0")}${"0".repeat(33)}`;
       const merged: PullRequestView = { ...pr, state: "merged", mergedAtMs: Date.now(), updatedAtMs: Date.now(), mergeable: null, mergeState: "" };
       this.details.set(key(slug, n), { ...d, pullRequest: merged, mergeCommitSha: sha, mergedBy: VIEWER, closedAtMs: Date.now() });
@@ -721,7 +728,7 @@ class PrWorld {
       const memo = `${key(slug, n)}|${inv.args.verdict ?? ""}|${head}|${body}`;
       const was = this.memos.get(memo);
       if (was instanceof ConnectError) throw was;
-      if (head !== d.pullRequest.headSha) throw this.refuse(`pull request #${String(n)} has new commits since it was shown (head ${d.pullRequest.headSha.slice(0, 7)}, shown ${head.slice(0, 7)}); look at them before you review it`);
+      if (head !== d.pullRequest.headSha) throw this.refuse(`pull request #${String(n)} has new commits since it was shown (head ${d.pullRequest.headSha.slice(0, 7)}, shown ${head.slice(0, 7)}); look at them before you review it`, "changed");
       if (this.failNext.delete("pr.review")) {
         const err = new ConnectError(`pull request #${String(n)}: GitHub did not confirm the review, and it may have been posted; check GitHub before trying again: github graphql: 502 Bad Gateway`, Code.Unavailable);
         this.memos.set(memo, err);
@@ -775,10 +782,10 @@ class PrWorld {
       const index = Number(inv.args.index);
       const text = inv.args.text ?? "";
       const checked = inv.args.checked === "true";
-      if (this.failNext.delete("pr.checkbox")) throw this.refuse(`pull request #${String(n)} has a different task ${String(index + 1)} in its description now ("edited on GitHub", was "${text}"); look again and retry`);
+      if (this.failNext.delete("pr.checkbox")) throw this.refuse(`pull request #${String(n)} has a different task ${String(index + 1)} in its description now ("edited on GitHub", was "${text}"); look again and retry`, "changed");
       if (!d.viewerCanUpdate) throw new ConnectError("Resource not accessible by integration", Code.PermissionDenied);
       const r = setTaskLine(d.body, index, text, checked);
-      if ("refusal" in r) throw this.refuse(`pull request #${String(n)} ${r.refusal}; look again and retry`);
+      if ("refusal" in r) throw this.refuse(`pull request #${String(n)} ${r.refusal}; look again and retry`, "changed");
       this.details.set(key(slug, n), { ...d, body: r.body, fetchedAtMs: Date.now() });
       return { message: taskMessage(n, index, checked), resultJson: "" };
     });

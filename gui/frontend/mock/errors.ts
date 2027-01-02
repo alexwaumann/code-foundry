@@ -42,6 +42,16 @@ export function passing(message: string): CommandError {
   return new CommandError("refused", message, false, { said: "unavailable" });
 }
 
+/** refuse.Changed (internal/refuse): what the call was made over has moved on since it was shown; it says changed. */
+export function changed(message: string): CommandError {
+  return new CommandError("refused", message, false, { said: "changed" });
+}
+
+/** refuse.Gone (internal/refuse): what the call names is not there any more; it says not-found, as FailedPrecondition still. */
+export function gone(message: string): CommandError {
+  return new CommandError("refused", message, false, { said: "not-found" });
+}
+
 /** command.Passing (internal/command passing.go): a command's own refusal that may pass, which says unavailable in its CommandFailed. */
 export function commandPassing(message: string): CommandError {
   return new CommandError("refused", message, true, { why: "unavailable" });

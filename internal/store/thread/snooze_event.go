@@ -322,7 +322,7 @@ func (m *Manager) snoozePullRequest(caller context.Context, target string, c Con
 	case caller.Err() != nil:
 		return PullRequestInfo{}, caller.Err()
 	case errors.Is(err, ErrNotFound):
-		return PullRequestInfo{}, fmt.Errorf("%w: pull request %s does not exist, or this GitHub login cannot see it", ErrFailedPrecondition, target)
+		return PullRequestInfo{}, refuse.Gone("%w: pull request %s does not exist, or this GitHub login cannot see it", ErrFailedPrecondition, target)
 	case err != nil:
 		return PullRequestInfo{}, refuse.Passing("%w: could not check pull request %s on GitHub (%s); try again", ErrFailedPrecondition, target,
 			oneLine(err.Error(), maxHeaderSummary))

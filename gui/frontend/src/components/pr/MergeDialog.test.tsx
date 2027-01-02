@@ -295,7 +295,7 @@ describe("a caller's ask (pr.merge with ask)", () => {
     expect(answers()).toEqual([]);
     release();
     await settle();
-    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: expect.stringMatching(/^pull request #142 changed on GitHub/) as string }]);
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: expect.stringMatching(/^pull request #142: GitHub refused the merge/) as string }]);
   });
 
   it("opened again for a later caller while the first one's merge runs: the later caller hears that an earlier try merged it, not declined", async () => {
@@ -344,7 +344,7 @@ describe("a refusal", () => {
     world.failNext.add("pr.merge");
     fireEvent.click(confirm());
     await settle();
-    expect(byTestId("pr-merge-dialog-error").textContent).toMatch(/^pull request #142 changed on GitHub since it was loaded/);
+    expect(byTestId("pr-merge-dialog-error").textContent).toMatch(/^pull request #142: GitHub refused the merge/);
     expect(byTestId("pr-merge-dialog-error").getAttribute("role")).toBe("alert");
     expect(confirm().textContent).toBe("Squash and merge");
     expect(confirm().hasAttribute("aria-disabled")).toBe(false);
@@ -359,6 +359,34 @@ describe("a refusal", () => {
     await settle();
     expect(queryTestId("pr-merge-dialog")).toBeNull();
     expect(merges()).toHaveLength(2);
+  });
+
+  it("#142: pushed to since it was shown: GitHub's changed has it read the pull request again, show the new commits, and keep the words until the next try", async () => {
+    await open(142);
+    // GitHub has the push; the window's copy does not yet.
+    world.update(142, (d) => ({ ...d, pullRequest: { ...d.pullRequest, headSha: pushed } }));
+    fireEvent.click(confirm());
+    await settle();
+    expect(invocationsOf("pr.get").filter((i) => i.args.fresh === "true")).toHaveLength(1);
+    // The daemon announces what its fresh read found.
+    await change(142, (d) => d);
+    expect(byTestId("pr-merge-dialog-moved").textContent).toBe("New commits since this opened (5eb1d0a → bbbbbbb)");
+    expect(byTestId("pr-merge-dialog-error").textContent).toMatch(/^pull request #142 changed on GitHub since it was loaded/);
+
+    await arm();
+    fireEvent.click(confirm());
+    await settle();
+    expect(invocationsOf("pr.merge").map((i) => i.args.head)).toEqual([HEAD_142, pushed]);
+    expect(queryTestId("pr-merge-dialog")).toBeNull();
+  });
+
+  it("#142: a refusal that is not about a change reads nothing again", async () => {
+    await open(142);
+    world.failNext.add("pr.merge");
+    fireEvent.click(confirm());
+    await settle();
+    expect(queryTestId("pr-merge-dialog-error")).not.toBeNull();
+    expect(invocationsOf("pr.get").filter((i) => i.args.fresh === "true")).toEqual([]);
   });
 
   it("#142: goes when the pull request changes", async () => {
@@ -382,7 +410,7 @@ describe("a refusal", () => {
     expect(queryTestId("pr-merge-dialog")).toBeNull();
     release();
     await settle();
-    expect(notified()).toEqual([["error", "Could not merge #142", expect.stringMatching(/^pull request #142 changed on GitHub/)]]);
+    expect(notified()).toEqual([["error", "Could not merge #142", expect.stringMatching(/^pull request #142: GitHub refused the merge/)]]);
     expect(dialogShows(openedDialogs.getState())).toBe(false);
   });
 });

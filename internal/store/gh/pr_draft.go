@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // The pull request panel's direct state changes: ready for review / convert to draft
@@ -167,7 +169,7 @@ func (s *Store) SetPullRequestAutoMerge(ctx context.Context, slug string, number
 		}
 		if headDiffers(&d, mr) {
 			s.invalidateFull(ctx, k)
-			return AutoMergeResult{}, fmt.Errorf("%w: pull request #%d changed since it was shown (head %s, shown %s); refresh and try again",
+			return AutoMergeResult{}, refuse.Changed("%w: pull request #%d changed since it was shown (head %s, shown %s); refresh and try again",
 				ErrFailedPrecondition, k.number, short(pr.HeadSHA), short(r.ExpectedHeadSHA))
 		}
 		head := pr.HeadSHA

@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Reviewing and commenting from the detail panel (SubmitPullRequestReview,
@@ -179,7 +181,7 @@ func (s *Store) checkReviewHead(ctx context.Context, k fullKey, expected string)
 	if ok {
 		return nil
 	}
-	return fmt.Errorf("%w: pull request #%d has new commits since it was shown (head %s, shown %s); look at them before you review it",
+	return refuse.Changed("%w: pull request #%d has new commits since it was shown (head %s, shown %s); look at them before you review it",
 		ErrFailedPrecondition, k.number, short(head), short(expected))
 }
 

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
@@ -241,7 +242,7 @@ func (m *Manager) workspaceDir(ctx context.Context, ref string) (workspace.Works
 	}
 	if !isDir(w.Dir()) {
 		if w.RootPath != "" {
-			return workspace.Workspace{}, fmt.Errorf("%w: workspace %s's root %s is missing (moved or renamed? workspace edit %s --root <folder>)",
+			return workspace.Workspace{}, refuse.Gone("%w: workspace %s's root %s is missing (moved or renamed? workspace edit %s --root <folder>)",
 				ErrFailedPrecondition, w.Name, w.RootPath, w.ID)
 		}
 		return workspace.Workspace{}, fmt.Errorf("%w: workspace %s has no folder at %s", ErrFailedPrecondition, w.Name, w.Dir())

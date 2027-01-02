@@ -10,8 +10,7 @@ import (
 	"time"
 	"unicode"
 
-	"connectrpc.com/connect"
-
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/windowdialog"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -719,11 +718,11 @@ func (r *Registry) dialogAnswered() Command {
 			}
 			waits := r.appDialogs().Waits
 			if waits == nil {
-				return Result{}, connect.NewError(connect.CodeFailedPrecondition, DialogWords.Err(windowdialog.ErrNotAsked))
+				return Result{}, refuse.Said(pageapi.NotFound, DialogWords.Err(windowdialog.ErrNotAsked))
 			}
 			of, in, open := waits.Of(id)
 			if !open || in != window {
-				return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%w: its caller stopped waiting", DialogWords.Err(windowdialog.ErrNotAsked)))
+				return Result{}, refuse.Said(pageapi.NotFound, fmt.Errorf("%w: its caller stopped waiting", DialogWords.Err(windowdialog.ErrNotAsked)))
 			}
 			var ans windowdialog.Answer[DialogAnswer]
 			switch a.String("answer") {

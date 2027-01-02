@@ -20,6 +20,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -512,7 +513,7 @@ func workspaceShellOwner(ctx context.Context, d TerminalDeps, c Context, ref str
 	case dir == "":
 		return owner{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("workspace %s has no folder", w.GetName()))
 	case w.GetRootMissing():
-		return owner{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("workspace %s's folder %s is missing: workspace edit --root sets where it went", w.GetName(), dir))
+		return owner{}, refuse.Said(pageapi.NotFound, fmt.Errorf("workspace %s's folder %s is missing: workspace edit --root sets where it went", w.GetName(), dir))
 	}
 	if c.ActiveThreadID != "" {
 		return shellOwner(ctx, d.Project, d.Thread, c, dir, "", "")

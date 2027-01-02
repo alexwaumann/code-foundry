@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -202,7 +203,7 @@ func (s *Store) UpdateTask(ctx context.Context, id string, u TaskUpdate) (Task, 
 	}
 	t := s.tasks[i]
 	if u.Receipt != "" && (t.State != StateDone || u.Receipt != fmt.Sprintf("%s@%d", id, millis(t.UpdatedAt))) {
-		return Task{}, fmt.Errorf("%w: the reviewed result is no longer current", ErrFailedPrecondition)
+		return Task{}, refuse.Changed("%w: the reviewed result is no longer current", ErrFailedPrecondition)
 	}
 	if u.Title != nil {
 		title, err := cleanTitle(*u.Title)

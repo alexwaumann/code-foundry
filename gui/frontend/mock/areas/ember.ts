@@ -285,6 +285,7 @@ function emberErr(err: unknown): never {
   if (!(err instanceof EmberError)) throw err;
   if (err.kind === "invalid") throw new CommandError("invalid", err.message);
   if (err.kind === "passing") throw pageReadFailed(err.message, "unavailable");
+  if (err.kind === "changed") throw pageReadFailed(err.message, "changed");
   throw new ConnectError(err.message, err.kind === "notfound" ? Code.NotFound : Code.FailedPrecondition);
 }
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -117,7 +118,7 @@ func (a *actor) pageCompanion(ctx context.Context, in *instance, req FrontendCal
 		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: got.Data}}, got.Err
 	}
 	if len(list.Items) == 0 {
-		return FrontendResult{}, fmt.Errorf("%w: terminal %s is gone", ErrFailedPrecondition, id)
+		return FrontendResult{}, refuse.Gone("%w: terminal %s is gone", ErrFailedPrecondition, id)
 	}
 	raw, err := json.Marshal(list.Items[0])
 	if err != nil {

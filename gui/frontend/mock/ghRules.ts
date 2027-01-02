@@ -4,13 +4,20 @@
  * repository-relative paths, and the words of the store's errors.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
+import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import type { PageErrorCode } from "../src/pagelib/operations";
 import { goQuote } from "./invoke";
 
-/** A GitHub store error; prDetailCall maps `code` to a ConnectError code (internal/api ghError). */
+/**
+ * A GitHub store error; prDetailCall maps `code` to a ConnectError code (internal/api ghError).
+ * `said`: the code a refusal says of itself (internal/refuse), such as changed for a pull request
+ * that moved on since it was shown.
+ */
 export class PrDetailError extends Error {
   constructor(
     readonly code: "not_found" | "failed_precondition" | "invalid_argument" | "permission_denied",
     message: string,
+    readonly said?: PageErrorCode,
   ) {
     super(message);
   }
@@ -25,7 +32,8 @@ const prDetailCodes = {
 
 /** The Connect error the daemon answers for a store error (internal/api ghError). */
 export function ghConnectError(err: PrDetailError): ConnectError {
-  return new ConnectError(err.message, prDetailCodes[err.code]);
+  const said = err.said ? [{ desc: PageCallFailureSchema, value: { code: err.said } }] : [];
+  return new ConnectError(err.message, prDetailCodes[err.code], undefined, said);
 }
 
 /** Runs a GitHub RPC or command, mapping PrDetailError to its Connect code. */

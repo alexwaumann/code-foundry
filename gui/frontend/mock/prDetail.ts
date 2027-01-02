@@ -98,6 +98,7 @@ import { PrDetailError, prDetailCall, fullKeyOf, isCommitSha, prNotFound, REVIEW
 import { behind, ofCommit, prNodeId, type OfCommit } from "./ghRecords";
 import type { PrInit } from "./github";
 import { goQuote } from "./invoke";
+import type { PageErrorCode } from "../src/pagelib/operations";
 import { withCheckIds } from "./checkIds";
 import { mergeabilityOf, mergeRefusalOf, type BlockerWord } from "./prMergeability";
 
@@ -1079,7 +1080,7 @@ export class PrDetailWorld {
       if (deleteBranch && !done.deleteAsked) return { ...done.res, message: `${done.res.message}; branch not deleted: the first merge did not ask` };
       return done.res;
     }
-    const refuse = (why: string) => new PrDetailError("failed_precondition", `failed precondition: ${why}`);
+    const refuse = (why: string, said?: PageErrorCode) => new PrDetailError("failed_precondition", `failed precondition: ${why}`, said);
     // The detail's mergeability (mergeRefusal), then the method.
     const refusal = (x: DetailInit): string => {
       const why = mergeRefusalOf(mergeabilityWord(x));
@@ -1095,12 +1096,13 @@ export class PrDetailWorld {
     const pr = d.pullRequest;
     if (!pr) throw prNotFound(number);
     const why = refusal(d);
-    if (why) throw refuse(`pull request #${String(number)}: ${why}`);
+    // Required checks may still run, or a review may come: it may pass (pr_merge.go).
+    if (why) throw refuse(`pull request #${String(number)}: ${why}`, mergeabilityWord(d).blocker === "blocked" ? "unavailable" : undefined);
     const head = pr.headSha ?? "";
     if (headDiffers(d)) {
       // The client shows other commits than GitHub has: it must re-read first (invalidateFull).
       this.invalidate(slug, number);
-      throw refuse(`pull request #${String(number)} changed since it was shown (head ${head.slice(0, 7)}, shown ${expectedHeadSha.slice(0, 7)}); refresh and try again`);
+      throw refuse(`pull request #${String(number)} changed since it was shown (head ${head.slice(0, 7)}, shown ${expectedHeadSha.slice(0, 7)}); refresh and try again`, "changed");
     }
     // GitHub's answer to the mutation: a refusal in the pull request's state lets clients re-read (invalidateFull).
     if (!d.viewerCanUpdate) throw new PrDetailError("permission_denied", "permission denied on github: Resource not accessible by integration");
@@ -1111,7 +1113,7 @@ export class PrDetailWorld {
     const refused = githubRefusal();
     if (refused) {
       this.invalidate(slug, number);
-      throw refuse(refused);
+      throw refuse(refused, "changed");
     }
     const now = timestampFromDate(new Date());
     const sha = `e2e${String(number).padStart(4, "0")}${"0".repeat(33)}`;
@@ -1329,7 +1331,7 @@ export class PrDetailWorld {
     const refuse = (why: string) => {
       // GitHub's description is not the client's: it must re-read (invalidateFull).
       announce();
-      return new PrDetailError("failed_precondition", `failed precondition: pull request #${String(number)} ${why}; look again and retry`);
+      return new PrDetailError("failed_precondition", `failed precondition: pull request #${String(number)} ${why}; look again and retry`, "changed");
     };
     if (this.failNext.delete("pr.checkbox")) throw refuse(`has a different task ${String(index + 1)} in its description now ("edited on GitHub", was "${text}")`);
     const r = setTaskLine(d.body ?? "", index, text, checked);
@@ -1359,7 +1361,7 @@ export class PrDetailWorld {
     if (enabled && method === PullRequestMergeMethod.UNSPECIFIED) throw new PrDetailError("invalid_argument", "method is required to enable auto-merge: merge, squash, or rebase");
     if (enabled && expectedHeadSha && !isCommitSha(expectedHeadSha)) throw new PrDetailError("invalid_argument", `invalid argument: expected head ${goQuote(expectedHeadSha)} is not a full commit SHA`);
     const n = String(number);
-    const refuse = (why: string) => new PrDetailError("failed_precondition", `failed precondition: pull request #${n} ${why}`);
+    const refuse = (why: string, said?: PageErrorCode) => new PrDetailError("failed_precondition", `failed precondition: pull request #${n} ${why}`, said);
     const words = (m: PullRequestMergeMethod | undefined) => methodWords[PullRequestMergeMethod[m ?? PullRequestMergeMethod.MERGE].toLowerCase()] ?? "a merge commit";
     // autoMergeRefusal (pr_draft.go).
     const refusal = (x: DetailInit): string => {
@@ -1384,7 +1386,7 @@ export class PrDetailWorld {
     if (headDiffers(d)) {
       const head = pr.headSha ?? "";
       this.invalidate(slug, number);
-      throw refuse(`changed since it was shown (head ${head.slice(0, 7)}, shown ${expectedHeadSha.slice(0, 7)}); refresh and try again`);
+      throw refuse(`changed since it was shown (head ${head.slice(0, 7)}, shown ${expectedHeadSha.slice(0, 7)}); refresh and try again`, "changed");
     }
     // GitHub's answer to the mutation (stateWrite): a refusal in the pull request's state lets clients re-read.
     if (!d.viewerCanUpdate) throw new PrDetailError("permission_denied", "permission denied on github: Resource not accessible by integration");
@@ -1424,7 +1426,7 @@ export class PrDetailWorld {
       if (head() === "" || head() === commit) return;
       const now = head(this.fetchFresh(slug, number));
       if (now === commit) return;
-      throw new PrDetailError("failed_precondition", `failed precondition: pull request #${String(number)} has new commits since it was shown (head ${now.slice(0, 7)}, shown ${commit.slice(0, 7)}); look at them before you review it`);
+      throw new PrDetailError("failed_precondition", `failed precondition: pull request #${String(number)} has new commits since it was shown (head ${now.slice(0, 7)}, shown ${commit.slice(0, 7)}); look at them before you review it`, "changed");
     };
     const op = `review|${PullRequestReviewEvent[event]}|${this.h.viewer.toLowerCase()}|${commit}`;
     return this.once(`${key(slug, number)}|${op}|${b}`, "review", number, unconfirmed, () => this.postReview(slug, number, event, state, b, commit), check);

@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // The daemon is the only writer. An approval, its removal from the review
@@ -189,7 +191,7 @@ func (b followUpBook) target(id string, revision int) (*FollowUp, error) {
 		f := &b.Entries[i]
 		if f.ID == id {
 			if revision != f.Revision {
-				return nil, fmt.Errorf("%w: follow-up %s changed, review revision %d", ErrFailedPrecondition, id, f.Revision)
+				return nil, refuse.Changed("%w: follow-up %s changed, review revision %d", ErrFailedPrecondition, id, f.Revision)
 			}
 			return f, nil
 		}

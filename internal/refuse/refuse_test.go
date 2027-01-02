@@ -27,6 +27,9 @@ func TestCode(t *testing.T) {
 		{"wrapped again", fmt.Errorf("send: %w", refuse.Passing("%w: busy", errStore)), "send: failed precondition: busy", pageapi.Unavailable},
 		{"not applicable over a passing one", refuse.NotApplicable("%w", refuse.Passing("%w: busy", errStore)), "failed precondition: busy", pageapi.NotApplicable},
 		{"a kind wrapped by hand", fmt.Errorf("%w: plugin x is stopped (%w)", errStore, refuse.ErrPassing), "failed precondition: plugin x is stopped (not available now)", pageapi.Unavailable},
+		{"changed", refuse.Changed("%w: pull request #1 has new commits", errStore), "failed precondition: pull request #1 has new commits", pageapi.Changed},
+		{"changed, wrapped by hand", fmt.Errorf("%w (%w)", errStore, refuse.ErrChanged), "failed precondition (changed since it was shown)", pageapi.Changed},
+		{"gone", refuse.Gone("%w: folder /w is missing", errStore), "failed precondition: folder /w is missing", pageapi.NotFound},
 		{"bare", errStore, "failed precondition", ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -58,6 +61,9 @@ func TestConnect(t *testing.T) {
 		{"not applicable", connect.CodeFailedPrecondition, refuse.NotApplicable("%w: archived", errStore), connect.CodeFailedPrecondition, pageapi.NotApplicable},
 		{"unmarked", connect.CodeFailedPrecondition, errStore, connect.CodeFailedPrecondition, ""},
 		{"not found", connect.CodeNotFound, errors.New("no thread"), connect.CodeNotFound, ""},
+		{"changed", connect.CodeFailedPrecondition, refuse.Changed("%w: new commits", errStore), connect.CodeFailedPrecondition, pageapi.Changed},
+		// FailedPrecondition still: the window's own checks of the code know it.
+		{"gone", connect.CodeFailedPrecondition, refuse.Gone("%w: folder missing", errStore), connect.CodeFailedPrecondition, pageapi.NotFound},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ce := refuse.Connect(tt.code, tt.err)

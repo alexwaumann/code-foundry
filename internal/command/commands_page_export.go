@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/internal/pageexport"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -129,9 +130,9 @@ func (d PageExportDeps) run(ctx context.Context, uctx Context, a Args) (Result, 
 	case err != nil:
 		return Result{}, toArg(err)
 	case conflict && w.Replace != nil:
-		return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s changed since you were asked; nothing was written, so ask again", t.Path))
+		return Result{}, refuse.Said(pageapi.Changed, fmt.Errorf("%s changed since you were asked; nothing was written, so ask again", t.Path))
 	case conflict:
-		return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s exists now; nothing was written, so ask again", t.Path))
+		return Result{}, refuse.Said(pageapi.Changed, fmt.Errorf("%s exists now; nothing was written, so ask again", t.Path))
 	}
 	if warnings == nil {
 		warnings = []string{}
