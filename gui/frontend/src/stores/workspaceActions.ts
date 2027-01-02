@@ -1,143 +1,15 @@
 /**
- * Actions behind a workspace's page on the Projects view. Each is a registry command (workspace.*,
- * thread.new, thread.send) invoked with explicit args and the page's context, so the palette and the
- * CLI reach the same code; opening the instructions file is a File tab (GUI state, like a path chip).
+ * workspace.new from the New workspace dialog, a registry command invoked with explicit args, so the
+ * palette and the CLI reach the same code.
  */
-import { FINDER_BUNDLE_ID } from "@/api/gitops";
-import type { WorkspaceView } from "@/api/workspace";
-import { createdThreadId } from "@/lib/compose";
-import { WORKSPACE_PRIMARY } from "@/lib/projectSet";
-import { editInstructionsPrompt, instructionsStep, workspaceFolder } from "@/lib/workspaceCard";
 import { projectRef } from "@/lib/projects";
-import { newTerminalWith } from "@/shell/terminalActions";
 import { commandRun, type AskedRun } from "./askedOpenDialog";
-import { runCommand, runCommandForResult, type CommandResult, type CommandSource } from "./commands";
-import { emptyContext, workspaceContext } from "./context";
-import { openFileInPanel } from "./filePanel";
-import { useProjectsStore, type ProjectsData } from "./projects";
-import { useThreadsStore } from "./threads";
-import { useUiStore } from "./ui";
-import { useWorkspacesStore } from "./workspaces";
+import type { CommandResult } from "./commands";
+import { emptyContext } from "./context";
+import { useProjectsStore } from "./projects";
 
 function ref(projectId: string): string {
   return projectRef(useProjectsStore.getState(), projectId);
-}
-
-/** workspace.rename, from the page's name editor: the new name is the result, so no success toast. */
-export function renameWorkspace(workspaceId: string, name: string): Promise<boolean> {
-  return runCommand("workspace.rename", { name: name.trim(), workspace: workspaceId }, workspaceContext(workspaceId), { inView: true });
-}
-
-/**
- * workspace.edit --primary: a member project by its id, or the workspace's own folder
- * (WORKSPACE_PRIMARY). Never the project's name: the daemon reads "workspace" in any case
- * as the folder, so a project named so would set the folder (ids never collide with it).
- */
-export function setWorkspacePrimary(workspaceId: string, primary: string): Promise<boolean> {
-  // A member row's Start here: the row's default mark moves, so no success toast.
-  return runCommand("workspace.edit", { primary, workspace: workspaceId }, workspaceContext(workspaceId), { inView: true });
-}
-
-/** workspace.edit --add-project, by the project's id: nothing on disk changes. From the page's picker: the new member row shows it, so no success toast. */
-export function addWorkspaceProject(workspaceId: string, projectId: string): Promise<boolean> {
-  return runCommand("workspace.edit", { "add-project": projectId, workspace: workspaceId }, workspaceContext(workspaceId), { inView: true });
-}
-
-/**
- * workspace.edit --remove-project, by the project's id (an unregistered member too): nothing on disk
- * changes; threads keep their projects. It asks nothing in the window, where the daemon's undo puts it
- * all back (stores/undos.ts offers it in a toast); a thread's or a page's call still asks. Its row
- * comes back in its place by itself: the list is by name.
- */
-export async function removeWorkspaceProject(workspaceId: string, projectId: string): Promise<boolean> {
-  const res = await runCommandForResult("workspace.edit", { "remove-project": projectId, workspace: workspaceId }, { ctx: workspaceContext(workspaceId), inView: true });
-  return res !== null;
-}
-
-/** workspace.remove (the daemon confirms: a synthetic workspace's instructions and skills go too). Named by name, which reads better in the prompt. */
-export function removeWorkspace(workspaceId: string, source: CommandSource = {}): Promise<boolean> {
-  const name = useWorkspacesStore.getState().byId[workspaceId]?.name ?? workspaceId;
-  return runCommand("workspace.remove", { workspace: name }, workspaceContext(workspaceId), source);
-}
-
-/** file.open-in --workspace: its root, else its own folder, in Finder. */
-export function revealWorkspace(workspaceId: string): Promise<boolean> {
-  return runCommand("file.open-in", { workspace: workspaceId, app: FINDER_BUNDLE_ID }, workspaceContext(workspaceId));
-}
-
-/** file.open-in --workspace: its root, else its own folder, in an installed editor app (its bundle id). */
-export function openWorkspaceInEditor(workspaceId: string, app: string): Promise<boolean> {
-  return runCommand("file.open-in", { workspace: workspaceId, app }, workspaceContext(workspaceId));
-}
-
-/**
- * Whether a workspace's New terminal has a place: a folder (workspaceFolder), and a registered member whose
- * main checkout owns the shell, as terminal.new --workspace has it (a shell belongs to a thread or a
- * checkout, and the folder is neither).
- */
-export function hasWorkspaceTerminal(ws: WorkspaceView | undefined, projects: ProjectsData): boolean {
-  return !!ws && !!workspaceFolder(ws) && ws.members.some((m) => projects.byId[m.projectId] !== undefined);
-}
-
-/** terminal.new --workspace: a shell in the workspace's folder, which the daemon gives its owner. */
-export function newWorkspaceTerminal(workspaceId: string): Promise<boolean> {
-  return newTerminalWith(workspaceContext(workspaceId), { workspace: workspaceId });
-}
-
-/** The instructions file as a File tab beside the page (not focused, like the page's worktree rows). */
-export function openWorkspaceInstructions(workspaceId: string): boolean {
-  const ws = useWorkspacesStore.getState().byId[workspaceId];
-  if (!ws?.instructions) return false;
-  return openFileInPanel("current", { project: "", base: workspaceFolder(ws), path: ws.instructions });
-}
-
-/** Per workspace, the thread the last "Edit instructions" press sent to or started (lib/workspaceCard.ts instructionsStep). */
-const lastEdit = new Map<string, string>();
-
-/** Test hook: forget every press. */
-export function resetInstructionsPresses(): void {
-  lastEdit.clear();
-}
-
-function selectThread(id: string): void {
-  useUiStore.getState().select({ kind: "thread", id });
-}
-
-/**
- * "Edit instructions" (lib/workspaceCard.ts instructionsStep): steers the user's thread
- * already in the workspace's folder and selects it, else starts one there (thread.new
- * --workspace <id> --project workspace, in the members' own checkouts: it edits
- * instructions, not code, so no worktrees are made) with the file as context; the daemon
- * focuses a new thread itself. While the thread a press sent to is still live, a press
- * only selects it (no second copy of the prompt). No success toast: the selected thread
- * shows the prompt it was sent (and the button's tooltip named it).
- */
-export async function editWorkspaceInstructions(workspaceId: string): Promise<boolean> {
-  const ws = useWorkspacesStore.getState().byId[workspaceId];
-  if (!ws) return false;
-  const step = instructionsStep(useThreadsStore.getState(), ws, lastEdit.get(workspaceId) ?? "");
-  if (step.kind === "focus") {
-    selectThread(step.id);
-    return true;
-  }
-  const prompt = editInstructionsPrompt(ws);
-  if (step.kind === "steer") {
-    const res = await runCommandForResult("thread.send", { text: prompt }, { ctx: { ...emptyContext, activeView: "thread", activeThreadId: step.id, activeWorkspaceId: workspaceId }, quiet: true });
-    if (!res) return false;
-    lastEdit.set(workspaceId, step.id);
-    selectThread(step.id);
-    return true;
-  }
-  const res = await runCommandForResult(
-    "thread.new",
-    { workspace: workspaceId, project: WORKSPACE_PRIMARY, "new-worktree": "false", prompt },
-    // The composer's context (thread.new is offered there with no project, as for a workspace without one).
-    { ctx: { ...emptyContext, activeView: "compose", activeWorkspaceId: workspaceId }, quiet: true },
-  );
-  if (!res) return false;
-  const id = createdThreadId(res.resultJson);
-  if (id) lastEdit.set(workspaceId, id);
-  return true;
 }
 
 /**

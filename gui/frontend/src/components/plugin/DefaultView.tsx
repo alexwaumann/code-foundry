@@ -1,4 +1,5 @@
 import { useEffect, useMemo, type ReactNode } from "react";
+import { runCommand } from "@/stores/commands";
 import { emptyContext } from "@/stores/context";
 import { usePluginsStore, type SurfaceManifest } from "@/stores/plugins";
 import { startSurfaceWatch, watchKeyOf } from "@/stores/pluginSurfaces";
@@ -11,6 +12,7 @@ import { locationWrites } from "./locationWrites";
 import type { BuiltInPage, PageLocation } from "./PluginPageBody";
 import { elsewhereOf } from "./elsewhere";
 import { PluginSurfaceBody, StandInNotice } from "./PluginSurface";
+import { BuiltInFailure } from "./StateNotice";
 
 interface ViewProps {
   tabId: string;
@@ -34,35 +36,52 @@ interface ViewProps {
   /** In place of the plugin's page while the daemon refuses it the tab's file, which pages may never
    * read (PluginSurfaceBody). Without it the app's own view shows then. */
   neverShownView?: ReactNode;
-  /** The app's own view, for a view that has no built-in. While the app still has the original that
-   * a built-in replaced (Projects), this is it: one switch away in the built-in's tab menu. */
-  children?: ReactNode;
 }
 
 /** Only the body changes. Opening, moving, restoring, naming and linking
  * this tab still use the host's resource identity in the current space.
  *
  * What draws the body: the plugin chosen in Settings while it can, else the view's built-in, with
- * why the chosen one cannot above it, else (a view with no built-in) `children`, and nothing
- * before the plugins are known. While a view that has a built-in still has `children`, its
- * original, the built-in's tab menu switches to it, for the user's trial; not where the built-in
- * only stands behind a chosen plugin.
+ * why the chosen one cannot above it, and nothing before the plugins are known. Every view has a
+ * built-in: one that the daemon left out (builtin.go builtInPackages) has the app's card in its
+ * place, never an empty tab.
  *
  * The page of a view with a target is told the thread that the tab is linked to, never the one
  * that is selected. A global view is of no thread. */
 export function DefaultView({ view, ...props }: ViewProps & { view: ProvidedView }) {
-  const { tabId, target = "", images, children } = props;
+  const { tabId, target = "", images } = props;
   const linked = usePanelKey();
   const threadId = !scopesOf(view).includes("global") && linked.startsWith("thread:") ? linked.slice("thread:".length) : "";
   const { chosen, builtIn, standIn } = useViewChoice(view, images ?? (target.startsWith("file:") ? target.slice("file:".length) : undefined));
   const hidden = useShellPane()?.background;
-  // Until the plugins are known the app cannot tell an original from the built-in that replaced it:
-  // drawing the original then would only swap it for the page a moment later.
+  // Until the plugins are known the app cannot tell a built-in left out from one not heard of yet.
   const known = usePluginsStore((s) => s.loaded);
-  const own = builtIn ? <BuiltInBody view={view} panel={builtIn} threadId={threadId} {...props} above={standIn ? <>{props.above}<StandInNotice kind={standIn} /></> : props.above}>{chosen ? null : children}</BuiltInBody> : children;
-  if (!chosen) return builtIn ? own : hidden || !known ? null : children;
+  const own = builtIn
+    ? <BuiltInBody view={view} panel={builtIn} threadId={threadId} {...props} above={standIn ? <>{props.above}<StandInNotice kind={standIn} /></> : props.above} />
+    : <LeftOut view={view} target={target} location={props.location} above={props.above} />;
+  if (!chosen) return builtIn || (known && !hidden) ? own : null;
   const watchKey = watchKeyOf([view, chosen.kind, threadId, target].join("/"), tabId);
-  return <ProvidedBody key={watchKey} view={view} panel={chosen} watchKey={watchKey} threadId={threadId} {...props} originalIsBuiltIn={!!builtIn}>{own}</ProvidedBody>;
+  return <ProvidedBody key={watchKey} view={view} panel={chosen} watchKey={watchKey} threadId={threadId} {...props}>{own}</ProvidedBody>;
+}
+
+/**
+ * In place of a built-in that the daemon left out: it reads the built-ins once, as it starts, so
+ * Retry restarts Code Foundry (app.restart asks first when that would cut work off). The palette,
+ * the keys and the CLI still move the tab meanwhile: its params are the app's.
+ */
+function LeftOut({ view, target, location, above }: { view: ProvidedView; target: string; location: PageLocation | undefined; above: ReactNode }) {
+  const elsewhere = useMemo(() => elsewhereOf(view, target, location), [view, target, location]);
+  return (
+    <div className="@container flex min-h-0 min-w-0 flex-1 flex-col" data-testid="builtin-left-out" data-view={view}>
+      {above}
+      <BuiltInFailure
+        heading={`${viewRoles[view].title} could not load`}
+        reason="Code Foundry left this view out as it started. Retry restarts Code Foundry."
+        retry={() => void runCommand("app.restart")}
+        elsewhere={elsewhere}
+      />
+    </div>
+  );
 }
 
 /** The view's built-in, as the app's own body of the tab. */
@@ -73,7 +92,7 @@ function BuiltInBody({ view, panel, threadId, ...props }: ViewProps & { view: Pr
   return <ProvidedBody key={watchKey} view={view} panel={panel} watchKey={watchKey} threadId={threadId} {...props} builtIn={builtIn} />;
 }
 
-function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, images, location, keep, above, notShownView, neverShownView, children, originalIsBuiltIn, builtIn }: ViewProps & { view: ProvidedView; panel: SurfaceManifest; watchKey: string; threadId: string; originalIsBuiltIn?: boolean; builtIn?: BuiltInPage }) {
+function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, images, location, keep, above, notShownView, neverShownView, children, builtIn }: ViewProps & { view: ProvidedView; panel: SurfaceManifest; watchKey: string; threadId: string; children?: ReactNode; builtIn?: BuiltInPage }) {
   const { plugin, id: surface } = panel;
   const context = useMemo(() => (threadId ? { ...emptyContext, activeThreadId: threadId } : emptyContext), [threadId]);
   // The daemon reads a gallery's images from its tab when the watch opens: other images, another
@@ -85,10 +104,8 @@ function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, images, 
   return (
     <PluginSurfaceBody
       watchKey={watchKey}
-      originalView={builtIn ? undefined : children}
-      originalIsBuiltIn={originalIsBuiltIn}
+      ownView={builtIn ? undefined : children}
       builtIn={builtIn}
-      original={builtIn ? children : undefined}
       notShownView={notShownView}
       neverShownView={neverShownView}
       above={above}

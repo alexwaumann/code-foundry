@@ -17,8 +17,6 @@ export interface ActionsData {
 
 export const emptyActions: ActionsData = { byId: {}, byProject: {}, runs: {} };
 
-const NONE: readonly string[] = [];
-
 function projectOrder(byId: Readonly<Record<string, ActionView>>, projectId: string): string[] {
   return Object.values(byId)
     .filter((a) => a.projectId === projectId)
@@ -78,11 +76,6 @@ export function applyActionEvent(prev: ActionsData, ev: ActionEventView): Action
 }
 
 export const useActionsStore = create<ActionsData>()(() => ({ ...emptyActions }));
-
-/** A project's action ids in list order (a stable empty list for none). */
-export function useProjectActionIds(projectId: string): readonly string[] {
-  return useActionsStore((s) => s.byProject[projectId] ?? NONE);
-}
 
 /** One action (a new object only when it changes), or undefined. */
 export function useAction(id: string): ActionView | undefined {

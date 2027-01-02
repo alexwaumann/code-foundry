@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { create } from "@bufbuild/protobuf";
 import { afterEach, expect, it } from "vitest";
 import { PluginSchema, PluginState, SurfaceRefSchema } from "../src/gen/codefoundry/v1/plugin_pb";
-import { builtInsOff, mockBuiltIns, resetBuiltIns } from "./pluginStore";
+import { builtInsLeftOut, mockBuiltIns, resetBuiltIns } from "./pluginStore";
 import { World } from "./world";
 
 // internal/store/plugin's bundled.go includeBuiltIn: the package of a built-in view comes with the
@@ -39,10 +39,10 @@ it("leaves a seeded plugin that a test names as a built-in as it is", () => {
   expect(world.plugins.pluginMsg("hello")?.install?.kind).toBe("path");
 });
 
-it("drops the package of a built-in turned off after the reset, so that its original draws, and the reset brings it back", () => {
+it("drops the package of a built-in left out after the reset, as the daemon would not list it, and the reset brings it back", () => {
   const world = new World();
   expect(world.plugins.builtInKind("projects")).toBe("plugin.projects.page");
-  builtInsOff(["projects"]);
+  builtInsLeftOut(["projects"]);
   world.plugins.builtInsChanged();
   expect(world.plugins.builtInKind("projects")).toBe("");
   expect(world.plugins.pluginMsg("projects")).toBeUndefined();
@@ -51,10 +51,8 @@ it("drops the package of a built-in turned off after the reset, so that its orig
   expect(world.plugins.pluginMsg("projects")).toMatchObject({ enabled: true, state: PluginState.RUNNING, builtIn: true, needsConsent: false });
 });
 
-it("refuses a kind that has no original left, and changes nothing", () => {
+it("refuses a kind that has no built-in, and changes nothing", () => {
   const before = structuredClone(mockBuiltIns);
-  expect(() => { builtInsOff(["projects", "project"]); }).toThrow("no original for project");
-  // The other views' originals are gone: there is nothing to draw instead of their built-in.
-  expect(() => { builtInsOff(["prs"]); }).toThrow("no original for prs");
+  expect(() => { builtInsLeftOut(["projects", "project"]); }).toThrow("no built-in for project");
   expect(mockBuiltIns).toEqual(before);
 });

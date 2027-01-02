@@ -236,14 +236,11 @@ export function PluginSurface({ tab }: { tab: Tab }) {
 
 export interface PluginSurfaceBodyProps {
   tabId?: string;
-  /** For a user-selected provider, the app's own body of this host tab: the original, or the
-   * view's built-in (`originalIsBuiltIn`), which is drawn with what is wrong above it. */
-  originalView?: ReactNode;
-  originalIsBuiltIn?: boolean;
+  /** For a user-selected provider, the app's own body of this host tab: the view's built-in,
+   * drawn with what is wrong above it. */
+  ownView?: ReactNode;
   /** This is a view's built-in: no header of its own, and the app's card when it fails. */
   builtIn?: BuiltInPage | undefined;
-  /** With `builtIn`: the original it replaced, while the app still has it (PluginPageBody). */
-  original?: ReactNode;
   /** In place of the provider's page while the daemon refuses it a file that the user has not
    * shown it in this tab (SurfaceEntry.notShown): what offers Show. */
   notShownView?: ReactNode;
@@ -292,7 +289,7 @@ function SurfaceHeader({ name, icon, loading }: { name: string; icon: string; lo
  * tab (PluginSurface), a tab whose view the plugin provides (DefaultView) and the shot page
  * (src/shot) draw it.
  */
-export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, originalIsBuiltIn = false, builtIn, original, notShownView, neverShownView, above, location, setLocation, reusable, plugin, surface, unavailable = false, broken = false, off = false, incompatible = false }: PluginSurfaceBodyProps) {
+export function PluginSurfaceBody({ watchKey, tabId = watchKey, ownView, builtIn, notShownView, neverShownView, above, location, setLocation, reusable, plugin, surface, unavailable = false, broken = false, off = false, incompatible = false }: PluginSurfaceBodyProps) {
   const kind = `plugin.${plugin}.${surface}`;
   const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
   const icon = usePluginsStore((s) => surfaceManifestOf(kind, s)?.icon ?? "");
@@ -372,16 +369,16 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, or
   if (hidden && !pageDocument) return null;
 
   // A failed provider must not strand a host tab. Keep its watch while
-  // showing the original so recovery does not require changing settings.
-  if (originalView !== undefined) {
+  // showing the built-in so recovery does not require changing settings.
+  if (ownView !== undefined) {
     if (notShown && notShownView !== undefined) return notShownView;
     if (neverShown && neverShownView !== undefined) return neverShownView;
-    if (banner && originalIsBuiltIn) return <>{banner}{originalView}</>;
-    if (banner || (phase === "live" && version > 0 && !page)) return originalView;
+    if (banner) return <>{banner}{ownView}</>;
+    if (phase === "live" && version > 0 && !page) return ownView;
     if (!pageDocument) return <>{above}<Opening late /></>;
     return (
       <ViewContext.Provider value={ctx}>
-        <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} ownName={originalIsBuiltIn ? "Built-in" : "Original"} above={above} location={location} setLocation={setLocation} reusable={reusable}>{originalView}</PluginPageBody>
+        <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} above={above} location={location} setLocation={setLocation} reusable={reusable}>{ownView}</PluginPageBody>
       </ViewContext.Provider>
     );
   }
@@ -402,7 +399,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, or
       <ViewContext.Provider value={ctx}>
         <div className="@container flex min-h-0 min-w-0 flex-1 flex-col" data-testid="plugin-surface" data-kind={kind} data-phase={phase} data-version={version || undefined} data-built-in="">
           {pageDocument && !failure
-            ? <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} builtIn={builtIn} above={above} location={location} setLocation={setLocation} reusable={reusable}>{original}</PluginPageBody>
+            ? <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} builtIn={builtIn} above={above} location={location} setLocation={setLocation} reusable={reusable} />
             : (
               <>
                 {above}

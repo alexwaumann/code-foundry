@@ -6,7 +6,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { typedPattern } from "@/lib/includePatterns";
 import { cn } from "@/lib/utils";
 
-export const ADD_PLACEHOLDER = "Add a pattern, like *.local.json or scratch/";
+const ADD_PLACEHOLDER = "Add a pattern, like *.local.json or scratch/";
 
 /** A quiet tag after a pattern: where it comes from ("default", "all projects"). */
 export function PatternBadge({ children }: { children: ReactNode }) {

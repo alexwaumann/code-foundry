@@ -5,18 +5,13 @@
  * what would silently turn one pattern into several (a comma).
  */
 
-import { settingList, typedList } from "./settingList";
+import { settingList } from "./settingList";
 
 export const INCLUDE_SETTING = "files.include_ignored";
 
 /** The setting's value as patterns, repeats dropped. */
 export function parseIncludeSetting(value: string): string[] {
   return [...new Set(settingList(value))];
-}
-
-/** A project's list as project.edit's include-ignored arg: comma-separated, "" when empty. */
-export function formatPatterns(patterns: readonly string[]): string {
-  return typedList(patterns);
 }
 
 /** The defaults (the field's default value) that the list does not have, in the defaults' order. */
@@ -52,26 +47,6 @@ export function typedPattern(text: string): { pattern: string; error: string } {
   if (pattern === "") return { pattern, error: "" };
   if (pattern.includes(",")) return { pattern, error: `pattern ${JSON.stringify(pattern)} has a comma, which separates patterns` };
   return { pattern, error: "" };
-}
-
-/** Where an effective pattern comes from: the setting (every project) or the project's own list. */
-export type IncludeScope = "all" | "project";
-
-export interface EffectivePattern {
-  pattern: string;
-  scope: IncludeScope;
-}
-
-/** A project's effective list (fsx.MergeIncludes): the setting's first, then its own, a repeat listed once where it comes first. */
-export function effectivePatterns(setting: readonly string[], own: readonly string[]): EffectivePattern[] {
-  const out: EffectivePattern[] = setting.map((pattern) => ({ pattern, scope: "all" }));
-  for (const pattern of own) if (!setting.includes(pattern)) out.push({ pattern, scope: "project" });
-  return out;
-}
-
-/** What adding a suggestion writes: a folder's path with a trailing "/" (folders only), a file's path as is. */
-export function suggestionPattern(s: { path: string; isDir: boolean }): string {
-  return s.isDir ? `${s.path}/` : s.path;
 }
 
 /** "1 file", "212 files", "1,000+ files". */

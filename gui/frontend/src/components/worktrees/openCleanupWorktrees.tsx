@@ -19,7 +19,7 @@ import { errorMessage } from "@/api/stream";
 import { previewCleanup, removedByCleanup, type CleanupRowView } from "@/api/project";
 import { openAsked } from "@/stores/askedDialog";
 import { AskedAnswer, answerRefusal, showAsked } from "@/stores/askedOpenDialog";
-import { invokeConfirmed, runCommandForResult, type CommandSource } from "@/stores/commands";
+import { invokeConfirmed, runCommandForResult } from "@/stores/commands";
 import { registerConfirmPresenter, requestConfirm, type ConfirmAnswer, type ConfirmRequest } from "@/stores/confirm";
 import { getUiContext, projectContext } from "@/stores/context";
 import { findWorktree, useProjectsStore } from "@/stores/projects";
@@ -132,17 +132,13 @@ export function presentAskedCleanup(params: Readonly<Record<string, string>> | u
 
 registerConfirmPresenter(CLEANUP_COMMAND, present);
 
-/**
- * "Removed 4 worktrees" with the branches under it, or "No merged worktrees to remove".
- * `inView` (run from the list whose rows go): only the second, as the list shows the first.
- */
-export function toastCleanupResult(resultJson: string, source: CommandSource = {}): void {
+/** "Removed 4 worktrees" with the branches under it, or "No merged worktrees to remove". */
+export function toastCleanupResult(resultJson: string): void {
   const gone = removedByCleanup(resultJson);
   if (gone.length === 0) {
     notify({ level: "success", title: "No merged worktrees to remove" });
     return;
   }
-  if (source.inView) return;
   notify({
     level: "success",
     title: `Removed ${String(gone.length)} ${gone.length === 1 ? "worktree" : "worktrees"}`,

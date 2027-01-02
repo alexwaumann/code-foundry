@@ -16,14 +16,13 @@ vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/e
 const { ConfirmDialog } = await import("@/components/confirm/ConfirmDialog");
 const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 const { resetPublishOwnersCache } = await import("@/components/publish/usePublishOwners");
-const { ProjectsPage } = await import("@/components/projects/ProjectsPage");
 const { daemon, invocationsOf, lastInvocation, resetDaemon } = await import("@/test/daemonFakes");
 const { fakeDaemon, GH_NAME_TAKEN, PROJECTS, resetAddProjectFakes } = await import("@/test/addProjectFakes");
 const { addWorkspace, removeProject, seedWorld, texts, updateProject } = await import("@/test/projectsWorld");
 const { openAddProject, presentAskedAddProject } = await import("./openAddProject");
 const { openPublishDialog, presentAskedPublish } = await import("@/components/publish/openPublishDialog");
 const { useProjectsStore } = await import("@/stores/projects");
-const { useUiStore } = await import("@/stores/ui");
+const { PROJECTS_INDEX, projectPage, useUiStore, workspacePage } = await import("@/stores/ui");
 const { useWorkspacesStore } = await import("@/stores/workspaces");
 
 /**
@@ -37,7 +36,9 @@ const dialog = () => screen.getByTestId("add-project-dialog");
 const localInput = () => screen.getByTestId<HTMLInputElement>("add-project-local-input");
 const message = () => screen.getByTestId("add-project-local-message");
 const entry = (name: string) => document.querySelector<HTMLElement>(`[data-testid="path-entry"][data-entry-name="${name}"]`);
-const page = () => screen.getByTestId("projects-page");
+/** What the window shows (the Projects tab follows it: stores/selectionBridge.ts). */
+const selection = () => useUiStore.getState().selection;
+const workspaceNamed = (name: string) => Object.values(useWorkspacesStore.getState().byId).find((w) => w.name === name);
 const register = () => fakeDaemon.calls.filter((c) => c.startsWith("register "));
 const github = () => fakeDaemon.calls.filter((c) => /^(search|lookup|clone) /.test(c));
 
@@ -59,11 +60,10 @@ function clickBackdrop() {
   fireEvent.click(backdrop);
 }
 
-/** The page behind (to see what a new project opens) and the dialog, opened on a tab. */
+/** The dialog, opened on a tab. */
 async function open(tab: "new" | "local" | "github" = "local", repo?: string) {
   render(
     <>
-      <ProjectsPage />
       <ConfirmDialog />
       <AppDialogOutlet />
     </>,
@@ -99,12 +99,12 @@ function cmdEnter(el: HTMLElement) {
   fireEvent.keyDown(el, { key: "Enter", metaKey: true });
 }
 
-/** The page shows the project just added, by name (e2e's expectProjectRevealed). */
+/** The window shows the page of the project just added, by name (e2e's expectProjectRevealed). */
 async function expectRevealed(name: string) {
   await waitFor(() => {
-    expect(page().getAttribute("data-page")).toBe("project");
+    const id = Object.values(useProjectsStore.getState().byId).find((p) => p.name === name)?.id ?? "";
+    expect(selection()).toEqual(projectPage(id));
   });
-  expect(screen.getByTestId("page-name").textContent).toBe(name);
 }
 
 /** Opens the publish picker's owner menu and picks one. */
@@ -422,17 +422,8 @@ describe("On this Mac: a folder of repos", () => {
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(invocationsOf("workspace.new").map((i) => i.args)).toEqual([{ root: "~/product" }]);
     await waitFor(() => {
-      expect(page().getAttribute("data-page")).toBe("workspace");
+      expect(selection()).toEqual(workspacePage(workspaceNamed("product")?.id ?? ""));
     });
-    expect(screen.getByTestId("page-name").textContent).toBe("product");
-    expect(screen.getByTestId("workspace").getAttribute("data-rooted")).toBe("true");
-    expect(screen.getByTestId("workspace-folder").getAttribute("data-default")).toBe("true");
-    expect(texts(document, "member-name")).toEqual(["api", "docs-site", "web"]);
-    expect(document.activeElement).toBe(screen.getByTestId("projects-list"));
-    // Back on the index, its row is there with the others.
-    const id = page().getAttribute("data-workspace") ?? "";
-    fireEvent.click(screen.getByTestId("projects-crumb"));
-    expect(document.querySelector(`[data-nav-key="ws:${id}"]`)).not.toBeNull();
 
     // Again: the dialog adds it the same way (the daemon names it "product 2").
     act(() => {
@@ -447,7 +438,7 @@ describe("On this Mac: a folder of repos", () => {
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(invocationsOf("workspace.new").map((i) => i.args)).toEqual([{ root: "~/product" }, { root: "~/product" }]);
     await waitFor(() => {
-      expect(screen.getByTestId("page-name").textContent).toBe("product 2");
+      expect(selection()).toEqual(workspacePage(workspaceNamed("product 2")?.id ?? ""));
     });
   });
 
@@ -932,7 +923,6 @@ describe("what it shows once something is added, and what a caller that waits he
   async function asked(params: Record<string, string>) {
     render(
       <>
-        <ProjectsPage />
         <AppDialogOutlet />
         <Toaster />
       </>,
@@ -951,7 +941,7 @@ describe("what it shows once something is added, and what a caller that waits he
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(screen.getByText("Added new-app")).toBeTruthy();
-    expect(page().getAttribute("data-page")).toBe("index");
+    expect(selection()).toEqual(PROJECTS_INDEX);
     const id = Object.values(useProjectsStore.getState().byId).find((p) => p.name === "new-app")?.id ?? "";
     expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "done", value: `project:${id}` }]);
   });
@@ -973,7 +963,7 @@ describe("what it shows once something is added, and what a caller that waits he
     add();
     await settle();
     expect(screen.getByText("Added new-app")).toBeTruthy();
-    expect(page().getAttribute("data-page")).toBe("index");
+    expect(selection()).toEqual(PROJECTS_INDEX);
     const id = Object.values(useProjectsStore.getState().byId).find((p) => p.name === "new-app")?.id ?? "";
     expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "done", value: `project:${id}` }]);
   });
@@ -1125,15 +1115,9 @@ describe("the Publish to GitHub dialog", () => {
     }
   });
 
-  it("opens for sketches from the index row: its name, the viewer's account, Public; a refusal keeps it; published, the row no longer offers it", async () => {
-    render(
-      <>
-        <ProjectsPage />
-        <AppDialogOutlet />
-      </>,
-    );
-    await settle();
-    fireEvent.click(within(document.querySelector('[data-nav-key="p:repo-sk"]') as HTMLElement).getByTestId("index-publish"));
+  it("opens for sketches: its name, the viewer's account, Public; a refusal keeps it; published, it is gone", async () => {
+    render(<AppDialogOutlet />);
+    act(() => { openPublishDialog("repo-sk"); });
     await settle();
     const pub = screen.getByTestId("publish-dialog");
     expect(pub.getAttribute("data-project")).toBe("repo-sk");
@@ -1157,8 +1141,6 @@ describe("the Publish to GitHub dialog", () => {
     await settle();
     expect(screen.queryByTestId("publish-dialog")).toBeNull();
     expect(lastInvocation("project.publish")?.args).toEqual({ project: "repo-sk", owner: "acme", name: "sketchbook", visibility: "private" });
-    // Published: origin on GitHub, so the row no longer offers it.
-    expect(within(document.querySelector('[data-nav-key="p:repo-sk"]') as HTMLElement).queryByTestId("index-publish")).toBeNull();
   });
 
   it("for a caller's ask: what it gave filled in; its publish answers, a refusal and then a close answers with that refusal", async () => {

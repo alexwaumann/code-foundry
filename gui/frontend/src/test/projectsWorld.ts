@@ -13,7 +13,7 @@ import type { ThreadView } from "@/api/threads";
 import type { WorkspaceView } from "@/api/workspace";
 import { useConfirmStore } from "@/stores/confirm";
 import { shownTab, tabPlace } from "@/shell/host";
-import { branchPullRequestsResource, repoActivityResource } from "@/stores/gh";
+import { branchPullRequestsResource } from "@/stores/gh";
 import { useProjectsStore } from "@/stores/projects";
 import { useTerminalsStore } from "@/stores/terminals";
 import { useThreadsStore } from "@/stores/threads";
@@ -133,11 +133,8 @@ function branchPrs(prs: PullRequestView[]): BranchPullRequestsView {
   return { pullRequests: prs, fetchedAtMs: Date.now(), lastError: "" };
 }
 
-/** What the mock's GitHub says: code-foundry's main fails 2 of 16, ghostty-playground's passes; #142 on feat/sidebar, a draft on fix/resize. */
+/** What the mock's GitHub says: #142 on feat/sidebar, a draft on fix/resize. */
 function seedGitHub(): void {
-  const failing = [{ name: "error", workflow: "Jenkins", url: "https://ci.example.com/job/code-foundry/main/812/", conclusion: "failure" }];
-  daemon.repoActivity.set("repo-cf", { repoSlug: "alexwaumann/code-foundry", defaultBranch: { branch: "main", rollup: rollup({ state: "failure", total: 16, passed: 14, failed: 2 }), failing, fetchedAtMs: Date.now(), lastError: "" } });
-  daemon.repoActivity.set("repo-gp", { repoSlug: "alexwaumann/ghostty-playground", defaultBranch: { branch: "main", rollup: rollup({ state: "success", total: 10, passed: 10 }), failing: [], fetchedAtMs: Date.now(), lastError: "" } });
   const slug = "alexwaumann/code-foundry";
   daemon.branchPullRequests.set(`${slug}\u0000feat/sidebar`, branchPrs([pullRequest({ repoSlug: slug, number: 142, title: "Sidebar tree", state: "open", headRef: "feat/sidebar" })]));
   daemon.branchPullRequests.set(`${slug}\u0000fix/resize`, branchPrs([pullRequest({ repoSlug: slug, number: 151, title: "Fix resize", state: "open", draft: true, headRef: "fix/resize" })]));
@@ -152,7 +149,6 @@ export function seedWorld(opts: { empty?: boolean } = {}): void {
   if (typeof Element.prototype.scrollIntoView !== "function") Element.prototype.scrollIntoView = () => undefined;
   const ps = opts.empty ? [] : projects();
   const ts = opts.empty ? [] : threads();
-  repoActivityResource.store.setState({ entries: {} });
   branchPullRequestsResource.store.setState({ entries: {} });
   worktreeDetailResource.store.setState({ entries: {} });
   if (!opts.empty) seedGitHub();

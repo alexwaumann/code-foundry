@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import type { AgentHitView } from "@/api/search";
 import type { SentPromptView } from "@/api/thread";
-import { openThread as openWorkspaceThread } from "@/components/projects/workspaceHooks";
 import { openAgentHit } from "./agentSearch";
 import { goToNeedsThread } from "./needs";
 import { goToNotificationThread } from "./notificationActions";
@@ -92,7 +91,6 @@ describe("openThread and the call sites that route through it", () => {
     ["a notification's thread link", () => { goToNotificationThread("child"); }, true],
     ["Needs you's Go to thread", () => { goToNeedsThread("child"); }, true],
     ["a prompt in prompt history", () => { revealPrompt(prompt); }, false],
-    ["a Projects page thread row", () => { openWorkspaceThread("child"); }, false],
   ])("%s opens a child as a preview", (_name, run, focusPrompt) => {
     run();
     expect(select).toHaveBeenCalledWith({ kind: "thread", id: "child" }, { focusPrompt, preview: true });

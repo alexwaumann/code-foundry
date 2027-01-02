@@ -23,14 +23,12 @@ type BuiltIn struct {
 }
 
 // builtIns is the one map of the built-in views, by kind. Only it makes a package built-in,
-// never a manifest, so that no other package can claim to be one. A kind's built-in is added
-// when it replaces the original view (docs/PLUGIN-VIEWS.md, section 6).
+// never a manifest, so that no other package can claim to be one.
 var builtIns = map[string]BuiltIn{
-	"prs":  {Package: "pull-requests", Surface: "queue"},
-	"pr":   {Package: "pull-requests", Surface: "detail"},
-	"file": {Package: "file-viewer", Surface: "file"},
-	"diff": {Package: "diff-viewer", Surface: "diff"},
-	// The original Projects pages stay one switch away in the tab menu while the user tries this.
+	"prs":      {Package: "pull-requests", Surface: "queue"},
+	"pr":       {Package: "pull-requests", Surface: "detail"},
+	"file":     {Package: "file-viewer", Surface: "file"},
+	"diff":     {Package: "diff-viewer", Surface: "diff"},
 	"projects": {Package: "projects", Surface: "page"},
 }
 
@@ -83,8 +81,8 @@ func checkBuiltIn(root fs.FS, kind string, v BuiltIn) error {
 }
 
 // builtInPackages are the packages of the valid entries of views, each with the kind that each of
-// its surfaces draws. An entry that is not valid is left out, and said in the log: the kind keeps
-// its original.
+// its surfaces draws. An entry that is not valid is left out, and said in the log: the kind's tabs
+// then have the app's card (DefaultView's LeftOut).
 func (m *Manager) builtInPackages(views map[string]BuiltIn) map[string]map[string]string {
 	out := map[string]map[string]string{}
 	for _, kind := range slices.Sorted(maps.Keys(views)) {

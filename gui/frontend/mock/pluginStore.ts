@@ -225,16 +225,13 @@ const appBuiltIns: Readonly<Record<string, { package: string; surface: string }>
 };
 export const mockBuiltIns: Record<string, { package: string; surface: string }> = { ...appBuiltIns };
 
-/** The built-ins whose originals the app still keeps for the user's trial (DefaultView's Switch to
- * Original): only these have a view of the app's own to go back to. They go with the original. */
-const keptOriginals: Readonly<Record<string, true>> = { projects: true };
-
-/** The app as it was before these views had built-ins (POST /__mock/built-ins?off=projects): the
- * specs of the originals that the app keeps for the user's trial draw them so, and the store no
- * longer lists their packages (MockPlugins.builtInsChanged). The reset puts them back. */
-export function builtInsOff(kinds: readonly string[]): void {
-  const unknown = kinds.filter((kind) => !Object.hasOwn(keptOriginals, kind));
-  if (unknown.length > 0) throw new Error(`no original for ${unknown.join(", ")}: the kinds are ${Object.keys(keptOriginals).join(", ")}`);
+/** A daemon that left these views' built-ins out as it started, as builtInPackages does with an
+ * entry that is not valid (POST /__mock/built-ins?left-out=projects): the store no longer lists
+ * their packages (MockPlugins.builtInsChanged), and the tab has the app's card in its place. The
+ * reset puts them back. */
+export function builtInsLeftOut(kinds: readonly string[]): void {
+  const unknown = kinds.filter((kind) => !Object.hasOwn(appBuiltIns, kind));
+  if (unknown.length > 0) throw new Error(`no built-in for ${unknown.join(", ")}: the kinds are ${Object.keys(appBuiltIns).join(", ")}`);
   for (const kind of kinds) Reflect.deleteProperty(mockBuiltIns, kind);
 }
 
@@ -646,7 +643,7 @@ export class MockPlugins {
     this.dataDirs = new Set(["hello"]);
   }
 
-  /** Drops the packages of the built-ins turned off since the reset (builtInsOff), as a daemon
+  /** Drops the packages of the built-ins left out since the reset (builtInsLeftOut), as a daemon
    * without them in its map would not list them: a bundled package that is no built-in is not
    * installed until the user installs it. */
   builtInsChanged(): void {

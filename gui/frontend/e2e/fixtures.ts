@@ -97,15 +97,6 @@ export async function threadsOpenAsTabs(): Promise<void> {
 }
 
 /**
- * The Projects tab as the app's own original draws it, for its specs: the app keeps it one switch
- * away in the tab menu while the user tries the built-in Projects package, and the mock without
- * that built-in draws it as before the switch. It goes with the original.
- */
-export async function originalProjectsViews(): Promise<void> {
-  await mockPost("built-ins?off=projects");
-}
-
-/**
  * Makes a fresh copy the composer's default Work in choice (the default is the project
  * folder itself), for specs that exercise the new-worktree flow: the base picker,
  * thread.new --new-worktree.
@@ -196,30 +187,6 @@ export async function openAddProjectDialog(page: Page): Promise<void> {
   await page.getByTestId("sidebar-new-thread").click();
   await page.getByTestId("palette").getByTestId("picker-add-project").click();
   await expect(page.getByTestId("add-project-dialog")).toBeVisible();
-}
-
-/**
- * Shows the Projects index in a tab: the space's Projects tab (one per space), opened or focused by
- * selecting the index (the selection bridge runs project.open), in an empty space too.
- */
-export async function openProjects(page: Page): Promise<void> {
-  await page.evaluate(`__cfModule("/src/stores/ui.ts").then((m) => m.useUiStore.getState().select(m.PROJECTS_INDEX))`);
-  await expect(page.getByTestId("projects-page")).toHaveAttribute("data-page", "index");
-}
-
-/** Shows a project's page: the index, then its row. */
-export async function openProjectPage(page: Page, projectId: string): Promise<void> {
-  await openProjects(page);
-  // The name: the middle of the row may be its failing checks, which open their page instead.
-  await page.locator(`[data-nav-key="p:${projectId}"]`).getByTestId("project-name").click();
-  await expect(page.locator(`[data-testid="projects-page"][data-page="project"][data-project="${projectId}"]`)).toBeVisible();
-}
-
-/** Shows a workspace's page: the index, then its row. */
-export async function openWorkspacePage(page: Page, workspaceId: string): Promise<void> {
-  await openProjects(page);
-  await page.locator(`[data-nav-key="ws:${workspaceId}"]`).click();
-  await expect(page.locator(`[data-testid="projects-page"][data-page="workspace"][data-workspace="${workspaceId}"]`)).toBeVisible();
 }
 
 /**
@@ -366,17 +333,6 @@ export async function dragSelect(page: Page, within: Locator, text: string): Pro
   await page.mouse.move(to.x, to.y, { steps: 4 });
   await page.mouse.up();
   return to;
-}
-
-/**
- * A project's page shows (and, for `worktreeBranch`, its cursor is on that checkout's
- * row): where a project just added or project.open --worktree lands
- * (stores/projectsPage.ts showProjectOnProjectsPage).
- */
-export async function expectProjectRevealed(page: Page, name: string, worktreeBranch?: string): Promise<void> {
-  await expect(page.locator('[data-testid="projects-page"][data-page="project"]')).toBeVisible();
-  await expect(page.getByTestId("page-name")).toHaveText(name);
-  if (worktreeBranch) await expect(page.locator('[data-nav-key^="pw:"][aria-selected="true"]')).toContainText(worktreeBranch);
 }
 
 /**

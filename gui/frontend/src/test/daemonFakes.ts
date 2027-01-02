@@ -11,7 +11,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { CommandView, InvokeResultView, UiContextView } from "@/api/command";
 import { confirmationRequiredError } from "@/api/commandErrors";
-import type { BranchPullRequestsQuery, BranchPullRequestsView, RepoActivityView } from "@/api/gh";
+import type { BranchPullRequestsQuery, BranchPullRequestsView } from "@/api/gh";
 import type { WorktreeDetailView } from "@/api/worktreeDetail";
 import { commands as declared } from "../../mock/gen/commands-declared.json";
 import { commands as listed } from "../../mock/gen/commands.json";
@@ -35,7 +35,6 @@ export const daemon = {
   handlers: new Map<string, Handler>(),
   commands: [] as CommandView[],
   /** By project id. */
-  repoActivity: new Map<string, RepoActivityView>(),
   branchPullRequests: new Map<string, BranchPullRequestsView>(),
   worktreeDetail: new Map<string, WorktreeDetailView>(),
   /** While set, every worktree detail read waits for it (a read still on its way). */
@@ -47,7 +46,6 @@ export function resetDaemon(): void {
   daemon.invocations.length = 0;
   daemon.handlers.clear();
   daemon.commands = [];
-  daemon.repoActivity.clear();
   daemon.branchPullRequests.clear();
   daemon.worktreeDetail.clear();
   daemon.detailGate = null;
@@ -120,7 +118,6 @@ export const commandFakes = {
 const notFound = (what: string) => Promise.reject(new ConnectError(`${what} not faked`, Code.NotFound));
 
 export const ghFakes = {
-  getRepoActivity: (projectId: string): Promise<RepoActivityView> => Promise.resolve(daemon.repoActivity.get(projectId) ?? { repoSlug: "", defaultBranch: null }),
   getBranchPullRequests: (repoSlug: string, branch: string): Promise<BranchPullRequestsView> =>
     Promise.resolve(daemon.branchPullRequests.get(`${repoSlug.toLowerCase()}\u0000${branch}`) ?? { pullRequests: [], fetchedAtMs: null, lastError: "" }),
   getBranchesPullRequests: (branches: readonly BranchPullRequestsQuery[]): Promise<BranchPullRequestsView[]> =>

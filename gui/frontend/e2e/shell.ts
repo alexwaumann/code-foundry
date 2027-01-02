@@ -62,21 +62,11 @@ export async function paletteRun(page: Page, title: string, command: string): Pr
   await expect(page.getByTestId("palette")).toHaveCount(0);
 }
 
-/** The Projects page's tab from the focused pane's "+" menu: one per space, focused, drawn by its
- * built-in, or by the original in the original's specs (that half goes with it). */
+/** The Projects page's tab from the focused pane's "+" menu: one per space, focused, drawn by its built-in. */
 export async function openPageTab(page: Page, item: "projects"): Promise<void> {
   await focusedPane(page).getByTestId("pane-plus").click();
   await page.getByTestId("pane-plus-menu").locator(`[data-item="${item}"]`).click();
-  await expect(focusedPane(page).locator('[data-testid="plugin-surface"][data-kind="plugin.projects.page"], [data-testid="projects-page"]').first()).toBeVisible();
-}
-
-/** The Projects index in a tab (opened from "+" if none is open). */
-export async function openProjectsIndex(page: Page): Promise<void> {
-  if ((await page.getByTestId("projects-page").count()) === 0) await openPageTab(page, "projects");
-  if ((await page.getByTestId("projects-page").getAttribute("data-page")) !== "index") {
-    await page.evaluate(`__cfModule("/src/stores/ui.ts").then((m) => m.useUiStore.getState().select(m.PROJECTS_INDEX))`);
-  }
-  await expect(page.getByTestId("projects-page")).toHaveAttribute("data-page", "index");
+  await expect(focusedPane(page).locator('[data-testid="plugin-surface"][data-kind="plugin.projects.page"]')).toBeVisible();
 }
 
 /** Opens a surface linked to the selected thread through the app's own store (as a card row or link does). */

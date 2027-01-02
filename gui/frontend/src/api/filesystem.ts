@@ -1,4 +1,4 @@
-import type { CheckoutSkill, DirectoryMatches, FileMatches, IgnoredFiles } from "@/pagelib/operations";
+import type { CheckoutSkill, DirectoryMatches, FileMatches } from "@/pagelib/operations";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { pageFailure } from "./pageFailure";
 import { read } from "./reads";
@@ -196,44 +196,3 @@ export async function findFiles(
 
 // ---- include patterns -----------------------------------------------------------------------
 
-/** One git-ignored entry of a project the include field suggests (file.ignored's items). */
-export interface IgnoredSuggestionView {
-  /** Relative to the main worktree, "/"-separated, no trailing "/". */
-  path: string;
-  /** A folder git ignores whole. */
-  isDir: boolean;
-  /** The folder's files (0 for a file); with fileCountCapped, at least this many. */
-  fileCount: number;
-  fileCountCapped: boolean;
-  /** The effective patterns already include all of it. */
-  included: boolean;
-  /** Code-point indices of path the typed text matched. */
-  pathPositions: number[];
-}
-
-export interface IncludeSuggestionsView {
-  /** Best first. */
-  suggestions: IgnoredSuggestionView[];
-  /** How many files the typed text includes as a pattern on its own (0 when empty or invalid); capped: at least. */
-  textFiles: number;
-  textFilesCapped: boolean;
-  /** Why the typed text is not a valid pattern; "" when it is (or is empty). */
-  textError: string;
-}
-
-export function toIncludeSuggestionsView(res: IgnoredFiles): IncludeSuggestionsView {
-  return {
-    suggestions: res.items.map((s) => ({ path: s.path, isDir: s.dir, fileCount: s.fileCount, fileCountCapped: s.fileCountCapped, included: s.included, pathPositions: s.pathPositions })),
-    textFiles: res.textFiles,
-    textFilesCapped: res.textFilesCapped,
-    textError: res.textError ?? "",
-  };
-}
-
-/**
- * The include field's suggestions for a project (file.ignored): its ignored entries ranked by
- * the typed text, and the text's own file count or error. Not-found for a project without git.
- */
-export async function suggestIncludeIgnored(req: { projectId: string; text: string; limit?: number }, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<IncludeSuggestionsView> {
-  return toIncludeSuggestionsView(await read("file.ignored", { project: req.projectId, text: req.text, ...(req.limit ? { limit: req.limit } : {}) }, { conn, signal }));
-}

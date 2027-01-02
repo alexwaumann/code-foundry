@@ -46,8 +46,7 @@ export interface WorktreeView {
   /**
    * The git half of "safe to clean up" (the daemon's project.MergedCleanReason): not main,
    * on a branch, nothing uncommitted, every commit in status.baseRef. Live threads,
-   * terminals and workspaces are checked against their own slices
-   * (components/projects/useCleanable.ts). Absent counts as false.
+   * terminals and workspaces are checked against their own slices. Absent counts as false.
    */
   mergedClean?: boolean;
   /** Code Foundry made it (recorded when made); only these can be cleaned up. Absent counts as false. */
@@ -75,14 +74,6 @@ export interface ProjectView {
   worktrees: WorktreeView[];
   /** The project's own include patterns (git-ignored files its file search lists too), in order; the setting's are not here. Absent: none. */
   includeIgnored?: string[];
-}
-
-/**
- * A git repository with no remote (not one without git): offers Publish to GitHub.
- * Shown only once the project has been reconciled (it has a worktree).
- */
-export function isRemoteless(r: Pick<ProjectView, "git" | "remotes" | "worktrees">): boolean {
-  return r.git && r.remotes.length === 0 && r.worktrees.length > 0;
 }
 
 export type ProjectEventView =
