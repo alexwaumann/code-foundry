@@ -43,6 +43,17 @@ export function menuWayBack(el: Element): Element[] {
   return way;
 }
 
+/**
+ * Whether `active` is the frame of a modal dialog that `from` (the menu's trigger, or what had the
+ * keyboard before it) is in: the keyboard fell to it as the menu went. The menu is gone before its
+ * close autofocus runs, with the keyboard on nothing meanwhile, and the dialog's trap takes it into
+ * its frame when anything in the dialog is redrawn then (a list's update, on a busy Mac). That frame
+ * is no place the user was, so the keyboard goes on from there as from nothing.
+ */
+function caught(active: Element, from: Element | null): boolean {
+  return from !== null && active.matches('[role="dialog"], [role="alertdialog"]') && active !== from && active.contains(from);
+}
+
 /** What had the keyboard as each open menu took it, until that menu closes. Weak: a menu that went while the keyboard was away keeps nothing alive. */
 const beforeMenu = new WeakMap<Element, Element>();
 
@@ -74,7 +85,7 @@ export function menuClosed(content: Element, tookOver: boolean): boolean {
   beforeMenu.delete(content);
   const doc = content.ownerDocument;
   const active = doc.activeElement;
-  if (active !== null && active !== doc.body && !content.contains(active)) return true;
+  if (active !== null && active !== doc.body && !content.contains(active) && !caught(active, menuTrigger(content) ?? was)) return true;
   if (!tookOver) return false;
   const ring = lastInputWasKeyboard();
   if (!hand(menuTrigger(content), ring)) hand(was, ring);

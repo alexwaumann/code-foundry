@@ -68,6 +68,27 @@ describe("a menu whose component took its close over", () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it("the keyboard caught by the frame of the dialog its trigger is in (the trap, as the menu went): back to its trigger", () => {
+    const sheet = el('<div role="dialog" tabindex="-1"><button id="t-6">More</button></div>');
+    sheet.focus();
+    menuClosed(goneMenu("t-6"), true);
+    expect(document.activeElement).toBe(sheet.querySelector("#t-6"));
+  });
+
+  it("not taken over, the keyboard caught the same way: Radix hands it to the trigger", () => {
+    const sheet = el('<div role="dialog" tabindex="-1"><button id="t-7">More</button></div>');
+    sheet.focus();
+    expect(menuClosed(goneMenu("t-7"), false)).toBe(false);
+  });
+
+  it("the frame of a dialog its pick opened, or of one its trigger is not in, is somewhere real: left there", () => {
+    el('<div role="dialog" tabindex="-1"><button id="t-8">More</button></div>');
+    const opened = el('<div role="dialog" tabindex="-1"></div>');
+    opened.focus();
+    expect(menuClosed(goneMenu("t-8"), true)).toBe(true);
+    expect(document.activeElement).toBe(opened);
+  });
+
   it("where the component put the keyboard (its row): left there", () => {
     el('<button id="t-2">More</button>');
     const row = el('<div tabindex="0"></div>');
