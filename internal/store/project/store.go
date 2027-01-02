@@ -20,6 +20,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/repolock"
 )
 
@@ -240,7 +241,9 @@ type Git struct {
 	// pubMu serializes snapshot rebuild + store + publish so events are ordered and
 	// each one reflects the snapshot current when it was published.
 	pubMu sync.Mutex
-	// renameMu serializes Rename's check of the other projects' names and its write.
+	// renameMu serializes Rename's check of the other projects' names and its write, and the
+	// other writes of a project's registration: a locate, an include change, a restore and the
+	// removal.
 	renameMu sync.Mutex
 
 	// removing, when set, is told of a worktree right before it is removed (SetRemoving).
@@ -784,28 +787,20 @@ func resolveDir(path string) (string, error) {
 }
 
 // Unregister implements Registry.
-func (g *Git) Unregister(ctx context.Context, id string) error {
-	res, err := g.db.ExecContext(ctx, `DELETE FROM projects WHERE id = ?`, id)
+func (g *Git) Unregister(ctx context.Context, id string) error { return g.UnregisterAt(ctx, id, "") }
+
+// UnregisterAt is Unregister of a project that is still at path, where whoever removes it read it
+// ("" for wherever it is). A removal records the project for its undo before it unregisters it,
+// and a locate that finished in between would leave that record at the folder the project left:
+// it is refused as changed then, and the locate stands.
+func (g *Git) UnregisterAt(ctx context.Context, id, path string) error {
+	st, routed, err := g.unregister(ctx, id, path)
 	if err != nil {
-		return fmt.Errorf("project: unregister %s: %w", id, err)
+		return err
 	}
-	g.mu.Lock()
-	st, inMem := g.projects[id]
 	var repoDir string
 	if st != nil {
 		repoDir = st.meta.Load().Path
-	}
-	delete(g.projects, id)
-	routed := false
-	for dir, t := range g.routes {
-		if t.projectID == id {
-			delete(g.routes, dir)
-			routed = true
-		}
-	}
-	g.mu.Unlock()
-	if n, _ := res.RowsAffected(); n == 0 && !inMem {
-		return errNoProject(id)
 	}
 	if routed {
 		g.fs.sync(ctx) // the stream may drop the project's directories
@@ -823,6 +818,39 @@ func (g *Git) Unregister(ctx context.Context, id string) error {
 	g.log.Info("project unregistered", "id", id)
 	g.commitGitStatus(id, "", func(*Snapshot) []Event { return []Event{ProjectRemoved{ID: id}} })
 	return nil
+}
+
+// unregister deletes project id's row and forgets it, refusing one that is not at path (when
+// set). It holds renameMu, as a locate or a restore does for its write: one of them is whole
+// before the other begins, so that a locate never stores the move of a project that is going,
+// and memory and the database agree on where it is (moved.go).
+func (g *Git) unregister(ctx context.Context, id, path string) (st *projectState, routed bool, err error) {
+	g.renameMu.Lock()
+	defer g.renameMu.Unlock()
+	if cur := g.project(id); cur != nil && path != "" {
+		if m := cur.meta.Load(); m.Path != path {
+			return nil, false, refuse.Changed("%w: project %s was located at %s since it was read at %s; remove it again",
+				ErrFailedPrecondition, m.Name, m.Path, path)
+		}
+	}
+	res, err := g.db.ExecContext(ctx, `DELETE FROM projects WHERE id = ?`, id)
+	if err != nil {
+		return nil, false, fmt.Errorf("project: unregister %s: %w", id, err)
+	}
+	g.mu.Lock()
+	st, inMem := g.projects[id]
+	delete(g.projects, id)
+	for dir, t := range g.routes {
+		if t.projectID == id {
+			delete(g.routes, dir)
+			routed = true
+		}
+	}
+	g.mu.Unlock()
+	if n, _ := res.RowsAffected(); n == 0 && !inMem {
+		return nil, false, errNoProject(id)
+	}
+	return st, routed, nil
 }
 
 // Refresh implements Registry.

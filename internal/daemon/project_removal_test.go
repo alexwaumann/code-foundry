@@ -40,7 +40,7 @@ type removalFakes struct {
 }
 
 func (f *removalFakes) Snapshot() *project.Snapshot { return &project.Snapshot{Projects: f.projects} }
-func (f *removalFakes) Unregister(_ context.Context, id string) error {
+func (f *removalFakes) UnregisterAt(_ context.Context, id, _ string) error {
 	if f.unregErr != nil {
 		return f.unregErr
 	}

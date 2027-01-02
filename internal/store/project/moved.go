@@ -71,20 +71,21 @@ func (g *Git) Locate(ctx context.Context, id, path string) (Located, error) {
 		return Located{}, err
 	}
 	r, ok := g.Snapshot().Project(id)
-	if !ok {
-		return Located{}, errNoProject(id)
+	if !ok { // removed once the move was stored: the move stands, and the removal's undo has it
+		return Located{}, refuse.Gone("%w: project %s was removed once it was located", ErrNotFound, id)
 	}
 	return Located{Project: r, Left: left}, nil
 }
 
 // locate checks path and stores it as project id's folder, without waiting for the reconcile.
 func (g *Git) locate(ctx context.Context, id, path string) ([]LeftWorktree, error) {
-	// One write at a time, so a rename or an include change cannot store the meta a move replaced.
+	// One write at a time, so a rename or an include change cannot store the meta a move replaced,
+	// and a removal (Unregister) is whole before it or after it.
 	g.renameMu.Lock()
 	defer g.renameMu.Unlock()
 	st := g.project(id)
 	if st == nil {
-		return nil, errNoProject(id)
+		return nil, refuse.Gone("%w: no project %q: it was removed", ErrNotFound, id)
 	}
 	prev := st.meta.Load()
 	if path == "" {
@@ -135,10 +136,6 @@ func (g *Git) locate(ctx context.Context, id, path string) ([]LeftWorktree, erro
 		return nil, err
 	}
 	g.mu.Lock()
-	if g.projects[id] != st { // unregistered meanwhile
-		g.mu.Unlock()
-		return nil, errNoProject(id)
-	}
 	for other, p := range g.moved {
 		if p == mainPath {
 			delete(g.moved, other)
