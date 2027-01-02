@@ -155,6 +155,9 @@ type stores struct {
 	// stopWorkspaceProjects stops the glue that drops unregistered projects from
 	// workspaces (workspace_projects.go).
 	stopWorkspaceProjects func()
+	// stopLayoutPlaces stops the glue that clears the Projects tabs' projects and workspaces
+	// that went (layout_places.go).
+	stopLayoutPlaces func()
 	// archived removes an archived thread's worktree-mode worktrees nobody else has, in the
 	// background (cleanup_archived.go); stopped after thread, before project.
 	archived *archiveCleaner
@@ -480,6 +483,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 	s.stopProjectLook = startProjectLook(ctx, log.With("store", "project"), s.thread, s.thread.Snapshot, pres, s.project)
 	s.stopWorkspaceContents = startWorkspaceContents(ctx, log.With("store", "workspace"), s.thread.Snapshot, s.workspace, s.bus)
 	s.stopWorkspaceProjects = startWorkspaceProjects(ctx, log.With("store", "workspace"), s.workspace, s.project.Snapshot, s.bus)
+	s.stopLayoutPlaces = startLayoutPlaces(ctx, log.With("store", "layout"), s.layout, s.project.Snapshot, s.workspace.Snapshot, s.bus)
 	// Once thread, action and gitops exist: they decide what a scheduled fetch's auto
 	// pull leaves alone, and gitops runs the pull (autopull.go).
 	s.project.SetAutoPull(autoPullHooks(autoPullSources{
@@ -613,6 +617,9 @@ func (s *stores) close() error {
 	}
 	if s.stopWorkspaceProjects != nil {
 		s.stopWorkspaceProjects()
+	}
+	if s.stopLayoutPlaces != nil {
+		s.stopLayoutPlaces()
 	}
 	if s.stopWorkspaceContents != nil {
 		s.stopWorkspaceContents()
