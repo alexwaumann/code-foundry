@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -120,9 +121,13 @@ func undoRun(r *Registry, s UndoStore, codeOf func(error) pageapi.ErrorCode) Com
 	return Command{
 		Name: "undo.run",
 		JSON: reflect.TypeFor[pageapi.UndoRan](),
-		// thread.read: what shows an undo in a thread says undone, or what the run left (a theme
-		// card, a line of changes).
-		Page:  &PageAction{Changes: []string{"dictation.vocabulary.list", "layout.get", "project.list", "settings.get", "theme.list", "thread.list", "thread.read", "undo.list", "workspace.list", "worktree.list"}},
+		// What its ways back change: a project's name and files, a workspace, a branch, a thread, a
+		// theme, settings; thread.read: what shows an undo in a thread says undone, or what the run
+		// left (a theme card, a line of changes). The longest is a branch made again on origin
+		// (git.branch.restore).
+		Page: &PageAction{Changes: []string{"dictation.vocabulary.list", "diff.file", "diff.get", "git.branch.list", "layout.get", "project.list",
+			"settings.get", "theme.list", "thread.list", "thread.read", "undo.list", "workspace.list", "worktree.list"},
+			Takes: project.OriginRestoreTimeout},
 		Title: "Undo",
 		Description: "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, " +
 			"and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.",

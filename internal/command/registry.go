@@ -249,7 +249,7 @@ func (r *Registry) Invoke(ctx context.Context, uctx Context, name string, raw ma
 		}
 		return Result{}, fmt.Errorf("%w %q", ErrUnknownCommand, name)
 	}
-	if !r.mayRun(c.Internal, uctx) {
+	if !r.mayRun(c.Internal, uctx) && (c.Internal != ForUndo || o.wayBack == nil) {
 		return Result{}, &AbsentError{Name: name, Why: c.Internal.refusal(name), Internal: true}
 	}
 	res, err := r.invoke(ctx, c, uctx, raw, o)

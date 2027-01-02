@@ -82,13 +82,12 @@ var takes = map[string]struct {
 	"file.edit":    {0, "text in memory"},
 	"file.write":   {pageapi.UserWait, "with saveAs, the user's answer in the save dialog"},
 
-	"git.fetch":          {gitops.DefaultTimeouts[operation.KindFetch] + gitops.SettleTimeout, "the operation, after those before it in the checkout"},
-	"git.pull":           {gitops.DefaultTimeouts[operation.KindPull] + gitops.SettleTimeout, "the operation, after those before it in the checkout"},
-	"git.push":           {gitops.DefaultTimeouts[operation.KindPush] + gitops.SettleTimeout, "the operation, after those before it in the checkout"},
-	"pr.create":          {gitops.DefaultTimeouts[operation.KindPRCreate] + gitops.SettleTimeout, "the push and gh pr create, after those before them in the checkout"},
-	"git.init":           {0, "git init and a first commit in a folder of the user's"},
-	"git.branch.delete":  {project.StartFetchTimeout + project.OriginDeleteTimeout, "a fetch of origin's branch, the pull requests on it moved, and a push that deletes it"},
-	"git.branch.restore": {project.OriginRestoreTimeout, "origin asked whether it has the branch, and a push that makes it there"},
+	"git.fetch":         {gitops.DefaultTimeouts[operation.KindFetch] + gitops.SettleTimeout, "the operation, after those before it in the checkout"},
+	"git.pull":          {gitops.DefaultTimeouts[operation.KindPull] + gitops.SettleTimeout, "the operation, after those before it in the checkout"},
+	"git.push":          {gitops.DefaultTimeouts[operation.KindPush] + gitops.SettleTimeout, "the operation, after those before it in the checkout"},
+	"pr.create":         {gitops.DefaultTimeouts[operation.KindPRCreate] + gitops.SettleTimeout, "the push and gh pr create, after those before them in the checkout"},
+	"git.init":          {0, "git init and a first commit in a folder of the user's"},
+	"git.branch.delete": {project.StartFetchTimeout + project.OriginDeleteTimeout, "a fetch of origin's branch, the pull requests on it moved, and a push that deletes it"},
 
 	"pane.close":      {0, "the layout"},
 	"pane.collapse":   {0, "the layout"},
@@ -180,7 +179,7 @@ var takes = map[string]struct {
 	"workspace.new":               {0, "a record; with ask, the user's answer in the New Workspace dialog first"},
 	"workspace.remove":            {0, "a record and the workspace's own folder"},
 	"workspace.rename":            {0, "a record"},
-	"undo.run":                    {0, "records, each put back by a verb that writes a record"},
+	"undo.run":                    {project.OriginRestoreTimeout, "a branch made again on origin (git.branch.restore): origin asked whether it has it, and a push"},
 
 	// thread.Options: Claude gets CloseTimeout (10 s) to end by itself, StartTimeout (15 s) to
 	// start, ControlTimeout (10 s) for each request, and SendTimeout (30 s) to take a message;

@@ -60,7 +60,7 @@ func TestDeleteBranchStackedPullRequests(t *testing.T) {
 			} else if err != nil {
 				t.Fatal(err)
 			} else if tip := projecttest.FakeTip("feat/x"); res.LocalCommit != tip || (res.RemoteCommit == tip) != (res.RemoteDeleted && !tt.req.Force) {
-				// The commits for git.branch.restore: origin's only when it was read, not with force.
+				// The commits its undo makes it again at: origin's only when it was read, not with force.
 				t.Errorf("commits %q, %q", res.LocalCommit, res.RemoteCommit)
 			} else if res.LocalCommit, res.RemoteCommit = "", ""; !commandtest.Equal(res, tt.want) {
 				t.Errorf("got %v\nwant %v", res, tt.want)

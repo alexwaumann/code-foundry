@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // DeleteBranch implements project.GitChanges: it records the call and deletes nothing (the
@@ -14,7 +15,7 @@ import (
 // FakeTip for the commits.
 //
 // For a project on GitHub, o.BeforeOrigin is called as the real store does, and its error is
-// the answer.
+// the answer. It records the call's undo as the real store does.
 func (f *Fake) DeleteBranch(ctx context.Context, o project.DeleteBranchOptions) (project.DeleteBranchResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -48,6 +49,15 @@ func (f *Fake) DeleteBranch(ctx context.Context, o project.DeleteBranchOptions) 
 	if o.Remote && !o.Force {
 		res.RemoteTip = FakeTip(o.Branch)
 	}
+	// Its undo, as the real store records it: pending before, live with what went.
+	parts := []undo.Part{project.BranchGone{Project: o.ProjectID, Branch: o.Branch, Tip: res.LocalTip}.Part()}
+	if res.RemoteTip != "" {
+		parts = append(parts, project.BranchGone{Project: o.ProjectID, Branch: o.Branch, Origin: true, Tip: res.RemoteTip}.Part())
+	}
+	if err := undo.RecordPending(ctx, parts...); err != nil {
+		return project.DeleteBranchResult{}, err
+	}
+	undo.Happened(ctx, parts...)
 	return res, nil
 }
 
@@ -94,4 +104,18 @@ func (f *Fake) LostCommits(_ context.Context, projectID, branch string, _ bool) 
 		return 0, fmt.Errorf("%w: no branch %s", project.ErrNotFound, branch)
 	}
 	return n, nil
+}
+
+// BranchStands implements project.GitReader: Stands has what the test says of the branch, else it
+// counts as gone, as the delete left it (the fake keeps no branches).
+func (f *Fake) BranchStands(_ context.Context, b project.BranchGone) (undo.Where, string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.projects[b.Project]; !ok {
+		return undo.Gone, "the project was removed since"
+	}
+	if w, ok := f.Stands[b.Part().ID]; ok {
+		return w, "changed in the test"
+	}
+	return undo.AsLeft, ""
 }

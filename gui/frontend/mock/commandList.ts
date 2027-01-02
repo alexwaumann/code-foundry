@@ -131,6 +131,7 @@ const OWNER_WORDS: Record<CommandOwner | "", string> = {
   user: "only the user, in the window or a terminal of theirs",
   ember: "only Ember and the user",
   search: "only the agent search it belongs to",
+  undo: "only undo run, as the way back of the change it recorded",
 };
 
 /** argWords: a line for an argument, its flag and value, then what it is. */

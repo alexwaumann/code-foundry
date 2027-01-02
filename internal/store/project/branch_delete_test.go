@@ -106,7 +106,7 @@ func TestDeleteBranch(t *testing.T) {
 		!slices.Contains(heads, "refs/heads/pushed-unmerged") || !slices.Contains(heads, "refs/heads/colleague") {
 		t.Errorf("origin heads = %q", heads)
 	}
-	// Force deletes unmerged work on both sides, and keeps both tips for git.branch.restore.
+	// Force deletes unmerged work on both sides, and keeps both tips for its undo.
 	got, err := h.store.DeleteBranch(ctx, DeleteBranchOptions{ProjectID: r.ID, Branch: "pushed-unmerged", Remote: true, Force: true})
 	if err != nil || !got.Local || !got.Remote || got.LocalTip == "" || got.RemoteTip == "" {
 		t.Errorf("forced delete = %+v, %v", got, err)

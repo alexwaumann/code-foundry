@@ -3144,7 +3144,7 @@ declare module "@cf/view" {
           },
           FileWritten | null
       ];
-      /** Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. Without force the branch, and origin's copy, must be merged into the default branch (or landed there squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits. Open pull requests based on origin's branch move to the default branch first; if one cannot, nothing is deleted. With force GitHub closes them. A call may take up to 5 minutes. The result waits for the page's watches of diff.file, diff.get, git.branch.list. */
+      /** Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. Without force the branch, and origin's copy, must be merged into the default branch (or landed there squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits. Open pull requests based on origin's branch move to the default branch first; if one cannot, nothing is deleted. With force GitHub closes them. A call may take up to 5 minutes. The result waits for the page's watches of diff.file, diff.get, git.branch.list, thread.read, undo.list. */
       "git.branch.delete": [
           {
               /** Branch name */
@@ -3157,20 +3157,6 @@ declare module "@cf/view" {
               remote?: boolean;
           },
           DeletedBranch | null
-      ];
-      /** Make a deleted branch again at the commits git.branch.delete's result gives: commit for the branch here, origin-commit for origin's. When a branch of that name exists again, here or on origin, nothing changes and the error says so. The open pull requests that the delete moved to the default branch stay there. A call may take up to 5 minutes. The result waits for the page's watches of diff.file, diff.get, git.branch.list. */
-      "git.branch.restore": [
-          {
-              /** Branch name */
-              branch: string;
-              /** Project id, name, or a path inside it */
-              project: string;
-              /** The commit to make the branch again at here (git.branch.delete's commit) */
-              commit?: string;
-              /** The commit to make origin's branch again at (git.branch.delete's originCommit) */
-              originCommit?: string;
-          },
-          RestoredBranch | null
       ];
       /** Fetch from the remote and prune deleted branches (`git fetch --prune`). With project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git). A call may take up to 5 minutes. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
       "git.fetch": [
@@ -4555,7 +4541,7 @@ declare module "@cf/view" {
           },
           VisualResult | null
       ];
-      /** Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you. The result waits for the page's watches of dictation.vocabulary.list, layout.get, project.list, settings.get, theme.list, thread.list, thread.read, undo.list, workspace.list, worktree.list. */
+      /** Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you. A call may take up to 4 minutes. The result waits for the page's watches of dictation.vocabulary.list, diff.file, diff.get, git.branch.list, layout.get, project.list, settings.get, theme.list, thread.list, thread.read, undo.list, workspace.list, worktree.list. */
       "undo.run": [
           {
               /** The undo's id (u-...), as the change's answer gave it, or undo list */
@@ -5040,7 +5026,7 @@ declare module "@cf/view" {
       dialog?: boolean;
       /** It has a picker in the app, which a call with pick opens, and whose answer is what the user picked. */
       pick?: boolean;
-      /** Who alone may call it: window, the app's window; user, the user, in the window or a terminal of theirs; ember, Ember and the user; search, an agent search's own run. Left out for what everybody may call. Given with all, or with command. */
+      /** Who alone may call it: window, the app's window; user, the user, in the window or a terminal of theirs; ember, Ember and the user; search, an agent search's own run; undo, undo run alone, as the way back of a change. Left out for what everybody may call. Given with all, or with command. */
       internal?: CommandOwner;
       /** With command. */
       description?: string;
@@ -5056,7 +5042,7 @@ declare module "@cf/view" {
       unavailable?: string;
   }
   /** CommandOwner is who alone may call a command that is the app's own part. */
-  export type CommandOwner = "window" | "user" | "ember" | "search";
+  export type CommandOwner = "window" | "user" | "ember" | "search" | "undo";
   /** CommandArgument is an argument of a command. */
   export interface CommandArgument {
       name: string;
@@ -6034,9 +6020,9 @@ declare module "@cf/view" {
       local: boolean;
       /** With remote: origin had it, and it is deleted there. */
       remote: boolean;
-      /** The commit the branch was at here, which git.branch.restore makes it again at. */
+      /** The commit the branch was at here, at which the delete's undo makes it again. */
       commit?: string;
-      /** The commit origin's branch was at, which git.branch.restore makes it again at there. Left out when force went on without reading it. */
+      /** The commit origin's branch was at, at which the delete's undo makes it again there. Left out when force went on without reading it. */
       originCommit?: string;
   }
   /**
@@ -6065,14 +6051,6 @@ declare module "@cf/view" {
       remote: boolean;
       /** When its last commit was made, to show the most recent first. Each commit moves it: leave it out of select if you only need the names. */
       committedAt?: string;
-  }
-  /** RestoredBranch is where git.branch.restore made a deleted branch again. */
-  export interface RestoredBranch {
-      branch: string;
-      /** The branch is here again. */
-      local: boolean;
-      /** The branch is on origin again. */
-      remote: boolean;
   }
   /**
    * GitOp is an operation of the app with Git: a fetch, a pull or a push, or making or opening a

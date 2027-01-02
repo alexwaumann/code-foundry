@@ -18,7 +18,7 @@ export const USER = "user";
 
 /** undo.Class, and what taking it back does not put back (UndoPlan.Loses); an exact one loses nothing. */
 export interface UndoHow {
-  class?: "exact" | "compensating";
+  class?: "exact" | "compensating" | "retry";
   loses?: string;
   /** For one that lasts as long as what it puts back (Undo.For below 0): where that stands now. */
   stands?: () => Standing;

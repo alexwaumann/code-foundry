@@ -10,6 +10,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/refuse"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // Deleting a branch whose worktree is gone: once `worktree delete` ran,
@@ -99,7 +100,7 @@ func (g *Git) DeleteBranch(ctx context.Context, o DeleteBranchOptions) (DeleteBr
 		}
 		slug = ParseGitHubSlug(string(trimNL(url)))
 		// Origin's copy may hold commits the remote-tracking ref has not seen: read its tip
-		// now, also with Force, since the result keeps it for git.branch.restore. A failed
+		// now, also with Force, since the result and its undo keep it. A failed
 		// fetch keeps the ref we have; the push is leased on it, so a copy that moved since is
 		// not deleted.
 		err = g.fetchRemoteBranch(ctx, m, "origin", o.Branch)
@@ -156,6 +157,20 @@ func (g *Git) deleteBranch(ctx context.Context, m *projectMeta, o DeleteBranchOp
 			return res, err
 		}
 	}
+	// The call's undo is written before anything goes, with what is about to go, and made live
+	// with what went: a crash in between leaves a record that the next start settles by what
+	// stands (BranchStands).
+	var about, went []undo.Part
+	if localTip != "" {
+		about = append(about, BranchGone{Project: m.ID, Branch: o.Branch, Tip: localTip}.Part())
+	}
+	if onOrigin && remoteTip != "" {
+		about = append(about, BranchGone{Project: m.ID, Branch: o.Branch, Origin: true, Tip: remoteTip}.Part())
+	}
+	if err := undo.RecordPending(ctx, about...); err != nil {
+		return res, err
+	}
+	defer func() { undo.Happened(ctx, went...) }()
 	if localTip != "" {
 		// Checked above (or Force): -D, since -d would refuse a squash-merged branch
 		// whose upstream is gone. git still refuses a branch a worktree has.
@@ -163,6 +178,7 @@ func (g *Git) deleteBranch(ctx context.Context, m *projectMeta, o DeleteBranchOp
 			return res, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
 		}
 		res.Local, res.LocalTip = true, localTip
+		went = append(went, about[0])
 		g.log.Info("branch deleted", "project", m.ID, "branch", o.Branch, "force", o.Force, "tip", localTip)
 	}
 	if onOrigin {
@@ -179,6 +195,9 @@ func (g *Git) deleteBranch(ctx context.Context, m *projectMeta, o DeleteBranchOp
 		switch {
 		case err == nil:
 			res.Remote, res.RemoteTip = true, remoteTip
+			if remoteTip != "" {
+				went = append(went, about[len(about)-1])
+			}
 			g.log.Info("branch deleted on origin", "project", m.ID, "branch", o.Branch, "tip", remoteTip)
 		case errors.As(err, &ge) && strings.Contains(ge.Stderr, "remote ref does not exist"):
 		case errors.As(err, &ge) && strings.Contains(ge.Stderr, "stale info"):

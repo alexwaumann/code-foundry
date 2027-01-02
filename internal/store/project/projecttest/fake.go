@@ -16,6 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // Fake is an in-memory project store. It never runs git: Register treats the path as the
@@ -59,6 +60,9 @@ type Fake struct {
 	Folders map[string]project.Folder
 	// Lost is what LostCommits answers for a branch; one not in it is ErrNotFound.
 	Lost map[string]int
+	// Stands is what BranchStands answers for a deleted branch, by its part's id ("work",
+	// "origin/work"); one not in it is gone, as the delete left it.
+	Stands map[string]undo.Where
 	// Err, when set, is returned by every mutating method.
 	Err error
 	// Calls records method calls, e.g. "Register /x", "Refresh r1".

@@ -8,6 +8,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // WithStacked sets what DeleteBranch asks about the open pull requests based on a branch it
@@ -69,8 +70,8 @@ func (h *Project) DeleteBranch(ctx context.Context, p command.DeleteBranchParams
 	return out, nil
 }
 
-// RestoreBranch makes a deleted branch again at the commits DeleteBranch gave
-// (git.branch.restore). The pull requests that DeleteBranch moved to the default branch stay
+// RestoreBranch makes a deleted branch again at the commits DeleteBranch gave (git.branch.restore,
+// the way back of its undo). The pull requests that DeleteBranch moved to the default branch stay
 // there.
 func (h *Project) RestoreBranch(ctx context.Context, p command.RestoreBranchParams) (*command.RestoreBranchResult, error) {
 	res, err := h.changes.RestoreBranch(ctx, project.RestoreBranchOptions{ProjectID: p.ProjectID, Branch: p.Branch, Commit: p.Commit, OriginCommit: p.OriginCommit})
@@ -78,6 +79,12 @@ func (h *Project) RestoreBranch(ctx context.Context, p command.RestoreBranchPara
 		return nil, projectError(err)
 	}
 	return &command.RestoreBranchResult{Local: res.Local, Remote: res.Remote}, nil
+}
+
+// BranchStands is how a branch that git.branch.delete took stands now, beside that delete (its
+// undo).
+func (h *Project) BranchStands(ctx context.Context, b project.BranchGone) (undo.Where, string) {
+	return h.git.BranchStands(ctx, b)
 }
 
 // LostCommits counts the commits that deleting a branch would lose (git.branch.delete's

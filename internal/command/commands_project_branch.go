@@ -19,7 +19,7 @@ func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Comma
 	return Command{
 		Name: "git.branch.delete",
 		Page: &PageAction{
-			Changes: []string{"diff.file", "diff.get", "git.branch.list"},
+			Changes: []string{"diff.file", "diff.get", "git.branch.list", "undo.list"},
 			// Origin's branch is fetched, the pull requests on it are moved, and it is deleted there.
 			Takes: 5 * time.Minute,
 		},
@@ -81,6 +81,9 @@ func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Comma
 			}
 			return q, lost + "."
 		},
+		// It asks as before: the commits that a forced delete loses come back only while its undo
+		// lives, and what it does on GitHub does not come back at all.
+		Undo: branchDeleteUndo(b),
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			id, err := resolveProjectRef(ctx, b, a.String("project"))
 			if err != nil {
@@ -110,9 +113,6 @@ func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Comma
 			if closed := res.ClosedPullRequests; len(closed) > 0 {
 				msg += "; GitHub closes " + pullRequestNumbers(closed) + ", based on it"
 			}
-			if back := restoreCall(branch, id, res.LocalCommit, res.RemoteCommit); back != "" {
-				msg += "; " + back + " makes it again"
-			}
 			return Result{Message: msg, JSON: pageapi.DeletedBranch{
 				Branch: branch, Local: res.LocalDeleted, Remote: res.RemoteDeleted, Commit: res.LocalCommit, OriginCommit: res.RemoteCommit,
 			}}, nil
@@ -137,35 +137,16 @@ func lostCommits(ctx context.Context, b ProjectBackend, project, branch string, 
 	return n, err == nil
 }
 
-// restoreCall is the git.branch.restore call that makes a deleted branch again, "" when no
-// commit of it is known.
-func restoreCall(branch, project, commit, originCommit string) string {
-	if commit == "" && originCommit == "" {
-		return ""
-	}
-	call := "git.branch.restore " + branch + " --project " + project
-	if commit != "" {
-		call += " --commit " + commit
-	}
-	if originCommit != "" {
-		call += " --origin-commit " + originCommit
-	}
-	return call
-}
-
-// branchRestoreCommand is git.branch.restore, the way back from git.branch.delete.
+// branchRestoreCommand is git.branch.restore, the way back of git.branch.delete's undo. Only
+// undo.run runs it (ForUndo), with the commits that the delete recorded: a call of anybody's own
+// could make a branch again at any commit, under a name that the project's pages trust.
 func branchRestoreCommand(b ProjectBackend, notGit NotGitFunc) Command {
 	return Command{
-		Name: "git.branch.restore",
-		Page: &PageAction{
-			Changes: []string{"diff.file", "diff.get", "git.branch.list"},
-			// Origin is asked whether it has the branch, and it is pushed there.
-			Takes: 5 * time.Minute,
-		},
-		JSON:      reflect.TypeFor[pageapi.RestoredBranch](),
-		NoPalette: true,
-		Title:     "Restore Branch",
-		Description: "Make a deleted branch again at the commits git.branch.delete's result gives: commit for the branch here, " +
+		Name:     "git.branch.restore",
+		Internal: ForUndo, NoPalette: true, NoKeybinding: true, NoIndex: true,
+		JSON:  reflect.TypeFor[pageapi.RestoredBranch](),
+		Title: "Restore Branch",
+		Description: "Make a deleted branch again at the commits that git.branch.delete's undo recorded: commit for the branch here, " +
 			"origin-commit for origin's. When a branch of that name exists again, here or on origin, nothing changes and the " +
 			"error says so. The open pull requests that the delete moved to the default branch stay there.",
 		Category: "Project",

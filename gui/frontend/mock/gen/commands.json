@@ -5361,7 +5361,7 @@
     {
       "name": "git.branch.restore",
       "title": "Restore Branch",
-      "description": "Make a deleted branch again at the commits git.branch.delete's result gives: commit for the branch here, origin-commit for origin's. When a branch of that name exists again, here or on origin, nothing changes and the error says so. The open pull requests that the delete moved to the default branch stay there.",
+      "description": "Make a deleted branch again at the commits that git.branch.delete's undo recorded: commit for the branch here, origin-commit for origin's. When a branch of that name exists again, here or on origin, nothing changes and the error says so. The open pull requests that the delete moved to the default branch stay there.",
       "category": "Project",
       "args": [
         {
@@ -5389,7 +5389,9 @@
           "description": "The commit to make origin's branch again at (git.branch.delete's originCommit)"
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "repo.search",

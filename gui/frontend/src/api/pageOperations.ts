@@ -606,7 +606,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       remote: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["diff.file", "diff.get", "git.branch.list"],
+    changes: ["diff.file", "diff.get", "git.branch.list", "thread.read", "undo.list"],
   }],
   ["git.branch.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -617,16 +617,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       limit: { type: "number", required: false },
     },
     argsLimit: 8192,
-  }],
-  ["git.branch.restore", {
-    kind: "action", watch: false, takesMs: 300000, needs: "", args: {
-      branch: { type: "string", required: true },
-      project: { type: "string", required: true },
-      commit: { type: "string", required: false },
-      originCommit: { type: "string", required: false },
-    },
-    argsLimit: 8192,
-    changes: ["diff.file", "diff.get", "git.branch.list"],
   }],
   ["git.fetch", {
     kind: "action", watch: false, takesMs: 300000, needs: "", args: {
@@ -1961,11 +1951,11 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["undo.run", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 240000, needs: "", args: {
       undo: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["dictation.vocabulary.list", "layout.get", "project.list", "settings.get", "theme.list", "thread.list", "thread.read", "undo.list", "workspace.list", "worktree.list"],
+    changes: ["dictation.vocabulary.list", "diff.file", "diff.get", "git.branch.list", "layout.get", "project.list", "settings.get", "theme.list", "thread.list", "thread.read", "undo.list", "workspace.list", "worktree.list"],
   }],
   ["url.open", {
     kind: "action", watch: false, needs: "", args: {

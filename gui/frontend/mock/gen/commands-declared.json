@@ -1005,6 +1005,8 @@
       }
     },
     "git.branch.restore": {
+      "noKeybinding": true,
+      "internal": "undo",
       "computed": [
         "when",
         "whyUnavailable"
