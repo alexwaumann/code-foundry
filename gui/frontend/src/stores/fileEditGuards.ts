@@ -24,9 +24,10 @@ import { subtreeIds } from "@/lib/lineage";
 import { threadTargets } from "@/lib/threadBatch";
 import { registerCommandGuard } from "./commandGuards";
 import { requestConfirm } from "./confirm";
-import { fileEditKeyOfTab, heldFiles, heldKnown } from "./fileEdit";
+import { fileEditKeyOfTab, heldFiles, heldKnown, readHeld } from "./fileEdit";
 import { confirmEndHeld, heldTabs } from "./fileRequest";
 import { spaceOfThread, useLayoutStore, type LayoutState, type TabEntry } from "./layout";
+import { HAND_IN_WAIT_MS } from "./pageUnheld";
 import { beforeQuit, hasOwnText } from "./quitFirst";
 import { useThreadsStore } from "./threads";
 import { spaceByRef, unheldFirst } from "./unheldGuards";
@@ -175,10 +176,30 @@ export function guardRestart(args: Readonly<Record<string, string>> = {}): Promi
  * list of it that could not be read is not taken for none.
  */
 export function confirmRestartOverHeld(): true | Promise<boolean> {
-  const held = heldFiles();
-  const known = heldKnown();
-  if (held.length === 0 && known) return true;
-  return requestConfirm({ title: "Restart Code Foundry?", message: heldNote(held, !known), confirmLabel: "Restart", centered: true });
+  if (heldFiles().length === 0 && heldKnown()) return true;
+  return (async () => {
+    // Not known yet is not "could not be read": the first list may still be on its way (the window
+    // has just opened), so it is read now, as long as a hand-in may take, before anything is asked.
+    const known = heldKnown() || (await readHeldWithin(HAND_IN_WAIT_MS));
+    const held = heldFiles();
+    if (held.length === 0 && known) return true;
+    return requestConfirm({ title: "Restart Code Foundry?", message: heldNote(held, !known), confirmLabel: "Restart", centered: true });
+  })();
+}
+
+/** Whether a list of what the daemon holds, asked for now, came in within `ms` (readHeld). */
+async function readHeldWithin(ms: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<boolean>((done) => {
+    timer = setTimeout(() => {
+      done(false);
+    }, ms);
+  });
+  try {
+    return await Promise.race([readHeld(), late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Registers the guards; returns their removal. */
