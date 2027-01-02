@@ -649,8 +649,16 @@ var projects = []Action{
 		Changes: "project.list worktree.list"},
 	{Name: "project.add", Args: Args{"repo": "o/app"},
 		Changes: "project.list worktree.list"},
+	{Name: "action.add", User: true, Args: Args{"project": "$project", "name": "Kept", "command": "echo kept"},
+		Changes: "action.list"},
+	{Name: "workspace.new", Args: Args{"name": "Kept", "projects": []string{"$project"}},
+		Changes: "workspace.list"},
 	{Name: "project.remove", User: true, Args: Args{"project": "$project"},
-		Changes: "action.list action.output action.runs diff.file diff.get git.branch.list project.list worktree.list"},
+		Changes: "action.list action.output action.runs diff.file diff.get git.branch.list project.list undo.list workspace.list worktree.list"},
+	// The newest undo is the remove's: the project comes back under its id, with its action and
+	// its place in the workspace (project.restore, the way back of each).
+	{Name: "undo.run", Args: Args{"undo": "$undo"}, Before: steps{read("undo", "undo.list", "items.undoId")},
+		Changes: "action.list action.runs diff.file diff.get git.branch.list project.list undo.list workspace.list worktree.list"},
 }
 
 // market is a marketplace of skills that Claude Code has.

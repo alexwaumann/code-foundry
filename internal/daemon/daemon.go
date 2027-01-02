@@ -277,8 +277,12 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		WithCleanupAbandoned(abandonedBy(st.thread), beforeRemoval(log, st.thread.RememberHead)).
 		WithWorktreeRemoved(st.thread.RememberHead).
 		WithBaseFromOrigin(baseFromOrigin(st.settings)).
-		WithBeforeUnregister(st.archived.unregistering).
-		WithAfterUnregister(unregistered(log, st.action, st.workspace))
+		WithRemoval(&projectRemoval{
+			log: log, projects: st.project, actions: st.action, workspaces: st.workspace, cleanNow: st.archived.unregistering,
+			holders:   st.archived.holders,
+			removing:  beforeRemoval(log, st.thread.RememberHead),
+			terminals: func() []terminal.Terminal { return st.terminal.List(context.Background()) },
+		})
 	// Before anything can locate a project; a move stored before a stop follows now.
 	if err := st.project.FollowMoves(ctx, folderMoved(log, st.thread, st.layout)); err != nil {
 		log.Warn("follow the moves stored before a stop", "err", err)

@@ -1182,7 +1182,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       project: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "worktree.list"],
+    changes: ["action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "thread.read", "undo.list", "workspace.list", "worktree.list"],
   }],
   ["project.rename", {
     kind: "action", watch: false, needs: "", args: {
@@ -1963,7 +1963,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       undo: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["dictation.vocabulary.list", "diff.file", "diff.get", "git.branch.list", "layout.get", "project.list", "settings.get", "theme.list", "thread.list", "thread.read", "undo.list", "workspace.list", "worktree.list"],
+    changes: ["action.list", "action.output", "action.runs", "dictation.vocabulary.list", "diff.file", "diff.get", "git.branch.list", "layout.get", "pr.get", "project.list", "settings.get", "theme.list", "thread.list", "thread.read", "undo.list", "workspace.list", "worktree.list"],
   }],
   ["url.open", {
     kind: "action", watch: false, needs: "", args: {

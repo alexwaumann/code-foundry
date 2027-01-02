@@ -38,6 +38,9 @@ type archiveCleaner struct {
 	remember func(project.Worktree)
 	// held are the worktrees that undos hold (undo_holds.go); nil: none.
 	held *undoHolds
+	// unregistered finishes a worktree of a project that is no longer registered
+	// (project.Git.FinishUnregistered); nil: such a worktree stays.
+	unregistered func(ctx context.Context, projectID, path string, hold func(string) string, removing func(context.Context, project.Worktree)) project.RemovedWorktree
 	// pathLocks serialize cleanups of one worktree path (cleanOne): path -> *sync.Mutex.
 	pathLocks sync.Map
 	wg        sync.WaitGroup
@@ -69,17 +72,66 @@ func (c *archiveCleaner) start(t thread.Thread, cause string) {
 	}()
 }
 
-// clean removes t's worktree-mode worktrees that nothing else holds.
+// clean removes t's worktree-mode worktrees that nothing else holds. A checkout of a project
+// that is no longer registered has no worktree mode (it has no git to go by), and no cleanup
+// of a project reaches it: one that a worktree-mode thread recorded goes by its path
+// (cleanUnregistered), so that a worktree held past its project's removal, such as by an
+// archive's undo, does not stay for good.
+//
+// t's own archive's undo, if any, holds nothing here: it is the one that ends
+// (thread.Manager.FinishArchived), as a part that undo.run dropped ends while the rest of its
+// undo is still taken back.
 func (c *archiveCleaner) clean(ctx context.Context, t thread.Thread, cause string) {
 	for _, co := range c.checkouts(t) {
-		if !co.WorktreeMode || co.Missing || !co.Registered || co.Path == "" {
-			continue
+		switch {
+		case !archiveCleans(t, co):
+		case co.Registered:
+			c.cleanOne(ctx, cause, "thread", t.ID, co.ProjectID, co.Path, ownArchive(t.ID))
+		default:
+			c.cleanUnregistered(ctx, cause, "thread", t.ID, co.ProjectID, co.Path, ownArchive(t.ID))
 		}
-		// t's own archive's undo, if any, holds nothing here: it is the one that ends
-		// (thread.Manager.FinishArchived), as a part that undo.run dropped ends while the
-		// rest of its undo is still taken back.
-		c.cleanOne(ctx, cause, "thread", t.ID, co.ProjectID, co.Path, ownArchive(t.ID))
 	}
+}
+
+// archiveCleans reports whether the cleanup after t's archive reaches its checkout co (clean):
+// a worktree-mode one, or one that t made and recorded in a project that is no longer
+// registered. An archive's undo holds the same (archiveHolds).
+func archiveCleans(t thread.Thread, co thread.Checkout) bool {
+	switch {
+	case co.Missing || co.Path == "":
+		return false
+	case co.Registered:
+		return co.WorktreeMode
+	default:
+		return co.Recorded && t.CreatedWorktree && t.Branch != ""
+	}
+}
+
+// cleanUnregistered is cleanOne for a worktree of a project that is no longer registered: it
+// goes by the same rules where the app made it for that project, and stays while anything
+// holds it, a removal's undo among them (project.Git.FinishUnregistered).
+func (c *archiveCleaner) cleanUnregistered(ctx context.Context, cause, by, id, projectID, path string, skip ...holdPart) {
+	if c.unregistered == nil {
+		return
+	}
+	v, _ := c.pathLocks.LoadOrStore(filepath.Clean(path), &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	defer mu.Unlock()
+	res := c.unregistered(ctx, projectID, path,
+		func(path string) string {
+			return cleanupHold(path, c.holders(skip...), c.terminals())
+		},
+		beforeRemoval(c.log, func(w project.Worktree) {
+			if c.remember != nil {
+				c.remember(w)
+			}
+		}))
+	if res.Removed {
+		c.log.Info("worktree of a removed project removed (its branch stays)", by, id, "cause", cause, "project", projectID, "path", path)
+		return
+	}
+	c.log.Debug("worktree of a removed project kept", by, id, "cause", cause, "project", projectID, "path", path, "reason", res.Reason)
 }
 
 // cleanOne runs the archived verdict on one worktree (cause is "archived", "removed" or
@@ -122,8 +174,8 @@ func (c *archiveCleaner) holders(skip ...holdPart) []holder {
 	return append(checkoutThreads(c.threads(), c.checkouts), c.held.holders(skip...)...)
 }
 
-// unregistering is the project API's hook before a project is unregistered
-// (api.Project.WithBeforeUnregister): the worktrees Code Foundry made for it that no
+// unregistering is what a project's removal without an undo does before it unregisters the
+// project (projectRemoval.cleanNow): the worktrees Code Foundry made for it that no
 // thread that is not archived uses go through the archived verdict, as an archive's do
 // (clean: removed; never a branch), since nothing removes them once the project is gone.
 // Synchronous, bounded by archiveCleanupTimeout.

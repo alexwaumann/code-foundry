@@ -77,6 +77,8 @@ var elsewhere = []covered{
 		"git.branch.list", "internal/command.TestProjectBranchDeleteUndo internal/daemon/daemontest.TestActions"},
 	{"workspace.restore", "a call from undo.run, the only caller it takes: the undo.run story after workspace.remove runs it there",
 		"workspace.list", "internal/command.TestWorkspaceRemoveUndo internal/daemon/daemontest.TestActions"},
+	{"project.restore", "a call from undo.run, the only caller it takes: the undo.run story after project.remove runs it there",
+		"action.list project.list worktree.list", "internal/command.TestProjectRemoveUndo internal/daemon/daemontest.TestActions"},
 }
 
 // covered are actions that another test covers.

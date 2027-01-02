@@ -1465,7 +1465,7 @@ export interface CommandTypes {
     /** Repository visibility */
     visibility?: RepoVisibility;
   }, ProjectSummary | null];
-  /** Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched. The result waits for the page's watches of action.list, action.output, action.runs, diff.file, diff.get, git.branch.list, pr.get, project.list, worktree.list. */
+  /** Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch), once its undo can no longer bring it back; nothing else on disk is touched. Its undo brings back the project, its actions and its places in workspaces. The result waits for the page's watches of action.list, action.output, action.runs, diff.file, diff.get, git.branch.list, pr.get, project.list, thread.read, undo.list, workspace.list, worktree.list. */
   "project.remove": [{
     /** Project id, name, or a path inside it */
     project: string;
@@ -2114,7 +2114,7 @@ export interface CommandTypes {
     /** Default: yours */
     thread?: string;
   }, VisualResult | null];
-  /** Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you. A call may take up to 4 minutes. The result waits for the page's watches of dictation.vocabulary.list, diff.file, diff.get, git.branch.list, layout.get, project.list, settings.get, theme.list, thread.list, thread.read, undo.list, workspace.list, worktree.list. */
+  /** Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you. A call may take up to 4 minutes. The result waits for the page's watches of action.list, action.output, action.runs, dictation.vocabulary.list, diff.file, diff.get, git.branch.list, layout.get, pr.get, project.list, settings.get, theme.list, thread.list, thread.read, undo.list, workspace.list, worktree.list. */
   "undo.run": [{
     /** The undo's id (u-...), as the change's answer gave it, or undo list */
     undo: string;

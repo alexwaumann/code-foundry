@@ -24,7 +24,7 @@ func archiveHolds(threads func() *thread.Snapshot, checkouts func(thread.Thread)
 			}
 			var out []string
 			for _, co := range checkouts(t) {
-				if co.WorktreeMode && co.Path != "" {
+				if archiveCleans(t, co) { // what the cleanup after the archive would take
 					out = append(out, co.Path)
 				}
 			}

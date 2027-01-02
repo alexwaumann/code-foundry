@@ -9553,7 +9553,7 @@
       "category": "Project",
       "confirm": true,
       "asks": true,
-      "description": "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.",
+      "description": "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch), once its undo can no longer bring it back; nothing else on disk is touched. Its undo brings back the project, its actions and its places in workspaces.",
       "args": [
         {
           "name": "project",
@@ -9611,6 +9611,25 @@
         "originPath",
         "includeIgnored"
       ]
+    },
+    {
+      "name": "project.restore",
+      "title": "Restore Project",
+      "kind": "action",
+      "category": "Project",
+      "internal": "undo",
+      "description": "Put back what project.remove took, as its undo recorded it: the project, under its id, with its name and include patterns, its actions whose names are free, and its places in workspaces.",
+      "args": [
+        {
+          "name": "project",
+          "type": "string",
+          "description": "The id of the project that was removed",
+          "required": true,
+          "positional": true,
+          "values": []
+        }
+      ],
+      "result": []
     },
     {
       "name": "repo.get",

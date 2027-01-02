@@ -196,6 +196,17 @@ type Project struct {
 	LostErr error
 	// LostWait makes LostCommits take that long, or until its context ends.
 	LostWait time.Duration
+	// Removal is RemovalPlan's answer, its Name the project id when empty; RemovalErr its error.
+	Removal    command.ProjectRemoval
+	RemovalErr error
+	// RemovedWhere is RemovedStands' answer by part id; one not in it is as the removal left it.
+	RemovedWhere map[string]undo.Where
+	// Restored and Finished are the parts RestoreRemoved and FinishRemoved were called with.
+	Restored, Finished []undo.Part
+	// RestoreRefused is RestoreRemoved's refusal by part id.
+	RestoreRefused map[string]error
+	// RemovedParts are what Unregister records its undo with.
+	RemovedParts []undo.Part
 }
 
 var _ command.ProjectBackend = (*Project)(nil)
@@ -232,10 +243,17 @@ type UnregisterProject struct {
 	ID string
 }
 
-// Unregister records the request.
-func (f *Project) Unregister(_ context.Context, id string) error {
+// Unregister records the request, and the undo of RemovedParts as a removal does.
+func (f *Project) Unregister(ctx context.Context, id string) error {
 	f.record(UnregisterProject{id})
-	return f.Err
+	if f.Err != nil {
+		return f.Err
+	}
+	if err := undo.RecordPending(ctx, f.RemovedParts...); err != nil {
+		return err
+	}
+	undo.Happened(ctx, f.RemovedParts...)
+	return nil
 }
 
 // CreateWorktree records the request and echoes it as a worktree.
