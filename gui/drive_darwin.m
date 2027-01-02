@@ -4,6 +4,8 @@
 // NSApp's queue, script in a page's own web view, and the window's pixels. All of it is the app
 // acting on itself, so macOS asks for neither Accessibility nor Screen Recording.
 #import <Cocoa/Cocoa.h>
+#import <CoreImage/CoreImage.h>
+#import <CoreMedia/CoreMedia.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <WebKit/WebKit.h>
 #import <objc/message.h>
@@ -423,5 +425,110 @@ void cfDriveShot(void *window, const char *file, uintptr_t token) {
         }];
     } else {
         done(token, nil, @"a picture of the window needs macOS 14.4");
+    }
+}
+
+// A run of the window's frames as the window server puts its views together, for what moves across
+// views of their own (a toast of the app's over a page's dialog): each frame the window server shows
+// for `seconds`, of the window's region (x, y, w, h) in points from its content's top left, one PNG to
+// a frame (frame-000.png, ...) in dir, written once the run is over. As the window's pictures above, an
+// app may have them of its own windows, behind others too, without the user's consent.
+API_AVAILABLE(macos(14.4))
+@interface CFDriveFrames : NSObject <SCStreamOutput, SCStreamDelegate>
+@property(retain) NSMutableArray *frames;
+@property(retain) SCStream *stream;
+@end
+@implementation CFDriveFrames
+- (void)dealloc {
+    [_frames release];
+    [_stream release];
+    [super dealloc];
+}
+- (void)stream:(SCStream *)stream didOutputSampleBuffer:(CMSampleBufferRef)buffer ofType:(SCStreamOutputType)type {
+    if (type != SCStreamOutputTypeScreen || !CMSampleBufferIsValid(buffer)) return;
+    // Only the frames with something new: the server sends an idle one where nothing changed.
+    CFArrayRef attachments = CMSampleBufferGetSampleAttachmentsArray(buffer, NO);
+    if (attachments && CFArrayGetCount(attachments) > 0) {
+        NSDictionary *info = (__bridge NSDictionary *)CFArrayGetValueAtIndex(attachments, 0);
+        NSNumber *status = info[SCStreamFrameInfoStatus];
+        if (status && status.integerValue != SCFrameStatusComplete) return;
+    }
+    CVImageBufferRef pixels = CMSampleBufferGetImageBuffer(buffer);
+    if (!pixels) return;
+    CIImage *image = [CIImage imageWithCVImageBuffer:pixels];
+    CIContext *context = [CIContext contextWithOptions:nil];
+    CGImageRef copy = [context createCGImage:image fromRect:image.extent];
+    if (!copy) return;
+    NSBitmapImageRep *rep = [[[NSBitmapImageRep alloc] initWithCGImage:copy] autorelease];
+    CGImageRelease(copy);
+    double at = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(buffer));
+    @synchronized(self) { [self.frames addObject:@[ @(at), rep ]]; }
+}
+@end
+
+void cfDriveFrames(void *window, const char *dirC, double x, double y, double w, double h, double seconds, uintptr_t token) {
+    NSWindow *win = (__bridge NSWindow *)window;
+    CGWindowID number = (CGWindowID)win.windowNumber;
+    NSString *dir = [NSString stringWithUTF8String:dirC];
+    if (@available(macOS 14.4, *)) {
+        [SCShareableContent getCurrentProcessShareableContentWithCompletionHandler:^(SCShareableContent *content, NSError *error) {
+            SCWindow *own = nil;
+            for (SCWindow *each in content.windows) {
+                if (each.windowID == number) own = each;
+            }
+            if (!own) {
+                done(token, nil, error.localizedDescription ?: @"the window is not on screen");
+                return;
+            }
+            SCContentFilter *filter = [[[SCContentFilter alloc] initWithDesktopIndependentWindow:own] autorelease];
+            SCStreamConfiguration *config = [[[SCStreamConfiguration alloc] init] autorelease];
+            CGFloat scale = filter.pointPixelScale;
+            // The title band is in the window's picture: the content starts below it.
+            CGFloat band = NSHeight(filter.contentRect) - NSHeight(win.contentView.bounds);
+            config.sourceRect = CGRectMake(x, y + MAX(0, band), w, h);
+            config.width = (size_t)(w * scale);
+            config.height = (size_t)(h * scale);
+            config.minimumFrameInterval = CMTimeMake(1, 120);
+            config.queueDepth = 8;
+            config.showsCursor = NO;
+            config.ignoreShadowsSingleWindow = YES;
+            CFDriveFrames *run = [[CFDriveFrames alloc] init];
+            run.frames = [NSMutableArray array];
+            run.stream = [[[SCStream alloc] initWithFilter:filter configuration:config delegate:run] autorelease];
+            NSError *failed = nil;
+            dispatch_queue_t queue = dispatch_queue_create("cf.drive.frames", DISPATCH_QUEUE_SERIAL);
+            if (![run.stream addStreamOutput:run type:SCStreamOutputTypeScreen sampleHandlerQueue:queue error:&failed]) {
+                done(token, nil, failed.localizedDescription ?: @"no stream of the window");
+                [run release];
+                return;
+            }
+            [run.stream startCaptureWithCompletionHandler:^(NSError *startFailed) {
+                if (startFailed) {
+                    done(token, nil, startFailed.localizedDescription);
+                    [run release];
+                    return;
+                }
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    [run.stream stopCaptureWithCompletionHandler:^(NSError *stopFailed) {
+                        dispatch_async(queue, ^{
+                            NSArray *frames;
+                            @synchronized(run) { frames = [[run.frames copy] autorelease]; }
+                            [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+                            NSMutableArray *times = [NSMutableArray array];
+                            double first = frames.count ? [frames[0][0] doubleValue] : 0;
+                            for (NSUInteger i = 0; i < frames.count; i++) {
+                                NSData *png = [frames[i][1] representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+                                [png writeToFile:[dir stringByAppendingPathComponent:[NSString stringWithFormat:@"frame-%03lu.png", (unsigned long)i]] atomically:YES];
+                                [times addObject:@(round(([frames[i][0] doubleValue] - first) * 1000))];
+                            }
+                            done(token, @{ @"frames" : @(frames.count), @"ms" : times }, nil);
+                            [run release];
+                        });
+                    }];
+                });
+            }];
+        }];
+    } else {
+        done(token, nil, @"a run of frames needs macOS 14.4");
     }
 }

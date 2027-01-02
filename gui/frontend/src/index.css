@@ -400,6 +400,15 @@
   pointer-events: auto;
 }
 
+/* A dialog over a page's dialog, one of the app's (a question the page asks from it) or another
+   page dialog opened from it, draws no backdrop of its own: the page dialog's dim is under it
+   already (PageDialogs.tsx), and stays there as this one comes and goes, so the dim neither
+   doubles nor blinks out between them. */
+[data-page-dim] ~ [data-slot="dialog-overlay"] {
+  background-color: transparent;
+  backdrop-filter: none;
+}
+
 /* A Progress without a value (components/ui/progress.tsx): the update dialog's bar. */
 @keyframes cf-indeterminate {
   0% {

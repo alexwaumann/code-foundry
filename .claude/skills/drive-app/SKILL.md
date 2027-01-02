@@ -118,6 +118,7 @@ $G pages                                                        # the page views
 $G page - eval 'return document.title'                          # in the page on screen; else its name or id
 $G page long.go click 'text=Edit'; $G page - scroll 200,200 0 300
 $G shot /tmp/x.png                                              # the window's pixels: title bar, pages, sheet
+$G frames /tmp/f 0,600,440,170 2.5                              # the window server's frames of a region for 2.5 s: a transition
 $G quit rlgo                                                    # the quit macOS sends at a log out (rest, shut, quia; none: the Dock's)
 $G call window_control '{"action":"set_zoom","zoom":1.25}'      # native zoom (WKWebView pageZoom)
 ```
@@ -143,7 +144,10 @@ $G call window_control '{"action":"set_zoom","zoom":1.25}'      # native zoom (W
   editing, scrolling, what is drawn over a page, and data and streams. Do not trust it for what the
   window does when it comes to the front or goes, the keyboard between the app and others, native
   menus and dialogs, or whether a page may act after real input: check those with `focus real`.
-- `shot` asks for no permission: an app may have the pictures of its own windows. Never ask the
+- `frames` is what the screen showed, views put together, frame by frame: for what comes and goes
+  across views (a toast over a page's dialog). Start it in the background a moment before the
+  action. Only frames that changed come, up to 120 a second, with their times in ms.
+- `shot` and `frames` ask for no permission: an app may have the pictures of its own windows. Never ask the
   user for Accessibility or Screen Recording for this.
 - The build carries Wails's `mcp` tag: a loopback HTTP server inside the app, behind a token in
   `gui/frontend/.playwright/gui-drive.env`. `call` takes any of its tools, such as `windows_list`,

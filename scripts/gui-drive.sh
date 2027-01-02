@@ -16,6 +16,8 @@
 #   gui-drive.sh pages              the window's pages, and who has the keyboard
 #   gui-drive.sh page PAGE eval|click|move|scroll ...   the same in a page
 #   gui-drive.sh shot FILE.png      the window's pixels with its pages and title bar
+#   gui-drive.sh frames DIR X,Y,W,H SECONDS   the window server's frames of that region (points
+#                                   from the content's top left), one PNG each, behind others too
 #   gui-drive.sh focus simulated|real   simulated, as it starts, behind the user's windows; real
 #                                       brings it to the front. `pages` says which it is
 #   gui-drive.sh quit [REASON]      the quit Apple event macOS sends: rlgo (a log out), rest, shut, quia
@@ -151,9 +153,17 @@ case "${1:-start}" in
     drive Shot "$out" >/dev/null
     exit
     ;;
+  frames)
+    load
+    dir="${2:?usage: gui-drive.sh frames DIR X,Y,W,H SECONDS}"
+    case "$dir" in /*) ;; *) dir="$PWD/$dir" ;; esac
+    IFS=, read -r fx fy fw fh <<<"${3:?X,Y,W,H}"
+    drive Frames "$dir" "json:$fx" "json:$fy" "json:$fw" "json:$fh" "json:${4:?SECONDS}"
+    exit
+    ;;
   start) ;;
   *)
-    echo "usage: scripts/gui-drive.sh [start | eval JS | click AT | move AT | scroll AT DX DY | type TEXT | press CHORD... | pages | page PAGE VERB ... | shot FILE.png | focus simulated|real | call TOOL [JSON]]" >&2
+    echo "usage: scripts/gui-drive.sh [start | eval JS | click AT | move AT | scroll AT DX DY | type TEXT | press CHORD... | pages | page PAGE VERB ... | shot FILE.png | frames DIR X,Y,W,H SECONDS | focus simulated|real | call TOOL [JSON]]" >&2
     exit 2
     ;;
 esac

@@ -459,3 +459,157 @@ func init() {
 		return nil
 	}
 }
+
+// A toast over a page's dialog, as it slides in and out: the two documents draw in processes of their
+// own, and the hole for the toast reaches the window a frame early or late. Where the page's window drew
+// the dialog's dim, the hole uncovered the app undimmed beside the card and through it while it faded
+// (the focused pane's blue line showed through the toast). The app's document draws the dim under its
+// toasts and the page's window draws nothing there (components/plugin/PageDialogs.tsx, pagelib/dialog.tsx):
+// at every step, in and out, with the hole a step behind and a step ahead, and with two toasts where one
+// moves up, the window shows around and through the toast what it shows with the dim under it.
+func TestPageDialogToastMovesOverTheDim(t *testing.T) { runOnMainThread(t, "page-dialog-toast-dim") }
+
+// The documents of the toast test: the app's, opaque, with the focused pane's blue line where the toast
+// comes and the dialog's dim (dimByApp), and the page's dialog with its frame, and its dim when dimByPage.
+const toastShell = `(() => {
+  document.body.style.cssText = "margin:0;height:100vh;background:#15181d";
+  document.body.insertAdjacentHTML("beforeend",
+    '<div style="position:fixed;left:0;right:0;top:640px;height:2px;background:#3b82f6"></div>' +
+    '<div id=appdim style="position:fixed;inset:0;background:rgba(0,0,0,.5);display:none"></div>' +
+    '<div id=t1 class=toast></div><div id=t2 class=toast></div>');
+  const style = document.createElement("style");
+  style.textContent = ".toast{position:fixed;left:640px;width:240px;height:64px;border-radius:12px;background:#2a2f36;display:none}";
+  document.head.append(style);
+  return true;
+})()`
+
+const toastDialog = `(() => {
+  document.body.style.cssText = "margin:0;height:100vh;background:transparent";
+  document.body.insertAdjacentHTML("afterbegin",
+    '<div id=pagedim style="position:fixed;inset:0;background:rgba(0,0,0,.5);display:none"></div>' +
+    '<div style="position:fixed;left:250px;top:100px;width:400px;height:200px;border-radius:12px;background:#1d2127"></div>');
+  return true;
+})()`
+
+// toastAt is one toast's place and opacity at a step of its move: top is its box's top in CSS pixels.
+type toastAt struct {
+	id      string
+	top     float64
+	opacity float64
+}
+
+func init() {
+	onMainThread["page-dialog-toast-dim"] = func() error {
+		h, err := openHarnessDialog()
+		if err != nil {
+			return err
+		}
+		defer h.close()
+		if h.eval("shell", toastShell) != "true" || h.eval("dialog", toastDialog) != "true" {
+			return fmt.Errorf("the documents did not take the toast test's parts")
+		}
+		// Which document draws the dim, as the app's and the page's do now.
+		h.eval("shell", `document.getElementById("appdim").style.display = "block"`)
+		h.eval("dialog", `document.getElementById("pagedim").style.display = "none"`)
+		if msg := toastSteps(h); msg != "" {
+			return fmt.Errorf("%s", msg)
+		}
+		// The layering before: the page's window drew the dim, with a hole where the toast was. The test
+		// tells it apart, or it proves nothing.
+		h.eval("shell", `document.getElementById("appdim").style.display = "none"`)
+		h.eval("dialog", `document.getElementById("pagedim").style.display = "block"`)
+		if msg := toastSteps(h); msg == "" {
+			return fmt.Errorf("with the dim in the page's window, the toast's move showed nothing undimmed: the test sees nothing")
+		}
+		return nil
+	}
+}
+
+// toastSteps moves the toasts through their steps in, out and up, with the hole a step behind and a
+// step ahead of the card, and says where the window shows other than it does with the dim under the
+// toast: "" if nowhere.
+func toastSteps(h *dialogHarness) string {
+	in := func(p float64) toastAt { return toastAt{"t1", 600 + 24*(1-p), p} }
+	moves := [][]toastAt{
+		// In: it slides up 24px as it fades in.
+		{in(0)}, {in(0.25)}, {in(0.5)}, {in(0.75)}, {in(1)},
+		// Out: back down as it fades out.
+		{in(0.75)}, {in(0.5)}, {in(0.25)}, {in(0)},
+		// Two: a second comes below and the first moves up by its height and a gap.
+		{{"t1", 600, 1}, {"t2", 624, 0.5}},
+		{{"t1", 564, 1}, {"t2", 600, 1}},
+		// The lower goes, and the upper moves down into its place.
+		{{"t1", 580, 1}, {"t2", 612, 0.5}},
+		{{"t1", 600, 1}},
+	}
+	holes := func(step []toastAt) []map[string]any {
+		var out []map[string]any
+		for _, t := range step {
+			if t.opacity > 0 {
+				out = append(out, map[string]any{"x": 640, "y": t.top, "w": 240, "h": 64, "r": 12})
+			}
+		}
+		return out
+	}
+	for i, step := range moves {
+		for _, lag := range []int{-1, 1} {
+			at := i + lag
+			if at < 0 || at >= len(moves) {
+				continue
+			}
+			// The card where it is now, the hole where it was a step before or will be a step after.
+			if err := shellPost(h, map[string]any{"type": "dialog-layout", "id": harnessPageID, "key": "k1", "x": 0, "y": 0, "w": 900, "h": 700,
+				"shown": true, "top": true, "exclude": holes(moves[at])}); err != nil {
+				return err.Error()
+			}
+			placeToasts(h, step)
+			h.turn(0.05)
+			got, err := h.composite(600, 540, 320, 160)
+			if err != nil {
+				return err.Error()
+			}
+			// What the window shows with the dim under the toast: the app's document with its dim, and
+			// nothing of the page's window there.
+			want, ok := dimmedUnder(h)
+			if !ok {
+				return "no picture of the app with its dim"
+			}
+			for k := range got {
+				if far(got[k], want[k]) {
+					return fmt.Sprintf("step %d, the hole a step %s: at (%d, %d) the window shows %v, with the dim under the toast %v",
+						i, map[int]string{-1: "behind", 1: "ahead"}[lag], 600+k%320, 540+k/320, got[k], want[k])
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// placeToasts puts each toast at its step; a toast not named goes.
+func placeToasts(h *dialogHarness, step []toastAt) {
+	js := `(() => { for (const el of document.querySelectorAll(".toast")) el.style.display = "none";`
+	for _, t := range step {
+		js += fmt.Sprintf(`{ const el = document.getElementById(%q); el.style.display = "block"; el.style.top = "%vpx"; el.style.opacity = "%v"; }`, t.id, t.top, t.opacity)
+	}
+	h.eval("shell", js+" return true })()")
+}
+
+// dimmedUnder is the app's document in the test's region as it draws with its dim under the toasts,
+// what is there now set back after.
+func dimmedUnder(h *dialogHarness) ([]rgba, bool) {
+	was := h.eval("shell", `document.getElementById("appdim").style.display`)
+	h.eval("shell", `document.getElementById("appdim").style.display = "block"`)
+	defer h.eval("shell", `document.getElementById("appdim").style.display = `+was)
+	return h.snapshot("shell", 600, 540, 320, 160)
+}
+
+// far: two pixels differ by more than rounding in a snapshot.
+func far(a, b rgba) bool {
+	d := func(x, y uint8) int {
+		if x > y {
+			return int(x - y)
+		}
+		return int(y - x)
+	}
+	return d(a.r, b.r) > 3 || d(a.g, b.g) > 3 || d(a.b, b.b) > 3
+}
