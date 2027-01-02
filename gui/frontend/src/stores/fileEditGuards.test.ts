@@ -13,7 +13,7 @@ import { useLayoutStore } from "./layout";
 import { useHealthStore } from "./health";
 import { useThreadsStore } from "./threads";
 import { markUnheld } from "./pageUnheld";
-import { fakeUnsaved, resetFakeUnsaved } from "@/test/fakeUnsaved";
+import { fakeDaemon, fakeUnsaved, resetFakeUnsaved } from "@/test/fakeUnsaved";
 
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 const api = vi.hoisted(() => ({ write: vi.fn() }));
@@ -497,8 +497,28 @@ describe("the update dialog's restart", () => {
     expect(confirmRestartOverHeld()).toBe(true);
   });
 
+  it("before the first list of what the daemon holds has come, reads it, and with none held goes on without a question", async () => {
+    // The window has just opened: nothing is known yet, and nothing failed.
+    useFileEditStore.setState({ held: {}, heldKnown: false });
+    await expect(confirmRestartOverHeld()).resolves.toBe(true);
+    expect(useConfirmStore.getState().pending).toBeNull();
+  });
+
+  it("before the first list has come, reads it, and names what it says is held", async () => {
+    heldEnv();
+    useFileEditStore.setState({ held: {}, heldKnown: false });
+    const asked = confirmRestartOverHeld();
+    if (asked === true) throw new Error("did not ask");
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending?.options.text).toBe("The unsaved text in /w/.env is lost.");
+    });
+    answerConfirm(false);
+    await expect(asked).resolves.toBe(false);
+  });
+
   it("asks when what the daemon holds could not be read, and says so", async () => {
     useFileEditStore.setState({ held: {}, heldKnown: false });
+    fakeDaemon.down = true;
     const asked = confirmRestartOverHeld();
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
