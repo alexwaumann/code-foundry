@@ -127,8 +127,9 @@ test("rename inline: double-click commits via thread.rename, cmd+r from the prom
 // while it runs, then the new one): src/components/sidebar/Sidebar.test.tsx; the muted styles:
 // src/components/sidebar/SidebarRow.test.tsx ("SidebarRow provisional name").
 
-// The intent selecting the thread: src/stores/intents.test.ts; what is left is the prompt taking real focus.
-test("FocusThread intent selects the thread", async ({ page }) => {
+// The intent selecting the thread: src/stores/intents.test.ts; what is left is the prompt taking real focus
+// from the commit's keyboard tab.
+test("thread.open --focus from the CLI selects the thread and its prompt takes the keyboard", async ({ page }) => {
   await openApp(page);
   await expect.poll(async () => ((await mockPost("thread/focus?id=s-3")) as { delivered: number }).delivered).toBeGreaterThan(0);
   await expect(row(page, "s:s-3")).toHaveAttribute("aria-selected", "true");
