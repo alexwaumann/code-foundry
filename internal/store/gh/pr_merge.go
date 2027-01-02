@@ -108,8 +108,8 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 		if headDiffers(&d, r) {
 			// The client shows other commits than GitHub has: it must re-read first.
 			s.invalidateFull(ctx, k)
-			return MergeResult{}, refuse.Changed("%w: pull request #%d changed since it was shown (head %s, shown %s); refresh and try again",
-				ErrFailedPrecondition, k.number, short(pr.HeadSHA), short(r.ExpectedHeadSHA))
+			return MergeResult{}, refuse.Changed("%w: pull request #%d has new commits since it was shown (head %s, shown %s), so %s; look at them before you %s",
+				ErrFailedPrecondition, k.number, short(pr.HeadSHA), short(r.ExpectedHeadSHA), mergeSaid.notDone, mergeSaid.do)
 		}
 		head = r.ExpectedHeadSHA
 	}
@@ -124,7 +124,7 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 		switch {
 		case errors.As(err, &pe):
 			// GitHub refused the merge (conflicts, protection, head moved): nothing merged.
-			err = mergeRefused(k, &pr, pe)
+			err = mergeRefused(k, &pr, pe, mergeSaid)
 		case outcomeUnknown(err):
 			now := s.opts.Now()
 			err = fmt.Errorf("pull request #%d: GitHub did not confirm the merge, and it may have merged; "+
@@ -293,22 +293,32 @@ func keepBranch(d *FullPullRequest) string {
 	return ""
 }
 
-// mergeRefused maps GitHub's refusal of a merge mutation. Rate limits, permissions and
-// a missing pull request keep their kinds; anything else (UNPROCESSABLE, or a part with
-// no or an unknown type) is a failed precondition with GitHub's message, and a moved
+// mergeWords are what a refusal of a merge or of auto-merge over a pull request that moved on
+// says was not done, and what to look at it again before. The refusal says that it changed,
+// not how to ask again, as the CLI, a page and a dialog that reads it again itself all show it.
+type mergeWords struct{ notDone, do string }
+
+var (
+	mergeSaid     = mergeWords{"nothing was merged", "merge it"}
+	autoMergeSaid = mergeWords{"auto-merge was not turned on", "turn it on"}
+)
+
+// mergeRefused maps GitHub's refusal of a merge or auto-merge mutation (w). Rate limits,
+// permissions and a missing pull request keep their kinds; anything else (UNPROCESSABLE, or a
+// part with no or an unknown type) is a failed precondition with GitHub's message, and a moved
 // head or base says so.
-func mergeRefused(k fullKey, pr *PullRequest, pe *PartialError) error {
+func mergeRefused(k fullKey, pr *PullRequest, pe *PartialError, w mergeWords) error {
 	err := writeRefused(pe) // pr_review.go
 	if !errors.Is(err, ErrFailedPrecondition) {
 		return err
 	}
 	switch branchMoved(pe) {
 	case "head":
-		return refuse.Changed("%w: pull request #%d changed on GitHub since it was loaded (%s has new commits); "+
-			"refresh and review it before merging", ErrFailedPrecondition, k.number, pr.HeadRef)
+		return refuse.Changed("%w: pull request #%d has new commits on %s since it was shown, so %s; look at them before you %s",
+			ErrFailedPrecondition, k.number, pr.HeadRef, w.notDone, w.do)
 	case "base":
-		return refuse.Changed("%w: pull request #%d: its base branch %s changed on GitHub during the merge; "+
-			"refresh and try again", ErrFailedPrecondition, k.number, pr.BaseRef)
+		return refuse.Changed("%w: pull request #%d: its base branch %s changed on GitHub just then, so %s; look at it again before you %s",
+			ErrFailedPrecondition, k.number, pr.BaseRef, w.notDone, w.do)
 	}
 	return err
 }

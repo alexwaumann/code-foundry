@@ -52,7 +52,8 @@ func (s *Store) MergePullRequest(_ context.Context, slug string, number int, r g
 		return gh.MergeResult{}, fmt.Errorf("%w: pull request #%d: method %s not allowed", gh.ErrFailedPrecondition, number, r.Method)
 	case r.ExpectedHeadSHA != "" && r.ExpectedHeadSHA != d.PullRequest.HeadSHA:
 		s.mu.Unlock()
-		return gh.MergeResult{}, refuse.Changed("%w: pull request #%d changed since it was shown; refresh and try again", gh.ErrFailedPrecondition, number)
+		return gh.MergeResult{}, refuse.Changed("%w: pull request #%d has new commits since it was shown (head %.7s, shown %.7s), so nothing was merged; look at them before you merge it",
+			gh.ErrFailedPrecondition, number, d.PullRequest.HeadSHA, r.ExpectedHeadSHA)
 	}
 	res := gh.MergeResult{Merged: true, SHA: fmt.Sprintf("merge-%d", number)}
 	res.Message = fmt.Sprintf("Merged #%d (%s)", number, res.SHA[:7])

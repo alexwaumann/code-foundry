@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/skill"
 	"github.com/alexwaumann/code-foundry/internal/store/skill/marketplace"
 	"github.com/alexwaumann/code-foundry/internal/store/skill/marketplace/marketplacetest"
@@ -418,8 +419,8 @@ func TestUpdateEvery(t *testing.T) {
 }
 
 // An update held to what the user was asked about refuses, before anything changes, one that
-// would change what the question did not name at that offer. What it named updates, and a skill
-// with no offer changes nothing.
+// would change what the question did not name at that offer: changed when it named another
+// offer, which moved on since. What it named updates, and a skill with no offer changes nothing.
 func TestUpdateAsked(t *testing.T) {
 	ctx := context.Background()
 	h := newHarness(t)
@@ -440,17 +441,22 @@ func TestUpdateAsked(t *testing.T) {
 		t.Fatalf("offers = %v", offers)
 	}
 	for _, tt := range []struct {
-		name  string
-		kind  marketplace.Kind
-		asked map[string]string
+		name    string
+		kind    marketplace.Kind
+		asked   map[string]string
+		changed bool
 	}{
-		{"", "", nil},
-		{"", "", map[string]string{"pr-review": offers["pr-review"]}},
-		{"pr-review", marketplace.KindSkill, map[string]string{"pr-review": "an earlier commit"}},
-		{"enterprise-data", "", map[string]string{}},
+		{"", "", nil, false},
+		{"", "", map[string]string{"pr-review": offers["pr-review"]}, false},
+		{"pr-review", marketplace.KindSkill, map[string]string{"pr-review": "an earlier commit"}, true},
+		{"enterprise-data", "", map[string]string{}, false},
 	} {
-		if chs, err := h.store.UpdateAsked(ctx, tt.name, tt.kind, tt.asked); !errors.Is(err, skill.ErrNotAsked) || chs != nil {
+		chs, err := h.store.UpdateAsked(ctx, tt.name, tt.kind, tt.asked)
+		if !errors.Is(err, skill.ErrNotAsked) || chs != nil {
 			t.Errorf("%q held to %v: %+v, %v", tt.name, tt.asked, chs, err)
+		}
+		if _, marked := refuse.Code(err); errors.Is(err, refuse.ErrChanged) != tt.changed || marked != tt.changed {
+			t.Errorf("%q held to %v: %v, changed %v", tt.name, tt.asked, err, tt.changed)
 		}
 	}
 	if got := h.store.Updates(""); len(got) != 2 {

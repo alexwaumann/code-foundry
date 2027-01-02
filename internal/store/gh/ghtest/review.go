@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 )
 
@@ -42,7 +43,8 @@ func (s *Store) SubmitPullRequestReview(_ context.Context, slug string, number i
 	}
 	if r.ExpectedHeadSHA != "" && !strings.EqualFold(r.ExpectedHeadSHA, d.PullRequest.HeadSHA) {
 		s.mu.Unlock()
-		return gh.SubmittedReview{}, fmt.Errorf("%w: pull request #%d has new commits since it was shown", gh.ErrFailedPrecondition, number)
+		return gh.SubmittedReview{}, refuse.Changed("%w: pull request #%d has new commits since it was shown (head %.7s, shown %.7s), so nothing was posted; look at them before you review it",
+			gh.ErrFailedPrecondition, number, d.PullRequest.HeadSHA, r.ExpectedHeadSHA)
 	}
 	if r.Event != gh.ReviewEventComment && viewer != "" && strings.EqualFold(viewer, d.PullRequest.Author) {
 		s.mu.Unlock()

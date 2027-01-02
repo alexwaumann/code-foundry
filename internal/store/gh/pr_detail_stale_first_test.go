@@ -496,7 +496,7 @@ func TestDecisionsWaitForAFetch(t *testing.T) {
 		}, func(s *Store) error {
 			_, err := s.MergePullRequest(ctx, "o/r", 1, MergeRequest{Method: MergeSquash, ExpectedHeadSHA: strings.Repeat("a", 40)})
 			return err
-		}, "changed since it was shown"},
+		}, "has new commits since it was shown (head bbbbbbb, shown aaaaaaa), so nothing was merged"},
 		{"a revert finds it was not merged", func(*fakeGitHub) {}, func(s *Store) error {
 			_, err := s.RevertPullRequest(ctx, "o/r", 1)
 			return err

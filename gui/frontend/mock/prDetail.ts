@@ -1102,12 +1102,12 @@ export class PrDetailWorld {
     if (headDiffers(d)) {
       // The client shows other commits than GitHub has: it must re-read first (invalidateFull).
       this.invalidate(slug, number);
-      throw refuse(`pull request #${String(number)} changed since it was shown (head ${head.slice(0, 7)}, shown ${expectedHeadSha.slice(0, 7)}); refresh and try again`, "changed");
+      throw refuse(`pull request #${String(number)} has new commits since it was shown (head ${head.slice(0, 7)}, shown ${expectedHeadSha.slice(0, 7)}), so nothing was merged; look at them before you merge it`, "changed");
     }
     // GitHub's answer to the mutation: a refusal in the pull request's state lets clients re-read (invalidateFull).
     if (!d.viewerCanUpdate) throw new PrDetailError("permission_denied", "permission denied on github: Resource not accessible by integration");
     const githubRefusal = (): string => {
-      if (this.failNext.delete("pr.merge")) return `pull request #${String(number)} changed on GitHub since it was loaded (${pr.headRef ?? ""} has new commits); refresh and review it before merging`;
+      if (this.failNext.delete("pr.merge")) return `pull request #${String(number)} has new commits on ${pr.headRef ?? ""} since it was shown, so nothing was merged; look at them before you merge it`;
       return "";
     };
     const refused = githubRefusal();
@@ -1331,7 +1331,7 @@ export class PrDetailWorld {
     const refuse = (why: string) => {
       // GitHub's description is not the client's: it must re-read (invalidateFull).
       announce();
-      return new PrDetailError("failed_precondition", `failed precondition: pull request #${String(number)} ${why}; look again and retry`, "changed");
+      return new PrDetailError("failed_precondition", `failed precondition: pull request #${String(number)} ${why}, so no box was changed; look at the description again`, "changed");
     };
     if (this.failNext.delete("pr.checkbox")) throw refuse(`has a different task ${String(index + 1)} in its description now ("edited on GitHub", was "${text}")`);
     const r = setTaskLine(d.body ?? "", index, text, checked);
@@ -1386,7 +1386,7 @@ export class PrDetailWorld {
     if (headDiffers(d)) {
       const head = pr.headSha ?? "";
       this.invalidate(slug, number);
-      throw refuse(`changed since it was shown (head ${head.slice(0, 7)}, shown ${expectedHeadSha.slice(0, 7)}); refresh and try again`, "changed");
+      throw refuse(`has new commits since it was shown (head ${head.slice(0, 7)}, shown ${expectedHeadSha.slice(0, 7)}), so auto-merge was not turned on; look at them before you turn it on`, "changed");
     }
     // GitHub's answer to the mutation (stateWrite): a refusal in the pull request's state lets clients re-read.
     if (!d.viewerCanUpdate) throw new PrDetailError("permission_denied", "permission denied on github: Resource not accessible by integration");
@@ -1426,7 +1426,7 @@ export class PrDetailWorld {
       if (head() === "" || head() === commit) return;
       const now = head(this.fetchFresh(slug, number));
       if (now === commit) return;
-      throw new PrDetailError("failed_precondition", `failed precondition: pull request #${String(number)} has new commits since it was shown (head ${now.slice(0, 7)}, shown ${commit.slice(0, 7)}); look at them before you review it`, "changed");
+      throw new PrDetailError("failed_precondition", `failed precondition: pull request #${String(number)} has new commits since it was shown (head ${now.slice(0, 7)}, shown ${commit.slice(0, 7)}), so nothing was posted; look at them before you review it`, "changed");
     };
     const op = `review|${PullRequestReviewEvent[event]}|${this.h.viewer.toLowerCase()}|${commit}`;
     return this.once(`${key(slug, number)}|${op}|${b}`, "review", number, unconfirmed, () => this.postReview(slug, number, event, state, b, commit), check);

@@ -14,6 +14,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/skill"
 	"github.com/alexwaumann/code-foundry/internal/store/skill/marketplace"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
@@ -308,14 +309,15 @@ func setupOwner(ctx context.Context, d SkillDeps, c Context) (owner, error) {
 }
 
 // skillErr maps the store's refusals (not found, ambiguous, a name taken, a local skill,
-// no setup script) to ErrInvalidArgs, and everything else (claude failing, the disk) to
-// the command's own failure.
+// no setup script) to ErrInvalidArgs, an update the user was not asked about to
+// FailedPrecondition (changed, when its offer moved on since), and everything else (claude
+// failing, the disk) to the command's own failure.
 func skillErr(err error) error {
 	switch {
 	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded):
 		return err
 	case errors.Is(err, skill.ErrNotAsked):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return refuse.Connect(connect.CodeFailedPrecondition, err)
 	}
 	for _, refusal := range []error{skill.ErrNotFound, skill.ErrAmbiguous, skill.ErrCollision, skill.ErrLocal, skill.ErrNoSetup, skill.ErrInvalidName} {
 		if errors.Is(err, refusal) {
