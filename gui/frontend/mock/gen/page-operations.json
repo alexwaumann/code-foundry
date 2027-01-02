@@ -336,6 +336,9 @@
     "project.list": {
       "result": "ProjectListResult"
     },
+    "project.locate": {
+      "result": "ProjectLocated"
+    },
     "project.new": {
       "result": "ProjectSummary"
     },
@@ -4474,6 +4477,18 @@
         }
       ]
     },
+    "LeftWorktree": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "why",
+          "type": "string"
+        }
+      ]
+    },
     "LinkedPullRequest": {
       "fields": [
         {
@@ -6599,6 +6614,18 @@
         {
           "name": "items",
           "type": "ProjectListItem[]"
+        }
+      ]
+    },
+    "ProjectLocated": {
+      "fields": [
+        {
+          "name": "project",
+          "type": "ProjectSummary"
+        },
+        {
+          "name": "left",
+          "type": "LeftWorktree[]"
         }
       ]
     },

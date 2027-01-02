@@ -1138,6 +1138,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["project.locate", {
+    kind: "action", watch: false, takesMs: 60000, needs: "", args: {
+      project: { type: "string", required: true },
+      path: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["diff.file", "diff.get", "git.branch.list", "project.list", "thread.list", "thread.read", "worktree.list"],
+  }],
   ["project.new", {
     kind: "action", watch: false, needs: "", args: {
       name: { type: "string", required: true },

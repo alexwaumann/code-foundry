@@ -1990,6 +1990,22 @@
         }
       }
     },
+    "project.locate": {
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "path": {
+          "required": true
+        },
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
     "project.new": {
       "args": {
         "name": {

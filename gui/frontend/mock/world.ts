@@ -51,7 +51,7 @@ import type { MockFiles } from "./files";
 import type { PageLinks } from "./pageLinks";
 import { FileGrants } from "./fileGrants";
 import { cloneExists } from "./clone";
-import { folderInfo, HOME, projectFolder } from "./filesystem";
+import { folderExists, folderInfo, HOME, projectFolder } from "./filesystem";
 import { Hub } from "./hub";
 import { MockClients } from "./clients";
 import { MissedCloses } from "./missedCloses";
@@ -584,6 +584,8 @@ export interface MockProject {
   worktrees: MockWorktree[];
   /** Project.registered_at: when it was added (the seeded ones a month before the mock started). */
   registeredAt?: Date;
+  /** Its path came from project.locate, not from where it was added: that folder may still be there (a wrong pick is located again). */
+  located?: boolean;
   /** Project.error: the last reconcile's failure ("" when it worked). */
   error?: string;
 }
@@ -1661,6 +1663,8 @@ export class World {
   invocations: Invocation[] = [];
   /** The mock's disk (mock/files.ts), which server.ts sets: the files area reads and writes it. */
   files: MockFiles | null = null;
+  /** Where each located project lives now, by id, removed ones too (project_moves, moved.go): adding that folder again gives the id back. */
+  readonly movedTo = new Map<string, string>();
   pageLinks: PageLinks | null = null;
   /** A worktree's folder is gone (git worktree remove): its files, tree window and detail with it (server.ts). */
   onWorktreeRemoved: (path: string) => void = () => {};
@@ -1689,6 +1693,7 @@ export class World {
     for (const t of this.terms.values()) t.attach.publish("end");
     this.terms.clear();
     this.projects.clear();
+    this.movedTo.clear();
     this.removedThreads.clear();
     this.retired = retiredFixture();
     this.workspaces.clear();
@@ -6389,8 +6394,7 @@ export class World {
     const again = registered(folder.path);
     if (again) return again;
     const name = folder.path.split("/").pop() || folder.path;
-    let id = `repo-${name.toLowerCase()}`;
-    for (let n = 2; this.projects.has(id); n++) id = `repo-${name.toLowerCase()}-${String(n)}`;
+    const id = this.newProjectId(name, folder.path);
     const project: MockProject = folder.git
       ? // No remote: no upstream and no base ref (the daemon's BaseRef wants origin's default branch).
         { id, path: folder.path, name, defaultBranch: "main", githubSlug: "", remotes: [], worktrees: [{ path: folder.path, branch: "main", head: "deadbeef", isMain: true, status: clean({ upstream: "", baseRef: "" }) }] }
@@ -6411,10 +6415,22 @@ export class World {
     return project;
   }
 
+  /**
+   * A new project's id (idForLocked): the id of a located project that lived at path and was
+   * removed since, else one from its name that no project has, or had and lives elsewhere now.
+   */
+  private newProjectId(name: string, path: string): string {
+    const back = [...this.movedTo].find(([k, p]) => p === path && !this.projects.has(k))?.[0];
+    if (back) return back;
+    const taken = (k: string) => this.projects.has(k) || (this.movedTo.has(k) && this.movedTo.get(k) !== path);
+    let id = `repo-${name.toLowerCase()}`;
+    for (let n = 2; taken(id); n++) id = `repo-${name.toLowerCase()}-${String(n)}`;
+    return id;
+  }
+
   /** ProjectService.Clone's last step: a cloned GitHub repository registered at path. */
   addClone(owner: string, name: string, path: string): MockProject {
-    let id = `repo-${name.toLowerCase()}`;
-    for (let n = 2; this.projects.has(id); n++) id = `repo-${name.toLowerCase()}-${String(n)}`;
+    const id = this.newProjectId(name, path);
     const project: MockProject = {
       id,
       path,
@@ -6491,8 +6507,7 @@ export class World {
 
   /** project.new: a git project on main with its empty first commit, no remote. */
   addCreated(name: string, path: string): { id: string; name: string; path: string } {
-    let id = `repo-${name.toLowerCase()}`;
-    for (let n = 2; this.projects.has(id); n++) id = `repo-${name.toLowerCase()}-${String(n)}`;
+    const id = this.newProjectId(name, path);
     const project: MockProject = {
       id,
       path,
@@ -6528,6 +6543,56 @@ export class World {
     const same = (project.includeIgnored ?? []).join("\0") === patterns.join("\0");
     project.includeIgnored = patterns;
     if (!same) this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(project) } });
+  }
+
+  /**
+   * project.locate (project.Registry.Locate, moved.go): a project takes the folder it moved to and
+   * keeps its id; its worktrees inside it, the threads at it and the open tabs with a path in it
+   * follow (daemon/moved.go). The folder it was added at must be gone; one it was only located at
+   * may still be there. The mock's disk has no origins or worktree links, so only a git project
+   * moving to a folder without git is refused as another repository, and no worktree is left.
+   */
+  locateProject(id: string, raw: string): MockProject {
+    const p = this.projects.get(id);
+    if (!p) throw new CommandError("notfound", `no project ${goQuote(id)}`);
+    const found = projectFolder(this.folderPath(raw)) ?? { path: this.folderPath(raw), git: false };
+    const to = found.path;
+    if (to === p.path) throw new CommandError("refused", `${p.name} is already in ${to}`);
+    if (!p.located && folderExists(p.path) && !this.files?.removedTree(p.path)) throw new CommandError("refused", `${p.name}'s folder is still there (${p.path}); a project follows its folder only once it is gone from there`);
+    const other = [...this.projects.values()].find((r) => r.id !== id && r.path === to);
+    if (other) throw new CommandError("refused", `${to} is the folder of project ${other.name}`);
+    if (p.git !== false && !found.git) throw new CommandError("refused", `${to} is not a git repository, and ${p.name} is`);
+    const from = p.path;
+    const moved = (path: string) => (path === from ? to : path.startsWith(`${from}/`) ? to + path.slice(from.length) : path);
+    p.path = to;
+    p.located = true;
+    for (const [k, path] of this.movedTo) if (path === to) this.movedTo.delete(k);
+    this.movedTo.set(id, to);
+    p.error = "";
+    if (found.git) p.git = undefined;
+    p.worktrees = p.worktrees.map((w) => ({ ...w, path: moved(w.path) }));
+    this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(p) } });
+    for (const s of this.threads.values()) {
+      const paths = [s.worktreePath, s.pendingWorktreePath, ...Object.values(s.checkoutPaths)];
+      if (!paths.some((path) => moved(path) !== path)) continue;
+      const cwdMoved = moved(s.worktreePath) !== s.worktreePath;
+      s.worktreePath = moved(s.worktreePath);
+      s.pendingWorktreePath = moved(s.pendingWorktreePath);
+      s.checkoutPaths = Object.fromEntries(Object.entries(s.checkoutPaths).map(([k, v]) => [k, moved(v)]));
+      const live = s.state === ThreadState.CONNECTED;
+      this.logs.addNote(s.id, `The project's folder is now ${to} (it was ${from}): this thread works there now.${live ? " Claude restarts there once it is idle." : ""}`);
+      // The daemon restarts it once it is idle (folder_moved.go); here an idle one at once, a busy one not at all.
+      if (live && cwdMoved && s.status !== ThreadStatus.BUSY) this.logs.addOutput(s.id, `Restarted Claude in ${s.worktreePath}`);
+      this.publishThread(s);
+    }
+    for (const sp of this.layout.state().spaces)
+      for (const pane of layoutPanes(sp.root))
+        for (const tab of pane.tabs ?? []) {
+          const params = tab.params ?? {};
+          const next = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, (k === "path" || k === "worktree") && typeof v === "string" ? moved(v) : v]));
+          if (Object.keys(params).some((k) => next[k] !== params[k])) this.layout.apply({ op: "set_tab_params", tab: tab.id, params: next });
+        }
+    return p;
   }
 
   projectIncludes(id: string): string[] {

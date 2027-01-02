@@ -457,6 +457,7 @@ var pageCalls = map[string]map[string]string{
 	"project.add":                 {"path": "/cf-test/src/other"},
 	"project.delete":              {"project": "r2"},
 	"project.edit":                {"project": "r1", "include-ignored": ".env"},
+	"project.locate":              {"project": "r1", "path": "/src/moved"},
 	"project.new":                 {"name": "fresh"},
 	"project.open":                {"project": "r1"},
 	"project.publish":             {"project": "r2", "owner": "o", "name": "lib", "visibility": "private"},

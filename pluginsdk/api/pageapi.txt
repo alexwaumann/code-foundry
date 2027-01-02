@@ -1473,6 +1473,9 @@ LayoutThread.ID string `json:"id"`
 LayoutThread.QuickOpen bool `json:"quickOpen,omitempty"`
 LayoutThread.Snoozed bool `json:"snoozed,omitempty"`
 LayoutThread.SpaceID string `json:"spaceId"`
+type LeftWorktree struct
+LeftWorktree.Path string `json:"path"`
+LeftWorktree.Why string `json:"why"`
 type LinkedPullRequest struct
 LinkedPullRequest embeds PullRequestTarget
 LinkedPullRequest.LinkedAt time.Time `json:"linkedAt,omitzero"`
@@ -2282,6 +2285,12 @@ ProjectListItem embeds ProjectSummary
 ProjectListItem.Activity *RepositoryActivity `json:"activity,omitempty"`
 type ProjectListResult struct
 ProjectListResult.Items []ProjectListItem `json:"items"`
+type ProjectLocateArgs struct
+ProjectLocateArgs.Path string `json:"path"`
+ProjectLocateArgs.Project string `json:"project"`
+type ProjectLocated struct
+ProjectLocated.Left []LeftWorktree `json:"left"`
+ProjectLocated.Project ProjectSummary `json:"project"`
 type ProjectNewArgs struct
 ProjectNewArgs.Name string `json:"name"`
 type ProjectOpenArgs struct
@@ -4477,6 +4486,7 @@ var ProjectDelete = action[ProjectDeleteArgs, None]("project.delete", AnyPage)
 var ProjectEdit = action[ProjectEditArgs, *ProjectSummary]("project.edit", AnyPage)
 var ProjectInspect = read[ProjectInspectArgs, InspectedFolder]("project.inspect", AnyPage)
 var ProjectList = watch[ProjectListArgs, ProjectListResult]("project.list", AnyPage)
+var ProjectLocate = action[ProjectLocateArgs, *ProjectLocated]("project.locate", AnyPage)
 var ProjectNew = action[ProjectNewArgs, *ProjectSummary]("project.new", AnyPage)
 var ProjectOpen = navigation[ProjectOpenArgs, NavigationResult]("project.open", AnyPage)
 var ProjectPublish = action[ProjectPublishArgs, *ProjectSummary]("project.publish", AnyPage)

@@ -4392,6 +4392,7 @@
     "project.add": "project.add is not a resource: it does something and returns no data",
     "project.delete": "project.delete is not a resource: it does something and returns no data",
     "project.edit": "project.edit is not a resource: it does something and returns no data",
+    "project.locate": "project.locate is not a resource: it does something and returns no data",
     "project.new": "project.new is not a resource: it does something and returns no data",
     "project.open": "project.open is not a resource: it does something and returns no data",
     "project.publish": "project.publish is not a resource: it does something and returns no data",

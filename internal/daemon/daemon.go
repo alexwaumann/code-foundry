@@ -279,6 +279,10 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		WithBaseFromOrigin(baseFromOrigin(st.settings)).
 		WithBeforeUnregister(st.archived.unregistering).
 		WithAfterUnregister(unregistered(log, st.action, st.workspace))
+	// Before anything can locate a project; a move stored before a stop follows now.
+	if err := st.project.FollowMoves(ctx, folderMoved(log, st.thread, st.layout)); err != nil {
+		log.Warn("follow the moves stored before a stop", "err", err)
+	}
 	terminalAPI := api.NewTerminal(st.terminal)
 	// A page's cf.fetch: never to the daemon's own listeners.
 	pageFetch := proxyfetch.New(proxyfetch.Options{UserAgent: "code-foundry/" + opts.Version.Version, OwnPorts: []int{port, pagesPort},

@@ -1,0 +1,71 @@
+package command
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"time"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// Located is what project.locate did: the project at its new folder, and the linked worktrees it
+// left as they were, each with why.
+type Located struct {
+	Project *v1.Project
+	Left    []LeftWorktree
+}
+
+// LeftWorktree is a linked worktree that project.locate did not repair, and why.
+type LeftWorktree struct {
+	Path, Why string
+}
+
+// locateCommand is project.locate: tell a project where its folder went after the user moved it
+// (project.Registry.Locate). It is not a setting of the project, as project.edit's are, and it
+// has no undo: the way back would name a folder that is not there. Locating again with the right
+// folder corrects a wrong pick.
+func locateCommand(b ProjectBackend, projectArg ArgSpec) Command {
+	projectArg.Positional = true
+	return Command{
+		Name: "project.locate",
+		// Where the threads and the checkouts are changes too, and what git reads there: the reads
+		// that failed in the gone folder answer again.
+		Page: &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list", "project.list", "thread.list", "thread.read", "worktree.list"},
+			Takes: time.Minute},
+		JSON:  reflect.TypeFor[pageapi.ProjectLocated](),
+		Title: "Locate Project Folder",
+		// It needs the folder, which the palette has no way yet to ask for.
+		NoPalette:    true,
+		NoKeybinding: true,
+		Description: "Tell a project where its folder went after it was moved or renamed outside the app. " +
+			"The project keeps its id, threads, workspaces and actions; its worktrees are repaired, and its threads and open tabs follow. " +
+			"The folder it was added at must be gone from there, and the new one must be the same repository: the same origin, or without one the commit last checked out. " +
+			"There is no undo: locate it again to correct a wrong folder.",
+		Category: "Project",
+		Args: []ArgSpec{
+			projectArg,
+			{Name: "path", Type: String, Required: true, Description: "The folder the project is in now (~ for home)"},
+		},
+		When: hasProject,
+		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			l, err := b.Locate(ctx, a.String("project"), a.String("path"))
+			if err != nil {
+				return Result{}, err
+			}
+			msg := "project " + l.Project.GetName() + " is in " + l.Project.GetPath()
+			out := pageapi.ProjectLocated{Project: publicrecord.Project(l.Project), Left: []pageapi.LeftWorktree{}}
+			left := make([]string, len(l.Left))
+			for i, w := range l.Left {
+				left[i] = w.Path + ": " + w.Why
+				out.Left = append(out.Left, pageapi.LeftWorktree{Path: w.Path, Why: w.Why})
+			}
+			if len(left) > 0 {
+				msg += "; worktrees left as they were: " + strings.Join(left, "; ")
+			}
+			return Result{Message: msg, JSON: out}, nil
+		},
+	}
+}

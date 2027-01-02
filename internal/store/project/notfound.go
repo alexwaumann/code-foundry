@@ -25,7 +25,7 @@ func errNoWorktree(path, project string) error {
 // check read that as "invalid branch name". Other stat errors fall through to git.
 func requireFolder(m *projectMeta) error {
 	if _, err := os.Stat(m.Path); errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("%w: %s's folder is gone (%s); move it back, or remove the project and add it where it is now",
+		return fmt.Errorf("%w: %s's folder is gone (%s); move it back, or tell the project where it is now (project locate --path)",
 			ErrFailedPrecondition, m.Name, m.Path)
 	}
 	return nil

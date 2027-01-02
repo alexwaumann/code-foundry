@@ -705,6 +705,15 @@ function projectCommands(world: World): CommandEntry[] {
         return withProjectUndo(world, ctx, "project.rename", `Renamed “${was}” to “${r.name}”`, { project: r.id, field: "name", before: [was], after: [r.name] }, out);
       },
     }),
+    verb("project.locate", {
+      when: hasProject,
+      run: async (_ctx, a) => {
+        // No undo: the way back would name a folder that is gone (commands_project_locate.go).
+        const p = world.locateProject(projectOf(world, a.project ?? "").id, a.path ?? "");
+        const out = await projectOut(world, `project ${p.name} is in ${p.path}`, p.id);
+        return { ...out, resultJson: JSON.stringify({ project: JSON.parse(out.resultJson) as unknown, left: [] }) };
+      },
+    }),
     verb("project.edit", {
       when: hasProject,
       run: async (ctx, a) => {

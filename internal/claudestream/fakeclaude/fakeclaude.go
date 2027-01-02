@@ -29,6 +29,11 @@
 // the reply's claude_code_version, and CF_FAKE_CLAUDE_REFUSE_FLAG=<flag> makes a process
 // started with that flag exit 1 at once, as Claude does for an option it refuses.
 //
+// A message sent mid-turn: with CF_FAKE_CLAUDE_QUEUE (any value) its turn replays once the turn
+// before it ended, as Claude takes a message sent while it works after the turn it is in, and
+// each message gets Claude's command_lifecycle frames: queued as it arrives, started as its turn
+// begins, completed at its end. Without it the turns replay side by side, with no frames.
+//
 // Knobs for the effort restart's tests: CF_FAKE_CLAUDE_EXIT_DELAY (a duration) keeps
 // the process alive that long after stdin closes; CF_FAKE_CLAUDE_EXIT_GATE=<dir> keeps it
 // until <dir>/open exists, and says that it waits there with a file <dir>/<pid>;
@@ -295,6 +300,9 @@ func Run(fixture string) int {
 		}
 		return true
 	}
+	// queue (CF_FAKE_CLAUDE_QUEUE): a turn starts once the one before it ended.
+	queue := os.Getenv("CF_FAKE_CLAUDE_QUEUE") != ""
+	var lastTurn chan struct{}
 	sc := bufio.NewScanner(os.Stdin)
 	sc.Buffer(nil, 64<<20)
 	for sc.Scan() {
@@ -305,6 +313,7 @@ func Run(fixture string) int {
 		}
 		var m struct {
 			Type      string         `json:"type"`
+			UUID      string         `json:"uuid"`
 			RequestID string         `json:"request_id"`
 			Request   map[string]any `json:"request"`
 			Response  struct {
@@ -441,9 +450,24 @@ func Run(fixture string) int {
 			turn, first := turns[next], next == 0
 			next++
 			replay.Add(1)
+			prev, done := lastTurn, make(chan struct{})
+			lastTurn = done
+			lifecycle := func(state string) {
+				if queue && m.UUID != "" {
+					b, _ := json.Marshal(map[string]any{"type": "command_lifecycle", "command_uuid": m.UUID, "state": state})
+					write(string(b))
+				}
+			}
+			lifecycle("queued")
 			go func() {
 				defer replay.Done()
+				defer close(done)
+				if queue && prev != nil {
+					<-prev
+				}
+				lifecycle("started")
 				play(turn, "")
+				lifecycle("completed")
 				if unprompted == "" || !first {
 					return
 				}

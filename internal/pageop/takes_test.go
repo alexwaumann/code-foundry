@@ -164,6 +164,7 @@ var takes = map[string]struct {
 	"project.publish":    {newproject.DefaultPublishTimeout + 30*time.Second, "gh repo create, then the project is read again"},
 	"project.delete":     {0, "a record, and a folder of a new project's deleted"},
 	"project.edit":       {0, "a record"},
+	"project.locate":     {time.Minute, "git worktree repair of each worktree, then the project is read again"},
 	"project.new":        {0, "a folder, git init and a first commit"},
 	"project.open":       {0, "a tab"},
 	"project.remove":     {0, "a record"},
