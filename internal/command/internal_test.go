@@ -48,7 +48,7 @@ var (
 		"thread.new --background-setup", "thread.new --compose", "thread.new --composer-prompt", "thread.new --draft-json",
 		"thread.next --dismissed", "thread.next --window", "thread.open --from", "thread.pr.link --dialog", "thread.pr.link --window", "thread.remove --next", "thread.send --composer-text",
 		"thread.snooze --dialog", "thread.snooze --next", "thread.snooze --window", "thread.unsubscribe --shown-digest",
-		"workspace.new --dialog", "workspace.new --window",
+		"workspace.edit --dialog", "workspace.edit --window", "workspace.new --dialog", "workspace.new --window",
 		"worktree.cleanup --dialog", "worktree.cleanup --window", "worktree.delete --dialog", "worktree.delete --window",
 	}
 )

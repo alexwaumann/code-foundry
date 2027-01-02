@@ -12,6 +12,7 @@ import { openAddProject } from "@/components/addproject/openAddProject";
 import { composeLike, openNewThreadPicker } from "@/stores/compose";
 import { openThreadPicker } from "@/components/thread/openMovePicker";
 import { openPublishDialog } from "@/components/publish/openPublishDialog";
+import { openEditWorkspaceDialog } from "@/components/workspaces/openEditWorkspace";
 import { openNewWorkspaceDialog } from "@/components/workspaces/openNewWorkspace";
 import { presentRemoveSpace } from "@/components/shell/openRemoveSpace";
 import { openActionEditor } from "@/components/actions/openActionDialog";
@@ -248,7 +249,7 @@ function activeThread() {
 }
 
 /** Presenters that also replace the palette's arg prompts when the command is picked there. */
-const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", "thread.move", "thread.snooze", "project.add", "project.new", "project.publish", "workspace.new", "action.add", "theme.open", "file.write", "pr.merge", "pr.review", "pr.comment", "thread.pr.link"]);
+const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", "thread.move", "thread.snooze", "project.add", "project.new", "project.publish", "workspace.new", "workspace.edit", "action.add", "theme.open", "file.write", "pr.merge", "pr.review", "pr.comment", "thread.pr.link"]);
 
 /**
  * Commands that share their chords with another (internal/command SharedChords): they run
@@ -528,6 +529,12 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   "project.publish": (args) => openPublishDialog(args?.project || getUiContext().activeProjectId),
   // The New workspace dialog (a name and its projects); it invokes workspace.new.
   "workspace.new": () => openNewWorkspaceDialog(),
+  // The Edit Workspace dialog for the workspace picked (palette/subjectPicks), else the active one;
+  // it invokes workspace.edit. A call that gives changes (a chord of the user's) runs as it is.
+  "workspace.edit": (args) => {
+    if (args && ["name", "add-project", "remove-project", "primary", "root"].some((k) => args[k])) return false;
+    return openEditWorkspaceDialog(args?.workspace || getUiContext().activeWorkspaceId);
+  },
   // The action editor for a new action of the project picked (palette/subjectPicks), else the
   // active one; it invokes action.add. Given a name or a command (a chord of the user's), the
   // command runs as it is.

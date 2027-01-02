@@ -34,6 +34,7 @@ import { presentAskedCleanup } from "@/components/worktrees/openCleanupWorktrees
 import { presentAskedMerge } from "@/components/pr/openMergeDialog";
 import { presentAskedPublish } from "@/components/publish/openPublishDialog";
 import { presentAskedAddProject } from "@/components/addproject/openAddProject";
+import { presentAskedEditWorkspace } from "@/components/workspaces/openEditWorkspace";
 import { presentAskedNewWorkspace } from "@/components/workspaces/openNewWorkspace";
 import { presentAskedSnooze } from "@/components/snooze/openSnoozeDialog";
 import { presentAskedRemoveSpace } from "@/components/shell/openRemoveSpace";
@@ -256,6 +257,10 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     case "workspace.new":
       // workspace.new with ask: the New Workspace dialog, with what the call gave.
       presentAskedNewWorkspace(params);
+      return true;
+    case "workspace.edit":
+      // workspace.edit with ask: the Edit Workspace dialog for its workspace, with what the call gave.
+      presentAskedEditWorkspace(params);
       return true;
     case "action.add":
     case "action.edit":

@@ -18111,13 +18111,13 @@
       "category": "Workspace",
       "confirm": true,
       "asks": true,
+      "dialog": true,
       "description": "Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links.",
       "args": [
         {
           "name": "workspace",
           "type": "string",
-          "description": "Workspace id or name (`active`: the active one)",
-          "required": true,
+          "description": "Workspace id or name (default, or `active`: the active workspace)",
           "positional": true,
           "values": []
         },

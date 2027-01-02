@@ -1159,7 +1159,7 @@ type UsageOpenArgs struct {
 
 // WorkspaceEditArgs are the arguments of workspace.edit.
 type WorkspaceEditArgs struct {
-	Workspace     string   "json:\"workspace\" doc:\"Workspace id or name (`active`: the active one)\""
+	Workspace     string   "json:\"workspace,omitempty\" doc:\"Workspace id or name (default, or `active`: the active workspace)\""
 	Name          string   `json:"name,omitempty" doc:"A new name (names are unique, whatever their case)"`
 	AddProject    []string `json:"addProject,omitempty" doc:"Projects to add (id, name, or absolute path), comma-separated or repeated"`
 	RemoveProject []string `json:"removeProject,omitempty" doc:"Projects to take out (id or name), before those added"`

@@ -11021,9 +11021,10 @@
         {
           "name": "workspace",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Workspace id or name (`active`: the active one)",
-          "positional": true
+          "description": "Workspace id or name (default, or `active`: the active workspace) (default: the active workspace)",
+          "positional": true,
+          "contextBound": true,
+          "pick": "workspace"
         },
         {
           "name": "name",
@@ -11057,10 +11058,21 @@
           "name": "reason",
           "type": "ARG_TYPE_STRING",
           "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
+        },
+        {
+          "name": "dialog",
+          "type": "ARG_TYPE_STRING",
+          "description": "The app's dialog that runs it: the ShowView's id",
+          "internal": true
+        },
+        {
+          "name": "window",
+          "type": "ARG_TYPE_STRING",
+          "description": "The window that shows that dialog: its events stream's client id",
+          "internal": true
         }
       ],
       "requiresConfirmation": true,
-      "noPalette": true,
       "rows": [
         {
           "call": "workspace.edit active",
@@ -11076,7 +11088,8 @@
             "root"
           ]
         }
-      ]
+      ],
+      "dialog": true
     },
     {
       "name": "workspace.list",

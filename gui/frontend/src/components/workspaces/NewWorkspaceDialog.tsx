@@ -1,6 +1,5 @@
 import { useId, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   DialogBody,
   DialogButton,
@@ -22,27 +21,7 @@ import { saveThreadAsWorkspace } from "@/stores/saveWorkspace";
 import { createWorkspace } from "@/stores/workspaceActions";
 import { useThreadsStore } from "@/stores/threads";
 import { useWorkspacesStore } from "@/stores/workspaces";
-
-/** One registered project as a checkbox row. */
-function ProjectOption({ projectId, checked, disabled, onChange }: { projectId: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
-  const name = useProjectsStore((s) => s.byId[projectId]?.name ?? projectId);
-  const id = useId();
-  return (
-    <div className="flex h-7 items-center gap-2 rounded-md px-2 hover:bg-cf-control-hover" data-testid="new-workspace-project" data-project={projectId}>
-      <Checkbox
-        id={id}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={(v) => {
-          onChange(v === true);
-        }}
-      />
-      <Label htmlFor={id} className="min-w-0 flex-1 truncate text-body">
-        {name}
-      </Label>
-    </div>
-  );
-}
+import { ProjectOption } from "./ProjectOption";
 
 export interface NewWorkspaceProps {
   /** What the call gave: the name, and the projects by id. */
@@ -148,6 +127,7 @@ function NewWorkspaceBody({ opened, onDone, onCancel }: { opened: NewWorkspacePr
                 <ProjectOption
                   key={p}
                   projectId={p}
+                  testId="new-workspace-project"
                   checked={picked.includes(p)}
                   disabled={busy}
                   onChange={(on) => {

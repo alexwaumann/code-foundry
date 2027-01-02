@@ -78,6 +78,9 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 		}
 		return "", InvalidArg("workspace", "name the workspace (an id or a name)")
 	}
+	// workspace.edit's says `active` too, which a row of its gives (Set Workspace Root).
+	editWsArg := wsArg
+	editWsArg.Description = "Workspace id or name (default, or `" + activeWord + "`: the active workspace)"
 	return r.RegisterAll(needs(b,
 		Command{
 			Name:  "workspace.new",
@@ -163,18 +166,18 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 			},
 		},
 		Command{
-			Name:      "workspace.edit",
-			Page:      &PageAction{Changes: []string{"undo.list", "workspace.list"}},
-			JSON:      workspaceJSON,
-			NoPalette: true, NoKeybinding: true,
-			Title: "Edit Workspace",
+			Name:         "workspace.edit",
+			Page:         &PageAction{Changes: []string{"undo.list", "workspace.list"}},
+			JSON:         workspaceJSON,
+			NoKeybinding: true,
+			Title:        "Edit Workspace",
 			Description: "Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep " +
 				"their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins " +
 				"over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is " +
 				"checked first, then all of them are saved or none. Nothing on disk changes but the links.",
 			Category: "Workspace",
 			Args: []ArgSpec{
-				{Name: "workspace", Type: String, Required: true, Positional: true, Description: "Workspace id or name (`" + activeWord + "`: the active one)"},
+				picked(positional(editWsArg), PickWorkspace),
 				{Name: "name", Type: String, Description: "A new name (names are unique, whatever their case)"},
 				{Name: "add-project", Type: String, Repeatable: true, ID: ProjectID, Description: "Projects to add (id, name, or absolute path), comma-separated or repeated"},
 				{Name: "remove-project", Type: String, Repeatable: true, Description: "Projects to take out (id or name), before those added"},
@@ -216,6 +219,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 				return q, ""
 			},
 			SpeaksForUser: true,
+			Dialog:        editWorkspaceDialog(b, ws),
 			// Taking a project out is asked only where its undo, with every part of the call, is
 			// shown: the window's own controls, and the user's click in a page.
 			Undo: workspaceUndo(b, editLabel(r, b, ws), true),
@@ -336,6 +340,29 @@ func describeWorkspace(w pageapi.WorkspaceSummary, name func(string) string) str
 		}
 	}
 	return s + ", folder " + w.ManagedDir
+}
+
+// editWorkspaceDialog is workspace.edit's dialog: the workspace's name, its projects and where
+// new threads start, with what the call gives in place of what it has. The root is not in it:
+// moving it is rare and the CLI's.
+func editWorkspaceDialog(b WorkspaceBackend, ws func(Context, Args) (string, error)) *AppDialog {
+	dlg := &AppDialog{View: ViewWorkspaceEdit, Name: "the Edit Workspace dialog", Shows: "workspace.list"}
+	dlg.Params = func(ctx context.Context, c Context, a Args) (map[string]string, error) {
+		if err := notInDialog(a, dlg, "root"); err != nil {
+			return nil, err
+		}
+		ref, err := ws(c, a)
+		if err != nil {
+			return nil, err
+		}
+		// The window names workspaces by id; one that does not exist is refused here, not in the dialog.
+		w, err := findWorkspace(ctx, b, ref)
+		if err != nil {
+			return nil, err
+		}
+		return givenParams(a, map[string]string{"workspace": w.GetId()}, "name", "add-project", "remove-project", "primary"), nil
+	}
+	return dlg
 }
 
 // newWorkspaceDialog is workspace.new's dialog, which asks for the name and the projects.
