@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { resetMock, threadPrompt } from "./fixtures";
+import { CF, resetMock, threadPrompt } from "./fixtures";
 import { openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab } from "./shell";
 import { diffTab, keyboardPane, stripTabs } from "./shell-surfaces";
 
@@ -11,16 +11,18 @@ import { diffTab, keyboardPane, stripTabs } from "./shell-surfaces";
  * thread is in vitest's (lib/shellSections.test.ts).
  */
 
-const projects = { id: "t-proj", kind: "projects", title: "Projects" };
+// A tab of no thread: a checkout's diff, which no thread links. A page of the app's own whose view
+// is already its built-in, so the switch of another view changes nothing here.
+const loose = { id: "t-loose", kind: "diff", params: { project: "repo-cf", worktree: `${CF}.worktrees/fix-resize` }, title: "Diff" };
 
 test.beforeEach(async () => {
   await resetMock();
 });
 
 test("cmd+shift+t brings back the tab cmd+w closed, where it was, with the keyboard in it", async ({ page }) => {
-  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [diffTab("s-1"), projects], "t-proj")]), "p-2");
+  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [diffTab("s-1"), loose], "t-loose")]), "p-2");
   await openShellApp(page);
-  await paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-kind="projects"] [role="tab"]').click();
+  await paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-tab-id="t-loose"] [role="tab"]').click();
   await expect(paneOf(page, "p-2")).toHaveAttribute("data-focused", "true");
   await expect.poll(() => keyboardPane(page)).toBe("p-2");
 
@@ -28,12 +30,12 @@ test("cmd+shift+t brings back the tab cmd+w closed, where it was, with the keybo
   await expect(stripTabs(paneOf(page, "p-2"))).toHaveCount(1);
   await page.keyboard.press("Meta+Shift+t");
   await expect(stripTabs(paneOf(page, "p-2"))).toHaveCount(2);
-  await expect(paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-kind="projects"][data-active]')).toHaveCount(1);
+  await expect(paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-tab-id="t-loose"][data-active]')).toHaveCount(1);
   await expect(paneOf(page, "p-2")).toHaveAttribute("data-focused", "true");
   await expect.poll(() => keyboardPane(page)).toBe("p-2");
 
   // From a thread's prompt too: the chord is the window's, not the text's.
-  await paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-kind="projects"] [role="tab"]').click();
+  await paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-tab-id="t-loose"] [role="tab"]').click();
   await page.keyboard.press("Meta+w");
   await expect(stripTabs(paneOf(page, "p-2"))).toHaveCount(1);
   await threadPrompt(page).click();
@@ -43,9 +45,9 @@ test("cmd+shift+t brings back the tab cmd+w closed, where it was, with the keybo
 });
 
 test("cmd+t on a tab of no thread opens a free terminal, the keyboard in it", async ({ page }) => {
-  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [projects])]), "p-2");
+  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [loose])]), "p-2");
   await openShellApp(page);
-  await paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-kind="projects"] [role="tab"]').click();
+  await paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-tab-id="t-loose"] [role="tab"]').click();
   await expect.poll(() => keyboardPane(page)).toBe("p-2");
   await page.keyboard.press("Meta+t");
   const term = paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-kind="terminal"]');

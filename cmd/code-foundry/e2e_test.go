@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -53,6 +54,20 @@ func startTestDaemon(t *testing.T) *client.Client {
 	}
 }
 
+// installDisabledPlugin installs testdata/hello-plugin, which stays disabled until enabled. The
+// test's own plugin, so that what it checks of a disabled one does not hang on which bundled
+// plugins are built-ins, which are always on.
+func installDisabledPlugin(t *testing.T, c *client.Client) {
+	t.Helper()
+	dir, err := filepath.Abs("testdata/hello-plugin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := runCLI(c, "plugin", "install", dir); r.err != nil {
+		t.Fatalf("plugin install: %v\n%s%s", r.err, r.stdout, r.stderr)
+	}
+}
+
 type run struct {
 	err            error
 	stdout, stderr string
@@ -90,6 +105,7 @@ func (testLocal) MarkStopped() error { return errors.New("the test stops no daem
 
 func TestCLIAgainstDaemon(t *testing.T) {
 	c := startTestDaemon(t)
+	installDisabledPlugin(t, c)
 	tests := []struct {
 		name       string
 		args       []string
@@ -110,12 +126,11 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		{"help for a command", []string{"help", "notification", "post"}, nil, "--toast", ""},
 		{"-h on a command", []string{"notification.post", "-h"}, nil, "--body string", ""},
 		{"unknown command", []string{"bogus", "thing"}, exits(2), "", `unknown command "bogus thing"`},
-		// A bundled plugin starts disabled: its commands are not there, and what to do is said. A
-		// built-in is always on, so this is one that is not yet a view's built-in.
-		{"a disabled plugin's command", []string{"plugin", "projects", "show", "page"}, exits(1), "",
-			"code-foundry: Projects is disabled: enable it in Settings → Plugins\n"},
-		{"help for a disabled plugin's command", []string{"help", "plugin", "projects", "show", "page"}, exits(1), "",
-			"code-foundry: Projects is disabled: enable it in Settings → Plugins\n"},
+		// An installed plugin that is disabled: its commands are not there, and what to do is said.
+		{"a disabled plugin's command", []string{"plugin", "hello", "show", "page"}, exits(1), "",
+			"code-foundry: Hello is disabled: enable it in Settings → Plugins\n"},
+		{"help for a disabled plugin's command", []string{"help", "plugin", "hello", "show", "page"}, exits(1), "",
+			"code-foundry: Hello is disabled: enable it in Settings → Plugins\n"},
 		{"missing required arg", []string{"workspace", "new"}, exits(2), "", `code-foundry workspace.new: argument "projects": name at least one project (or a root)`},
 		{"bad enum", []string{"notification.post", "x", "--level", "loud"}, exits(2), "", "want one of info, warning, error, success"},
 		{"missing the active id", []string{"terminal", "remove"}, exits(2), "", "terminal.remove: missing --terminal (default: the active terminal; there is none)"},

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { invocations, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { focusedPane, layoutState, openShellApp, paneNode, paneOf, rowNode, seedLayout, tabOfKind, threadTab } from "./shell";
+import { nativePages } from "./page-port";
 
 /**
  * The next thread after the last one closes. Which thread is picked, and which command carries it,
@@ -12,6 +13,11 @@ import { focusedPane, layoutState, openShellApp, paneNode, paneOf, rowNode, seed
 
 test.beforeEach(async () => {
   await resetMock();
+});
+
+// Its Projects tab draws as the app draws it: the package, in its page view.
+test.beforeEach(async ({ page }) => {
+  await nativePages(page);
 });
 
 /** s-3 alone in the left pane (focused), the pull requests in the right one. */

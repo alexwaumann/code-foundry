@@ -1,0 +1,10 @@
+{
+  "name": "hello",
+  "displayName": "Hello",
+  "version": "0.1.0",
+  "protocol": 2,
+  "description": "A page of TestCLIAgainstDaemon's own, installed and left disabled.",
+  "surfaces": [
+    { "id": "page", "title": "Hello", "entry": "ui/index.html", "scope": "global" }
+  ]
+}

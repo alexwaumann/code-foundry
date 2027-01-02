@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockPost, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { nativePages } from "./page-port";
 
 /**
  * Threads open as Panes and Single in the browser: a thread pane's one header row and the height
@@ -50,6 +51,11 @@ test.beforeEach(async () => {
   await resetMock();
   // A spec about thread tabs: a reset is a new home, on Panes.
   await threadsOpenAsTabs();
+});
+
+// Its Projects tab draws as the app draws it: the package, in its page view.
+test.beforeEach(async ({ page }) => {
+  await nativePages(page);
 });
 
 test("under Panes a thread pane draws one 44px row, and its conversation gains the old header's height", async ({ page }) => {

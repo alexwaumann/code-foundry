@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockUrl, openStreams, resetMock } from "./fixtures";
 import { paneNode, rowNode, seedLayout, threadTab, type LayoutNode } from "./shell";
+import { nativePages } from "./page-port";
 
 /**
  * A seeded fuzz of the pane grid against the mock: random tab drags, pane drags, gutter drags, closes,
@@ -11,6 +12,11 @@ import { paneNode, rowNode, seedLayout, threadTab, type LayoutNode } from "./she
  * hidden tabs, rails or panes behind full screen. FUZZ_SEED=<n>[,<n>…] runs those seeds; FUZZ_STEPS=<n>
  * sets the length. A failure names its seed and step and lists the steps before it.
  */
+
+// Its Projects tab draws as the app draws it: the package, in its page view.
+test.beforeEach(async ({ page }) => {
+  await nativePages(page);
+});
 
 const SEEDS = process.env.FUZZ_SEED ? process.env.FUZZ_SEED.split(",").map(Number) : [1, 2];
 const STEPS = Number(process.env.FUZZ_STEPS ?? 150);
