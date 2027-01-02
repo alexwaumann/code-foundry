@@ -156,3 +156,40 @@ func (h *harness) mustProject(t *testing.T, id string) Project {
 	}
 	return p
 }
+
+// Two locates of one project close together may have their followers run in the other order: the
+// second call's first. Each follows what the project's row says, the whole way from the first
+// folder to the last, so the first to run takes the threads from A to C and the other, finding
+// the row gone, does nothing; none leaves them at B.
+func TestFollowersOfTwoLocatesInTheOtherOrder(t *testing.T) {
+	f := newFixture(t)
+	h := startHarness(t, "", Options{})
+	r, err := h.store.Register(t.Context(), f.project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, c := f.project+"-b", f.project+"-c"
+	from := f.project
+	for _, to := range []string{b, c} { // stored, and their followers not run yet
+		if err := os.Rename(from, to); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.store.Locate(t.Context(), r.ID, to); err != nil {
+			t.Fatal(err)
+		}
+		from = to
+	}
+	fl := &follows{}
+	h.store.followMu.Lock()
+	h.store.follower = fl.follow
+	h.store.followMu.Unlock()
+	h.store.follow(t.Context(), r.ID) // the second call's followers
+	h.store.follow(t.Context(), r.ID) // then the first's
+	want := r.ID + " " + f.project + " -> " + c + " ended:no"
+	if got := fl.got(); len(got) != 1 || got[0] != want {
+		t.Fatalf("followed %q; want %q alone", got, want)
+	}
+	if left := toFollow(t, h); len(left) != 0 {
+		t.Errorf("still to follow: %q", left)
+	}
+}
