@@ -1,6 +1,7 @@
 import { callName, callOf, type CommandView, type UiContextView } from "@/api/command";
 import { NEW_LIKE, NEXT_WAITING, SEARCH_TEXT, SNOOZE_DEFAULT, STOP_WAITING, UNSNOOZE } from "@/api/rowCalls";
 import { promptedArgs } from "@/palette/args";
+import { pickerAction } from "@/lib/promptHistory";
 import { lastInputWasKeyboard } from "@/lib/inputModality";
 import { statusLine } from "@/lib/statusLine";
 import { canNewLike } from "@/lib/threadRow";
@@ -458,10 +459,13 @@ function modalKey(e: KeyboardEvent, chord: string, modal: HTMLElement): void {
   startFromKey(e, chord, c);
 }
 
-/** The chord is bound to one of `names`. */
-function chordOf(chord: string, names: ReadonlySet<string>): boolean {
-  const c = commandBindings(useCommandsStore.getState().commands).get(chord);
-  return c !== undefined && has(names, callOf(c));
+/**
+ * One of `names` declares the chord, whether or not it is available here: on a list a context
+ * behind, file.write is unavailable (no File tab editing) and so not among the bindings, yet its
+ * chord is still no chord to hold for the re-list, which would take it from the prompt.
+ */
+function declaredBy(chord: string, names: ReadonlySet<string>): boolean {
+  return useCommandsStore.getState().commands.some((c) => has(names, callOf(c)) && c.keybindings.some((k) => normalizeChord(k) === chord));
 }
 
 /** Some listed command declares the chord, whether or not it is available in this context. */
@@ -882,7 +886,13 @@ export function handleKeyDown(e: KeyboardEvent): void {
       e.preventDefault();
       e.stopPropagation();
       startFromKey(e, chord, yielded);
-    } else if ((prompt ? promptYieldable(chord) : terminalYieldable(chord)) && !chordOf(chord, editorOnly) && (shell || declaredChord(chord) || (useCommandsStore.getState().contextKey === null && !editingChord(chord)))) {
+    } else if (
+      (prompt ? promptYieldable(chord) : terminalYieldable(chord)) &&
+      !declaredBy(chord, editorOnly) &&
+      // The prompt history picker's own keys (cmd+S cycles its scope) are the prompt's, list or no list.
+      !(prompt && pickerAction(e, false) !== null) &&
+      (shell || declaredChord(chord) || (useCommandsStore.getState().contextKey === null && !editingChord(chord)))
+    ) {
       // Focusing a shell or selecting a thread changes the context (a Projects-page shell
       // brings its worktree): cmd+t or cmd+r right after it must not be lost to the
       // debounced re-list. In a prompt only for a chord some command declares: the
