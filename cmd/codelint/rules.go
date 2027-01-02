@@ -2,7 +2,9 @@ package main
 
 import (
 	"go/ast"
+	"go/token"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -23,6 +25,8 @@ var rules = []rule{
 	{name: "panic", check: panics},
 	{name: "cgo", check: callsC},
 	{name: "unavailable", check: unavailables},
+	{name: "out-of-reach", check: outOfReach},
+	{name: "passing-words", check: passingWords},
 }
 
 // storeImports: the API and the app show what the stores have. The other way round, a store
@@ -148,6 +152,147 @@ func unavailables(f file, r report) {
 		case *ast.Ident:
 			if e.Name == "ErrUnavailable" && !selected[e] {
 				r(e, says, "ErrUnavailable")
+			}
+		}
+		return true
+	})
+}
+
+// refusers are the packages whose refusals reach a page, a watch, a plugin and a script.
+var refusers = []string{"internal/api", "internal/command", "internal/store"}
+
+func refuses(f file) bool {
+	return f.library() && slices.ContainsFunc(refusers, func(dir string) bool { return within(f.dir, dir) })
+}
+
+// reachesElsewhere are the files that answer connect.CodeUnavailable for what is out of reach
+// other than the daemon, each with the reason.
+var reachesElsewhere = map[string]string{
+	"internal/api/gh.go":                  "GitHub out of reach: a network failure or a server that timed out",
+	"internal/command/commands_pr_get.go": "a fresh read of a pull request that could not reach GitHub",
+	"internal/api/update.go":              "a check or download that could not reach the release server",
+	"internal/api/fetch_error.go":         "a page's fetch that could not reach the site",
+}
+
+// outOfReach: connect.CodeUnavailable says that the daemon is out of reach, so the window drops
+// its endpoint and looks for the daemon again (gui/frontend/src/api/endpoint.ts isTransportError).
+// A store that closes with the daemon says so (a case or if on its ErrClosed), and a code that is
+// read (a case, ==) makes nothing.
+func outOfReach(f file, r report) {
+	if !refuses(f) {
+		return
+	}
+	if _, ok := reachesElsewhere[f.name]; ok {
+		return
+	}
+	_, connectName := f.imports("connectrpc.com/connect")
+	if connectName == "" {
+		return
+	}
+	fine := map[ast.Node]bool{}
+	closing := func(conds []ast.Expr, body ast.Node) {
+		for _, c := range conds {
+			if names(c, "ErrClosed") {
+				ast.Inspect(body, func(n ast.Node) bool { fine[n] = true; return true })
+				return
+			}
+		}
+	}
+	ast.Inspect(f.File, func(n ast.Node) bool {
+		switch e := n.(type) {
+		case *ast.CaseClause:
+			for _, c := range e.List {
+				fine[c] = true
+			}
+			closing(e.List, e)
+		case *ast.IfStmt:
+			closing([]ast.Expr{e.Cond}, e.Body)
+		case *ast.BinaryExpr:
+			if e.Op == token.EQL || e.Op == token.NEQ {
+				fine[e.X], fine[e.Y] = true, true
+			}
+		case *ast.SelectorExpr:
+			if !fine[e] && selects(e, connectName, "CodeUnavailable") {
+				r(e, "a refusal answers connect.CodeUnavailable, which the window takes for the daemon out of reach and then looks for it again (gui/frontend/src/api/endpoint.ts); return refuse.Said(pageapi.Unavailable, err) or refuse.Passing(...) for one that may pass, which stays FailedPrecondition and says unavailable in its detail, or FailedPrecondition for one that the same call always gets. What closes with the daemon says so in a case or if on its ErrClosed, and what reaches another service is listed in reachesElsewhere (cmd/codelint/rules.go) with the reason")
+			}
+		}
+		return true
+	})
+}
+
+// names says whether e names an identifier, as X.name or name.
+func names(e ast.Node, name string) bool {
+	found := false
+	ast.Inspect(e, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && id.Name == name {
+			found = true
+		}
+		return !found
+	})
+	return found
+}
+
+// waitingWords are what a refusal says when it may pass by itself: something runs, starts or
+// loads, and then it is over.
+var waitingWords = []string{"in a moment", "is starting", "still starting", "is restarting", "still running", "in progress", "still loading", "not ready yet", "try again later"}
+
+// wordsThatDoNotPass are the refusals that say one of waitingWords and are refused each time all
+// the same, by their file and what they say, each with the reason. A sentence that is right stays
+// as it is and is listed here.
+var wordsThatDoNotPass = map[string]string{
+	"internal/store/thread/setup_actions.go: is starting": "a cancel that came after the setup ended: there is no setup left to cancel, and Claude starting is what the user is told to interrupt instead",
+}
+
+// passingWords: a refusal is not-applicable unless marked (internal/refuse), and then a page's
+// watch stops asking. One that says that something runs, starts or loads may pass once it is over,
+// so it is made with refuse.Passing. A refusal is what wraps a store's ErrFailedPrecondition or
+// answers connect.CodeFailedPrecondition.
+func passingWords(f file, r report) {
+	if !refuses(f) {
+		return
+	}
+	_, connectName := f.imports("connectrpc.com/connect")
+	_, fmtName := f.imports("fmt")
+	_, errorsName := f.imports("errors")
+	// says gives the text of a call that makes an error: fmt.Errorf's format, errors.New's text.
+	says := func(e ast.Expr) (string, *ast.CallExpr) {
+		call, ok := e.(*ast.CallExpr)
+		if !ok || len(call.Args) == 0 || !(selects(call.Fun, fmtName, "Errorf") || selects(call.Fun, errorsName, "New")) {
+			return "", nil
+		}
+		lit, ok := call.Args[0].(*ast.BasicLit)
+		if !ok || lit.Kind != token.STRING {
+			return "", nil
+		}
+		text, err := strconv.Unquote(lit.Value)
+		if err != nil {
+			return "", nil
+		}
+		return text, call
+	}
+	check := func(text string, at ast.Node) {
+		for _, w := range waitingWords {
+			if !strings.Contains(text, w) {
+				continue
+			}
+			if _, ok := wordsThatDoNotPass[f.name+": "+w]; ok {
+				continue
+			}
+			r(at, "a refusal says %q, which may pass once what it waits on is over, but without a mark it reads as not-applicable and a page's watch stops asking; make it with refuse.Passing(...) (Passing(...) in internal/command). If the sentence is right and the refusal does not pass, list it in wordsThatDoNotPass (cmd/codelint/rules.go) with the reason rather than rewording it", w)
+			return
+		}
+	}
+	ast.Inspect(f.File, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		if text, made := says(call); made != nil && slices.ContainsFunc(call.Args[1:], func(a ast.Expr) bool { return names(a, "ErrFailedPrecondition") }) {
+			check(text, call)
+		}
+		if connectName != "" && selects(call.Fun, connectName, "NewError") && len(call.Args) == 2 && selects(call.Args[0], connectName, "CodeFailedPrecondition") {
+			if text, made := says(call.Args[1]); made != nil {
+				check(text, call)
 			}
 		}
 		return true

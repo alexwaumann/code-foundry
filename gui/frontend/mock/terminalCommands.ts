@@ -9,7 +9,7 @@
 import { TerminalState } from "../src/gen/codefoundry/v1/terminal_pb";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { verb, type CommandEntry } from "./command";
-import { CommandError } from "./errors";
+import { CommandError, commandPassing } from "./errors";
 import { HOME } from "./filesystem";
 import type { InvokeOut } from "./gitops";
 import { askingThread, callerIsUser, callerThread, givenArg, goQuote } from "./invoke";
@@ -71,7 +71,7 @@ function invalidArg(message: string): never {
 }
 
 function failedPrecondition(message: string): never {
-  throw new CommandError("unavailable", message);
+  throw new CommandError("refused", message);
 }
 
 /** SplitWords: s split into words like a POSIX shell would, without expansion. */
@@ -147,7 +147,7 @@ async function typeRun(world: World, id: string, text: string): Promise<void> {
   try {
     world.write(id, runKeys(text));
   } catch (err) {
-    throw new CommandError("unavailable", `created terminal ${id}, but could not run the command: ${(err as Error).message}`);
+    throw new CommandError("refused", `created terminal ${id}, but could not run the command: ${(err as Error).message}`);
   }
 }
 
@@ -193,7 +193,7 @@ export function shellOwner(world: World, ctx: UiContext | undefined, cwd: string
   if (ctx?.activeThreadId) {
     const s = world.thread(ctx.activeThreadId);
     // Its worktree is still being made, or its setup failed before it was.
-    if (!cwd && !s.worktreePath) failedPrecondition(`thread ${s.id} has no checkout yet`);
+    if (!cwd && !s.worktreePath) throw commandPassing(`thread ${s.id} has no checkout yet`);
     return { thread: s.id, project: s.projectId, worktree: s.worktreePath, cwd: cwd || s.worktreePath };
   }
   let path = ctx?.activeWorktreePath ?? "";
@@ -275,7 +275,7 @@ export function openTerminalTab(world: World, ctx: UiContext | undefined, thread
   try {
     c = apply(world, { op: "open_surface", ...(pane ? { pane } : {}), tab: { id: "", kind: "terminal", ...(thread ? { thread } : {}), params: { terminal: id } }, focus, user: focus, by: askingThread(ctx) }, !focus);
   } catch (err) {
-    throw new CommandError("unavailable", `created terminal ${id}, but could not open its tab: ${(err as Error).message}`);
+    throw new CommandError("refused", `created terminal ${id}, but could not open its tab: ${(err as Error).message}`);
   }
   if (!c.result.pane) return `; tab ${c.result.tab ?? ""} beside thread ${thread}`;
   return `; tab ${c.result.tab ?? ""} in pane ${c.result.pane ?? ""}`;
@@ -312,7 +312,7 @@ function resetPlace(world: World, old: { id: string; labels: Record<string, stri
   if (isFree(labels)) return { cwd: HOME, labels };
   if (labels[THREAD]) {
     const th = world.thread(labels[THREAD]);
-    if (!th.worktreePath) failedPrecondition(`thread ${th.id} has no checkout yet`);
+    if (!th.worktreePath) throw commandPassing(`thread ${th.id} has no checkout yet`);
     labels[PROJECT] = th.projectId;
     labels[WORKTREE] = th.worktreePath;
     return { cwd: th.worktreePath, labels };
@@ -348,7 +348,7 @@ function table(rows: string[][]): string {
 function sendLine(world: World, a: Record<string, string>) {
   const t = findShell(world, a.terminal ?? "", "send");
   if (t.state === TerminalState.EXITED) failedPrecondition(`terminal ${t.id} has exited`);
-  if (t.foreground) failedPrecondition(`terminal ${t.id} is running ${t.foreground}; run it again once that has ended`);
+  if (t.foreground) throw commandPassing(`terminal ${t.id} is running ${t.foreground}; run it again once that has ended`);
   const line = a.run || t.lastCommand;
   if (line.trim() === "") failedPrecondition(`terminal ${t.id} has no last command`);
   if (line.endsWith(COMMAND_CUT)) failedPrecondition(`terminal ${t.id}'s last command is too long to run again`);
@@ -510,7 +510,7 @@ async function replaceShell(world: World, a: Record<string, string>, argv: strin
   try {
     await world.close(old.id);
   } catch (err) {
-    if (!(err instanceof CommandError && err.kind === "notfound")) throw new CommandError("unavailable", `started terminal ${t.id} in ${cwd}, but could not close ${old.id}: ${(err as Error).message}`);
+    if (!(err instanceof CommandError && err.kind === "notfound")) throw new CommandError("refused", `started terminal ${t.id} in ${cwd}, but could not close ${old.id}: ${(err as Error).message}`);
   }
   let msg = `replaced terminal ${old.id}: ${t.id} starts in ${cwd}`;
   if (run) {
@@ -564,7 +564,7 @@ export function terminalCommands(world: World): CommandEntry[] {
         const fail = world.terminalNewFail;
         world.terminalNewFail = null;
         if (world.terminalNewDelayMs > 0) await new Promise((r) => setTimeout(r, world.terminalNewDelayMs));
-        if (fail !== null) throw new CommandError("unavailable", fail);
+        if (fail !== null) throw new CommandError("refused", fail);
         let argv = words(a, "argv");
         const run = runInput(a.run ?? "");
         if (a.replace) return replaceShell(world, a, argv, run);

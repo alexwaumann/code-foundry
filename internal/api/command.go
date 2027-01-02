@@ -15,6 +15,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -206,7 +207,7 @@ func (h *Command) Watch(ctx context.Context, req *connect.Request[v1.WatchComman
 		return errPageOrigin
 	}
 	if h.data == nil {
-		return connect.NewError(connect.CodeUnavailable, errors.New("this host has no data to watch"))
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("this host has no data to watch"))
 	}
 	uctx := identified(ctx, callerContext(req.Msg.GetContext()))
 	q, err := h.reg.WatchRequest(ctx, uctx, req.Msg.GetName(), req.Msg.GetArgs())
@@ -265,8 +266,8 @@ func commandError(name string, err error) error {
 		}
 		return out
 	case command.IsFailed(err), errors.Is(err, command.ErrNotApplicable):
-		// A refusal that the same call always gets says so in the detail's code
-		// (not-applicable), which FailedPrecondition alone would leave as unavailable.
+		// The command's own failure or refusal says which in the detail's code: a plugin's
+		// CLI and pages read it before the Connect code.
 		code := connect.CodeFailedPrecondition
 		if errors.Is(err, command.ErrInvalidArgs) {
 			code = connect.CodeInvalidArgument
@@ -292,10 +293,12 @@ func commandError(name string, err error) error {
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, command.ErrInvalidArgs):
 		return connect.NewError(connect.CodeInvalidArgument, err)
-	case errors.Is(err, command.ErrUnavailable):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+	case errors.Is(err, command.ErrUnavailable) && !errors.As(err, &ce):
+		// A plugin that does not run, or a store's refusal that may pass, as it is: it says so
+		// in the detail, since FailedPrecondition alone is not-applicable.
+		return refuse.Connect(connect.CodeFailedPrecondition, err)
 	case errors.As(err, &ce):
-		return withWords(err, ce)
+		return marked(withWords(err, ce), err)
 	case errors.Is(err, context.Canceled):
 		return connect.NewError(connect.CodeCanceled, err)
 	case errors.Is(err, context.DeadlineExceeded):
@@ -303,6 +306,23 @@ func commandError(name string, err error) error {
 	default:
 		return connect.NewError(connect.CodeUnknown, err)
 	}
+}
+
+// marked is out with the code of a refusal that err wraps in a PageCallFailure detail, if a
+// store's mapper left it out: without it FailedPrecondition reads as not-applicable, and a
+// refusal that may pass would be given up on (internal/refuse).
+func marked(out *connect.Error, err error) *connect.Error {
+	c, ok := refuse.Code(err)
+	if !ok || out.Code() != connect.CodeFailedPrecondition {
+		return out
+	}
+	if _, said := refuse.WireCode(out); said {
+		return out
+	}
+	if d, derr := connect.NewErrorDetail(&v1.PageCallFailure{Code: string(c)}); derr == nil {
+		out.AddDetail(d)
+	}
+	return out
 }
 
 // withWords is ce, the Connect error err wraps, answered in err's words: what a command

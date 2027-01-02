@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/repolock"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
@@ -371,7 +372,7 @@ func setupWhy(id string, err error) string {
 func setupRefusal(t Thread, doing string) error {
 	switch {
 	case t.SettingUp():
-		return fmt.Errorf("%w: thread %s is still being set up; it cannot be %s yet", ErrFailedPrecondition, t.ID, doing)
+		return refuse.Passing("%w: thread %s is still being set up; it cannot be %s yet", ErrFailedPrecondition, t.ID, doing)
 	case t.setupUnfinished():
 		return fmt.Errorf("%w: thread %s did not finish its setup, so it cannot be %s: %s; try its setup again first",
 			ErrFailedPrecondition, t.ID, doing, cmp.Or(t.Setup.Error, "it was canceled"))

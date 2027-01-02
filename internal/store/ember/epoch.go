@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -189,12 +190,12 @@ func (s *Store) Reseed(ctx context.Context) (Status, error) {
 		return Status{}, fmt.Errorf("%w: Ember is off (code-foundry settings set ember.enabled true turns it on)", ErrFailedPrecondition)
 	case s.consolidating:
 		s.mu.Unlock()
-		return Status{}, fmt.Errorf("%w: a new epoch is being prepared already", ErrFailedPrecondition)
+		return Status{}, refuse.Passing("%w: a new epoch is being prepared already", ErrFailedPrecondition)
 	}
 	res, ok := residentOf(s.opts.Threads.Snapshot())
 	if !ok {
 		s.mu.Unlock()
-		return Status{}, fmt.Errorf("%w: Ember has no thread yet", ErrFailedPrecondition)
+		return Status{}, refuse.Passing("%w: Ember has no thread yet", ErrFailedPrecondition)
 	}
 	s.consolidating = true
 	s.publishLocked(s.opts.Threads.Snapshot())

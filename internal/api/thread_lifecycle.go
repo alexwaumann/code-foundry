@@ -12,7 +12,9 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/model"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // optionalBool copies an optional bool (a fresh pointer: the proto's is shared by its
@@ -359,6 +361,10 @@ func threadError(err error) error {
 	if re := removedError(err); re != nil {
 		return re
 	}
+	if errors.Is(err, thread.ErrTranscriptMissing) {
+		// No refusal of the call: the thread cannot continue, as its commands say (commandError).
+		return refuse.Said(pageapi.Failed, err)
+	}
 	code := connect.CodeInternal
 	switch {
 	case errors.Is(err, thread.ErrNotFound):
@@ -376,7 +382,7 @@ func threadError(err error) error {
 	case errors.Is(err, context.DeadlineExceeded):
 		code = connect.CodeDeadlineExceeded
 	}
-	return connect.NewError(code, err)
+	return refuse.Connect(code, err)
 }
 
 // StageAttachment stores an image or PDF for a message, sent as bytes or as a path the

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // The stdio runner: a thread's claude runs as `claude -p` over stream-json
@@ -144,7 +145,7 @@ func (st *streamState) connection() (*claudestream.Conn, error) {
 	st.connMu.Lock()
 	defer st.connMu.Unlock()
 	if st.swapping {
-		return nil, fmt.Errorf("%w: Claude is restarting; try again in a moment", ErrFailedPrecondition)
+		return nil, refuse.Passing("%w: Claude is restarting; try again in a moment", ErrFailedPrecondition)
 	}
 	return st.conn, nil
 }
@@ -657,7 +658,7 @@ func (r *runner) onModeChange(wire string) {
 func (r *runner) sendMessage(o *outgoing) (Item, error) {
 	st := r.st
 	if !st.initialized || r.closing {
-		return Item{}, fmt.Errorf("%w: thread %s is not ready for a message", ErrFailedPrecondition, r.id)
+		return Item{}, refuse.Passing("%w: thread %s is not ready for a message", ErrFailedPrecondition, r.id)
 	}
 	// The first message of a fresh session a reseed asked for starts with its prefix
 	// (reseed.go); o keeps the prompt as it was, should this send fail.
@@ -711,7 +712,7 @@ func (r *runner) sendMessage(o *outgoing) (Item, error) {
 	}
 	if o.wakeGuard != nil {
 		if !st.sd.AtPrompt() || st.sd.budget || st.sd.wakeLimit || r.wakePending {
-			return Item{}, fmt.Errorf("%w: the resident is busy or paused", ErrFailedPrecondition)
+			return Item{}, refuse.Passing("%w: the resident is busy or paused", ErrFailedPrecondition)
 		}
 		if err := r.m.refuseResidentOff(r.id); err != nil {
 			return Item{}, err
@@ -726,9 +727,10 @@ func (r *runner) sendMessage(o *outgoing) (Item, error) {
 	if err := st.conn.Send(ctx, claudestream.UserMessage{UUID: id, Blocks: blocks}); err != nil {
 		if errors.Is(err, claudestream.ErrStalled) {
 			r.onStalled(err)
-			return Item{}, fmt.Errorf("%w: Claude stopped reading its input; the message was not delivered and the thread is closing", ErrFailedPrecondition)
+			return Item{}, refuse.Passing("%w: Claude stopped reading its input; the message was not delivered and the thread is closing", ErrFailedPrecondition)
 		}
-		return Item{}, fmt.Errorf("%w: send to claude: %v", ErrFailedPrecondition, err)
+		// In doubt it may pass: a pipe that failed ends the process, and the next send starts one.
+		return Item{}, refuse.Passing("%w: send to claude: %v", ErrFailedPrecondition, err)
 	}
 	// Claude reads a message sent while it works at its next tool call (queued.go).
 	queued := st.sd.busy || st.sd.compacting
@@ -868,7 +870,7 @@ func (r *runner) onThreadCmd(cmd threadCmd) {
 	case cmd.send != nil && cmd.send.compact && r.st.compactHold() != "":
 		rep.err = compactRefusal(r.id, r.st.compactHold())
 	case cmd.send != nil && cmd.send.wakeGuard != nil && (!r.st.initialized || r.st.restart != restartNone || r.st.wantRestart):
-		rep.err = fmt.Errorf("%w: the resident is starting or restarting", ErrFailedPrecondition)
+		rep.err = refuse.Passing("%w: the resident is starting or restarting", ErrFailedPrecondition)
 	case cmd.send != nil && (r.st.restart != restartNone || r.st.wantRestart):
 		// Sent once the restarted process is up (onRestarted).
 		r.st.held = append(r.st.held, cmd)

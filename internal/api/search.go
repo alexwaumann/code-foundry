@@ -8,8 +8,10 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/search"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // SearchStore is the search store (*search.Store) as the search.* commands drive it.
@@ -139,8 +141,11 @@ func searchError(err error) error {
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, search.ErrInvalidArgument):
 		return connect.NewError(connect.CodeInvalidArgument, err)
-	case errors.Is(err, search.ErrFailedPrecondition), errors.Is(err, search.ErrClosed):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+	case errors.Is(err, search.ErrClosed):
+		// The store is closing with the daemon: the next one answers.
+		return refuse.Said(pageapi.Unavailable, err)
+	case errors.Is(err, search.ErrFailedPrecondition):
+		return refuse.Connect(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, context.Canceled):
 		return connect.NewError(connect.CodeCanceled, err)
 	case errors.Is(err, context.DeadlineExceeded):

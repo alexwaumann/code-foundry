@@ -24,11 +24,11 @@ type ThreadGetter interface {
 
 // panelCheck checks that a thread can show a surface, and returns the tab's params (what
 // the surface shows; nil for a surface that follows the thread). A refusal is an error:
-// refuse for "the thread has nothing to show there". nil: any thread can.
+// nothingToShow for "the thread has nothing to show there". nil: any thread can.
 type panelCheck func(ctx context.Context, t *v1.Thread, a Args) (map[string]string, error)
 
-// refuse is a panel check's FailedPrecondition: "thread s-… <why>".
-func refuse(t *v1.Thread, why string) error {
+// nothingToShow is a panel check's FailedPrecondition: "thread s-… <why>".
+func nothingToShow(t *v1.Thread, why string) error {
 	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("thread %s %s", t.GetId(), why))
 }
 
@@ -36,7 +36,7 @@ func refuse(t *v1.Thread, why string) error {
 func placed(ok func(*v1.Thread) bool, why string) panelCheck {
 	return func(_ context.Context, t *v1.Thread, _ Args) (map[string]string, error) {
 		if !ok(t) {
-			return nil, refuse(t, why)
+			return nil, nothingToShow(t, why)
 		}
 		return nil, nil
 	}

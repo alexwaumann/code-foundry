@@ -12,8 +12,10 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/shot"
 	"github.com/alexwaumann/code-foundry/internal/store/page"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Page checks (page.check): the daemon has no browser, so the app's host renders the page in
@@ -121,11 +123,11 @@ func checkThread(a page.Access, asking string) (string, error) {
 func checkError(err error) error {
 	switch {
 	case errors.Is(err, shot.ErrNoCapturer):
-		return connect.NewError(connect.CodeFailedPrecondition, ErrNoWindow)
+		return refuse.Said(pageapi.Unavailable, ErrNoWindow) // until a window of the app is open
 	case errors.Is(err, shot.ErrTimeout), errors.Is(err, context.DeadlineExceeded):
 		return connect.NewError(connect.CodeDeadlineExceeded, fmt.Errorf("not checked: %w", err))
 	case errors.Is(err, shot.ErrGone), errors.Is(err, shot.ErrBusy):
-		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("not checked: %w", err))
+		return refuse.Said(pageapi.Unavailable, fmt.Errorf("not checked: %w", err))
 	case errors.Is(err, context.Canceled):
 		return connect.NewError(connect.CodeCanceled, err)
 	}

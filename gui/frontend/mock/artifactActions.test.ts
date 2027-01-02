@@ -166,7 +166,7 @@ it("says how an action ended whose page has changed meanwhile, and nothing more"
   };
   expect(await during(() => ({ message: "Reverted", resultJson: '{"number":8}' }))).toEqual(done("Reverted"));
   decide(true);
-  await expect(during(() => { throw new CommandError("unavailable", "the branch is protected"); })).rejects.toMatchObject({ code: Code.FailedPrecondition });
+  await expect(during(() => { throw new CommandError("refused", "the branch is protected"); })).rejects.toMatchObject({ code: Code.FailedPrecondition });
 });
 
 it("asks for a plugin's page with its act, and takes the window's answer", async () => {
@@ -196,7 +196,7 @@ it("opens an unlinked diff once", async () => {
 
 it("says why an action failed, as the daemon does", async () => {
   const { run, invoke } = fixture();
-  invoke.mockImplementation(() => { throw new CommandError("unavailable", "the thread is archived"); });
+  invoke.mockImplementation(() => { throw new CommandError("refused", "the thread is archived"); });
   const at = { repo: "org/repo", number: 7 };
   for (const [command, args, rawMessage, code] of [
     ["thread.pin", { thread: "s-1", pinned: true }, "the thread is archived", Code.FailedPrecondition],
@@ -283,7 +283,7 @@ it("shows an HTML file in a look, in the tab of the view that asks, and refuses 
 it("writes a file at its path made absolute, and passes on the code the command gave its failure", async () => {
   const { run, invoke } = fixture();
   const at = HOME + "/notes/rows.csv";
-  invoke.mockImplementationOnce(() => { throw new CommandError("unavailable", `${at} is there already`, true, { why: "changed" }); });
+  invoke.mockImplementationOnce(() => { throw new CommandError("refused", `${at} is there already`, true, { why: "changed" }); });
   const err = (await run("file.write", { path: "rows.csv", base: "~/notes", text: "a,b" }).catch((e: unknown) => e)) as ConnectError;
   expect(invoke).toHaveBeenCalledWith("file.write", expect.anything(), { path: at, text: "a,b" }, false, true, expect.anything());
   expect(err).toMatchObject({ rawMessage: `${at} is there already`, code: Code.FailedPrecondition });

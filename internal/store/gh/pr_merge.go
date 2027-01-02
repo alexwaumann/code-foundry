@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Merging from the detail panel (MergePullRequest): one GraphQL mutation guarded by the
@@ -91,6 +93,10 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 		}
 	}
 	if why := mergeRefusal(&d, r.Method); why != "" {
+		if d.Mergeability().Blocker == BlockerBlocked {
+			// Required checks may still be running, or a review may come: it may pass.
+			return MergeResult{}, refuse.Passing("%w: pull request #%d: %s", ErrFailedPrecondition, k.number, why)
+		}
 		return MergeResult{}, fmt.Errorf("%w: pull request #%d: %s", ErrFailedPrecondition, k.number, why)
 	}
 	pr := d.PullRequest

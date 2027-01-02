@@ -13,6 +13,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -146,7 +147,7 @@ func layoutErr(err error) error {
 		// The reason alone, as the user reads it.
 		return connect.NewError(code, errors.New(core.NoRoom))
 	}
-	return connect.NewError(code, err)
+	return refuse.Connect(code, err)
 }
 
 // navFocus is a --focus that a page gives too, for a command a page calls as a navigation

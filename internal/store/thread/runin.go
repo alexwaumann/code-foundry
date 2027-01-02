@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
@@ -70,9 +71,9 @@ func (m *Manager) RunIn(_ context.Context, id string, t RunInTarget) (Thread, er
 	}
 	switch {
 	case rec.s.State == StateClosing:
-		return Thread{}, fmt.Errorf("%w: thread %s is closing", ErrFailedPrecondition, id)
+		return Thread{}, refuse.Passing("%w: thread %s is closing", ErrFailedPrecondition, id)
 	case rec.reserved != nil:
-		return Thread{}, fmt.Errorf("%w: thread %s is starting; try again in a moment", ErrFailedPrecondition, id)
+		return Thread{}, refuse.Passing("%w: thread %s is starting; try again in a moment", ErrFailedPrecondition, id)
 	case rec.run == nil:
 		rec.s = rec.s.movedTo(mem.ProjectID, mem.WorktreePath)
 		rec.s.PendingWorktreePath = ""

@@ -131,7 +131,9 @@ func artifactErr(err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, artifact.ErrGuarded):
 		return connect.NewError(connect.CodePermissionDenied, err)
-	case errors.Is(err, artifact.ErrTampered), errors.Is(err, artifact.ErrDiskFull):
+	case errors.Is(err, artifact.ErrDiskFull):
+		return Passing("%w", err) // once there is room again
+	case errors.Is(err, artifact.ErrTampered):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	return err

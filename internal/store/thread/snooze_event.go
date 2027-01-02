@@ -13,6 +13,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // Snoozing a thread until an event: a pull request's checks finish, it is reviewed or
@@ -322,7 +324,7 @@ func (m *Manager) snoozePullRequest(caller context.Context, target string, c Con
 	case errors.Is(err, ErrNotFound):
 		return PullRequestInfo{}, fmt.Errorf("%w: pull request %s does not exist, or this GitHub login cannot see it", ErrFailedPrecondition, target)
 	case err != nil:
-		return PullRequestInfo{}, fmt.Errorf("%w: could not check pull request %s on GitHub (%s); try again", ErrFailedPrecondition, target,
+		return PullRequestInfo{}, refuse.Passing("%w: could not check pull request %s on GitHub (%s); try again", ErrFailedPrecondition, target,
 			oneLine(err.Error(), maxHeaderSummary))
 	case prAlreadyMet(c, p):
 		return PullRequestInfo{}, fmt.Errorf("%w: %s; there is nothing to wait for", ErrFailedPrecondition, alreadyWords(c, p))

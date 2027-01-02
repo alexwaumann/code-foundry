@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -111,7 +112,8 @@ func newPageAsks() *pageAsks {
 }
 
 // errAskWindowGone is a question whose window closed before it opened: nobody would see it.
-var errAskWindowGone = connect.NewError(connect.CodeUnavailable, errors.New("the window that showed the page closed before its question opened"))
+// It may pass in a window that is open then.
+var errAskWindowGone = refuse.Said(pageapi.Unavailable, errors.New("the window that showed the page closed before its question opened"))
 
 // open puts the question q of a page before the user. afterYes: the user said yes to it a moment
 // ago, and what it was about has changed since, so that it is asked again however soon.

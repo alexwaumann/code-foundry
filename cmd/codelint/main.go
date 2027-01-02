@@ -1,5 +1,6 @@
 // Command codelint holds the app's Go code to the rules that its source alone can show: what a
-// store imports, that library code neither prints nor panics, and which packages call C. It also
+// store imports, that library code neither prints nor panics, which packages call C, and that a
+// refusal says whether it may pass (internal/refuse). It also
 // keeps every file from naming a note of the folder that is gone (notes.go). `make go-lint` runs
 // it, from the repository's root. It prints a line for each place that breaks a
 // rule, with what to write instead and why, and then exits with 1. A rule that is wrong for a

@@ -5,11 +5,15 @@ import type { PageErrorCode } from "@/pagelib/operations";
 import type { PageFailure } from "@/pagelib/result";
 import { errorMessage, isUnreachable, StreamSilentError } from "./stream";
 
-/** What an RPC's own code means to a page, where the daemon says nothing closer. */
+/**
+ * What an RPC's own code means to a page, where the daemon says nothing closer. A refusal that
+ * says nothing closer is one that the same call always gets: one that may pass says unavailable
+ * in its PageCallFailure (internal/refuse).
+ */
 const codes: Partial<Record<Code, PageErrorCode>> = {
   [Code.InvalidArgument]: "invalid",
   [Code.NotFound]: "not-found",
-  [Code.FailedPrecondition]: "unavailable",
+  [Code.FailedPrecondition]: "not-applicable",
   [Code.Unavailable]: "unavailable",
   [Code.DeadlineExceeded]: "timeout",
   // As many as there may be, or a rate limit. What is too large says so itself.

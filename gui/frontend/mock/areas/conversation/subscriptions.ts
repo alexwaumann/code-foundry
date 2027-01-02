@@ -1168,17 +1168,17 @@ export function subscribe(
   }
   const sub = world.threads.get(subscriber);
   if (!sub) throw new CommandError("notfound", `thread not found: subscriber ${subscriber}`);
-  if (sub.archivedAt) throw new CommandError("unavailable", `failed precondition: thread ${subscriber} is archived; unarchive it to subscribe it`);
+  if (sub.archivedAt) throw new CommandError("refused", `failed precondition: thread ${subscriber} is archived; unarchive it to subscribe it`);
   const all = allSubscriptions(world);
   if (kind === ThreadSubscriptionTarget.THREAD) {
     const t = world.threads.get(targetId);
-    if (targetId === subscriber) throw new CommandError("unavailable", `failed precondition: thread ${targetId} cannot subscribe to itself`);
+    if (targetId === subscriber) throw new CommandError("refused", `failed precondition: thread ${targetId} cannot subscribe to itself`);
     if (!t) throw new CommandError("notfound", `target thread: thread not found: ${targetId}`);
     // Before a send (BeforeSend) an archived target is fine: the send unarchives it.
-    if (t.archivedAt && !beforeSend) throw new CommandError("unavailable", `failed precondition: thread ${targetId} is archived, so it will not change; unarchive it first`);
+    if (t.archivedAt && !beforeSend) throw new CommandError("refused", `failed precondition: thread ${targetId} is archived, so it will not change; unarchive it first`);
     // A reply-wait fires once and goes with the answer, so two threads may wait on each other's answers.
     const back = all.find((r) => r.subscriberThreadId === targetId && r.target === ThreadSubscriptionTarget.THREAD && r.targetId === subscriber && !isReplyWait(r) && !own.replyWait);
-    if (back) throw new CommandError("unavailable", `failed precondition: thread ${targetId} already subscribes to thread ${subscriber} (${back.id ?? ""}); subscribing back would wake them in a loop`);
+    if (back) throw new CommandError("refused", `failed precondition: thread ${targetId} already subscribes to thread ${subscriber} (${back.id ?? ""}); subscribing back would wake them in a loop`);
   }
   const wakes = world.logs.listWakes(subscriber);
   const same = wakes.find((r) => r.target === kind && r.targetId === targetId && r.condition === cond && sameArgs(r.args, args));
@@ -1278,7 +1278,7 @@ export function checkNotify(world: World, notify: boolean, group: string, creato
   if (!notify) return;
   checkGroup(group);
   if (creator === "") throw new CommandError("invalid", "invalid argument: notify needs created-by (the thread to wake)");
-  if (world.threads.get(creator)?.archivedAt) throw new CommandError("unavailable", `failed precondition: thread ${creator} is archived; it cannot be notified`);
+  if (world.threads.get(creator)?.archivedAt) throw new CommandError("refused", `failed precondition: thread ${creator} is archived; it cannot be notified`);
 }
 
 /**
@@ -1517,7 +1517,7 @@ export function stopWaiting(world: World, id: string, shells: boolean) {
   const s = world.thread(id);
   const t = world.threadMsg(s);
   if (t.kind === ThreadKind.RESIDENT) {
-    throw new CommandError("unavailable", `failed precondition: thread ${id} is the resident ${s.resident} thread: its wakes and timers run its board and nothing would bring them back; remove one with thread unsubscribe <id>`);
+    throw new CommandError("refused", `failed precondition: thread ${id} is the resident ${s.resident} thread: its wakes and timers run its board and nothing would bring them back; remove one with thread unsubscribe <id>`);
   }
   // dropWakes: its subscriptions, and the held wakes to it whose subscription is gone.
   const held = states.has(world) ? heldOnly(world, id) : [];
@@ -1713,7 +1713,7 @@ function stopWaitingRun(world: World, a: Record<string, string>) {
   if (shown !== "") {
     const ids = shown.split(",");
     if (stopping(world, a).some((sh) => !ids.includes(sh.taskId ?? ""))) {
-      throw new CommandError("unavailable", "the thread's background shells changed since you were asked; nothing was stopped, so ask again");
+      throw new CommandError("refused", "the thread's background shells changed since you were asked; nothing was stopped, so ask again");
     }
   }
   const res = stopWaiting(world, id, a.shells === "true");

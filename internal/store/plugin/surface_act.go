@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
@@ -115,7 +116,7 @@ func (m *Manager) Act(ctx context.Context, req ActRequest) (uint64, error) {
 	conn := m.conn(in.plugin)
 	if conn == nil {
 		_, why := m.whyDown(in.plugin)
-		return 0, fmt.Errorf("%w: %s", ErrFailedPrecondition, why)
+		return 0, refuse.Passing("%w: %s", ErrFailedPrecondition, why)
 	}
 	if err := in.lockOpen(ctx, conn); err != nil {
 		return 0, err

@@ -35,7 +35,7 @@ function pluginTitle(p: PluginInit): string {
 /** unworkable: asks.go's refusal of a call whose question cannot be worked out. */
 export function unworkable(what: string, err: unknown): Error {
   if (err instanceof ConnectError && [Code.InvalidArgument, Code.NotFound, Code.AlreadyExists, Code.FailedPrecondition].includes(err.code)) return err;
-  if (err instanceof CommandError && err.kind !== "unavailable") return err;
+  if (err instanceof CommandError && err.kind !== "refused") return err;
   const msg = err instanceof ConnectError ? err.rawMessage : err instanceof Error ? err.message : String(err);
   return new ConnectError(`what this would ask the user cannot be worked out, so nothing was done: ${what}: ${msg}`, Code.FailedPrecondition);
 }

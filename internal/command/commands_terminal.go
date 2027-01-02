@@ -559,7 +559,7 @@ func shellOwner(ctx context.Context, projects ProjectLister, threads ThreadBacke
 		}
 		if cwd == "" && s.GetWorktreePath() == "" {
 			// Its worktree is still being made, or its setup failed before it was.
-			return owner{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("thread %s has no checkout yet", s.GetId()))
+			return owner{}, Passing("thread %s has no checkout yet", s.GetId())
 		}
 		return owner{thread: s.GetId(), project: s.GetProjectId(), worktree: s.GetWorktreePath(), cwd: cmp.Or(cwd, s.GetWorktreePath())}, nil
 	}

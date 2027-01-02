@@ -785,8 +785,8 @@ export class MockEmber {
    */
   reseed(): void {
     if (!this.deps.enabled()) throw new EmberError("precondition", "Ember is off (code-foundry settings set ember.enabled true turns it on)");
-    if (this.consolidating) throw new EmberError("precondition", "a new epoch is being prepared already");
-    if (!this.deps.residentId()) throw new EmberError("precondition", "Ember has no thread yet");
+    if (this.consolidating) throw new EmberError("passing", "a new epoch is being prepared already");
+    if (!this.deps.residentId()) throw new EmberError("passing", "Ember has no thread yet");
     const now = new Date();
     this.epoch++;
     this.epochStartedAt = now;
@@ -902,7 +902,8 @@ export interface TaskUpdate {
 /** An Ember store error: its message is the daemon's, with the sentinel's words in front. */
 export class EmberError extends Error {
   constructor(
-    readonly kind: "invalid" | "notfound" | "precondition",
+    /** passing: a refusal that may pass once what it waits on is over (refuse.Passing). */
+    readonly kind: "invalid" | "notfound" | "precondition" | "passing",
     readonly words: string,
   ) {
     super(`${kind === "invalid" ? "invalid argument" : kind === "notfound" ? "not found" : "failed precondition"}: ${words}`);

@@ -97,7 +97,7 @@ function resolvePath(world: World, raw: string): OpTarget & { project?: MockProj
 /** resolveRemote: resolvePath, and a local-only repository refused before anything runs. */
 function resolveRemote(world: World, raw: string): OpTarget & { project?: MockProject } {
   const t = resolvePath(world, raw);
-  if (t.project && isLocalOnly(t.project)) throw new CommandError("unavailable", `${t.project.name}: repository has no remote`);
+  if (t.project && isLocalOnly(t.project)) throw new CommandError("refused", `${t.project.name}: repository has no remote`);
   return t;
 }
 
@@ -504,7 +504,7 @@ export function gitHubRefusal(world: World, ctx: UiContext | undefined): Command
   if (!at) return new CommandError("invalid", "needs a worktree whose branch's pull request to open, or the pull request's number");
   if (outside(world, ctx)) return new CommandError("notfound", `${at} is not inside a registered project: run it inside a project's worktree, or pass --worktree`);
   const { hasGitHub, whyNoGitHub } = remoteRules(world);
-  return hasGitHub(ctx) ? null : new CommandError("unavailable", `pr.open: not available in this context: ${whyNoGitHub(ctx)}`, true, { why: "not-applicable" });
+  return hasGitHub(ctx) ? null : new CommandError("refused", `pr.open: not available in this context: ${whyNoGitHub(ctx)}`, true, { why: "not-applicable" });
 }
 
 /** pr.open --browser with no number: the branch's pull request of the worktree, on GitHub. */

@@ -55,7 +55,7 @@ import {
 import { scriptAgents, type AgentRunInit } from "./agents";
 import { scriptEmberChat, scriptEmberLive, type EmberChatScript } from "./emberChat";
 import type { WorkerCardScript } from "./workerCard";
-import { CommandError } from "./errors";
+import { CommandError, passing } from "./errors";
 import { goQuote } from "./invoke";
 import { HOME } from "./filesystem";
 import { claudeKnows, EFFORT_LEVELS } from "./models";
@@ -232,6 +232,10 @@ export interface SendOpts {
    */
   first?: boolean;
 }
+
+/** setupRefusal as the error: one still being set up may pass (refuse.Passing). */
+const setupError = (id: string, f: ThreadFacts, doing: string): CommandError =>
+  f.settingUp ? passing(setupRefusal(id, f, doing)) : new CommandError("refused", setupRefusal(id, f, doing));
 
 /** Thread.SettingUp's refusal, or the unfinished setup's (setup.go setupRefusal); "" for neither. */
 export function setupRefusal(id: string, f: ThreadFacts, doing: string): string {
@@ -1019,7 +1023,7 @@ export class MockThreadLogs {
    */
   askNow(id: string, kind: "question" | "permission"): void {
     this.world.worktreeOf(id);
-    if (!this.world.isConnected(id)) throw new CommandError("unavailable", `thread ${id} is not running`);
+    if (!this.world.isConnected(id)) throw new CommandError("refused", `thread ${id} is not running`);
     if (this.world.statusOf(id) !== ThreadStatus.BUSY) this.world.setStatus(id, ThreadStatus.BUSY, "working");
     const l = this.log(id);
     const n = String(l.nextOrdinal);
@@ -1204,7 +1208,7 @@ export class MockThreadLogs {
     if (!EFFORTS.includes(effort)) throw new CommandError("invalid", `invalid argument: effort ${goQuote(effort)} (want one of ${EFFORTS.join(", ")})`);
     this.world.worktreeOf(id);
     const f = this.world.facts(id);
-    if (f?.settingUp) throw new CommandError("unavailable", setupRefusal(id, f, "given an effort change"));
+    if (f?.settingUp) throw setupError(id, f, "given an effort change");
     if (this.world.isStarting(id)) {
       // A starting process is live: the change waits (EffortPending) and maybeRestart applies it
       // once the handshake is done.
@@ -1258,7 +1262,7 @@ export class MockThreadLogs {
     this.checkModel(model);
     this.world.worktreeOf(id);
     const f = this.world.facts(id);
-    if (f?.settingUp) throw new CommandError("unavailable", setupRefusal(id, f, "given a model change"));
+    if (f?.settingUp) throw setupError(id, f, "given a model change");
     // A running Claude takes it over set_model and refuses a model it does not know (setLive,
     // controlErr); a stopped thread's row just takes it.
     if ((this.world.isConnected(id) || this.world.isStarting(id)) && !claudeKnows(model)) {
@@ -1271,7 +1275,7 @@ export class MockThreadLogs {
   setPermission(id: string, permission: string): void {
     this.world.worktreeOf(id);
     const f = this.world.facts(id);
-    if (f?.settingUp) throw new CommandError("unavailable", setupRefusal(id, f, "given a permission mode change"));
+    if (f?.settingUp) throw setupError(id, f, "given a permission mode change");
     this.world.setPermission(id, permission);
   }
 
@@ -1398,7 +1402,7 @@ export class MockThreadLogs {
     }
     const p = l.pending.find((x) => x.requestId === requestId);
     if (!p?.fromThreadId) {
-      if (!this.world.isConnected(id) && !this.world.isStarting(id)) throw this.notPending("unavailable", id, requestId, ": Claude is not running");
+      if (!this.world.isConnected(id) && !this.world.isStarting(id)) throw this.notPending("refused", id, requestId, ": Claude is not running");
       if (!p) throw this.notPending("notfound", id, requestId, "");
     }
     const req = l.items.find((x) => x.id === p.itemId);
@@ -2085,7 +2089,7 @@ export class MockThreadLogs {
     const ends = items.flatMap((x, i) => (isEnd(x) ? [i] : []));
     if (!isEnd(it)) {
       if (busy && idx > (ends.at(-1) ?? -1) && !it.parentToolUseId) {
-        throw new CommandError("unavailable", `failed precondition: #${String(it.ordinal)} is in the turn that is still running: fork from its turn end once it finishes`);
+        throw passing(`failed precondition: #${String(it.ordinal)} is in the turn that is still running: fork from its turn end once it finishes`);
       }
       // The daemon's item kind, its "_" as spaces (items.go: user_message, permission_request, …).
       const kind = it.payload?.case === "permission" ? "permission request" : (it.payload?.case ?? "item").replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
@@ -2094,7 +2098,7 @@ export class MockThreadLogs {
     const n = ends.indexOf(idx) + 1;
     const compaction = items.findIndex((x, i) => i > idx && x.payload?.case === "compaction");
     if (compaction >= 0 && ends.some((e) => e > idx && e < compaction)) {
-      throw new CommandError("unavailable", `failed precondition: the conversation was compacted after turn ${String(n)} and Claude keeps only a summary of it, so a fork cannot start from it; fork from a later turn, or fork the whole thread`);
+      throw new CommandError("refused", `failed precondition: the conversation was compacted after turn ${String(n)} and Claude keeps only a summary of it, so a fork cannot start from it; fork from a later turn, or fork the whole thread`);
     }
     return { end: idx, n, total: ends.length };
   }
@@ -2241,10 +2245,10 @@ export class MockThreadLogs {
     // holds.go sender: a /compact is the user's, a wake no one's, else the sending thread's.
     const rv: Revive = opts.compact ? { user: true, by: "" } : origin === MessageOrigin.WAKE ? { user: false, by: "" } : by ? { user: false, by } : { user: true, by: "" };
     if (f?.archived && !rv.user && !this.world.createdByChain(id, rv.by)) {
-      if (rv.by === "") throw new CommandError("unavailable", `failed precondition: thread ${id} is archived; a wake does not unarchive it`);
-      throw new CommandError("unavailable", archivedRefusal(id, "message an archived thread it did not create"));
+      if (rv.by === "") throw new CommandError("refused", `failed precondition: thread ${id} is archived; a wake does not unarchive it`);
+      throw new CommandError("refused", archivedRefusal(id, "message an archived thread it did not create"));
     }
-    if (!opts.first && f?.setupUnfinished && (origin !== MessageOrigin.USER || (f.settingUp && !f.setupBackground))) throw new CommandError("unavailable", setupRefusal(id, f, "sent to"));
+    if (!opts.first && f?.setupUnfinished && (origin !== MessageOrigin.USER || (f.settingUp && !f.setupBackground))) throw setupError(id, f, "sent to");
     this.world.refuseTranscriptMissing(id);
     refuseSlashCommand(text, (name) => this.offersSlashCommand(id, name));
     let inline = 0;
@@ -2463,8 +2467,8 @@ export class MockThreadLogs {
   }
 
   /** respond_resolved.go notPending: the request's outcome when it was resolved, else that none is pending. */
-  private notPending(kind: "unavailable" | "notfound", id: string, requestId: string, why: string): CommandError {
-    const prefix = kind === "unavailable" ? "failed precondition" : "thread not found";
+  private notPending(kind: "refused" | "notfound", id: string, requestId: string, why: string): CommandError {
+    const prefix = kind === "refused" ? "failed precondition" : "thread not found";
     const it = this.requestItem(id, requestId);
     const r = it?.payload?.case === "permission" || it?.payload?.case === "question" ? it.payload.value : undefined;
     if (r && r.state !== ThreadRequestState.PENDING) return new CommandError(kind, `${prefix}: request ${requestId} on thread ${id} is no longer pending: ${resolution(r)}`);
@@ -2541,17 +2545,17 @@ export class MockThreadLogs {
   private takeBackTarget(id: string, itemId: string, verb: string, done: string): ItemInit {
     if (itemId === "") throw new CommandError("invalid", "invalid argument: a message id is required");
     this.world.worktreeOf(id);
-    if (this.world.facts(id)?.archived) throw new CommandError("unavailable", `failed precondition: thread ${id} is archived; unarchive it to ${verb} its messages`);
+    if (this.world.facts(id)?.archived) throw new CommandError("refused", `failed precondition: thread ${id} is archived; unarchive it to ${verb} its messages`);
     const l = this.log(id);
     const it = l.items.find((x) => x.id === itemId);
-    if (!it && l.cancelled.has(itemId)) throw new CommandError("unavailable", `failed precondition: message ${itemId} was cancelled already`);
+    if (!it && l.cancelled.has(itemId)) throw new CommandError("refused", `failed precondition: message ${itemId} was cancelled already`);
     if (!it) throw new CommandError("notfound", `thread not found: thread ${id} has no message ${itemId}`);
     if (it.payload?.case !== "userMessage" || it.parentToolUseId) throw new CommandError("invalid", `invalid argument: item ${itemId} of thread ${id} is not a message you sent`);
     const v = it.payload.value;
-    if (v.origin === MessageOrigin.WAKE) throw new CommandError("unavailable", `failed precondition: message ${itemId} is a wake, not yours: only your own messages can be ${done}`);
-    if (v.sentByThreadId) throw new CommandError("unavailable", `failed precondition: message ${itemId} was sent by thread ${v.sentByThreadId}, not by you: only your own messages can be ${done}`);
+    if (v.origin === MessageOrigin.WAKE) throw new CommandError("refused", `failed precondition: message ${itemId} is a wake, not yours: only your own messages can be ${done}`);
+    if (v.sentByThreadId) throw new CommandError("refused", `failed precondition: message ${itemId} was sent by thread ${v.sentByThreadId}, not by you: only your own messages can be ${done}`);
     if (v.delivery !== MessageDelivery.QUEUED && v.delivery !== MessageDelivery.UNSENT)
-      throw new CommandError("unavailable", `failed precondition: message ${itemId}: already read by Claude; only a queued or not sent message can be ${done}`);
+      throw new CommandError("refused", `failed precondition: message ${itemId}: already read by Claude; only a queued or not sent message can be ${done}`);
     return it;
   }
 
@@ -2573,7 +2577,7 @@ export class MockThreadLogs {
     if (this.cancelLate && it.payload?.case === "userMessage" && it.payload.value.delivery === MessageDelivery.QUEUED) {
       this.cancelLate = false;
       this.readQueued(id, itemId, false);
-      throw new CommandError("unavailable", `failed precondition: message ${itemId}: already read by Claude`);
+      throw new CommandError("refused", `failed precondition: message ${itemId}: already read by Claude`);
     }
     return this.takeBack(id, it);
   }
@@ -2586,7 +2590,7 @@ export class MockThreadLogs {
   resendMessage(id: string, itemId: string): { item: ItemInit; gone: string[] } {
     const it = this.takeBackTarget(id, itemId, "re-send", "re-sent");
     if (it.payload?.case !== "userMessage" || it.payload.value.delivery !== MessageDelivery.UNSENT)
-      throw new CommandError("unavailable", `failed precondition: message ${itemId} is still queued: Claude reads it at its next tool call; cancel it to take it back`);
+      throw new CommandError("refused", `failed precondition: message ${itemId} is still queued: Claude reads it at its next tool call; cancel it to take it back`);
     const { text, attachments = [], composerText } = it.payload.value;
     const keep = attachments.filter((p) => this.world.stagedSize(p) !== undefined);
     const gone = attachments.filter((p) => !keep.includes(p));
@@ -2608,12 +2612,12 @@ export class MockThreadLogs {
   compact(id: string): ItemInit {
     this.world.worktreeOf(id);
     const f = this.world.facts(id);
-    if (f?.setupUnfinished) throw new CommandError("unavailable", setupRefusal(id, f, "compacted"));
+    if (f?.setupUnfinished) throw setupError(id, f, "compacted");
     const l = this.log(id);
-    if (!l.items.some((x) => x.payload?.case === "userMessage")) throw new CommandError("unavailable", `failed precondition: thread ${id} has no conversation to compact yet`);
+    if (!l.items.some((x) => x.payload?.case === "userMessage")) throw new CommandError("refused", `failed precondition: thread ${id} has no conversation to compact yet`);
     this.world.refuseTranscriptMissing(id);
     const hold = this.compactHold(id);
-    if (hold) throw new CommandError("unavailable", `failed precondition: thread ${id} ${hold}; compact it once Claude is back at its prompt`);
+    if (hold) throw passing(`failed precondition: thread ${id} ${hold}; compact it once Claude is back at its prompt`);
     const msg = this.append(id, this.item(id, { case: "userMessage", value: { text: "/compact", attachments: [], sentByThreadId: id } }));
     if (this.world.isConnected(id)) this.runCompact(id);
     else {

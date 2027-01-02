@@ -373,7 +373,7 @@ export class MockMemory {
           record("memory.list", a);
           // One read, which the text shows and --json is; a folder it could not read is the command's failure.
           const m = this.appMemory();
-          if (typeof m.error === "string" && m.error) throw new CommandError("unavailable", m.error, true);
+          if (typeof m.error === "string" && m.error) throw new CommandError("refused", m.error, true);
           return Promise.resolve({ message: formatMemory(m.items), resultJson: goJSON(m) });
         },
       }),
@@ -436,7 +436,7 @@ function storeCall<T>(f: () => T): T {
     if (!(err instanceof MemoryStoreError)) throw err;
     if (err.kind === "invalid") throw new CommandError("invalid", err.words);
     if (err.kind === "notfound") throw new ConnectError(`not found: ${err.words}`, Code.NotFound);
-    throw new CommandError("unavailable", err.words, true);
+    throw new CommandError("refused", err.words, true);
   }
 }
 

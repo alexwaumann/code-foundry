@@ -18,6 +18,7 @@ import (
 	"slices"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/request"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -499,13 +500,13 @@ var (
 	// ErrNotApplicable is a refusal that the same call would always get, until what it names or
 	// comes from changes: Invoke's when the command's When is false (with WhenUnknown false), and
 	// a caller's that may not make the call. A page and the CLI get not-applicable. NotApplicable
-	// makes one with the reason as its words.
-	ErrNotApplicable = errors.New("not available in this context")
+	// makes one with the reason as its words. It is refuse's, which a store's refusal matches too.
+	ErrNotApplicable = refuse.ErrNotApplicable
 	// ErrUnavailable is a refusal that may pass while the call stays the same: no window to ask
 	// in, a plugin that does not run, what When depends on not known yet. A page and a watch may
 	// try it again by themselves (pageapi.Unavailable), so in this package only Passing makes one
-	// (cmd/codelint).
-	ErrUnavailable = errors.New("not available now")
+	// (cmd/codelint). It is refuse's, which a store's passing refusal matches too.
+	ErrUnavailable = refuse.ErrPassing
 	// ErrInvalidArgs is wrapped by every *ArgError.
 	ErrInvalidArgs = errors.New("invalid arguments")
 )

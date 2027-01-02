@@ -25,7 +25,7 @@ it("lists and runs what is the app's own for its window alone", async () => {
   for (const ctx of [page, cli]) {
     expect(flags(ctx, "search.seen")).toBeUndefined();
     expect(flags(ctx, "thread.send")).not.toContain("composer-text");
-    expect(await outcome(world, "notification.seen", ctx, {})).toMatchObject({ kind: "unavailable", message: "notification.seen is the app's own: only its window runs it" });
+    expect(await outcome(world, "notification.seen", ctx, {})).toMatchObject({ kind: "refused", message: "notification.seen is the app's own: only its window runs it" });
     expect(await outcome(world, "tab.close", ctx, { next: "s-1" })).toMatchObject({ kind: "invalid", message: 'tab.close: argument "next" is the app\'s own: only its window sets it' });
   }
   expect(flags(window, "search.seen")).toEqual(["search", "hit"]);

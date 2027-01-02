@@ -16,6 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/pack"
 )
@@ -445,7 +446,7 @@ func (m *Manager) Install(ctx context.Context, req InstallRequest) (InstallResul
 		return InstallResult{}, err
 	}
 	if !m.inst.begin(p.name) {
-		err := fmt.Errorf("%w: plugin %s is being installed already", ErrFailedPrecondition, p.name)
+		err := refuse.Passing("%w: plugin %s is being installed already", ErrFailedPrecondition, p.name)
 		// By ref only: the running install's steps are keyed by the name.
 		m.progress(InstallProgress{Ref: req.Ref, Phase: InstallFailed, Message: plainWords(err)})
 		return InstallResult{}, err

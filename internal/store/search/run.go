@@ -16,6 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
 	"github.com/alexwaumann/code-foundry/internal/paths"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -742,7 +743,7 @@ func (s *Store) Promote(ctx context.Context, id string) (string, error) {
 	case e.Mode != ModeAgent:
 		return "", fmt.Errorf("%w: search %s is a Find entry; only an agent search can be promoted", ErrFailedPrecondition, id)
 	case e.Status == StatusRunning:
-		return "", fmt.Errorf("%w: search %s is still running", ErrFailedPrecondition, id)
+		return "", refuse.Passing("%w: search %s is still running", ErrFailedPrecondition, id)
 	case e.ClaudeSessionID == "":
 		return "", fmt.Errorf("%w: search %s has no conversation to continue", ErrFailedPrecondition, id)
 	}

@@ -10,7 +10,7 @@ import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { World } from "./world";
 
 function disk(world: World): MockFiles {
-  if (!world.files) throw new CommandError("unavailable", "not served");
+  if (!world.files) throw new CommandError("refused", "not served");
   return world.files;
 }
 

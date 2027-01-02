@@ -22,6 +22,7 @@ import { timestampFromDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { PublishOwnerKind, RepositoryVisibility, type PublishOwnerSchema } from "../src/gen/codefoundry/v1/project_pb";
 import { goQuote } from "./invoke";
 import { PROJECTS } from "./clone";
+import { pageReadFailed } from "./pageReadFailed";
 
 type PublishOwnerInit = MessageInitShape<typeof PublishOwnerSchema>;
 
@@ -75,7 +76,7 @@ export function deleteProject(
   }
   const held = nested?.(project.path);
   if (held) throw new ConnectError(`failed precondition: ${project.name} holds ${held.what} at ${held.path}; deleting its folder would delete that too`, Code.FailedPrecondition);
-  if (publishing.has(projectId)) throw new ConnectError(`failed precondition: ${project.name} is being published`, Code.FailedPrecondition);
+  if (publishing.has(projectId)) throw pageReadFailed(`failed precondition: ${project.name} is being published`, "unavailable");
   if (untouched && project.name.toLowerCase() === "touched") {
     throw new ConnectError(`failed precondition: ${project.path} holds notes.md, so it stays where it is`, Code.FailedPrecondition);
   }
@@ -122,7 +123,7 @@ export async function publishProject(world: ProjectWorld, projectId: string, raw
   if (!validSlug(slug)) throw new ConnectError(`invalid argument: "${slug}" is not a valid GitHub owner/name`, Code.InvalidArgument);
   if (!project.git) throw new ConnectError(`failed precondition: ${project.name} is not a git repository; initialize git first`, Code.FailedPrecondition);
   if (project.remotes.includes("origin")) throw new ConnectError(`failed precondition: ${project.name} already has an origin remote`, Code.FailedPrecondition);
-  if (publishing.has(projectId)) throw new ConnectError(`failed precondition: ${project.name} is being published`, Code.FailedPrecondition);
+  if (publishing.has(projectId)) throw pageReadFailed(`failed precondition: ${project.name} is being published`, "unavailable");
   publishing.add(projectId);
   try {
     await new Promise((r) => setTimeout(r, 400));

@@ -1705,7 +1705,7 @@ export class MockPlugins {
       return fail(err);
     }
     const { name, version } = e.manifest;
-    if (this.installing.has(name)) return fail(precondition(`plugin ${name} is being installed already`));
+    if (this.installing.has(name)) return fail(pageReadFailed(`failed precondition: plugin ${name} is being installed already`, "unavailable"));
     this.installing.add(name);
     try {
       const origin = `${kind}:${kind === "github" ? source.toLowerCase() : source}`;
@@ -2458,7 +2458,7 @@ export class MockPlugins {
     const picked = typeof out === "object" ? (JSON.parse(out.resultJson || "{}") as PickerResult) : undefined;
     if (picked?.status !== "resolved") return { message: `nobody greeted (${picked?.reason ?? ""})`, resultJson: "" };
     const who = people.find((p) => p.id === picked.data?.item);
-    if (!who) throw new CommandError("unavailable", `picker.show answered with a row it was not given: "${picked.data?.item ?? ""}"`, true);
+    if (!who) throw new CommandError("refused", `picker.show answered with a row it was not given: "${picked.data?.item ?? ""}"`, true);
     return { message: `Hello, ${who.name}!`, resultJson: JSON.stringify({ greeting: `Hello, ${who.name}!` }) };
   }
 
@@ -2473,14 +2473,14 @@ export class MockPlugins {
       return { message: `You closed the question (${how})`, resultJson: JSON.stringify({ closed: how }) };
     }
     const button = buttons.find((b) => b.id === answer.data?.button);
-    if (!button) throw new CommandError("unavailable", `dialog.show answered with a button it was not given: "${answer.data?.button ?? ""}"`, true);
+    if (!button) throw new CommandError("refused", `dialog.show answered with a button it was not given: "${answer.data?.button ?? ""}"`, true);
     return { message: `You pressed ${button.label}`, resultJson: JSON.stringify({ pressed: button.id }) };
   }
 
   /** runCommand: refused while the plugin is not running; else what the plugin answers. */
   private runCommand(name: string, cmd: string, ctx: UiContext | undefined, given: Record<string, string>): string | Promise<InvokeOut> {
     const p = this.plugins.get(name);
-    if (p?.state !== PluginState.RUNNING) throw new CommandError("unavailable", this.commandDown(p, name), true, { why: "unavailable" });
+    if (p?.state !== PluginState.RUNNING) throw new CommandError("refused", this.commandDown(p, name), true, { why: "unavailable" });
     if ((ctx as Partial<CallContext> | undefined)?.fromUser) this.deps.userRan?.(name);
     const a = this.prArgs(name, cmd, ctx, given);
     // hello's greet and minimal's hello: the greeting, and its JSON for --json.
@@ -2488,12 +2488,12 @@ export class MockPlugins {
     if (name === "minimal" && cmd === "hello") return greeting(a.name ?? "");
     if (name !== "hello") return "";
     const thread = a.thread || ctx?.activeThreadId || "";
-    if (!thread && ["send", "mark", "unpin", "open"].includes(cmd)) throw new CommandError("unavailable", "no thread: run it from a thread, or pass --thread <id>", true);
+    if (!thread && ["send", "mark", "unpin", "open"].includes(cmd)) throw new CommandError("refused", "no thread: run it from a thread, or pass --thread <id>", true);
     switch (cmd) {
       case "greet":
         return greeting(a.name ?? "");
       case "greet-pr": {
-        if (!a.pr) throw new CommandError("unavailable", "no pull request: run it from a pull request's menu, or pass --pr owner/name#123", true);
+        if (!a.pr) throw new CommandError("refused", "no pull request: run it from a pull request's menu, or pass --pr owner/name#123", true);
         const said = `Hello, ${a.pr}!`;
         return Promise.resolve({ message: said, resultJson: JSON.stringify({ greeting: said, pr: a.pr }) });
       }
@@ -2565,7 +2565,7 @@ export class MockPlugins {
     try {
       return this.deps.notes.pluginPost(p);
     } catch (err) {
-      throw new CommandError("unavailable", `${what}: ${(err as Error).message}`, true);
+      throw new CommandError("refused", `${what}: ${(err as Error).message}`, true);
     }
   }
 

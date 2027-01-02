@@ -261,7 +261,7 @@ export function messageCommands(world: World): CommandEntry[] {
         const pending = pendingList.find((p) => req === "" || p.requestId === req);
         if (!pending) {
           // Nothing about the arguments is wrong: the command's own failure, exit 1.
-          if (req === "") throw new CommandError("unavailable", `thread ${id} has no pending request`, true);
+          if (req === "") throw new CommandError("refused", `thread ${id} has no pending request`, true);
           const it = requestItem(items, req);
           if (it && requestResolved(it)) {
             if (a.answer !== undefined && it.payload?.case !== "question") throw noQuestion(req, pendingLines(id, items, pendingList));

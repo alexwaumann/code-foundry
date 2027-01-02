@@ -348,7 +348,7 @@ export const commands: AreaCommands = (world) => {
  */
 export function pageNamesThread(ctx: UiContext | undefined, a: Record<string, string>, name: string): void {
   if (ctx?.origin !== CallOrigin.PAGE && ctx?.origin !== CallOrigin.PLUGIN) return;
-  if (!afterClick(ctx)) throw new CommandError("unavailable", `${name} from a page takes the user's click: a plugin's backend does not call it`, true, { why: "gesture" });
+  if (!afterClick(ctx)) throw new CommandError("refused", `${name} from a page takes the user's click: a plugin's backend does not call it`, true, { why: "gesture" });
   if (!givenArg(ctx, "thread")) throw new CommandError("invalid", `argument "thread": from a page, pass { ask: true } for the app's thread pick, or the thread that the user picked in the page`);
   const id = a.thread ?? "";
   if (id.length < 3 || !/^s-[^,\s]+$/.test(id)) throw new CommandError("invalid", `argument "thread": expected a thread's whole id`);

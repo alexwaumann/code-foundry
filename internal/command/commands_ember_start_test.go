@@ -304,6 +304,7 @@ func TestEmberTaskDoneBranch(t *testing.T) {
 		remote   map[string]bool // "<worktree> <branch>" → exists
 		gitErr   error
 		wantCode connect.Code // 0: done
+		wantPass bool         // a refusal that may pass (command.ErrUnavailable)
 		wantArg  bool
 		wantFail bool // the command's own failure (command.IsFailed)
 		wantGit  string
@@ -312,8 +313,9 @@ func TestEmberTaskDoneBranch(t *testing.T) {
 			remote: map[string]bool{"/worktrees/w cf/readme": true}, wantGit: "/worktrees/w cf/readme"},
 		{name: "origin/ is optional", task: ember.Task{ID: "t-00000001", ThreadID: "s-w", State: ember.StateDoing}, branch: "origin/cf/readme",
 			remote: map[string]bool{"/worktrees/w cf/readme": true}, wantGit: "/worktrees/w cf/readme"},
+		// It passes once the worker pushes.
 		{name: "not pushed", task: ember.Task{ID: "t-00000001", ThreadID: "s-w", State: ember.StateDoing}, branch: "cf/readme",
-			wantCode: connect.CodeFailedPrecondition, wantGit: "/worktrees/w cf/readme"},
+			wantPass: true, wantGit: "/worktrees/w cf/readme"},
 		{name: "git fails", task: ember.Task{ID: "t-00000001", ThreadID: "s-w", State: ember.StateDoing}, branch: "cf/readme", gitErr: errors.New("not a git repository"),
 			wantFail: true, wantGit: "/worktrees/w cf/readme"},
 		{name: "no worker", task: ember.Task{ID: "t-00000001", State: ember.StateDoing}, branch: "cf/readme", wantArg: true},
@@ -345,6 +347,10 @@ func TestEmberTaskDoneBranch(t *testing.T) {
 			case tt.wantFail:
 				if !command.IsFailed(err) {
 					t.Fatalf("err = %v, want a failure", err)
+				}
+			case tt.wantPass:
+				if !errors.Is(err, command.ErrUnavailable) {
+					t.Fatalf("err = %v, want a refusal that may pass", err)
 				}
 			case tt.wantCode != 0:
 				if connect.CodeOf(err) != tt.wantCode {

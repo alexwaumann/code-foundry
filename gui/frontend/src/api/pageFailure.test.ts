@@ -13,7 +13,8 @@ describe("pageFailure", () => {
   it.each([
     ["what the daemon says", new ConnectError("edited", Code.Aborted, undefined, [{ desc: PageCallFailureSchema, value: { code: "changed" } }]), "changed"],
     ["something that is not there", new ConnectError("no thread s-1", Code.NotFound), "not-found"],
-    ["not in this context", new ConnectError("no thread", Code.FailedPrecondition), "unavailable"],
+    ["not in this context", new ConnectError("no thread", Code.FailedPrecondition), "not-applicable"],
+    ["a refusal that may pass", new ConnectError("thread s-1 is starting", Code.FailedPrecondition, undefined, [{ desc: PageCallFailureSchema, value: { code: "unavailable" } }]), "unavailable"],
     ["the command's own refusal", new ConnectError("can only be changed by you in Settings", Code.FailedPrecondition, undefined, own("failed")), "failed"],
     ["the command of a plugin that is not running", new ConnectError("notes is disabled", Code.FailedPrecondition, undefined, own("unavailable")), "unavailable"],
     ["a plugin that does not answer", new ConnectError("no answer within 1m", Code.FailedPrecondition, undefined, own("timeout")), "timeout"],

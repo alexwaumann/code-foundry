@@ -86,7 +86,7 @@ export function resolveWake(p: WakePlugin | undefined, plugin: string, source: s
     throw new CommandError("invalid", `invalid argument: ${bad} (code-foundry plugin list <plugin> lists its wake sources)`);
   }
   if (!p) throw new CommandError("notfound", `not found: no plugin ${goQuote(plugin)} (code-foundry plugin list)`);
-  if (!p.enabled) throw new CommandError("unavailable", `failed precondition: plugin ${plugin} is disabled; enable it to subscribe to its wake sources`);
+  if (!p.enabled) throw new CommandError("refused", `failed precondition: plugin ${plugin} is disabled; enable it to subscribe to its wake sources`);
   const spec = p.manifest.wakes.find((w) => w.name === source);
   if (!spec) {
     const names = p.manifest.wakes.map((w) => w.name);

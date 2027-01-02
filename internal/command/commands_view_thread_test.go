@@ -303,7 +303,7 @@ func TestPageVerbs(t *testing.T) {
 				reg, emit := panelRegistryWith(t, &commandtest.Thread{}, tt.deps)
 				res, err := reg.Invoke(context.Background(), tt.ctx, verb, tt.args)
 				if tt.refused {
-					if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "pass --focus to take them there anyway") {
+					if !errors.Is(err, command.ErrUnavailable) || !strings.Contains(err.Error(), "pass --focus to take them there anyway") {
 						t.Errorf("err = %v, want the refusal", err)
 					}
 					openedNothing(t, reg, emit)

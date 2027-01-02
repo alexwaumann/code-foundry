@@ -170,6 +170,8 @@ func emberError(err error) error {
 		code = pageapi.Timeout
 	case errors.Is(err, ember.ErrClosed):
 		code = pageapi.Unavailable
+	default:
+		code = refusalCode(err, ember.ErrFailedPrecondition)
 	}
 	return &pageapi.Error{Code: code, Err: err}
 }

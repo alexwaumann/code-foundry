@@ -45,7 +45,7 @@ function settingChange(world: World, ctx: UiContext | undefined, f: Field): void
     const page = world.settings.pages().find((p) => p.id === f.page);
     if (page) place += ` → ${page.title}`;
     if (f.title) place += ` → ${f.title}`;
-    throw new CommandError("unavailable", `${f.key} can only be changed by hand, in ${place}; a command from a thread (its terminal too), a page or a plugin cannot change it`, true);
+    throw new CommandError("refused", `${f.key} can only be changed by hand, in ${place}; a command from a thread (its terminal too), a page or a plugin cannot change it`, true);
   }
 }
 

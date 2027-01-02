@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // ResetResident replaces an idle resident's conversation. Its owner fences sends
@@ -131,7 +132,7 @@ func (m *Manager) ResetResident(ctx context.Context, id string, expected ItemsSn
 	return nil
 }
 
-var errResidentWorking = fmt.Errorf("%w: the resident still has work in progress", ErrFailedPrecondition)
+var errResidentWorking = refuse.Passing("%w: the resident still has work in progress", ErrFailedPrecondition)
 
 func (s Thread) canResetResident() error {
 	if s.Kind != KindResident {

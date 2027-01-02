@@ -34,7 +34,7 @@ const tones = ["info", "success", "warning", "error"];
 /** userCancels: how a window says that the user closed a question, or a pick (appDialogs.ts). */
 export const userCancels: readonly DialogCancelReason[] = ["cancel", "close", "escape", "outside"];
 
-const failed = (why: "unavailable" | "not-applicable" | "too-many" | "gesture", message: string) => new CommandError("unavailable", message, true, { why });
+const failed = (why: "unavailable" | "not-applicable" | "too-many" | "gesture", message: string) => new CommandError("refused", message, true, { why });
 
 /** A window's answer to a question: the button the user pressed, or how they closed it. */
 type Reply = { button: string } | { reason: DialogCancelReason };

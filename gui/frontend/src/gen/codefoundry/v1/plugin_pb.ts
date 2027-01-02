@@ -1330,7 +1330,9 @@ export const FileNeverShownSchema: GenMessage<FileNeverShown> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_plugin, 28);
 
 /**
- * PageCallFailure is the error detail of a page's call that was refused or failed.
+ * PageCallFailure is the error detail of a page's call that was refused or failed, and of any
+ * refusal of the daemon's that says its code (internal/refuse): one that may pass says
+ * unavailable, and a FailedPrecondition without it is not-applicable.
  *
  * @generated from message codefoundry.v1.PageCallFailure
  */

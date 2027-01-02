@@ -49,7 +49,7 @@ export function noWorktree(path: string, project: string): CommandError {
 
 /** requireGit: a project without git refuses what needs git. */
 export function notGitRepository(name: string): CommandError {
-  return new CommandError("unavailable", `failed precondition: ${name} is not a git repository`);
+  return new CommandError("refused", `failed precondition: ${name} is not a git repository`);
 }
 
 /**
@@ -168,7 +168,7 @@ export function nameFree(workspaces: readonly WorkspaceLike[], name: string, exc
     if (w.id.toLowerCase() === name.toLowerCase()) throw new CommandError("invalid", `invalid argument: ${goQuote(name)} is the id of workspace ${w.name}; pick another name`);
   }
   const other = named(workspaces, name);
-  if (other && other.id !== except) throw new CommandError("unavailable", `failed precondition: a workspace named ${goQuote(other.name)} exists (${other.id})`);
+  if (other && other.id !== except) throw new CommandError("refused", `failed precondition: a workspace named ${goQuote(other.name)} exists (${other.id})`);
 }
 
 /**

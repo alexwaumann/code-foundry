@@ -415,7 +415,7 @@ func TestBranchOperationErrors(t *testing.T) {
 	for err, code := range map[error]string{
 		gh.ErrNotFound: "not-found", gh.ErrPermissionDenied: "not-found", gh.ErrNetwork: "unavailable",
 		gh.ErrNotAuthenticated: "unavailable", gh.ErrRateLimited: "unavailable", gh.ErrServerTimeout: "unavailable",
-		gh.ErrFailedPrecondition: "failed",
+		gh.ErrFailedPrecondition: "not-applicable",
 	} {
 		p := operationPagesOf(t, func(h *Gh) pageop.GitHub { return readFailing{h, err} })
 		_, errs := p.read(featureOne)
@@ -425,10 +425,10 @@ func TestBranchOperationErrors(t *testing.T) {
 				t.Errorf("read: %v (%q), want %s (%s)", got, failureCode(t, got), want, code)
 			}
 		}
-		// A watch goes on, and each message about a failure has both. Only the one that there is
-		// nothing there clears what a page still has.
+		// A watch goes on, and each message about a failure has both. Only the ones that there is
+		// nothing there, or nothing for this call, clear what a page still has.
 		told := code + ": " + want
-		if code == "not-found" {
+		if code == "not-found" || code == "not-applicable" {
 			told += " cleared"
 		}
 		if got := p.watch(t.Context(), featureOne)(); got != [2]string{told, told} {

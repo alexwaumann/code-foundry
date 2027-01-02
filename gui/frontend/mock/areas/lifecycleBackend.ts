@@ -23,7 +23,7 @@ import {
   type ThreadFilter,
   type ThreadPendingDetailSchema,
 } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import { CommandError } from "../errors";
+import { CommandError, passing } from "../errors";
 import { goQuote } from "../invoke";
 import type { MockThread, World } from "../world";
 import { midTurn as midTurnOf } from "./lifecycleWords";
@@ -39,7 +39,12 @@ type MockSnoozeEvent = NonNullable<MockThread["snoozeEvent"]>;
 
 /** ErrFailedPrecondition: Connect FailedPrecondition, the message prefixed as the store's sentinel. */
 export function precondition(msg: string): CommandError {
-  return new CommandError("unavailable", `failed precondition: ${msg}`);
+  return new CommandError("refused", `failed precondition: ${msg}`);
+}
+
+/** ErrFailedPrecondition marked with refuse.Passing: it may pass once what it waits on is over. */
+export function passingPrecondition(msg: string): CommandError {
+  return passing(`failed precondition: ${msg}`);
 }
 
 /** ErrInvalidArgument. */
@@ -99,7 +104,7 @@ function setupUnfinished(s: MockThread): boolean {
 
 /** setupRefusal. */
 export function setupRefusal(s: MockThread, doing: string): CommandError | undefined {
-  if (settingUp(s)) return precondition(`thread ${s.id} is still being set up; it cannot be ${doing} yet`);
+  if (settingUp(s)) return passingPrecondition(`thread ${s.id} is still being set up; it cannot be ${doing} yet`);
   if (setupUnfinished(s)) return precondition(`thread ${s.id} did not finish its setup, so it cannot be ${doing}: ${s.setup?.error || "it was canceled"}; try its setup again first`);
   return undefined;
 }
@@ -365,7 +370,7 @@ const REGENERATED = "Regenerated thread name";
 export async function regenerateName(w: World, id: string): Promise<MockThread> {
   const s = w.thread(id);
   if (s.resident) throw precondition(`thread ${s.id} is the resident ${s.resident} thread; it cannot be renamed`);
-  if (s.naming) throw precondition("the thread's name is already being regenerated");
+  if (s.naming) throw passingPrecondition("the thread's name is already being regenerated");
   // threadNamingContext: a user message of the thread's own (not a subagent's, not a wake) with text.
   const hasMessage = s.firstMessage !== null || w.logs.snapshotValue(s.id).items.some((it) => it.payload?.case === "userMessage" && !it.parentToolUseId && !it.payload.value.wakeTitle && trimSpace(it.payload.value.text ?? "") !== "");
   if (!hasMessage) throw precondition("nothing to name yet (the thread has no message)");
@@ -737,7 +742,7 @@ function unreadRefusal(s: MockThread): string {
 export function markUnread(w: World, id: string): MockThread {
   const s = w.thread(id);
   const why = unreadRefusal(s);
-  if (why) throw precondition(`thread ${s.id} is ${why}; only an idle thread at its prompt can be marked unread`);
+  if (why) throw passingPrecondition(`thread ${s.id} is ${why}; only an idle thread at its prompt can be marked unread`);
   w.setStatus(s, ThreadStatus.NEEDS_ATTENTION, "finished");
   w.holdUnread(s);
   w.publishThread(s);
@@ -796,7 +801,7 @@ export function runIn(w: World, id: string, projectRef: string, worktree: string
   if (c.missing) throw precondition(`checkout ${c.path} of project ${c.projectName || c.projectId} does not exist`);
   const projectId = c.projectId === "workspace" ? "" : c.projectId;
   if (s.state === ThreadState.CLOSING) throw precondition(`thread ${s.id} is closing`);
-  if (reserved(s)) throw precondition(`thread ${s.id} is starting; try again in a moment`);
+  if (reserved(s)) throw passingPrecondition(`thread ${s.id} is starting; try again in a moment`);
   if (s.state === ThreadState.DISCONNECTED) {
     s.pendingWorktreePath = "";
     w.moveTo(s, projectId, c.path);
@@ -823,7 +828,7 @@ export function reserved(s: MockThread): boolean {
 /** changeMembers' refusals: closing, a start reserved. */
 function refuseMembersNow(s: MockThread): void {
   if (s.state === ThreadState.CLOSING) throw precondition(`thread ${s.id} is closing`);
-  if (reserved(s)) throw precondition(`thread ${s.id} is starting; try again in a moment`);
+  if (reserved(s)) throw passingPrecondition(`thread ${s.id} is starting; try again in a moment`);
 }
 
 /** The store's checkMembersChange, with its words prefixed. */
@@ -859,7 +864,7 @@ export function addProject(w: World, id: string, ref: string): MockThread {
   try {
     return w.addThreadProject(s, pid);
   } catch (err) {
-    if (err instanceof CommandError && err.kind === "unavailable" && !err.message.startsWith("failed precondition: ")) throw precondition(err.message);
+    if (err instanceof CommandError && err.kind === "refused" && !err.message.startsWith("failed precondition: ")) throw precondition(err.message);
     throw err;
   }
 }
@@ -891,7 +896,7 @@ export function setWorkspace(w: World, id: string, ref: string): MockThread {
   const s = w.thread(id);
   const r = setupRefusal(s, "given another workspace");
   if (r) throw r;
-  if (!s.projectId && s.workspaceId && wsId !== s.workspaceId) throw new CommandError("unavailable", `thread ${s.id}: failed precondition: it runs in workspace ${s.workspaceId}'s folder; move it to one of its projects first (thread move)`);
+  if (!s.projectId && s.workspaceId && wsId !== s.workspaceId) throw new CommandError("refused", `thread ${s.id}: failed precondition: it runs in workspace ${s.workspaceId}'s folder; move it to one of its projects first (thread move)`);
   if (s.workspaceId === wsId) return s;
   s.workspaceId = wsId;
   w.publishThread(s);

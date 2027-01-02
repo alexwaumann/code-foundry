@@ -1,15 +1,14 @@
 package command
 
 import (
-	"fmt"
-
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// A command that cannot run says which of two kinds of refusal it is, because a page and a
-// watch act on the difference: unavailable may pass by itself, and whoever follows the value
-// asks again (pageapi.ErrorCode.Retried), where not-applicable stays until what the call names
-// or comes from changes, and asking again only gets the same no.
+// A command that cannot run says which of two kinds of refusal it is, as internal/refuse says
+// why: unavailable may pass by itself, and whoever follows the value asks again
+// (pageapi.ErrorCode.Retried), where not-applicable stays until what the call names or comes
+// from changes, and asking again only gets the same no.
 //
 //   - Passing: no window to ask in, the question closed a moment ago, a plugin that does not
 //     run. The same call may get through in a moment.
@@ -19,28 +18,15 @@ import (
 // In this package only Passing makes the first (cmd/codelint), so that a refusal does not end
 // up unavailable by habit.
 
-// Passing is a refusal that may pass while the call stays the same: fmt.Errorf's words, with
-// the code unavailable, matching ErrUnavailable.
+// Passing is a refusal that may pass while the call stays the same: refuse.Passing, as the
+// command's own failure with the code unavailable, matching ErrUnavailable.
 func Passing(format string, args ...any) error {
-	return refused(pageapi.Unavailable, ErrUnavailable, fmt.Errorf(format, args...))
+	return Failed(&pageapi.Error{Code: pageapi.Unavailable, Err: refuse.Passing(format, args...)})
 }
 
 // NotApplicable is a refusal that the same call would always get, until what it names or comes
-// from changes: fmt.Errorf's words, with the code not-applicable, matching ErrNotApplicable.
+// from changes: refuse.NotApplicable, as the command's own failure with the code
+// not-applicable, matching ErrNotApplicable.
 func NotApplicable(format string, args ...any) error {
-	return refused(pageapi.NotApplicable, ErrNotApplicable, fmt.Errorf(format, args...))
+	return Failed(&pageapi.Error{Code: pageapi.NotApplicable, Err: refuse.NotApplicable(format, args...)})
 }
-
-func refused(code pageapi.ErrorCode, kind, err error) error {
-	return Failed(&pageapi.Error{Code: code, Err: &refusal{err: err, kind: kind}})
-}
-
-// refusal is the words of a Passing or NotApplicable error, matching its kind as well as what
-// the words wrap.
-type refusal struct {
-	err, kind error
-}
-
-func (e *refusal) Error() string { return e.err.Error() }
-
-func (e *refusal) Unwrap() []error { return []error{e.kind, e.err} }

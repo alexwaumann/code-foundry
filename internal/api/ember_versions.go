@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
@@ -25,7 +26,7 @@ func versionError(ctx context.Context, err error) error {
 	case errors.Is(err, ember.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, ember.ErrFailedPrecondition):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return refuse.Connect(connect.CodeFailedPrecondition, err)
 	case ctx.Err() != nil:
 		return ctx.Err()
 	}

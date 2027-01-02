@@ -111,6 +111,10 @@ func storeError(err error) error {
 		code = pageapi.Invalid
 	case errors.Is(err, thread.ErrClosed):
 		code = pageapi.Unavailable
+	case errors.Is(err, thread.ErrTranscriptMissing):
+		// No refusal of the call: the thread cannot continue, as its commands say (internal/api commandError).
+	default:
+		code = refusalCode(err, thread.ErrFailedPrecondition)
 	}
 	return &pageapi.Error{Code: code, Err: err}
 }

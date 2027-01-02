@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // A created thread can ask its creator something and keep working. Until now a child had two
@@ -67,7 +69,8 @@ func (m *Manager) Ask(_ context.Context, id, question, assuming string) (Thread,
 		return creator, true, nil
 	}
 	if !m.queueAskLocked(rec.s, question, assuming, now) {
-		return Thread{}, false, fmt.Errorf("%w: thread %s reached its wake limit (%d an hour): nothing was sent; go on with your assumption",
+		// A limit by the hour, which passes: the asker is told to go on meanwhile.
+		return Thread{}, false, refuse.Passing("%w: thread %s reached its wake limit (%d an hour): nothing was sent; go on with your assumption",
 			ErrFailedPrecondition, creator.ID, m.opts.WakeLimit)
 	}
 	rec.s.Asked = &ThreadAsked{Question: question, Assuming: assuming, At: now}

@@ -1,8 +1,12 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { watchDaemon, watchFakes } from "@/test/pageWatchFakes";
 import { PageStreams } from "./pageStreams";
 import { PageWatches, quietWait, type WatchTold } from "./pageWatches";
+
+/** A refusal of the daemon that may pass, as it says one (internal/refuse): FailedPrecondition, unavailable in its detail. */
+const passing = (text: string) => new ConnectError(text, Code.FailedPrecondition, undefined, [{ desc: PageCallFailureSchema, value: { code: "unavailable" } }]);
 
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
 
@@ -96,7 +100,7 @@ it("starts every watch again on another stream", async () => {
 });
 
 describe("cut off from the daemon", () => {
-  const down = new ConnectError("page changed", Code.FailedPrecondition);
+  const down = passing("page changed");
   const gone = (...ids: number[]) => ids.map(id => ({ id, result: { ok: false, error: "page changed", code: "unavailable" } }));
   /** No stream opens for this long, as while the daemon restarts. */
   const away = async (ms: number) => {
@@ -153,7 +157,7 @@ describe("cut off from the daemon", () => {
 
 describe("while the page's run is away", () => {
   /** What the daemon says of a page whose run is not live yet, as for a moment after it restarted. */
-  const notYet = new ConnectError("the page changed before this action reached it; try again", Code.FailedPrecondition);
+  const notYet = passing("the page changed before this action reached it; try again");
   let runAway = false;
   const open = watchFakes.watchFrontendResources.getMockImplementation();
   /** Every try of a stream fails with `err`, once `wait` is over if one is given. */

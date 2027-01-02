@@ -21,8 +21,8 @@ const (
 	Changed ErrorCode = "changed"
 	// Unavailable: it cannot be done now, for a reason that may pass while the call stays the
 	// same: no window to ask in, offline, signed out, rate limited, asked for too often, a plugin
-	// that does not run. A watch tries again by itself, at the next change or after about a
-	// minute.
+	// that does not run, or something under way that ends, such as a thread that is starting. A
+	// watch tries again by itself, at the next change or after about a minute.
 	Unavailable ErrorCode = "unavailable"
 	// NotApplicable: the call is well formed, but it does not apply to what it names or to the
 	// context it comes from, as they are now: a folder without git, a project that has an origin

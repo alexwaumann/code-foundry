@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // WakeReceipt reads one wake and whether the turn that took it has ended.
@@ -32,12 +34,12 @@ func (m *Manager) reserveResidentWake(id string, guard func() error) error {
 		return err
 	}
 	if m.wakeHold(id) > 0 {
-		return fmt.Errorf("%w: waiting after a failed resident start", ErrFailedPrecondition)
+		return refuse.Passing("%w: waiting after a failed resident start", ErrFailedPrecondition)
 	}
 	m.subs.mu.Lock()
 	defer m.subs.mu.Unlock()
 	if !m.subs.allowLocked(id, m.opts.Now().Round(0), m.opts.WakeLimit) {
-		return fmt.Errorf("%w: resident wake limit reached", ErrFailedPrecondition)
+		return refuse.Passing("%w: resident wake limit reached", ErrFailedPrecondition)
 	}
 	return nil
 }

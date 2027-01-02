@@ -88,6 +88,20 @@ func TestRules(t *testing.T) {
 		{"pageapi.Unavailable outside the commands", "internal/pageop/a.go", "package pageop\n\nimport \"" + module + "pluginsdk/pageapi\"\n\nvar e = pageapi.Unavailable", "", ""},
 		{"a command's test", "internal/command/a_test.go", "package command\n\nvar e = ErrUnavailable", "", ""},
 
+		{"CodeUnavailable for a refusal", "internal/api/a.go", "package api\n\nimport \"connectrpc.com/connect\"\n\nvar c = connect.CodeUnavailable", "5 out-of-reach", "which the window takes for the daemon out of reach"},
+		{"CodeUnavailable in a store", "internal/store/x/a.go", "package x\n\nimport \"connectrpc.com/connect\"\n\nfunc f() error { return connect.NewError(connect.CodeUnavailable, nil) }", "5 out-of-reach", "reachesElsewhere"},
+		{"CodeUnavailable of a store that closes", "internal/api/a.go", "package api\n\nimport (\n\t\"errors\"\n\n\t\"connectrpc.com/connect\"\n)\n\nfunc f(err error) connect.Code {\n\tswitch {\n\tcase errors.Is(err, x.ErrClosed):\n\t\treturn connect.CodeUnavailable\n\t}\n\tif errors.Is(err, y.ErrClosed) {\n\t\treturn connect.CodeUnavailable\n\t}\n\treturn 0\n}", "", ""},
+		{"CodeUnavailable read", "internal/api/a.go", "package api\n\nimport \"connectrpc.com/connect\"\n\nfunc f(c connect.Code) bool {\n\tswitch c {\n\tcase connect.CodeUnavailable:\n\t}\n\treturn c == connect.CodeUnavailable\n}", "", ""},
+		{"CodeUnavailable of another service", "internal/api/gh.go", "package api\n\nimport \"connectrpc.com/connect\"\n\nvar c = connect.CodeUnavailable", "", ""},
+		{"CodeUnavailable outside the refusers", "internal/pageop/a.go", "package pageop\n\nimport \"connectrpc.com/connect\"\n\nvar c = connect.CodeUnavailable", "", ""},
+		{"a store's refusal that waits", "internal/store/x/a.go", "package x\n\nimport \"fmt\"\n\nvar e = fmt.Errorf(\"%w: thread %s is starting\", ErrFailedPrecondition, id)", "5 passing-words", "list it in wordsThatDoNotPass"},
+		{"another store's refusal that waits", "internal/api/a.go", "package api\n\nimport \"fmt\"\n\nvar e = fmt.Errorf(\"a fetch is in progress: %w\", x.ErrFailedPrecondition)", "5 passing-words", "refuse.Passing"},
+		{"a connect refusal that waits", "internal/command/a.go", "package command\n\nimport (\n\t\"errors\"\n\n\t\"connectrpc.com/connect\"\n)\n\nvar e = connect.NewError(connect.CodeFailedPrecondition, errors.New(\"the index is still loading\"))", "9 passing-words", "still loading"},
+		{"a refusal that does not wait", "internal/store/x/a.go", "package x\n\nimport \"fmt\"\n\nvar e = fmt.Errorf(\"%w: thread %s is archived\", ErrFailedPrecondition, id)", "", ""},
+		{"words in what is no refusal", "internal/store/x/a.go", "package x\n\nimport \"fmt\"\n\nvar e = fmt.Errorf(\"claude is starting: %w\", err)", "", ""},
+		{"words listed as not passing", "internal/store/thread/setup_actions.go", "package thread\n\nimport \"fmt\"\n\nvar e = fmt.Errorf(\"%w: Claude is starting; interrupt it instead\", ErrFailedPrecondition)", "", ""},
+		{"a marked refusal", "internal/store/x/a.go", "package x\n\nimport \"" + module + "internal/refuse\"\n\nvar e = refuse.Passing(\"%w: thread %s is starting\", ErrFailedPrecondition, id)", "", ""},
+
 		{"generated code", "gen/go/a.go", "package a\n\nfunc f() { panic(1) }", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -131,5 +145,27 @@ func TestCgoPackages(t *testing.T) {
 	got, want := slices.Sorted(maps.Keys(calls)), slices.Sorted(maps.Keys(cgoPackages))
 	if !slices.Equal(got, want) {
 		t.Errorf("the packages that call C are %q, cgoPackages has %q", got, want)
+	}
+}
+
+// TestRefusalExceptions: a file that no longer says what its entry lets it say leaves the list.
+func TestRefusalExceptions(t *testing.T) {
+	read := func(name string) string {
+		b, err := os.ReadFile(filepath.Join("../..", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	for name := range reachesElsewhere {
+		if !strings.Contains(read(name), "connect.CodeUnavailable") {
+			t.Errorf("%s answers no connect.CodeUnavailable: take it out of reachesElsewhere", name)
+		}
+	}
+	for entry := range wordsThatDoNotPass {
+		name, words, _ := strings.Cut(entry, ": ")
+		if !strings.Contains(read(name), words) {
+			t.Errorf("%s says no %q: take it out of wordsThatDoNotPass", name, words)
+		}
 	}
 }

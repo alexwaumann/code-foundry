@@ -75,7 +75,7 @@ it("a page's click waits for what the user does: a project, a workspace, or no",
     const { ask, asked, answer, stop } = fixture();
     const call = ask("workspace.new", click, { name: "shop" });
     await answer(await asked("workspace.new"), "declined");
-    expect(await failure(call)).toMatchObject({ kind: "unavailable", why: "declined", message: "the user closed the New Workspace dialog" });
+    expect(await failure(call)).toMatchObject({ kind: "refused", why: "declined", message: "the user closed the New Workspace dialog" });
     stop();
   }
 });
@@ -103,7 +103,7 @@ it("a window that lost the daemon for a moment comes back to its dialog", async 
   await new Promise((r) => setTimeout(r, 10));
   world.clients.join("w1", { visible: true, focused: true });
   await answer(params, "declined");
-  expect(await failure(call)).toMatchObject({ kind: "unavailable", why: "declined" });
+  expect(await failure(call)).toMatchObject({ kind: "refused", why: "declined" });
   stop();
 });
 
@@ -115,7 +115,7 @@ it("a save from a dialog whose wait is gone runs all the same, and answers nobod
   const params = await asked("workspace.new");
   // The window was away for longer than the grace: the daemon pruned its dialog, and tells it.
   leave();
-  expect(await failure(call)).toMatchObject({ kind: "unavailable" });
+  expect(await failure(call)).toMatchObject({ kind: "refused" });
   expect(shown.at(-1)).toEqual({ name: "dialog.close", params: { id: params.id, window: "w1", said: "The New Workspace dialog closed while this window was away." } });
   world.clients.join("w1", { visible: true, focused: true });
   const run = { name: "shop", projects: projectId, dialog: params.id ?? "", window: "w1" };
@@ -128,13 +128,13 @@ it("a save from a dialog whose wait is gone runs all the same, and answers nobod
 
 it("who may ask, and without ask nothing opens", async () => {
   const { shown, ask, invoke, leave, stop } = fixture();
-  for (const ctx of [page, plugin]) expect(await failure(ask("project.add", ctx))).toMatchObject({ kind: "unavailable", why: "gesture" });
+  for (const ctx of [page, plugin]) expect(await failure(ask("project.add", ctx))).toMatchObject({ kind: "refused", why: "gesture" });
   expect(await failure(ask("workspace.list", cli))).toMatchObject({ kind: "invalid" });
   expect(await failure(invoke("workspace.new", cli, { name: "x" }))).toMatchObject({ kind: "invalid", message: expect.stringContaining("pass ask for the New Workspace dialog") as string });
   expect(await failure(invoke("project.add", click))).toMatchObject({ kind: "invalid", message: expect.stringContaining("pass ask for the Add Project dialog") as string });
   expect(shown).toEqual([]);
   leave();
-  expect(await failure(ask("project.add", click))).toMatchObject({ kind: "unavailable", why: "unavailable", message: expect.stringContaining("no app window is open") as string });
+  expect(await failure(ask("project.add", click))).toMatchObject({ kind: "refused", why: "unavailable", message: expect.stringContaining("no app window is open") as string });
   stop();
 });
 
@@ -166,7 +166,7 @@ it("a thread's ask is acknowledged, and a dialog the user has open is left as it
   call = ask("project.add", thread);
   params = await asked("project.add");
   await answer(params, "busy");
-  expect(await failure(call)).toMatchObject({ kind: "unavailable", why: "too-many", message: expect.stringContaining("the user has the Add Project dialog open already") as string });
+  expect(await failure(call)).toMatchObject({ kind: "refused", why: "too-many", message: expect.stringContaining("the user has the Add Project dialog open already") as string });
   shown.length = 0;
   shown.length = 0;
   let waits = ask("workspace.new", click);
@@ -191,7 +191,7 @@ it("a thread's ask is acknowledged, and a dialog the user has open is left as it
   params = await asked("workspace.new");
   expect(await failure(answer(params, "gone", " "))).toMatchObject({ kind: "invalid" });
   await answer(params, "gone", "the project was removed while its dialog was open");
-  expect(await failure(waits)).toMatchObject({ kind: "unavailable", why: "cancelled", message: "the project was removed while its dialog was open" });
+  expect(await failure(waits)).toMatchObject({ kind: "refused", why: "cancelled", message: "the project was removed while its dialog was open" });
   shown.length = 0;
   call = ask("project.add", thread);
   params = await asked("project.add");
@@ -274,7 +274,7 @@ it("the merge and review dialogs: what the call gives is filled in, the window's
   expect(shown).toEqual({ repo, number: "139", verdict: "comment", body: "Nice", id: expect.any(String) as string, window: "w1" });
   expect(await failure(answer(shown, "refused", " "))).toMatchObject({ kind: "invalid" });
   await answer(shown, "refused", "pull request #139: GitHub did not confirm the review");
-  expect(await failure(review)).toMatchObject({ kind: "unavailable", why: "declined", message: "the user closed the review dialog after its last try was refused: pull request #139: GitHub did not confirm the review" });
+  expect(await failure(review)).toMatchObject({ kind: "refused", why: "declined", message: "the user closed the review dialog after its last try was refused: pull request #139: GitHub did not confirm the review" });
 
   expect(await failure(ask("pr.merge", click, { repo, number: "142", head: "abc" }))).toMatchObject({ kind: "invalid", message: "head must be a full commit SHA" });
   expect(await failure(ask("pr.review", click, { number: "139" }))).toMatchObject({ kind: "invalid" });
@@ -299,7 +299,7 @@ it("the comment dialog: its text may be left out, the window's run answers with 
   });
   expect(second).toEqual({ repo, number: "138", body: "Thanks", id: expect.any(String) as string, window: "w1" });
   await answer(second, "declined");
-  expect(await failure(prefilled)).toMatchObject({ kind: "unavailable", why: "declined" });
+  expect(await failure(prefilled)).toMatchObject({ kind: "refused", why: "declined" });
 
   expect(await failure(invoke("pr.comment", click, { repo, number: "139" }))).toMatchObject({ kind: "invalid" });
   stop();
@@ -328,10 +328,10 @@ it("a pick answers with the record of what the user picked, and only the user an
   expect(json(await unread)).toEqual({ windows: 0, pullRequest: { repo: "acme/shop", number: 13, title: "" } });
 
   shown.length = 0;
-  expect(await failure(pick("thread.goto", page))).toMatchObject({ kind: "unavailable", why: "gesture" });
+  expect(await failure(pick("thread.goto", page))).toMatchObject({ kind: "refused", why: "gesture" });
   expect(await failure(pick("thread.goto", windowAt))).toMatchObject({ kind: "invalid", message: expect.stringContaining("leave out pick") as string });
   expect(await failure(pick("thread.goto", cli, { text: "true" }))).toMatchObject({ kind: "invalid", message: expect.stringContaining("picks by name") as string });
-  expect(await failure(pick("file.goto", cli))).toMatchObject({ kind: "unavailable", why: "invalid", message: expect.stringContaining("no thread's checkouts") as string });
+  expect(await failure(pick("file.goto", cli))).toMatchObject({ kind: "refused", why: "invalid", message: expect.stringContaining("no thread's checkouts") as string });
   expect(await failure(pick("pr.open", cli))).toMatchObject({ kind: "invalid", message: expect.stringContaining("has no picker") as string });
   expect(await failure((async () => world.invoke("pr.goto", cli, {}, "ask", true))())).toMatchObject({ kind: "invalid", message: expect.stringContaining("pass pick") as string });
   expect(shown).toEqual([]);

@@ -14,6 +14,7 @@ import { publicFollowUp } from "../emberFollowUps";
 import { resetCommands } from "../emberReset";
 import { recalledChat, type Evidence } from "../emberRecall";
 import { CommandError, wrapError } from "../errors";
+import { pageReadFailed } from "../pageReadFailed";
 import { goJSON } from "../goJson";
 import { readFor, readSync } from "../readRegistry";
 import { askingThread, callerIsUser, answerIn, callerThread, givenArg, goQuote, takesKeyboard } from "../invoke";
@@ -283,6 +284,7 @@ function renderBoard({ tasks, total, today, done }: ShownBoard, timers: { id: st
 function emberErr(err: unknown): never {
   if (!(err instanceof EmberError)) throw err;
   if (err.kind === "invalid") throw new CommandError("invalid", err.message);
+  if (err.kind === "passing") throw pageReadFailed(err.message, "unavailable");
   throw new ConnectError(err.message, err.kind === "notfound" ? Code.NotFound : Code.FailedPrecondition);
 }
 
@@ -640,7 +642,7 @@ export const commands: AreaCommands = (world) => {
       // commands_ember_open.go: Ember's chat in a tab of its own; with --task its Board too.
       run: (c, a) => {
         const thread = ember.status().threadId;
-        if (!ember.status().enabled || !thread) throw new CommandError("unavailable", "it is off: turn Ember on in Settings › Ember first");
+        if (!ember.status().enabled || !thread) throw new CommandError("refused", "it is off: turn Ember on in Settings › Ember first");
         const task = a.task ?? "";
         if (task && !ember.task(task)) throw new CommandError("notfound", `Ember has no task with the id ${goQuote(task)}`);
         if (has(a, "size")) throw new CommandError("invalid", "Ember's chat opens at the size a thread's tab has");
@@ -791,7 +793,7 @@ function taskStart(world: World): CommandEntry {
       const made = (out.resultJson ? JSON.parse(out.resultJson) : {}) as { thread?: { id?: string; worktreePath?: string; baseRef?: string } };
       const w = made.thread ?? {};
       const tid = w.id ?? "";
-      if (!tid) throw new CommandError("unavailable", `thread.new answered no thread for task ${p.id}`, true);
+      if (!tid) throw new CommandError("refused", `thread.new answered no thread for task ${p.id}`, true);
       let id: string;
       try {
         id = call(() =>

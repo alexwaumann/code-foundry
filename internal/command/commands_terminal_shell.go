@@ -160,7 +160,7 @@ func sendLine(ctx context.Context, terms TerminalBackend, a Args) (*v1.Terminal,
 		return nil, "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal %s has exited", t.GetId()))
 	}
 	if fg := t.GetForeground(); fg != "" {
-		return nil, "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal %s is running %s; run it again once that has ended", t.GetId(), fg))
+		return nil, "", Passing("terminal %s is running %s; run it again once that has ended", t.GetId(), fg)
 	}
 	line := cmp.Or(a.String("run"), t.GetLastCommand())
 	switch {
@@ -215,7 +215,7 @@ func resetPlace(ctx context.Context, threads ThreadBackend, old *v1.Terminal) (s
 			return "", nil, err
 		}
 		if th.GetWorktreePath() == "" {
-			return "", nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("thread %s has no checkout yet", th.GetId()))
+			return "", nil, Passing("thread %s has no checkout yet", th.GetId()) // its worktree is still being made
 		}
 		labels[termlabel.Project] = th.GetProjectId()
 		labels[termlabel.Worktree] = th.GetWorktreePath()

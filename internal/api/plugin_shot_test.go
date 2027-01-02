@@ -232,7 +232,8 @@ func TestShotCapturerLeaves(t *testing.T) {
 	}()
 	start := time.Now()
 	_, err := plugins.ShotSurface(ctx, connect.NewRequest(&v1.ShotSurfaceRequest{Instance: "hello/main/global"}))
-	if connect.CodeOf(err) != connect.CodeUnavailable || !strings.Contains(err.Error(), "the app closed before it answered") {
+	// It may pass, and says so without the code of a daemon out of reach (internal/refuse).
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || failureCode(t, err) != "unavailable" || !strings.Contains(err.Error(), "the app closed before it answered") {
 		t.Fatalf("err = %v", err)
 	}
 	if d := time.Since(start); d > 5*time.Second {

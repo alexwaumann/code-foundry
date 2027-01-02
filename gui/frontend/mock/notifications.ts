@@ -178,7 +178,7 @@ export function notificationErr(err: unknown, arg: string): unknown {
     case "notfound":
       return new CommandError("notfound", err.message);
     default:
-      return new CommandError("unavailable", err.message, true);
+      return new CommandError("refused", err.message, true);
   }
 }
 
@@ -936,7 +936,7 @@ export class MockNotifications {
           if (this.actFail) {
             const message = this.actFail;
             this.actFail = "";
-            throw new CommandError("unavailable", message);
+            throw new CommandError("refused", message);
           }
           const [name, args] = this.call(n, act);
           const res = (await this.deps.invoke?.(name, args, { activeView: c?.activeView ?? "", origin: c?.origin } as UiContext, answerIn(c))) ?? "";

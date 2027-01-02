@@ -266,7 +266,8 @@ app may have more: treat one you do not know as `failed`.
 | `invalid` | The arguments cannot be right, or `select` has a path that the result does not. | Fix the call. It fails again as it is. |
 | `not-found` | Nothing is there, or the account may not see it. | Show that. |
 | `changed` | A pinned value, such as a head commit, is no longer current. | Read it again and start over. |
-| `unavailable` | It cannot be read now: offline, signed out, rate limited, too slow, or too many calls in a second. | Show `error`, and a watch's `data` with it. A watch tries again by itself, within about a minute. Make a single read again later. |
+| `unavailable` | It cannot be read now: offline, signed out, rate limited, too slow, too many calls in a second, or something under way that ends, such as a thread that is starting. | Show `error`, and a watch's `data` with it. A watch tries again by itself, within about a minute. Make a single read again later. |
+| `not-applicable` | The read does not apply to what it names as it is now, such as a thread without a checkout. | Show `error`. The same read fails again until that changes; a watch reads again when it does. |
 | `too-large` | The result is over the host's limit, or GitHub does not write a patch this large ("diff.get"). | Ask for less: only what you `select` counts. For the patch, link to the pull request on GitHub. |
 | `too-many` | The page has 1000 watches already, and this one did not start. (A backend may have 128, a thread in a terminal 64.) | Watch only what is in view. It starts when the component mounts again, or with another `watch`. |
 | `timeout` | No answer in time. What an action started may still happen. | Show `error`. A watch tries again by itself. Never repeat an action by yourself. |

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
@@ -15,7 +16,7 @@ import (
 func (m *Manager) PackageAhead(plugin, surface string) (*FrontendPage, error) {
 	pkg := m.frontend(plugin)
 	if pkg == nil {
-		return nil, fmt.Errorf("%w: %s has no running page package", ErrFailedPrecondition, plugin)
+		return nil, refuse.Passing("%w: %s has no running page package", ErrFailedPrecondition, plugin)
 	}
 	i := slices.IndexFunc(pkg.manifest.Surfaces, func(s pluginsdk.SurfaceSpec) bool { return s.ID == surface })
 	if i < 0 {

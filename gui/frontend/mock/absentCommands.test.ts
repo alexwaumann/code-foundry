@@ -27,7 +27,7 @@ async function refusal(name: string): Promise<CommandError> {
 it("says that a disabled plugin is disabled, and where to enable it", async () => {
   world.plugins.disable("hello");
   const err = await refusal("plugin.hello.greet");
-  expect(err).toMatchObject({ kind: "unavailable", message: "Hello is disabled: enable it in Settings → Plugins", failed: false });
+  expect(err).toMatchObject({ kind: "refused", message: "Hello is disabled: enable it in Settings → Plugins", failed: false });
   expect(world.plugins.whyAbsent("plugin.hello.greet")).toBe(err.message);
   expect(() => commandList(world, { command: "plugin.hello.greet" })).toThrow(expect.objectContaining({ rawMessage: err.message, details: [expect.objectContaining({ value: { code: "unavailable" } })] }));
 });
@@ -36,7 +36,7 @@ it("tells the author of a plugin made for an older Code Foundry what to change",
   world.files?.write(`${HELLO_DEV_PATH}/plugin.json`, JSON.stringify({ name: "hello", displayName: "Hello", version: "0.1.0", protocol: 1, exec: ["bin/plugin"] }));
   world.plugins.reload();
   expect(await refusal("plugin.hello.greet")).toMatchObject({
-    kind: "unavailable",
+    kind: "refused",
     message: "Hello 0.1.0 was made for an older Code Foundry and needs an update (its plugin.json is for protocol 1, and this Code Foundry runs protocol 2)",
   });
 });

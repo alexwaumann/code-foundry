@@ -173,12 +173,12 @@ export function matchPullRequest(c: C | undefined, p: WakePR, changes: readonly 
  */
 export function checkPullRequest(world: World, target: string, c: C | undefined, cond: string): { pr: WakePR; warning: string } {
   const p = lookupPullRequest(world, target);
-  if (!p) throw new CommandError("unavailable", `failed precondition: pull request ${target} does not exist, or this GitHub login cannot see it; check the owner, name and number`);
+  if (!p) throw new CommandError("refused", `failed precondition: pull request ${target} does not exist, or this GitHub login cannot see it; check the owner, name and number`);
   if (!prCannotFire(c, p)) {
     return { pr: p, warning: p.state === "closed" && c === C.CHANGED ? `pull request ${target} is closed, so this fires only if it reopens or its title changes` : "" };
   }
-  if (p.state === "merged") throw new CommandError("unavailable", `failed precondition: pull request ${target} is merged, so nothing more will happen to it; act on the merge now instead of waiting`);
-  throw new CommandError("unavailable", `failed precondition: pull request ${target} is closed, so ${cond} cannot fire; reopen it and subscribe again, or use --until changed to hear if it reopens`);
+  if (p.state === "merged") throw new CommandError("refused", `failed precondition: pull request ${target} is merged, so nothing more will happen to it; act on the merge now instead of waiting`);
+  throw new CommandError("refused", `failed precondition: pull request ${target} is closed, so ${cond} cannot fire; reopen it and subscribe again, or use --until changed to hear if it reopens`);
 }
 
 /** prStatusWords: "open · checks pending (2/4) · review required", "merged". */

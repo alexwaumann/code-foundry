@@ -17,7 +17,7 @@ import type { EventService } from "../../src/gen/codefoundry/v1/events_pb";
 import type { HealthService } from "../../src/gen/codefoundry/v1/health_pb";
 import type { TerminalService } from "../../src/gen/codefoundry/v1/terminal_pb";
 import type { UiService } from "../../src/gen/codefoundry/v1/ui_pb";
-import { CommandError } from "../errors";
+import { CommandError, kindCodes, saidDetails } from "../errors";
 import { layoutRpcError } from "../layout";
 import { daemonCommands } from "../daemonCommands";
 import { terminalCommands } from "../terminalCommands";
@@ -70,7 +70,7 @@ function rpc<T>(fn: () => T): T {
   try {
     return fn();
   } catch (err) {
-    if (err instanceof CommandError) throw new ConnectError(err.message, { unavailable: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind]);
+    if (err instanceof CommandError) throw new ConnectError(err.message, kindCodes[err.kind], undefined, saidDetails(err));
     throw err;
   }
 }

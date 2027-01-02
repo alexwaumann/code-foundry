@@ -28,6 +28,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/pluginskills"
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -1109,7 +1110,7 @@ func (m *Manager) DeleteSecret(ctx context.Context, name, key string) error {
 	}
 	defer release()
 	if origin != m.secretOrigin(name) {
-		return fmt.Errorf("%w: plugin changed while deleting the secret", ErrFailedPrecondition)
+		return refuse.Passing("%w: plugin changed while deleting the secret", ErrFailedPrecondition)
 	}
 	recorded, err := m.deleteSecretLocked(ctx, name, key)
 	if err != nil {

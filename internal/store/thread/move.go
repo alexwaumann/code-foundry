@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
@@ -112,7 +113,7 @@ func CheckMove(s Thread) error {
 	case s.TranscriptMissing:
 		return fmt.Errorf("%w: thread %s cannot be moved: %s", ErrFailedPrecondition, s.ID, TranscriptMissingMessage)
 	case s.PendingMove != nil:
-		return fmt.Errorf("%w: thread %s is already moving", ErrFailedPrecondition, s.ID)
+		return refuse.Passing("%w: thread %s is already moving", ErrFailedPrecondition, s.ID)
 	}
 	return nil
 }
@@ -230,11 +231,11 @@ func (m *Manager) claimMove(id string, want MoveTarget) error {
 	case m.closed:
 		return ErrClosed
 	case rec.moving:
-		return fmt.Errorf("%w: thread %s is already moving", ErrFailedPrecondition, id)
+		return refuse.Passing("%w: thread %s is already moving", ErrFailedPrecondition, id)
 	case rec.s.State == StateClosing:
-		return fmt.Errorf("%w: thread %s is stopping; try again in a moment", ErrFailedPrecondition, id)
+		return refuse.Passing("%w: thread %s is stopping; try again in a moment", ErrFailedPrecondition, id)
 	case rec.reserved != nil:
-		return fmt.Errorf("%w: thread %s is starting; try again in a moment", ErrFailedPrecondition, id)
+		return refuse.Passing("%w: thread %s is starting; try again in a moment", ErrFailedPrecondition, id)
 	}
 	if err := CheckMove(rec.s); err != nil {
 		return err
@@ -451,7 +452,8 @@ func (m *Manager) runMove(ctx context.Context, id string, job *moveJob) (bool, e
 				return false, ctx.Err()
 			}
 		case job.started:
-			return false, fmt.Errorf("%w: Claude did not start to move the thread: %s", ErrFailedPrecondition, cmp.Or(s.LastError, "it ended before answering"))
+			// In doubt it may pass, as a failed start does (lifecycle.go).
+			return false, refuse.Passing("%w: Claude did not start to move the thread: %s", ErrFailedPrecondition, cmp.Or(s.LastError, "it ended before answering"))
 		case !s.needsTranscript():
 			// No conversation yet: nothing for Claude to relocate.
 			if moved, err := m.moveStopped(ctx, id, job); err != nil || moved {
@@ -552,7 +554,8 @@ func (r *runner) onMoved(job *moveJob, relocated bool) {
 // move made go. A process started for the move stops (it has the destination's
 // folders as --add-dir). Run goroutine.
 func (r *runner) onMoveFailed(job *moveJob, why string) {
-	err := fmt.Errorf("%w: Claude did not move to %s: %s", ErrFailedPrecondition, job.placed.path, why)
+	// In doubt it may pass: the thread stays where it was, and the move can be asked again.
+	err := refuse.Passing("%w: Claude did not move to %s: %s", ErrFailedPrecondition, job.placed.path, why)
 	r.st.proj.w.add(Item{ID: r.st.proj.nextID("note"), Kind: KindNote, Text: moveFailedNote(job, why)})
 	if job.started && !r.closing {
 		r.disconnectAs = ReasonIdle

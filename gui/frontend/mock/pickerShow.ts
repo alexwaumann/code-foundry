@@ -22,7 +22,7 @@ const hidden = /[\p{Cf}\u2028\u2029]|(?![\n\t])\p{Cc}/u;
 const fields = new Set(["id", "name", "icon", "detail", "group", "disabled"]);
 
 const invalid = (arg: string, why: string) => new CommandError("invalid", `invalid --${arg}: ${why}`);
-const failed = (why: "unavailable" | "not-applicable" | "gesture", message: string) => new CommandError("unavailable", message, true, { why });
+const failed = (why: "unavailable" | "not-applicable" | "gesture", message: string) => new CommandError("refused", message, true, { why });
 
 function shown(arg: string, v: string): void {
   const c = hidden.exec(v)?.[0];

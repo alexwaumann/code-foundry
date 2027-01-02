@@ -18,6 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -574,13 +575,31 @@ func ReadErrorCode(err error) pageapi.ErrorCode {
 		// The page's run changed under the call, as for a moment after a restart: it may go again.
 		return pageapi.Unavailable
 	}
+	if c, ok := refuse.Code(err); ok {
+		return c
+	}
+	if errors.Is(err, ErrFailedPrecondition) {
+		return pageapi.NotApplicable // a refusal that says nothing closer (internal/refuse)
+	}
 	return pageapi.Failed
 }
 
 // ServiceErrorCode is what the error of one of the app's services means to a page. GitHub answers
 // the same for what does not exist and what the user may not see.
 func ServiceErrorCode(err error) pageapi.ErrorCode {
+	if c, ok := refuse.Code(err); ok {
+		return c
+	}
+	if ce := (*connect.Error)(nil); errors.As(err, &ce) {
+		if c, ok := refuse.WireCode(ce); ok {
+			return c
+		}
+	}
 	switch connect.CodeOf(err) {
+	case connect.CodeFailedPrecondition:
+		// A refusal that says nothing closer is one that the same call always gets
+		// (internal/refuse): one that may pass says so.
+		return pageapi.NotApplicable
 	case connect.CodeInvalidArgument:
 		return pageapi.Invalid
 	case connect.CodeNotFound, connect.CodePermissionDenied:

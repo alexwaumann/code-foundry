@@ -124,15 +124,15 @@ export function ask(world: World, req: { id: string; question: string; assuming:
   const question = cleanAsk("question", req.question);
   const assuming = cleanAsk("assumption", req.assuming);
   const s = world.thread(req.id);
-  if (!s.createdBy) throw new CommandError("unavailable", "failed precondition: no thread created this one, so nothing is there to answer: use your question tool");
+  if (!s.createdBy) throw new CommandError("refused", "failed precondition: no thread created this one, so nothing is there to answer: use your question tool");
   const c = world.threads.get(s.createdBy);
-  if (!c || c.archivedAt) throw new CommandError("unavailable", "failed precondition: the thread that created this one is gone: use your question tool");
+  if (!c || c.archivedAt) throw new CommandError("refused", "failed precondition: the thread that created this one is gone: use your question tool");
   const st = state(world);
   const now = Date.now();
   const last = st.asked.get(s.id);
   if (last && last.question === question && now - last.at < ASK_REPEAT_MS) return { creator: proto(world, c.id), repeated: true };
   if (!deliverAsk(world, { id: s.id, name: s.name }, c.id, question, assuming, new Date(now))) {
-    throw new CommandError("unavailable", `failed precondition: thread ${c.id} reached its wake limit (${String(WAKE_LIMIT)} an hour): nothing was sent; go on with your assumption`);
+    throw new CommandError("refused", `failed precondition: thread ${c.id} reached its wake limit (${String(WAKE_LIMIT)} an hour): nothing was sent; go on with your assumption`);
   }
   st.asked.set(s.id, { question, assuming, at: now });
   world.logs.calls.push(`ask ${s.id} ${question}`);
@@ -158,17 +158,17 @@ export function passUp(world: World, req: { leadThreadId: string; workerId: stri
   if (!worker) throw new CommandError("invalid", "invalid argument: name the worker whose question to pass up");
   const w = world.thread(worker);
   const l = world.thread(lead);
-  if (!world.createdByChain(worker, lead)) throw new CommandError("unavailable", `failed precondition: thread ${lead} did not create thread ${worker}: a lead passes up only its own workers' questions`);
-  if (l.archivedAt) throw new CommandError("unavailable", `failed precondition: thread ${lead} is archived or being removed`);
-  if (w.archivedAt) throw new CommandError("unavailable", `failed precondition: thread ${worker} is archived or being removed: it asks nothing`);
+  if (!world.createdByChain(worker, lead)) throw new CommandError("refused", `failed precondition: thread ${lead} did not create thread ${worker}: a lead passes up only its own workers' questions`);
+  if (l.archivedAt) throw new CommandError("refused", `failed precondition: thread ${lead} is archived or being removed`);
+  if (w.archivedAt) throw new CommandError("refused", `failed precondition: thread ${worker} is archived or being removed: it asks nothing`);
   const st = state(world);
   const passed = st.passed.get(worker) ?? new Set<string>();
-  const already = () => new CommandError("unavailable", `failed precondition: thread ${worker}'s request is already passed up to the user: keep working; you will be told the answer`);
+  const already = () => new CommandError("refused", `failed precondition: thread ${worker}'s request is already passed up to the user: keep working; you will be told the answer`);
   // The worker's own requests only: a request passed up to it from below is not its to pass.
   const pending = world.logs.pendingOf(worker).filter((p) => !p.fromThreadId);
   let target = requestId ? pending.find((p) => p.requestId === requestId) : pending.find((p) => !passed.has(p.requestId ?? ""));
   if (requestId) {
-    if (!target) throw new CommandError("unavailable", `failed precondition: thread ${worker} has no pending request ${requestId}`);
+    if (!target) throw new CommandError("refused", `failed precondition: thread ${worker} has no pending request ${requestId}`);
     if (passed.has(requestId)) throw already();
   }
   const reqId = `pu-${Math.random().toString(16).slice(2, 14)}`;
@@ -180,7 +180,7 @@ export function passUp(world: World, req: { leadThreadId: string; workerId: stri
   if (target) {
     const it = world.logs.itemsOf(worker).find((x) => x.id === target.itemId);
     const r = it?.payload?.case === "question" || it?.payload?.case === "permission" ? it.payload : undefined;
-    if (!r || r.value.state !== ThreadRequestState.PENDING) throw new CommandError("unavailable", `failed precondition: thread ${worker}'s request ${target.requestId ?? ""} is no longer open`);
+    if (!r || r.value.state !== ThreadRequestState.PENDING) throw new CommandError("refused", `failed precondition: thread ${worker}'s request ${target.requestId ?? ""} is no longer open`);
     if (r.case === "permission") {
       kind = "permission";
       const v = r.value;
@@ -196,10 +196,10 @@ export function passUp(world: World, req: { leadThreadId: string; workerId: stri
     const a = st.asked.get(worker);
     if (!a) {
       if (passed.size > 0) throw already();
-      throw new CommandError("unavailable", `failed precondition: thread ${worker} has no open question or permission prompt to pass up`);
+      throw new CommandError("refused", `failed precondition: thread ${worker} has no open question or permission prompt to pass up`);
     }
     if ((st.passedAsk.get(worker) ?? -1) >= a.at) throw already();
-    if (askAnswered(world, worker, a.at)) throw new CommandError("unavailable", `failed precondition: thread ${worker}'s ask was answered: a message from you came after it; nothing to pass up`);
+    if (askAnswered(world, worker, a.at)) throw new CommandError("refused", `failed precondition: thread ${worker}'s ask was answered: a message from you came after it; nothing to pass up`);
     kind = "ask";
     question = a.question;
     st.passedAsk.set(worker, a.at);

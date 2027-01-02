@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 )
 
 // PageCredentialRequest carries the same document binding as preferences.
@@ -43,7 +44,7 @@ func (m *Manager) PageCredential(ctx context.Context, req PageCredentialRequest)
 	}
 	if !slot.actor.pageCalls.allow(m.opts.Now(), 32) {
 		slot.release()
-		return PageCredentialInfo{}, fmt.Errorf("%w: too many page calls", ErrFailedPrecondition)
+		return PageCredentialInfo{}, refuse.Passing("%w: too many page calls", ErrFailedPrecondition)
 	}
 	if req.FetchURL != nil {
 		slot.release()
@@ -146,7 +147,7 @@ func (m *Manager) fetchCredential(ctx context.Context, req PageCredentialRequest
 	}
 	response, err := m.opts.Services.BearerJSON(ctx, "plugin:"+grant.actor.name, grant.origin, *req.FetchURL, func(ctx context.Context) (string, error) { return check(ctx, true) })
 	if err != nil {
-		return PageCredentialInfo{}, fmt.Errorf("%w: authenticated request failed", ErrFailedPrecondition)
+		return PageCredentialInfo{}, refuse.Passing("%w: authenticated request failed", ErrFailedPrecondition)
 	}
 	if _, err := check(ctx, false); err != nil {
 		return PageCredentialInfo{}, err

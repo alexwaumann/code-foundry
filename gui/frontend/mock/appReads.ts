@@ -297,7 +297,7 @@ export const appReads: Record<string, (read: { world: World; args: Args; by?: Ch
       try {
         world.update.check();
       } catch (err) {
-        if (err instanceof CommandError && err.kind === "unavailable") return appStatus(world);
+        if (err instanceof CommandError && err.kind === "refused") return appStatus(world);
         throw pageReadFailed(err instanceof Error ? err.message : String(err), "unavailable");
       }
     }

@@ -36,6 +36,7 @@ func TestViewSettingsPage(t *testing.T) {
 		wantParam string
 		wantErr   string
 		wantCode  connect.Code
+		wantPass  bool // refused until the user looks (command.ErrUnavailable)
 	}{
 		{name: "no page: the page it shows", wantView: command.ViewSettings},
 		{name: "a GUI page", args: map[string]string{"page": "memory"}, wantView: "settings.memory"},
@@ -47,7 +48,7 @@ func TestViewSettingsPage(t *testing.T) {
 		{name: "without a schema only the GUI's own", noSchema: true, args: map[string]string{"page": "appearance"},
 			wantErr: "the pages are plugins, skills, memory"},
 		{name: "from a page in a thread a window shows", ctx: inThread, viewed: true, args: map[string]string{"page": "memory"}, wantView: "settings.memory"},
-		{name: "from a thread no window shows", ctx: inThread, args: map[string]string{"page": "memory"}, wantCode: connect.CodeFailedPrecondition},
+		{name: "from a thread no window shows", ctx: inThread, args: map[string]string{"page": "memory"}, wantPass: true},
 		{name: "from a thread no window shows, --focus", ctx: inThread, args: map[string]string{"page": "memory", "focus": "true"}, wantView: "settings.memory"},
 		{name: "a setting: its page, and the row", args: map[string]string{"setting": "layout.threads_open_as"},
 			wantView: "settings.layout", wantParam: "layout.threads_open_as"},
@@ -56,7 +57,7 @@ func TestViewSettingsPage(t *testing.T) {
 		{name: "an unknown setting", args: map[string]string{"setting": "layout.nope"}, wantErr: "no setting \"layout.nope\" (run `code-foundry settings get` to list them)"},
 		{name: "a setting and a page", args: map[string]string{"setting": "layout.threads_open_as", "page": "appearance"}, wantErr: "give --page or --setting, not both"},
 		{name: "a setting without a schema", noSchema: true, args: map[string]string{"setting": "layout.threads_open_as"}, wantErr: `no setting "layout.threads_open_as"`},
-		{name: "a setting from a thread no window shows", ctx: inThread, args: map[string]string{"setting": "layout.threads_open_as"}, wantCode: connect.CodeFailedPrecondition},
+		{name: "a setting from a thread no window shows", ctx: inThread, args: map[string]string{"setting": "layout.threads_open_as"}, wantPass: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -71,6 +72,10 @@ func TestViewSettingsPage(t *testing.T) {
 			}
 			_, err := reg.Invoke(context.Background(), tt.ctx, "settings.open", tt.args)
 			switch {
+			case tt.wantPass:
+				if !errors.Is(err, command.ErrUnavailable) {
+					t.Fatalf("err = %v, want a refusal that may pass", err)
+				}
 			case tt.wantCode != 0:
 				if connect.CodeOf(err) != tt.wantCode {
 					t.Fatalf("err = %v, want code %v", err, tt.wantCode)

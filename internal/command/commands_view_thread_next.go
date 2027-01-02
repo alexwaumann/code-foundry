@@ -3,7 +3,6 @@ package command
 import (
 	"context"
 	"errors"
-	"fmt"
 	"reflect"
 	"strconv"
 
@@ -102,7 +101,7 @@ func (d ThreadNextDeps) run(ctx context.Context, uctx Context, a Args) (Result, 
 		})
 	switch {
 	case errors.Is(err, sidebar.ErrNoWindow):
-		return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%w: open the app first (code-foundry app open)", err))
+		return Result{}, Passing("%w: open the app first (code-foundry app open)", err)
 	case err != nil:
 		return Result{}, err
 	}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
@@ -51,7 +52,7 @@ func (m *Manager) RequestPageBackend(ctx context.Context, binding string, req pl
 		return nil, fmt.Errorf("%w: request %q is unavailable on this page", ErrFailedPrecondition, req.Name)
 	}
 	if !a.pageCalls.allow(m.opts.Now(), 32) {
-		return nil, fmt.Errorf("%w: too many plugin page requests", ErrFailedPrecondition)
+		return nil, refuse.Passing("%w: too many plugin page requests", ErrFailedPrecondition)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

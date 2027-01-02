@@ -223,7 +223,7 @@ describe("bridge host", () => {
   it("maps the daemon's errors", async () => {
     const cases: [Code, string][] = [
       [Code.NotFound, "not-found"],
-      [Code.FailedPrecondition, "unavailable"],
+      [Code.FailedPrecondition, "not-applicable"],
       [Code.InvalidArgument, "invalid"],
       [Code.Internal, "failed"],
     ];

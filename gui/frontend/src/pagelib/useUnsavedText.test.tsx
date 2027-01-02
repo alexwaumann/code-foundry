@@ -26,6 +26,8 @@ async function openPage(disk: Record<string, FakeFile>) {
   /** Hand-ins whose answers are lost: Code Foundry takes them, and the page hears of no answer. */
   // next: the hand-in is taken and its answer lost; untaken: neither reaches Code Foundry.
   const lose = { next: 0, untaken: 0 };
+  /** Hand-ins that Code Foundry refuses as it would each time, untaken. */
+  const refuse = { next: 0 };
   /** How long Code Foundry takes to answer a command, by name (ms). */
   const slow: Record<string, number> = {};
   let texts = 0;
@@ -84,6 +86,11 @@ async function openPage(disk: Record<string, FakeFile>) {
         setTimeout(() => { sdk.deliver("response", { id, result: { ok: false, code: "unavailable", error: "Code Foundry is not running" } }); });
         return;
       }
+      if (command === "file.edit" && refuse.next > 0) {
+        refuse.next--;
+        setTimeout(() => { sdk.deliver("response", { id, result: { ok: false, code: "not-applicable", error: "not for this file" } }); });
+        return;
+      }
       const result = run(command, target);
       if (command === "file.edit" && lose.next > 0) {
         lose.next--;
@@ -102,7 +109,7 @@ async function openPage(disk: Record<string, FakeFile>) {
   });
   sdk.deliver("snapshot", snap);
   return {
-    ...sdk, held, invoked, lose, slow, tell,
+    ...sdk, held, invoked, lose, refuse, slow, tell,
     /** Something else writes the file on disk. */
     write(path: string, text: string | Uint8Array) { if (disk[path]) disk[path].write(text); else disk[path] = fakeFile(text); tell(path); },
     edits: () => invoked.filter(([c]) => c === "file.edit").map(([, a]) => a.text),
@@ -430,6 +437,26 @@ describe("useUnsavedText", () => {
     expect(page.held.has("/a")).toBe(false);
     page.tell("/a");
     await soon(() => { expect(page.held.get("/a")?.text).toBe("two"); });
+  });
+
+  it("keeps a text that Code Foundry refused as unsaved and says so, and hands it in again only once more is typed", async () => {
+    const page = await openPage({ "/a": fakeFile("one\n") });
+    const { result } = editor(page);
+    await started(result);
+    page.refuse.next = 1;
+    type(result, "two");
+    await rest();
+    expect(result.current).toMatchObject({ unsaved: true, failure: "Only this view has these edits: not for this file" });
+    expect(page.sent("unheld").at(-1)).toMatchObject({ on: true });
+    // Not by itself: the file's watch saying again that nothing is held hands nothing in.
+    page.tell("/a");
+    await rest();
+    expect(page.edits()).toEqual(["two"]);
+    type(result, "two!");
+    await rest();
+    expect(page.held.get("/a")?.text).toBe("two!");
+    expect(result.current).toMatchObject({ unsaved: true, failure: null });
+    expect(page.sent("unheld").at(-1)).toMatchObject({ on: false });
   });
 
   it("hands in what was not yet when the view goes", async () => {

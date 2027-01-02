@@ -71,7 +71,7 @@ import { askerOf, type ChatAsker } from "./emberChatKept";
 import { newBranchName, validRef } from "./areas/lifecycleBackend";
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
 import { tidyAfterMs, tidyCard, tidyPlan } from "./autoTidy";
-import { AskedAgain, askedAgain, CommandError } from "./errors";
+import { AskedAgain, askedAgain, CommandError, passing } from "./errors";
 import { cleanName, cleanRoot, dropMember, fallbackPrimary, isKeyword, memberRef, nameFree, noProject, noWorktree, notGitRepository, originPathOf, parseGitHubSlug, resolveProject, resolveWorkspace, systemFolder } from "./areas/projectRules";
 
 /** threads.default_snooze's values (internal/command SnoozeDefaults). */
@@ -1904,7 +1904,7 @@ export class World {
   cleanupWorktrees(projectRef: string, path: string, dry: boolean): { removed: { w: MockWorktree; reason: string; kind: number }[]; skipped: { w: MockWorktree; reason: string }[] } {
     const project = this.projectRef(projectRef);
     // project.Cleanup: its not-git refusal names no project.
-    if (project.git === false) throw new CommandError("unavailable", "failed precondition: not a git repository");
+    if (project.git === false) throw new CommandError("refused", "failed precondition: not a git repository");
     const candidates = path ? project.worktrees.filter((w) => w.path === path) : project.worktrees.filter((w) => !w.isMain);
     if (path && candidates.length === 0) throw noWorktree(path, project.name);
     const out: { removed: { w: MockWorktree; reason: string; kind: number }[]; skipped: { w: MockWorktree; reason: string }[] } = { removed: [], skipped: [] };
@@ -2096,7 +2096,7 @@ export class World {
     const from = existing ? undefined : project.worktrees.find((w) => w.branch === ref) ?? project.worktrees.find((w) => at.start.length >= 4 && w.head.startsWith(at.start.toLowerCase()));
     const known = existing || from !== undefined || (project.branches ?? []).includes(at.start) || this.listRefs(project.id).refs.includes(at.start);
     if (!known) {
-      throw new CommandError("unavailable", `create worktree ${branch} in ${project.name}: failed precondition: git worktree add --no-track -b ${branch} ${path} ${at.start} (in ${project.path}): exit 128: fatal: invalid reference: ${at.start}`);
+      throw new CommandError("refused", `create worktree ${branch} in ${project.name}: failed precondition: git worktree add --no-track -b ${branch} ${path} ${at.start} (in ${project.path}): exit 128: fatal: invalid reference: ${at.start}`);
     }
     // origin's copy is where the local branch is when neither is ahead of the other.
     const same = from !== undefined && (!at.start.startsWith("origin/") || (from.status.ahead === 0 && from.status.behind === 0));
@@ -2251,7 +2251,7 @@ export class World {
       remove.push(id);
     }
     for (const id of add) {
-      if (w.members.includes(id)) throw new CommandError("unavailable", `failed precondition: ${this.projects.get(id)?.name ?? id} is already in workspace ${w.name}`);
+      if (w.members.includes(id)) throw new CommandError("refused", `failed precondition: ${this.projects.get(id)?.name ?? id} is already in workspace ${w.name}`);
     }
     w.members = [...w.members.filter((id) => !remove.includes(id)), ...add].sort();
     if (e.primary?.trim()) w.defaultPrimary = this.primaryOf(w, e.primary);
@@ -2261,7 +2261,7 @@ export class World {
       w.name = name;
     }
     if (root) {
-      if (!w.rootPath) throw new CommandError("unavailable", `failed precondition: workspace ${w.name} has no root (its folder is ${this.managedDirOf(w)}); a root is set when it is created`);
+      if (!w.rootPath) throw new CommandError("refused", `failed precondition: workspace ${w.name} has no root (its folder is ${this.managedDirOf(w)}); a root is set when it is created`);
       w.rootPath = root;
       w.rootMissing = false;
     }
@@ -2884,7 +2884,7 @@ export class World {
   addWorkspaceThread(workspace: string, project: string, name: string, status: ThreadStatus = ThreadStatus.IDLE): MockThread {
     const ws = this.workspaceRef(workspace);
     const primary = project ? (project === "workspace" ? "workspace" : this.projectRef(project).id) : ws.defaultPrimary;
-    if (primary !== "workspace" && !ws.members.includes(primary)) throw new CommandError("unavailable", `project ${project} is not in workspace ${ws.name}`);
+    if (primary !== "workspace" && !ws.members.includes(primary)) throw new CommandError("refused", `project ${project} is not in workspace ${ws.name}`);
     const branch = `cf/${ws.name}`;
     let cwd = primary === "workspace" ? this.workspaceDirOf(ws) : "";
     for (const id of ws.members) {
@@ -3126,12 +3126,12 @@ export class World {
   addThreadProject(s: MockThread, ref: string): MockThread {
     this.refuseSetChange(s);
     const p = this.projectRef(ref);
-    if (this.projectIdsOf(s).includes(p.id)) throw new CommandError("unavailable", `project ${p.name} is already one of thread ${s.id}'s projects`);
+    if (this.projectIdsOf(s).includes(p.id)) throw new CommandError("refused", `project ${p.name} is already one of thread ${s.id}'s projects`);
     let path = this.mainPathOf(p.id);
     let made = false;
     if (s.createdWorktree && s.branch && p.git !== false) {
       const m: { outcome: PlacementOutcome; path?: string; message?: string } | undefined = this.checkPlacement([p.id], s.branch, false).members[0];
-      if (m?.outcome === PlacementOutcome.REFUSED) throw new CommandError("unavailable", (m.message ?? "").replace(/^failed precondition: /, ""));
+      if (m?.outcome === PlacementOutcome.REFUSED) throw new CommandError("refused", (m.message ?? "").replace(/^failed precondition: /, ""));
       made = m?.outcome === PlacementOutcome.NEW;
       // members.go: the project's default base, fetched as projects.base_from_origin says.
       if (made) path = this.makeThreadWorktree(p, s.branch, "", this.baseFromOrigin(undefined), (p.branches ?? []).includes(s.branch)).wt.path;
@@ -3151,9 +3151,9 @@ export class World {
     this.refuseSetChange(s);
     const p = this.projects.get(ref) ?? [...this.projects.values()].find((x) => x.name === ref);
     const id = p?.id ?? ref;
-    if (!this.projectIdsOf(s).includes(id)) throw new CommandError("unavailable", `"${ref}" is not one of thread ${s.id}'s projects`);
+    if (!this.projectIdsOf(s).includes(id)) throw new CommandError("refused", `"${ref}" is not one of thread ${s.id}'s projects`);
     const name = p?.name ?? id;
-    if (id === s.projectId) throw new CommandError("unavailable", `${name} is where thread ${s.id} runs; run it in another project first (thread move)`);
+    if (id === s.projectId) throw new CommandError("refused", `${name} is where thread ${s.id} runs; run it in another project first (thread move)`);
     const path = s.checkoutPaths[id] ?? "";
     const left = this.leaveWorkspace(s);
     s.projectIds = this.projectIdsOf(s).filter((x) => x !== id);
@@ -3170,9 +3170,9 @@ export class World {
   }
 
   refuseSetChange(s: MockThread): void {
-    if (s.archivedAt !== null) throw new CommandError("unavailable", `thread ${s.id} is archived; unarchive it first`);
-    if (this.projectIdsOf(s).length === 0 && !s.workspaceId) throw new CommandError("unavailable", `thread ${s.id} has no project; start a thread in the project instead`);
-    if (!s.projectId && s.workspaceId) throw new CommandError("unavailable", `thread ${s.id}: it runs in workspace ${s.workspaceId}'s folder; move it to one of its projects first (thread move)`);
+    if (s.archivedAt !== null) throw new CommandError("refused", `thread ${s.id} is archived; unarchive it first`);
+    if (this.projectIdsOf(s).length === 0 && !s.workspaceId) throw new CommandError("refused", `thread ${s.id} has no project; start a thread in the project instead`);
+    if (!s.projectId && s.workspaceId) throw new CommandError("refused", `thread ${s.id}: it runs in workspace ${s.workspaceId}'s folder; move it to one of its projects first (thread move)`);
   }
 
   /** Clears the thread's workspace reference; the note's sentence about it ("" when it had none). */
@@ -3204,23 +3204,23 @@ export class World {
    */
   async moveThread(s: MockThread, args: Record<string, string>): Promise<InvokeOut> {
     const label = s.name ? `${s.name} (${s.id})` : s.id;
-    if (s.projectId || s.workspaceId || this.projectIdsOf(s).length > 0) throw new CommandError("unavailable", `thread ${s.id} already has a project; only a thread without one can be moved`);
-    if (s.archivedAt !== null) throw new CommandError("unavailable", `thread ${s.id} is archived; unarchive it first`);
-    if (s.resident) throw new CommandError("unavailable", `thread ${s.id} is the resident ${s.resident} thread; it cannot be moved`);
-    if (s.transcriptMissing) throw new CommandError("unavailable", `thread ${s.id} cannot be moved: ${TRANSCRIPT_MISSING_MESSAGE}`);
-    if (s.pendingMove) throw new CommandError("unavailable", `thread ${s.id} is already moving`);
+    if (s.projectId || s.workspaceId || this.projectIdsOf(s).length > 0) throw new CommandError("refused", `thread ${s.id} already has a project; only a thread without one can be moved`);
+    if (s.archivedAt !== null) throw new CommandError("refused", `thread ${s.id} is archived; unarchive it first`);
+    if (s.resident) throw new CommandError("refused", `thread ${s.id} is the resident ${s.resident} thread; it cannot be moved`);
+    if (s.transcriptMissing) throw new CommandError("refused", `thread ${s.id} cannot be moved: ${TRANSCRIPT_MISSING_MESSAGE}`);
+    if (s.pendingMove) throw passing(`thread ${s.id} is already moving`);
     if (!args.project && !args.workspace && !args.worktree) throw new CommandError("invalid", "name the project or workspace to move the thread to");
     const ws = args.workspace ? this.workspaceRef(args.workspace) : undefined;
     const ids = ws ? [...ws.members] : [this.projectRef(args.project || this.projectOfPath(args.worktree ?? "")).id];
     let primary = ws ? (args.project === "workspace" ? "workspace" : args.project ? this.projectRef(args.project).id : ws.defaultPrimary || ids[0] || "workspace") : (ids[0] ?? "");
-    if (ws && primary !== "workspace" && !ids.includes(primary)) throw new CommandError("unavailable", `${args.project ?? ""} is not in workspace ${ws.name}`);
+    if (ws && primary !== "workspace" && !ids.includes(primary)) throw new CommandError("refused", `${args.project ?? ""} is not in workspace ${ws.name}`);
     if (!primary) primary = "workspace";
     const flag = args["new-worktree"];
     const newWorktree = args.worktree ? false : flag === "true" ? true : flag === "false" ? false : this.settings.values()["threads.default_worktree"] === "new";
     const git = ids.filter((id) => this.projectRef(id).git !== false);
     if (newWorktree && git.length === 0) {
       const p = this.projectRef(ids[0] ?? "");
-      throw new CommandError("unavailable", `${p.name} is not a git repository; threads run in its current checkout`);
+      throw new CommandError("refused", `${p.name} is not a git repository; threads run in its current checkout`);
     }
     if (newWorktree) this.checkBaseRef(trimSpace(args.base ?? ""));
     // moveNaming: the namer (the mock's MOVED_NAME) names it from its conversation; without one the name stays and the branch falls back.
@@ -3229,7 +3229,7 @@ export class World {
     if (newWorktree) {
       const members: { outcome: PlacementOutcome; message?: string }[] = this.checkPlacement(git, branch, false).members;
       const refused = members.find((m) => m.outcome === PlacementOutcome.REFUSED);
-      if (refused) throw new CommandError("unavailable", (refused.message ?? "").replace(/^failed precondition: /, ""));
+      if (refused) throw new CommandError("refused", (refused.message ?? "").replace(/^failed precondition: /, ""));
     }
     // claimMove: the target is published first; Naming only while the namer has a conversation to name from (moveNaming).
     const place = ws ? `workspace ${ws.name}` : this.projectRef(ids[0] ?? "").name;
@@ -3239,7 +3239,7 @@ export class World {
     const gen = this.generation;
     if (newWorktree) {
       await sleep(this.worktreeDelayMs);
-      if (gen !== this.generation) throw new CommandError("unavailable", "mock reset while thread.move ran");
+      if (gen !== this.generation) throw new CommandError("refused", "mock reset while thread.move ran");
     }
     // placeMove: the worktrees are made before the move is queued, a busy thread's too.
     const paths: Record<string, string> = {};
@@ -3281,7 +3281,7 @@ export class World {
         s.lastError = why;
         this.logs.addNote(s.id, `Could not move this thread to ${place}: ${why}. It stays where it was, without a project.`);
         this.publishThread(s);
-        throw new CommandError("unavailable", `Claude did not move to ${place}: ${why}`);
+        throw new CommandError("refused", `Claude did not move to ${place}: ${why}`);
       }
       const cwd = primary === "workspace" && ws ? this.workspaceDirOf(ws) : (paths[primary] ?? "");
       s.pendingMove = null;
@@ -3317,7 +3317,7 @@ export class World {
       return { message: `thread ${label} moves to ${place} once its turn ends`, resultJson: JSON.stringify({ id: s.id }) };
     }
     await sleep(this.moveDelayMs);
-    if (gen !== this.generation) throw new CommandError("unavailable", "mock reset while thread.move ran");
+    if (gen !== this.generation) throw new CommandError("refused", "mock reset while thread.move ran");
     return { message: land(), resultJson: JSON.stringify({ id: s.id, worktreePath: s.worktreePath }) };
   }
 
@@ -3335,7 +3335,7 @@ export class World {
    */
   runIn(s: MockThread, projectRef: string, worktree: string): MockThread {
     const target = this.runInTarget(s, projectRef, worktree);
-    if (s.state === ThreadState.CLOSING) throw new CommandError("unavailable", `thread ${s.id} is closing`);
+    if (s.state === ThreadState.CLOSING) throw new CommandError("refused", `thread ${s.id} is closing`);
     if (s.state === ThreadState.DISCONNECTED || target.path === s.worktreePath) {
       s.pendingWorktreePath = "";
       this.moveTo(s, target.projectId, target.path);
@@ -3350,13 +3350,13 @@ export class World {
   runInTarget(s: MockThread, projectRef: string, worktree: string): { projectId: string; path: string } {
     const ws = s.workspaceId ? this.workspaces.get(s.workspaceId) : undefined;
     if (projectRef === "workspace" || (ws && worktree && worktree === this.workspaceDirOf(ws))) {
-      if (!ws) throw new CommandError("unavailable", `thread ${s.id} has no workspace`);
+      if (!ws) throw new CommandError("refused", `thread ${s.id} has no workspace`);
       return { projectId: "", path: this.workspaceDirOf(ws) };
     }
     const cos = this.checkoutsOf(s).filter((c) => c.path);
-    if (cos.length < 2 && !ws) throw new CommandError("unavailable", `thread ${s.id} has one checkout`);
+    if (cos.length < 2 && !ws) throw new CommandError("refused", `thread ${s.id} has one checkout`);
     const c = worktree ? cos.find((x) => x.path === worktree) : cos.find((x) => x.projectId === this.projectRef(projectRef).id);
-    if (!c) throw new CommandError("unavailable", `${projectRef || worktree} is not one of thread ${s.id}'s checkouts`);
+    if (!c) throw new CommandError("refused", `${projectRef || worktree} is not one of thread ${s.id}'s checkouts`);
     return { projectId: c.projectId, path: c.path };
   }
 
@@ -3410,8 +3410,8 @@ export class World {
     if (!ws.rootPath) {
       const dir = this.managedDirOf(ws);
       const names = [...this.threads.values()].filter((t) => t.archivedAt === null && t.worktreePath !== "" && (t.worktreePath === dir || t.worktreePath.startsWith(`${dir}/`))).map((t) => (t.name ? `${t.name} (${t.id})` : t.id));
-      if (names.length === 1) throw new CommandError("unavailable", `failed precondition: workspace ${ws.name}: thread ${names[0] ?? ""} runs in its folder; archive it or move it with thread move`);
-      if (names.length > 1) throw new CommandError("unavailable", `failed precondition: workspace ${ws.name}: threads ${names.join(", ")} run in its folder; archive them or move them with thread run-in`);
+      if (names.length === 1) throw new CommandError("refused", `failed precondition: workspace ${ws.name}: thread ${names[0] ?? ""} runs in its folder; archive it or move it with thread move`);
+      if (names.length > 1) throw new CommandError("refused", `failed precondition: workspace ${ws.name}: threads ${names.join(", ")} run in its folder; archive them or move them with thread run-in`);
     }
     this.workspaces.delete(ws.id);
     this.workspaceEvents.publish({ event: { case: "removedId", value: ws.id } });
@@ -4037,7 +4037,7 @@ export class World {
   /** The daemon's refusal of a message or fork to a thread whose transcript is gone. */
   refuseTranscriptMissing(id: string): void {
     const s = this.thread(id);
-    if (s.transcriptMissing && s.state === ThreadState.DISCONNECTED) throw new CommandError("unavailable", TRANSCRIPT_MISSING_MESSAGE);
+    if (s.transcriptMissing && s.state === ThreadState.DISCONNECTED) throw new CommandError("refused", TRANSCRIPT_MISSING_MESSAGE);
   }
 
   /** thread.restart: a running thread restarts with the current environment; any other is left as it is. */
@@ -4081,7 +4081,7 @@ export class World {
     const s = this.thread(id);
     const phase = s.setup?.phase;
     if (phase === undefined || phase === ThreadSetupPhase.DONE) return false;
-    if (phase === ThreadSetupPhase.RUNNING && s.setup?.background !== true) throw new CommandError("unavailable", `thread ${id} is still being set up; it cannot be sent to yet`);
+    if (phase === ThreadSetupPhase.RUNNING && s.setup?.background !== true) throw new CommandError("refused", `thread ${id} is still being set up; it cannot be sent to yet`);
     s.setupHold ??= { draftJson: "", first: null, queued: [] };
     s.setupHold.queued.push(m);
     if (phase !== ThreadSetupPhase.RUNNING) this.retrySetup(id);
@@ -4091,7 +4091,7 @@ export class World {
   /** thread.restart: back to running, or refused as scripted. */
   retrySetup(id: string): void {
     const s = this.thread(id);
-    if (!isSetupStopped(s.setup?.phase)) throw new CommandError("unavailable", `thread ${id} has no setup to try again`);
+    if (!isSetupStopped(s.setup?.phase)) throw new CommandError("refused", `thread ${id} has no setup to try again`);
     const again = s.setupAgain;
     if (!again || !s.setup) {
       this.scriptSetup(id, "running", false);
@@ -4112,10 +4112,10 @@ export class World {
   cancelSetup(id: string): void {
     const s = this.thread(id);
     if (s.setup?.phase === ThreadSetupPhase.DONE) {
-      throw new CommandError("unavailable", `thread ${id} finished its setup: it was too late to cancel it, and Claude is starting; interrupt it instead`);
+      throw new CommandError("refused", `thread ${id} finished its setup: it was too late to cancel it, and Claude is starting; interrupt it instead`);
     }
-    if (s.setup?.phase !== ThreadSetupPhase.RUNNING) throw new CommandError("unavailable", `thread ${id}'s setup is not running`);
-    if (s.setup.background !== true) throw new CommandError("unavailable", `thread ${id}'s creator is waiting for its setup; stop that call instead`);
+    if (s.setup?.phase !== ThreadSetupPhase.RUNNING) throw new CommandError("refused", `thread ${id}'s setup is not running`);
+    if (s.setup.background !== true) throw new CommandError("refused", `thread ${id}'s creator is waiting for its setup; stop that call instead`);
     if (!s.setupAgain) {
       this.scriptSetup(id, "cancelled", false);
       return;
@@ -4133,7 +4133,7 @@ export class World {
   /** thread.setup.discard: the thread goes, and what it kept comes back. No tombstone, as the daemon leaves none. */
   discardSetup(id: string): string {
     const s = this.thread(id);
-    if (!isSetupStopped(s.setup?.phase)) throw new CommandError("unavailable", `only a failed or canceled setup can be discarded; thread ${id} has none`);
+    if (!isSetupStopped(s.setup?.phase)) throw new CommandError("refused", `only a failed or canceled setup can be discarded; thread ${id} has none`);
     const hold = s.setupHold;
     // An unscripted thread gives back its own first message; protojson leaves out what is empty.
     const first = hold?.first ?? (s.setupAgain ? s.firstMessage : { text: SETUP_PROMPT, composerText: "", attachments: [] });
@@ -4151,7 +4151,7 @@ export class World {
    */
   setThreadStatus(id: string, status: ThreadStatus, reason?: string, busyTool?: string): void {
     const s = this.thread(id);
-    if (s.state === ThreadState.DISCONNECTED) throw new CommandError("unavailable", "thread is disconnected");
+    if (s.state === ThreadState.DISCONNECTED) throw new CommandError("refused", "thread is disconnected");
     if (status === ThreadStatus.ERROR) throw new CommandError("invalid", "error is set only by a disconnect while busy");
     this.setStatus(s, status, reason);
     if (busyTool !== undefined) s.busyTool = busyToolFor(s.status, s.statusReason, busyTool);
@@ -4511,7 +4511,7 @@ export class World {
   private refusePlacement(projects: readonly MockProject[], branch: string): void {
     const gitIds = projects.filter((p) => p.git !== false).map((p) => p.id);
     const refused = gitIds.length > 0 ? this.checkPlacement(gitIds, branch, false).members.filter((m) => m.outcome === PlacementOutcome.REFUSED) : [];
-    if (refused.length > 0) throw new CommandError("unavailable", refused.map((m) => ("message" in m ? m.message : "")).join("\n"));
+    if (refused.length > 0) throw new CommandError("refused", refused.map((m) => ("message" in m ? m.message : "")).join("\n"));
   }
 
   /** A background setup run (setup.go's stage): Create does not wait for it; thread.restart runs it again. */
@@ -4822,8 +4822,8 @@ export class World {
       const want = pr.startsWith("#") ? pr : `#${pr.split("#").pop() ?? ""}`;
       const p = evs.pullRequests.find((x) => x.target === pr.toLowerCase() || `#${String(x.number)}` === want);
       const words = SNOOZE_PR_EVENTS.find((e) => e.condition === condition);
-      if (!p || !words) throw new CommandError("unavailable", `failed precondition: ${pr} is not an open pull request of this thread`);
-      if (!p.conditions.includes(condition)) throw new CommandError("unavailable", `failed precondition: checks on #${String(p.number)} already finished; there is nothing to wait for`);
+      if (!p || !words) throw new CommandError("refused", `failed precondition: ${pr} is not an open pull request of this thread`);
+      if (!p.conditions.includes(condition)) throw new CommandError("refused", `failed precondition: checks on #${String(p.number)} already finished; there is nothing to wait for`);
       const n = `#${String(p.number)}`;
       ev = { kind: "pr", target: p.target, condition, args: {}, title: p.title, pluginName: "", label: `${n} ${words.label}`, waitingFor: words.waiting(n), since: new Date() };
     } else {
@@ -5236,7 +5236,7 @@ export class World {
     const t = this.term(id);
     const text = new TextDecoder().decode(data);
     this.writes.push({ id, data: text });
-    if (t.state !== TerminalState.RUNNING) throw new CommandError("unavailable", "terminal has exited");
+    if (t.state !== TerminalState.RUNNING) throw new CommandError("refused", "terminal has exited");
     if (t.kind === "action") {
       // No shell reads the keys; ^C interrupts the command (SIGINT: 130).
       if (text.includes("\x03")) this.kill(id, 130);
@@ -5380,7 +5380,7 @@ export class World {
   async close(id: string): Promise<void> {
     const t = this.terms.get(id);
     if (!t) throw new CommandError("notfound", `close terminal ${id}: terminal not found: ${id}`);
-    if (!isPanel(t.labels)) throw new CommandError("unavailable", `close terminal ${id}: not a shell terminal`);
+    if (!isPanel(t.labels)) throw new CommandError("refused", `close terminal ${id}: not a shell terminal`);
     await this.hangup(id);
     if (this.terms.get(id) === t) this.remove(id);
   }
@@ -5576,7 +5576,7 @@ export class World {
 
   remove(id: string): void {
     const t = this.term(id);
-    if (t.state === TerminalState.RUNNING) throw new CommandError("unavailable", "terminal is still running");
+    if (t.state === TerminalState.RUNNING) throw new CommandError("refused", "terminal is still running");
     this.terms.delete(id);
     t.attach.publish("end");
     this.termEvents.publish({ event: { case: "removedId", value: id } });
@@ -5658,7 +5658,7 @@ export class World {
     const settle = async (ms: number) => {
       const runId = s.setupRunId;
       await sleep(ms);
-      if (gen !== this.generation) throw new CommandError("unavailable", "mock reset while thread.new ran");
+      if (gen !== this.generation) throw new CommandError("refused", "mock reset while thread.new ran");
       if (s.setupRunId !== runId) throw SETUP_HALTED;
     };
     let path = args.worktree ?? caller?.worktreePath ?? "";
@@ -5676,7 +5676,7 @@ export class World {
       branch = newBranchName(this, args.branch ?? "", slug, this.upcomingThreadId(), [project]);
     } else {
       path ||= project.worktrees.find((w) => w.isMain)?.path ?? project.path;
-      if (!project.worktrees.some((w) => w.path === path)) throw new CommandError("unavailable", `failed precondition: ${path} is not a worktree of project ${project.id}`);
+      if (!project.worktrees.some((w) => w.path === path)) throw new CommandError("refused", `failed precondition: ${path} is not a worktree of project ${project.id}`);
     }
     const s = this.openThread(
       project.id,
@@ -5709,7 +5709,7 @@ export class World {
           }
           if (prompt.includes("FAIL")) {
             const failRef = base || (project.remotes.length > 0 ? `origin/${project.defaultBranch}` : project.defaultBranch);
-            throw new CommandError("unavailable", project.remotes.length > 0 ? `create worktree: git fetch origin ${failRef.replace(/^origin\//, "")}: exit status 128` : `create worktree: git worktree add: invalid reference: ${failRef}`);
+            throw new CommandError("refused", project.remotes.length > 0 ? `create worktree: git fetch origin ${failRef.replace(/^origin\//, "")}: exit status 128` : `create worktree: git worktree add: invalid reference: ${failRef}`);
           }
           if (!scripted) {
             this.stepsAdding(s, work);
@@ -5725,7 +5725,7 @@ export class World {
           s.checkoutPaths = this.recordedPaths(s);
         } else {
           await settle(this.setupDelayMs);
-          if (prompt.includes("FAIL")) throw new CommandError("unavailable", "start claude: exec: \"claude\": executable file not found in $PATH");
+          if (prompt.includes("FAIL")) throw new CommandError("refused", "start claude: exec: \"claude\": executable file not found in $PATH");
         }
         // landPlacement's commit, published before Claude starts (unchanged without a worktree to make).
         if (!scripted) this.publishThread(s);
@@ -5798,7 +5798,7 @@ export class World {
     }, [], background);
     const run = async (): Promise<void> => {
       await sleep(this.setupDelayMs);
-      if (gen !== this.generation) throw new CommandError("unavailable", "mock reset while thread.new ran");
+      if (gen !== this.generation) throw new CommandError("refused", "mock reset while thread.new ran");
       // landPlacement's commit, then Claude.
       this.publishThread(s);
       this.startClaude(s);
@@ -5828,7 +5828,7 @@ export class World {
     const settle = async (ms: number) => {
       const runId = s.setupRunId;
       await sleep(ms);
-      if (gen !== this.generation) throw new CommandError("unavailable", "mock reset while thread.new ran");
+      if (gen !== this.generation) throw new CommandError("refused", "mock reset while thread.new ran");
       if (s.setupRunId !== runId) throw SETUP_HALTED;
     };
     const ws = args.workspace ? this.workspaceRef(args.workspace) : undefined;
@@ -5888,7 +5888,7 @@ export class World {
           this.stepsFetching(s, work);
         }
         if (!scripted) await settle(created ? this.worktreeDelayMs / 2 : this.setupDelayMs);
-        if (prompt.includes("FAIL")) throw new CommandError("unavailable", "start claude: exec: \"claude\": executable file not found in $PATH");
+        if (prompt.includes("FAIL")) throw new CommandError("refused", "start claude: exec: \"claude\": executable file not found in $PATH");
         if (created) {
           if (!scripted) {
             this.stepsAdding(s, work);
@@ -5978,7 +5978,7 @@ export class World {
     const label = s.name ? `${s.name} (${s.id})` : s.id;
     const id = trimSpace(ref) ? this.workspaceRef(trimSpace(ref)).id : "";
     if (id === s.workspaceId) return `thread ${label} ${id ? `references workspace ${id}` : "references no workspace"}`;
-    if (!s.projectId && s.workspaceId) throw new CommandError("unavailable", `thread ${label} runs in its workspace's folder; its workspace cannot change`);
+    if (!s.projectId && s.workspaceId) throw new CommandError("refused", `thread ${label} runs in its workspace's folder; its workspace cannot change`);
     s.workspaceId = id;
     this.publishThread(s);
     return `thread ${label} ${id ? `now references workspace ${id}` : "references no workspace"}; it applies from the thread's next start`;
@@ -5997,7 +5997,7 @@ export class World {
     if (!src) throw new CommandError("notfound", `thread ${srcId} not found`);
     // planThread: an unplaced thread has nothing to copy yet (setupRefusal "copied").
     if (src.setup && src.setup.phase !== ThreadSetupPhase.DONE && src.setup.phase !== ThreadSetupPhase.UNSPECIFIED && !src.worktreePath) {
-      throw new CommandError("unavailable", src.setup.phase === ThreadSetupPhase.RUNNING ? `failed precondition: thread ${src.id} is still being set up; it cannot be copied yet` : `failed precondition: thread ${src.id} did not finish its setup, so it cannot be copied: ${src.setup.error || "it was canceled"}; try its setup again first`);
+      throw new CommandError("refused", src.setup.phase === ThreadSetupPhase.RUNNING ? `failed precondition: thread ${src.id} is still being set up; it cannot be copied yet` : `failed precondition: thread ${src.id} did not finish its setup, so it cannot be copied: ${src.setup.error || "it was canceled"}; try its setup again first`);
     }
     const set = this.projectIdsOf(src);
     const ws = src.workspaceId ? this.workspaces.get(src.workspaceId) : undefined;
@@ -6014,7 +6014,7 @@ export class World {
     const settle = async (ms: number) => {
       const runId = s.setupRunId;
       await sleep(ms);
-      if (gen !== this.generation) throw new CommandError("unavailable", "mock reset while thread.new ran");
+      if (gen !== this.generation) throw new CommandError("refused", "mock reset while thread.new ran");
       if (s.setupRunId !== runId) throw SETUP_HALTED;
     };
     const worktreeMode = src.createdWorktree && src.branch !== "";
@@ -6062,7 +6062,7 @@ export class World {
         if (missing.length > 0) {
           // makeWorktrees: a main checkout on the branch, or its default path holding another, refuses the lot first.
           const refused = this.checkPlacement(missing.map((p) => p.id), branch, false).members.filter((m) => m.outcome === PlacementOutcome.REFUSED);
-          if (refused.length > 0) throw new CommandError("unavailable", refused.map((m) => ("message" in m ? m.message : "")).join("\n"));
+          if (refused.length > 0) throw new CommandError("refused", refused.map((m) => ("message" in m ? m.message : "")).join("\n"));
           // An existing branch is checked out: nothing to fetch ahead of it (no prefetch); the add runs at once.
           if (!scripted) for (const p of missing) this.stepSetup(s, ThreadSetupStepKind.WORKTREE, p.id, { do: "begin" });
           if (!scripted) await settle(this.worktreeDelayMs);
@@ -6075,7 +6075,7 @@ export class World {
             this.stepSetup(s, ThreadSetupStepKind.WORKTREE, p.id, { do: "end", status: ThreadSetupStepStatus.DONE, fields: { ref: r.start, branch } });
           }
         } else if (!scripted) await settle(this.setupDelayMs);
-        if (prompt.includes("FAIL")) throw new CommandError("unavailable", 'start claude: exec: "claude": executable file not found in $PATH');
+        if (prompt.includes("FAIL")) throw new CommandError("refused", 'start claude: exec: "claude": executable file not found in $PATH');
         if (worktreeMode) {
           // landPlacement: the cwd and every member's checkout.
           path = placeOf();
@@ -6390,7 +6390,7 @@ export class World {
   initGit(id: string): MockProject {
     const project = this.projects.get(id);
     if (!project) throw noProject(id);
-    if (project.git !== false) throw new CommandError("unavailable", `failed precondition: ${project.name} is already a git repository`);
+    if (project.git !== false) throw new CommandError("refused", `failed precondition: ${project.name} is already a git repository`);
     project.git = true;
     project.defaultBranch = "main";
     project.worktrees = project.worktrees.map((w) => (w.isMain ? { ...w, branch: "main", head: "1a1t1a10", status: clean({ upstream: "", baseRef: "", untracked: 3, dirty: true }) } : w));
@@ -6525,7 +6525,7 @@ export class World {
         if (!p) throw new CommandError("notfound", `project ${project.id} not found`);
         // CreateWorktree from origin/<head>: the branch tracks it; status compares with origin's default branch.
         const path = this.worktreePathFor(p, branch);
-        if (p.worktrees.some((x) => x.path === path)) throw new CommandError("unavailable", `failed precondition: ${path} already exists`);
+        if (p.worktrees.some((x) => x.path === path)) throw new CommandError("refused", `failed precondition: ${path} already exists`);
         const w: MockWorktree = { path, branch, head, isMain: false, status: clean({ upstream: `origin/${branch}`, baseRef: `origin/${p.defaultBranch || "main"}` }), createdAt: new Date(), createdHead: head };
         p.worktrees.push(w);
         p.branches = (p.branches ?? []).filter((b) => b !== branch);
@@ -6801,7 +6801,7 @@ export class World {
     if (!entry) {
       // AbsentError: a command of a plugin that does not run says what it needs.
       const why = this.plugins.whyAbsent(name);
-      throw why ? new CommandError("unavailable", why) : new CommandError("notfound", RENAMED[name] ?? `unknown command ${goQuote(name)}`);
+      throw why ? new CommandError("refused", why) : new CommandError("notfound", RENAMED[name] ?? `unknown command ${goQuote(name)}`);
     }
     const { cmd } = entry;
     const decl = declaredCommand(name) ?? entry.declared;
@@ -6815,7 +6815,7 @@ export class World {
       answer = false;
     }
     const refusal = internalRefusal(name, decl);
-    if (refusal && (fromRpc && decl?.internal === "search" || !mayRunInternal(decl, ctx, window, this.ember.status().threadId))) throw new CommandError("unavailable", refusal, true, { why: "not-applicable" });
+    if (refusal && (fromRpc && decl?.internal === "search" || !mayRunInternal(decl, ctx, window, this.ember.status().threadId))) throw new CommandError("refused", refusal, true, { why: "not-applicable" });
     const parsed = parseArgs(name, cmd.args, decl, ownArgs(name, decl, raw, window), ctx);
     const args = parsed.args;
     const eff = resolveIds(name, cmd.args, decl, args, parsed.eff, {
@@ -6828,9 +6828,9 @@ export class World {
       const missing = missingContextArg(name, cmd.args, decl, args);
       if (missing && !ctx?.activeView) throw missing;
       const why = cmd.whyUnavailable?.(eff) ?? "";
-      if (cmd.whenUnknown?.(eff)) throw new CommandError("unavailable", `${name}: ${why || "not known yet"}`, true, { why: "unavailable" });
+      if (cmd.whenUnknown?.(eff)) throw new CommandError("refused", `${name}: ${why || "not known yet"}`, true, { why: "unavailable" });
       // The same call is refused again until the context changes (registry.go prepare).
-      throw new CommandError("unavailable", `${name}: not available in this context${why ? `: ${why}` : ""}`, true, { why: "not-applicable" });
+      throw new CommandError("refused", `${name}: not available in this context${why ? `: ${why}` : ""}`, true, { why: "not-applicable" });
     }
     if (!ask) checkRequired(name, cmd.args, decl, args);
     if (daemonCommand(name)?.watch && args.values.watch === "true") throw new CommandError("invalid", "--watch follows the read on the command line; a page and a plugin follow it with a watch of their own");

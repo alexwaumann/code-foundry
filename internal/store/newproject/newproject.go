@@ -27,6 +27,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/repolock"
 	"github.com/alexwaumann/code-foundry/internal/store/clone"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
@@ -314,7 +315,7 @@ func (s *Store) Publish(ctx context.Context, opts PublishOptions) (project.Proje
 		return project.Project{}, fmt.Errorf("%w: %s already has an origin remote", ErrFailedPrecondition, r.Name)
 	}
 	if !s.claim(r.ID) {
-		return project.Project{}, fmt.Errorf("%w: %s is being published", ErrFailedPrecondition, r.Name)
+		return project.Project{}, refuse.Passing("%w: %s is being published", ErrFailedPrecondition, r.Name)
 	}
 	// gh makes the repository on GitHub, then adds origin and pushes: a caller who leaves (a
 	// closed page, an interrupted CLI) must not stop it in between, so it goes on to its end.
@@ -384,7 +385,7 @@ func (s *Store) Delete(ctx context.Context, id string, opts DeleteOptions) error
 		return fmt.Errorf("%w: %s holds %s at %s; deleting its folder would delete that too", ErrFailedPrecondition, r.Name, other, where)
 	}
 	if !s.claim(r.ID) {
-		return fmt.Errorf("%w: %s is being published", ErrFailedPrecondition, r.Name)
+		return refuse.Passing("%w: %s is being published", ErrFailedPrecondition, r.Name)
 	}
 	defer s.release(r.ID)
 	log := s.opts.Log.With("project", r.ID, "path", r.Path)

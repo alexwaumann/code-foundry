@@ -724,7 +724,7 @@ export class MockSkills {
     for (let n = 0; n < steps; n++) {
       await new Promise((r) => setTimeout(r, STEP_MS));
       const fail = this.failures.get(cmd);
-      if (fail) throw new CommandError("unavailable", fail, true);
+      if (fail) throw new CommandError("refused", fail, true);
     }
   }
 
@@ -814,7 +814,7 @@ export class MockSkills {
             if (!this.noRegistries) await new Promise((r) => setTimeout(r, STEP_MS * 3));
             refreshError = this.refreshNow();
             // A fetch that failed with no marketplace to show is the command's own failure.
-            if (refreshError && this.registryViews().registries.length === 0) throw new CommandError("unavailable", refreshError, true);
+            if (refreshError && this.registryViews().registries.length === 0) throw new CommandError("refused", refreshError, true);
           }
           const found = await world.operationResult("skill.search", {
             ...(a.query ? { query: a.query } : {}), ...(a.kind ? { kind: a.kind } : {}), ...(a.tier ? { tier: a.tier } : {}), limit: Number(a.limit ?? 50), ...(a.after ? { after: a.after } : {}),

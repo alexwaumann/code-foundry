@@ -535,5 +535,5 @@ func (a *PageAction) Run(ctx context.Context) (ActionResult, error) {
 	case pluginsdk.ErrorCode(err) == pluginsdk.CodeInvalidParams, ReadErrorCode(err) == pageapi.Invalid:
 		return ActionResult{}, fmt.Errorf("%w: %w", ErrInvalidArgument, err)
 	}
-	return ActionResult{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
+	return ActionResult{}, backendError(err)
 }
