@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { devPlugin } from "./devPlugin";
 import { commandsListed, mockPost, openApp, resetMock, row } from "./fixtures";
 import { nativePages } from "./page-port";
+import { pageIn } from "./prPages";
 import { openShellApp, paneNode, rowNode, seedLayout, threadTab } from "./shell";
 
 // Where the keyboard goes when a dialog that a menu or the palette opened closes: back where the user
@@ -158,7 +159,9 @@ for (const by of ["mouse", "keyboard"] as const) {
     });
     await seedLayout(rowNode([paneNode("p-1", [{ id: "t-page", kind: "plugin.releases.main", thread: "s-1", title: "Releases", params: {} }]), paneNode("p-2", [threadTab("s-2")])]), "p-2");
     await openShellApp(page);
-    const viewer = page.frameLocator('[data-testid="native-page"]');
+    // The page's frame once it is drawn in its pane: before its first layout the app blocks it and
+    // hands any focus in it back to the shell, so a focus there would not stay.
+    const viewer = await pageIn(page, "p-1");
     const trigger = viewer.getByRole("button", { name: "More" });
     if (by === "mouse") {
       await trigger.click();

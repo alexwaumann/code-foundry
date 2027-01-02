@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dragSelect, mockPost, openApp, openStreams, resetMock } from "./fixtures";
 import { openFromMore } from "./emberMore";
+import { untilStill } from "./timelineStill";
 
 /**
  * Ember in the GUI over the mock's Ember (mock/ember.ts, its chat mock/emberChat.ts): the pinned row above New thread
@@ -232,23 +233,10 @@ async function openLive(page: Page): Promise<void> {
   await expect(pane(page).getByTestId("thread-queued")).toBeInViewport();
 }
 
-/**
- * Wheels the chat up by `px`, so the list stops following its bottom. Once the list has stopped
- * moving: WebKit drops a wheel that lands just after the list's own scroll to its bottom (the rows
- * measured as the chat opens), and the list then follows its bottom as before.
- */
+/** Wheels the chat up by `px`, so the list stops following its bottom, once the list has stopped moving (untilStill). */
 async function wheelUp(page: Page, px: number): Promise<void> {
   const timeline = pane(page).getByTestId("thread-timeline");
-  await expect.poll(() => timeline.evaluate((el) => new Promise<boolean>((still) => {
-    let moved = false;
-    const scrolled = () => { moved = true; };
-    el.addEventListener("scroll", scrolled);
-    const height = el.scrollHeight;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      el.removeEventListener("scroll", scrolled);
-      still(!moved && el.scrollHeight === height);
-    }));
-  }))).toBe(true);
+  await untilStill(timeline);
   const box = await timeline.boundingBox();
   if (!box) throw new Error("no timeline");
   await page.mouse.move(box.x + 300, box.y + 200);
