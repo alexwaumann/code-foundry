@@ -28,7 +28,13 @@ func (s Thread) Snoozed() bool { return !s.SnoozedUntil.IsZero() || !s.SavedAt.I
 // Options.Now. The idle stop stops a snoozed thread's process as any other's. Unsnoozing
 // only clears SnoozedUntil and SavedAt: the thread is left as it is and gets no
 // attention.
+//
+// Given the part of a snooze's or a pin's undo (UndoingReminded), it puts back the pin and the
+// reminder that call found instead (snooze_undo.go), whatever until is.
 func (m *Manager) Snooze(ctx context.Context, id string, until time.Time) (Thread, error) {
+	if r, ok := UndoingRemindedIn(ctx, id); ok {
+		return m.putBackReminded(ctx, id, r)
+	}
 	if until.IsZero() {
 		m.mu.Lock()
 		defer m.mu.Unlock()
@@ -40,8 +46,9 @@ func (m *Manager) Snooze(ctx context.Context, id string, until time.Time) (Threa
 			return Thread{}, err
 		}
 		m.dropPutAwayLocked(rec, "the thread was unsnoozed")
+		reminder := ReminderOf(rec.s)
 		if m.unsnoozeLocked(rec) {
-			m.commitLocked(rec, true)
+			m.commitPartsLocked(ctx, rec, true, remindedParts(ctx, rec, rec.s.Pinned, reminder, false, false))
 			m.log.Info("unsnoozed thread", "thread", id)
 		}
 		return rec.s, nil
@@ -84,7 +91,9 @@ func (m *Manager) SaveForLater(ctx context.Context, id string) (Thread, error) {
 // unarchives the thread, clears a "snooze ended" left by an earlier wake and commits; on a
 // running thread that attention is its process's, cleared there after the commit. Nothing
 // is closed, removed or unpinned. An event an earlier snooze waited on is dropped before
-// set runs (snooze_event.go): set may make the thread wait on a new one.
+// set runs (snooze_event.go): set may make the thread wait on a new one. What the call found
+// goes in its undo (remindedParts); the way back of one (UndoingReminded) goes only while the
+// thread still stands as the call it takes back left it, and puts back the pin with the reminder.
 func (m *Manager) putAway(ctx context.Context, id string, set func(*record)) (Thread, error) {
 	if err := m.refuseResident(id, "snoozed"); err != nil {
 		return Thread{}, err
@@ -102,15 +111,27 @@ func (m *Manager) putAway(ctx context.Context, id string, set func(*record)) (Th
 		m.mu.Unlock()
 		return Thread{}, err
 	}
+	back, undoing := UndoingRemindedIn(ctx, id)
+	if undoing {
+		if err := refuseMovedReminded(rec, back); err != nil {
+			m.mu.Unlock()
+			return Thread{}, err
+		}
+	}
+	// What its undo puts back.
+	pinned, reminder, woke := rec.s.Pinned, ReminderOf(rec.s), woken(rec.s)
 	m.dropPutAwayLocked(rec, "the thread was snoozed") // an archive of itself it asked for
 	m.dropSnoozeEventLocked(rec)
 	set(rec)
+	if b := back.Before; undoing && b != nil {
+		rec.s.Pinned, rec.s.SavedAt, rec.s.AutoSavedAfter = back.PinnedBefore, fromMillis(b.Saved), b.AutoSaved
+	}
 	live := rec.run != nil
 	if !live {
 		clearSnoozeEnded(&rec.s, m.opts.Now()) // a re-snooze: the last wake is old news
 	}
-	m.unarchiveLocked(rec)
-	m.commitLocked(rec, true)
+	unarchived := m.unarchiveLocked(rec)
+	m.commitPartsLocked(ctx, rec, true, remindedParts(ctx, rec, pinned, reminder, woke, unarchived))
 	s := rec.s
 	m.mu.Unlock()
 	if !live {

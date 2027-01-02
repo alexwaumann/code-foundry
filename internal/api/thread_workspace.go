@@ -31,3 +31,8 @@ func (h *Thread) StandsArchived(a thread.Archived) (undo.Where, string) {
 
 // FinishArchived ends an archive's undo, unused, for a's thread: its worktree cleanup runs.
 func (h *Thread) FinishArchived(a thread.Archived) { h.store.FinishArchived(a) }
+
+// StandsReminded is how a thread's part of a snooze's or a pin's undo stands now.
+func (h *Thread) StandsReminded(r thread.Reminded) (undo.Where, string) {
+	return h.store.StandsReminded(r)
+}

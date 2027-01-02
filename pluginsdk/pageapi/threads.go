@@ -22,7 +22,7 @@ var (
 	// ThreadRename is thread.rename.
 	ThreadRename = action[ThreadRenameArgs, *ThreadSummary]("thread.rename", LinkedThread, changes("thread.list", "undo.list"), "Renames the thread, or with auto names it again by its overall task.", takes(threadProcess))
 	// ThreadPin is thread.pin.
-	ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread, changes("thread.list"), "Pins the thread in the sidebar, or unpins it.")
+	ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread, changes("thread.list", "undo.list"), "Pins the thread in the sidebar, or unpins it.")
 	// ThreadArchive is thread.archive.
 	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, changes("layout.get", "pr.get", "terminal.list", "thread.list", "thread.read", "undo.list", "worktree.list"), "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
 

@@ -1927,7 +1927,7 @@ export interface CommandTypes {
     /** Its pending request's id (default: its oldest pending question or permission prompt, else its thread ask) */
     request?: string;
   }, PassedUp | null];
-  /** Pins the thread in the sidebar, or unpins it. The result waits for the page's watches of thread.list. */
+  /** Pins the thread in the sidebar, or unpins it. The result waits for the page's watches of thread.list, undo.list. */
   "thread.pin": [{
     /** false: unpin it. true if left out. */
     pinned?: boolean;
@@ -2026,7 +2026,7 @@ export interface CommandTypes {
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
   }, ThreadSummary | null];
-  /** Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention ("snooze ended"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created. The result waits for the page's watches of layout.get, thread.list. */
+  /** Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention ("snooze ended"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created. The result waits for the page's watches of layout.get, thread.list, thread.read, undo.list. */
   "thread.snooze": [{
     /** The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters) */
     thread: string[];

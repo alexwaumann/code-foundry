@@ -4313,7 +4313,7 @@ declare module "@cf/view" {
           },
           PassedUp | null
       ];
-      /** Pins the thread in the sidebar, or unpins it. The result waits for the page's watches of thread.list. */
+      /** Pins the thread in the sidebar, or unpins it. The result waits for the page's watches of thread.list, undo.list. */
       "thread.pin": [
           {
               /** false: unpin it. true if left out. */
@@ -4445,7 +4445,7 @@ declare module "@cf/view" {
           },
           ThreadSummary | null
       ];
-      /** Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention ("snooze ended"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created. The result waits for the page's watches of layout.get, thread.list. */
+      /** Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention ("snooze ended"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created. The result waits for the page's watches of layout.get, thread.list, thread.read, undo.list. */
       "thread.snooze": [
           {
               /** The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters) */

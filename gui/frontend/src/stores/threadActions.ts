@@ -29,6 +29,8 @@ import { focusCiteTarget } from "./cite";
 import { releaseEdit } from "./citeComment";
 import { getQuotedRequest } from "@/ember/state";
 import { setAnswering } from "./thread";
+import { useThreadsStore } from "./threads";
+import { isSnoozed } from "@/lib/snooze";
 
 export const THREAD_COMMANDS = {
   create: "thread.new",
@@ -87,9 +89,16 @@ export function forkThreadAt(id: string, at: string, source: CommandSource = {})
   return runCommand(THREAD_COMMANDS.fork, { at }, threadContext(id), source);
 }
 
-/** thread.pin with an explicit value (the menu knows the current pin). */
-export function pinThread(id: string, pinned: boolean, source: CommandSource = {}): Promise<boolean> {
-  return runCommand(THREAD_COMMANDS.pin, { pinned: String(pinned) }, threadContext(id), source);
+/**
+ * thread.pin with an explicit value (the menu knows the current pin). From the thread's sidebar
+ * row (`inView`), which shows the pin, its Undo toast shows only where pinning also ends a snooze or
+ * an archive: pinning again does not bring those back.
+ */
+export async function pinThread(id: string, pinned: boolean, source: CommandSource = {}): Promise<boolean> {
+  const t = useThreadsStore.getState().byId[id];
+  const more = pinned && t !== undefined && (t.archivedAtMs !== null || isSnoozed(t));
+  const res = await runCommandForResult(THREAD_COMMANDS.pin, { pinned: String(pinned) }, { ctx: threadContext(id), ...source, ...(source.inView && !more && { undoToast: false }) });
+  return res !== null;
 }
 
 /**

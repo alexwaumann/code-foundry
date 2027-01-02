@@ -3,6 +3,7 @@ package thread
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -139,8 +140,14 @@ func (m *Manager) unarchive(ctx context.Context, id string) (Thread, error) {
 	if event != nil {
 		ev := EventSnooze{PullRequest: event.PullRequest, Condition: event.Condition, Plugin: event.Plugin, Args: event.Args}
 		if _, err := m.SnoozeUntilEvent(ctx, id, ev); err != nil {
-			// It happened meanwhile, or can no longer: the thread stays in the list.
+			// It could not be set up again: the thread stays in the list. One that happened
+			// meanwhile, or can no longer happen, wakes it as the event would have.
 			m.log.Info("the snooze until an event an archive ended is not put back", "thread", id, "err", err)
+			if past := (eventPastError{}); errors.As(err, &past) {
+				if err := m.setSnoozeEnded(ctx, id, true); err != nil {
+					m.log.Warn("mark snooze ended on a thread an undo put back", "thread", id, "err", err)
+				}
+			}
 		}
 	} else if a.Reminder.Until != 0 && !fromMillis(a.Reminder.Until).After(m.opts.Now()) {
 		m.wakeSnoozed() // its time passed meanwhile: it wakes as it would have

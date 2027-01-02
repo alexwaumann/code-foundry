@@ -16,6 +16,7 @@ type ThreadUndoBackend interface {
 	// WorkspaceName is the name of workspace ref (an id or a name); ref when it is not known.
 	WorkspaceName(ref string) string
 	ArchiveUndoBackend
+	SnoozeUndoBackend
 }
 
 // threadUndo is the undo of thread.rename, thread.edit, thread.project.add and

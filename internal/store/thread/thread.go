@@ -716,6 +716,9 @@ type Store interface {
 	// FinishArchived ends the archive's undo that a is a part of, unused: the thread's
 	// worktree cleanup runs, while the thread is still archived as that archive left it.
 	FinishArchived(a Archived)
+	// StandsReminded is how the thread of r, a part of a snooze's or a pin's undo, stands now
+	// (StandsReminded). A way back carries its part in ctx (UndoingReminded).
+	StandsReminded(r Reminded) (undo.Where, string)
 	// RegenerateName names the thread again with the utility model from its most recent
 	// turns, replacing any name, and returns it renamed (regenerate.go). It ignores
 	// threads.auto_name. ErrFailedPrecondition for a resident thread, one with no user
