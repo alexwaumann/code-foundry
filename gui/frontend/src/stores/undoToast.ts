@@ -22,6 +22,13 @@ export interface UndoToast {
   undo: () => void;
   /** Called once it closes, however (not when a newer one replaces it). */
   onClose?: () => void;
+  /**
+   * The dialog on top of the window when the change was made (lib/modalFocus.ts topModal), which
+   * the change was made in: cmd+z is the toast's there as long as that dialog is still the one on
+   * top (keys/bindings.ts undoTakes). Left out, the change was made outside a dialog, and cmd+z
+   * under one is that dialog's.
+   */
+  madeIn?: Element | null;
 }
 
 /** The toast showing; null while none shows. */
@@ -29,6 +36,9 @@ let showing: UndoToast | null = null;
 
 /** A text field was edited while the toast shows: cmd+z there is the field's again (keys/bindings.ts). */
 let edited = false;
+
+/** The dialog the showing toast's change was made in (UndoToast.madeIn), until it closes. */
+let madeIn: Element | null = null;
 
 /** Whether an undo toast shows (keys/bindings.ts gives it cmd+z and Escape then). */
 export function undoShowing(): boolean {
@@ -58,9 +68,9 @@ export function setUndoKeyRule(rule: (target: Element | null) => boolean): () =>
 }
 
 /**
- * The toast's chord is drawn only while cmd+z reaches it: not under a dialog or the palette, nor in
- * a field typed in since it showed, where cmd+z is that dialog's or field's. So it never offers a
- * key that would do nothing. Where the keyboard goes and what opens over the window are followed
+ * The toast's chord is drawn only while cmd+z reaches it: not under a dialog or the palette (but
+ * the one its change was made in), nor in a field typed in since it showed, where cmd+z is that
+ * dialog's or field's. So it never offers a key that would do nothing. Where the keyboard goes and what opens over the window are followed
  * only while a toast shows.
  */
 let keyReaches = false;
@@ -112,6 +122,7 @@ function followKeyboard(): void {
 function showingChanged(): void {
   if (showing) followKeyboard();
   else {
+    madeIn = null;
     unfollow?.();
     unfollow = null;
   }
@@ -123,10 +134,21 @@ export function undoFieldEdited(): boolean {
   return edited;
 }
 
+/**
+ * The dialog the showing toast's change was made in, while it is still open; null for a change
+ * made outside a dialog, and once that dialog has closed. A dialog that closes is gone for good:
+ * were the same element shown again, it would be a dialog opened after the change.
+ */
+export function undoMadeIn(): Element | null {
+  if (madeIn && (!madeIn.isConnected || madeIn.getAttribute("data-state") !== "open")) madeIn = null;
+  return madeIn;
+}
+
 /** Shows t in place of the toast showing; returns its withdrawal, which closes it while it still shows. */
 export function showUndoToast(t: UndoToast): () => void {
   showing = t;
   edited = false;
+  madeIn = t.madeIn ?? null;
   showingChanged();
   notify({
     level: t.level ?? "neutral",

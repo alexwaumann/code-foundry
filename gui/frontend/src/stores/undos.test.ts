@@ -9,7 +9,8 @@ const dismissNotice = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice }));
 const { startUndos, offerUndo, applyUndoEvent, useUndosStore } = await import("./undos");
 const { runCommandForResult } = await import("./commands");
-const { UNDO_TOAST_ID, undoShowing } = await import("./undoToast");
+const { dismissUndo, UNDO_TOAST_ID, undoShowing } = await import("./undoToast");
+const { installKeybindings } = await import("@/keys/bindings");
 
 const removed: UndoView = { id: "u-000000000001", label: "Removed api from “Shop”", action: "Undo" };
 const invoked = () => invokeCommand.mock.calls.map((c) => ({ name: c[0] as string, args: c[2] as Record<string, string> }));
@@ -71,5 +72,56 @@ describe("the daemon's undo in the window", () => {
   it("is not offered for an undo's own way back", async () => {
     await runCommandForResult("workspace.edit", { workspace: "w-1", "add-project": "api" }, { undo: true });
     expect(toasts().some((t) => t.id === UNDO_TOAST_ID)).toBe(false);
+  });
+});
+
+describe("a change made in a dialog (Ember's memory panel)", () => {
+  let uninstall: () => void = () => {};
+  beforeEach(() => {
+    uninstall = installKeybindings();
+  });
+  afterEach(() => {
+    dismissUndo();
+    uninstall();
+    document.body.innerHTML = "";
+  });
+  const dialog = (): HTMLElement => {
+    document.body.insertAdjacentHTML("beforeend", '<div data-slot="dialog-content" data-state="open"></div>');
+    return document.body.lastElementChild as HTMLElement;
+  };
+  /** Whether the toast draws cmd+z: it does only where the key reaches it (keys/bindings.ts undoTakes). */
+  const chordWorks = () => toasts().at(-1)?.action?.chordWorks?.now();
+
+  it("offers cmd+z in the dialog it was run in while that dialog is on top, and once it is gone", async () => {
+    const panel = dialog();
+    await runCommandForResult("ember.memory.remove", { id: "m-1" });
+    expect(chordWorks()).toBe(true);
+    const over = dialog();
+    await vi.waitFor(() => {
+      expect(chordWorks()).toBe(false);
+    });
+    over.remove();
+    await vi.waitFor(() => {
+      expect(chordWorks()).toBe(true);
+    });
+    panel.remove();
+    await vi.waitFor(() => {
+      expect(chordWorks()).toBe(true);
+    });
+  });
+
+  it("leaves cmd+z to a dialog that opened while the command ran", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    invokeCommand.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const run = runCommandForResult("ember.memory.remove", { id: "m-1" });
+    dialog();
+    answer({ message: "Forgot Ember memory m-1", resultJson: "", undo: removed });
+    await run;
+    expect(toasts().at(-1)?.id).toBe(UNDO_TOAST_ID);
+    expect(chordWorks()).toBe(false);
   });
 });

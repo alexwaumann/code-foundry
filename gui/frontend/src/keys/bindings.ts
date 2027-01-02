@@ -52,7 +52,7 @@ import { hasLiveChoices } from "@/palette/liveArgs";
 import { useLayoutStore } from "@/stores/layout";
 import { switchSpaceAt } from "@/shell/spaceActions";
 import { shellDrawn } from "@/stores/shellView";
-import { dismissUndo, noteFieldEdit, runUndo, setUndoKeyRule, UNDO_CHORD, undoFieldEdited, undoShowing } from "@/stores/undoToast";
+import { dismissUndo, noteFieldEdit, runUndo, setUndoKeyRule, UNDO_CHORD, undoFieldEdited, undoMadeIn, undoShowing } from "@/stores/undoToast";
 import { isSnoozed } from "@/lib/snooze";
 import { topModal } from "@/lib/modalFocus";
 import { chordFromEvent, isTakenChord, normalizeChord, terminalYieldable } from "./chord";
@@ -782,15 +782,22 @@ const ESCAPE_LAYER = '[role="menu"][data-state="open"], [data-slot="popover-cont
 const ESCAPE_OWNER = 'input, textarea, select, [aria-controls]:not([role="tab"]), [data-keys-local], [data-terminal-host]';
 
 /**
- * Whether the Undo toast takes this cmd+z or Escape. Neither under a dialog or the
- * palette. cmd+z: from the untouched composer a put-away leaves, but not once the user has typed
- * in a field since the toast showed (the field's undo is wanted then). Escape: only where
- * nothing else on screen owns it (ESCAPE_LAYER, ESCAPE_OWNER, an inline rename); from a bare
- * prompt or a pane body the toast takes it.
+ * Whether the Undo toast takes this cmd+z or Escape. cmd+z: not under a dialog or the palette,
+ * but for the dialog its change was made in, while that one is still on top (a Forget in Ember's
+ * memory panel); one opened since keeps the key. From the untouched composer a put-away leaves,
+ * but not once the user has typed in a field since the toast showed (the field's undo is wanted
+ * then). Escape: never under a dialog, which it closes; elsewhere only where nothing else on
+ * screen owns it (ESCAPE_LAYER, ESCAPE_OWNER, an inline rename); from a bare prompt or a pane
+ * body the toast takes it.
  */
 function undoTakes(chord: string, target: Element | null): boolean {
-  if (topModal() !== null) return false;
-  if (chord === UNDO_CHORD) return !(undoFieldEdited() && (isEditable(target) || target?.closest("[data-terminal-host]")));
+  const modal = topModal();
+  if (chord === UNDO_CHORD) {
+    const madeIn = undoMadeIn();
+    if (modal !== null && modal !== madeIn) return false;
+    return !(undoFieldEdited() && (isEditable(target) || target?.closest("[data-terminal-host]")));
+  }
+  if (modal !== null) return false;
   if (document.querySelector(ESCAPE_LAYER) !== null || useUiStore.getState().renamingThreadId !== null) return false;
   return !target?.closest(ESCAPE_OWNER);
 }

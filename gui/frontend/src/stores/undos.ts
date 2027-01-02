@@ -8,6 +8,7 @@
  */
 import { create } from "zustand";
 import type { UndoView } from "@/api/undo";
+import { topModal } from "@/lib/modalFocus";
 import { notify } from "@/lib/notify";
 import { commandSuccessNotice, runCommandForResult, watchCommands } from "./commands";
 import { showUndoToast } from "./undoToast";
@@ -22,13 +23,17 @@ export const useUndosStore = create<UndosSlice>()(() => ({ list: null }));
 /** The undo that this window's toast offers, and whether undo.list has had it yet. */
 let offered: { id: string; listed: boolean; withdraw: () => void } | null = null;
 
-/** Offers u in the Undo toast, in place of the one showing. */
-export function offerUndo(u: UndoView): void {
+/**
+ * Offers u in the Undo toast, in place of the one showing. `madeIn`: the dialog the change was
+ * made in (UndoToast.madeIn); a page's act leaves it out.
+ */
+export function offerUndo(u: UndoView, madeIn: Element | null = null): void {
   // The change is done, as the draft's Undo toast says (stores/compose.ts).
   const withdraw = showUndoToast({
     level: "success",
     title: u.label,
     ...(u.loses && { description: u.loses }),
+    madeIn,
     undo: () => void takeBack(u),
     onClose: () => {
       if (offered?.id === u.id) offered = null;
@@ -70,9 +75,13 @@ export function applyUndoEvent(list: UndoView[]): void {
 
 /** Starts offering the undos of the commands this window runs; returns the stop. */
 export function startUndos(): () => void {
-  return watchCommands(() => (res) => {
-    if (!res.undo) return false;
-    offerUndo(res.undo);
-    return true; // the toast says what the command did
+  return watchCommands(() => {
+    // Read as the command starts: a dialog opened while it runs is not the one it was run in.
+    const madeIn = topModal();
+    return (res) => {
+      if (!res.undo) return false;
+      offerUndo(res.undo, madeIn);
+      return true; // the toast says what the command did
+    };
   });
 }

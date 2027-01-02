@@ -65,6 +65,7 @@ import { sentComposerText } from "@/lib/userMessage";
 import { draftThreadId } from "@/lib/threadDraft";
 import { citationIds, prepareCitations, projectPrompt, referenceCount, removeReferences, removeProjectTags, projectTagCount, stagedPdfPages, tagsByProject } from "@/lib/prompt";
 import type { Citation } from "@/lib/citation";
+import { topModal } from "@/lib/modalFocus";
 import { notify } from "@/lib/notify";
 import { runLayoutCommand } from "@/shell/commands";
 import { readAttachmentFile } from "./attachments";
@@ -318,6 +319,8 @@ function sayTakenOut(key: string, title: string, undo: () => void): void {
   const withdraw = showUndoToast({
     level: "success",
     title,
+    // Taken out as the user edits: in the dialog on top, if any (a composer in a sheet).
+    madeIn: topModal(),
     undo: () => {
       unsubscribe();
       undo();
