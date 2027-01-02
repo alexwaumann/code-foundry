@@ -86,7 +86,7 @@ import { shownWaiting, wakeLimitShows, waitingOf, type StatusVal, type WaitWorld
 import { deliverAnswer, passUpAnswerWake, wakeQueued } from "./wakeText";
 import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupDone, setupEnded, setupFailed, setupMessage, setupOnBranch, setupCancelled, setupPlanned, setupRetried, setupRowState, setupScript, setupStep, type PlannedStep, type RanStep, type SetupHold, type SetupMessage, type StepEdit } from "./setup";
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./pluginStore";
-import { MockActions } from "./actions";
+import { MockActions, type MockAction } from "./actions";
 import { shellLine, type ShellStep } from "./shellLine";
 import { MockLayout, panes as layoutPanes, type ThreadsOpenAs } from "./layout";
 import { layoutCommands } from "./layoutVerbs";
@@ -493,6 +493,13 @@ function archiveInterrupts(s: { state: ThreadState; status: ThreadStatus; status
 
 /** "end" closes attached streams (after the process exits). */
 type AttachItem = AttachEventInit | "end";
+
+/** What project.remove's undo records of a project (its parts): the project, its actions and its places in the workspaces. */
+export interface RemovedProject {
+  project: MockProject;
+  actions: MockAction[];
+  places: { id: string; primary: boolean }[];
+}
 
 interface MockTerm {
   id: string;
@@ -6473,6 +6480,55 @@ export class World {
   projectInfo(id: string): { name: string; path: string; git: boolean; remotes: string[] } | undefined {
     const r = this.projects.get(id);
     return r && { name: r.name, path: r.path, git: r.git !== false, remotes: r.remotes };
+  }
+
+  /** What removing the project id stops, as project.remove's plan counts it (command.ProjectRemoval): its running action runs, and its open terminals, which the shell reaper closes. */
+  projectRunning(id: string): { running: number; terminals: number } {
+    const panel = ["shell", "action", "setup", "command"];
+    const terminals = [...this.terms.values()].filter((t) => t.state !== TerminalState.EXITED && panel.includes(t.labels.kind ?? "") && t.labels.project === id).length;
+    return { running: this.actions.running(id), terminals };
+  }
+
+  /** What project.remove's undo records of the project id before it goes: the registration, its actions and its places in the workspaces. */
+  removedProject(id: string): RemovedProject {
+    const project = this.projectRef(id);
+    const places = this.workspaceList()
+      .filter((w) => w.members.includes(project.id))
+      .map((w) => ({ id: w.id, primary: w.defaultPrimary === project.id }));
+    return { project, actions: this.actions.ofProject(project.id), places };
+  }
+
+  /** Puts back what removedProject recorded, part by part, as project.restore and workspace.edit do: the registration first, under its id. */
+  restoreProject(g: RemovedProject): { done: string[]; refused: { part: string; code: string; error: string }[] } {
+    const done: string[] = [], refused: { part: string; code: string; error: string }[] = [];
+    const id = g.project.id;
+    if (this.projects.has(id)) done.push(`project:${id}`);
+    else if ([...this.projects.values()].some((p) => p.path === g.project.path)) {
+      refused.push({ part: `project:${id}`, code: "changed", error: "its folder was added again since, as another project" });
+    } else {
+      this.projects.set(id, g.project);
+      this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(g.project) } });
+      done.push(`project:${id}`);
+    }
+    const back = this.projects.get(id) === g.project;
+    for (const a of g.actions) {
+      const why = back ? this.actions.restore(a) : "its project did not come back";
+      if (why) refused.push({ part: `action:${a.id}`, code: back ? "changed" : "not_found", error: why });
+      else done.push(`action:${a.id}`);
+    }
+    for (const place of g.places) {
+      const w = this.workspaces.get(place.id);
+      if (!w || !back) {
+        refused.push({ part: `member:${place.id}`, code: "not_found", error: w ? "its project did not come back" : "the workspace was removed" });
+        continue;
+      }
+      if (!w.members.includes(id)) w.members = [...w.members, id];
+      if (place.primary) w.defaultPrimary = id;
+      this.publishWorkspace(w);
+      done.push(`member:${place.id}`);
+      if (place.primary) done.push(`primary:${place.id}`);
+    }
+    return { done, refused };
   }
 
   /** project.delete and project.remove: the project is gone. */

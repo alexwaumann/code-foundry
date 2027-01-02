@@ -78,7 +78,7 @@ export interface ActionHost {
   exit(terminalId: string, code: number): void;
 }
 
-interface MockAction {
+export interface MockAction {
   id: string;
   projectId: string;
   name: string;
@@ -564,6 +564,27 @@ export class MockActions {
       x.position = i;
       this.host.publish({ event: { case: "updated", value: this.actionMsg(x) } });
     }
+  }
+
+  /** The project's actions, in their order, as project.remove's undo records them. */
+  ofProject(projectId: string): MockAction[] {
+    return this.sorted(projectId).map((a) => ({ ...a }));
+  }
+
+  /** How many of the project's runs run: what its removal stops (action.Manager.Running). */
+  running(projectId: string): number {
+    return this.runs.filter((r) => r.projectId === projectId && r.state === ActionRunState.RUNNING).length;
+  }
+
+  /** Puts back an action that a project's removal took, with its id, after the project's others; a reason when it is refused (action.Manager.Restore). */
+  restore(a: MockAction): string {
+    if (this.actions.has(a.id)) return "";
+    const dup = [...this.actions.values()].find((x) => x.projectId === a.projectId && x.name.toLowerCase() === a.name.toLowerCase());
+    if (dup) return `an action named “${dup.name}” was made since`;
+    const back = { ...a, position: this.sorted(a.projectId).length };
+    this.actions.set(a.id, back);
+    this.host.publish({ event: { case: "updated", value: this.actionMsg(back) } });
+    return "";
   }
 
   /** A project was unregistered: its actions and runs go (background runs are stopped first). */

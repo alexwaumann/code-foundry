@@ -272,6 +272,9 @@ func TestProjectRemovedForgetsActionsAndRuns(t *testing.T) {
 	if _, err := h.db.ExecContext(context.Background(), `DELETE FROM projects WHERE id = 'web'`); err != nil {
 		t.Fatal(err)
 	}
+	if err := h.projects.Unregister(context.Background(), "web"); err != nil {
+		t.Fatal(err)
+	}
 	h.m.ProjectRemoved(context.Background(), "web")
 	snap := h.m.Snapshot()
 	if _, ok := snap.Action(web.ID); ok {

@@ -122,11 +122,12 @@ func undoRun(r *Registry, s UndoStore, codeOf func(error) pageapi.ErrorCode) Com
 		Name: "undo.run",
 		JSON: reflect.TypeFor[pageapi.UndoRan](),
 		// What its ways back change: a project's name and files, a workspace, a branch, a thread, a
-		// theme, settings; thread.read: what shows an undo in a thread says undone, or what the run
-		// left (a theme card, a line of changes). The longest is a branch made again on origin
-		// (git.branch.restore).
-		Page: &PageAction{Changes: []string{"dictation.vocabulary.list", "diff.file", "diff.get", "git.branch.list", "layout.get", "project.list",
-			"settings.get", "theme.list", "thread.list", "thread.read", "undo.list", "workspace.list", "worktree.list"},
+		// theme, settings, a removed project with its actions and worktrees; thread.read: what shows
+		// an undo in a thread says undone, or what the run left (a theme card, a line of changes).
+		// The longest is a branch made again on origin (git.branch.restore).
+		Page: &PageAction{Changes: []string{"action.list", "action.output", "action.runs", "dictation.vocabulary.list", "diff.file", "diff.get",
+			"git.branch.list", "layout.get", "pr.get", "project.list", "settings.get", "theme.list", "thread.list", "thread.read", "undo.list",
+			"workspace.list", "worktree.list"},
 			Takes: project.OriginRestoreTimeout},
 		Title: "Undo",
 		Description: "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, " +

@@ -127,6 +127,8 @@ type ProjectBackend interface {
 	// WorktreeDetail is a worktree's changed files against its base, kept fresh while asked for
 	// (worktree.detail).
 	WorktreeDetail(ctx context.Context, projectID, path string) (*v1.WorktreeDetail, error)
+	// ProjectRemovals back project.remove's undo.
+	ProjectRemovals
 }
 
 func hasProject(c Context) bool { return c.ActiveProjectID != "" }
@@ -162,12 +164,12 @@ func unregisterConfirm(name string) string {
 
 // unregisterDetail is the text under project.remove's question. The clean worktrees that the app
 // made and no thread uses go too: they hold nothing that is not on a branch, and the branches stay.
-const unregisterDetail = "Its actions and settings are deleted. Adding it again does not bring them back. " +
+const unregisterDetail = "Its actions, settings and places in workspaces are deleted. Adding it again does not bring them back. " +
 	"The folder stays where it is. Threads in it lose their worktree."
 
 // unregisterDetailUnread is that text for a project whose folder cannot be read, such as one the
 // user moved: there is no folder to stay where it is.
-const unregisterDetailUnread = "Its actions and settings are deleted. Adding it again does not bring them back. " +
+const unregisterDetailUnread = "Its actions, settings and places in workspaces are deleted. Adding it again does not bring them back. " +
 	"Nothing on disk is touched. Threads in it lose their worktree."
 
 // unregisterDetailOf is project.remove's detail for project id: unregisterDetailUnread when
@@ -242,10 +244,10 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 		Command{
 			Name: "project.remove",
 			// pr.get: whether a project has its GitHub repository decides if a new thread clones it (work).
-			Page:          &PageAction{Changes: []string{"action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "worktree.list"}},
+			Page:          &PageAction{Changes: []string{"action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "undo.list", "workspace.list", "worktree.list"}},
 			JSON:          NoJSON,
 			Title:         "Remove Project",
-			Description:   "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.",
+			Description:   "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch), once its undo can no longer bring it back; nothing else on disk is touched. Its undo brings back the project, its actions and its places in workspaces.",
 			Category:      "Project",
 			Args:          []ArgSpec{picked(positional(projectArg), PickProject)},
 			When:          hasProject,
@@ -257,6 +259,9 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 				id := a.String("project")
 				return unregisterConfirm(legible(r.projectNamer(ctx)(id))), unregisterDetailOf(ctx, r, id)
 			},
+			// Its undo puts everything back but running action runs, which its plan names: where it
+			// names none and the toast shows, nothing asks first.
+			Undo:          projectRemoveUndo(b),
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				id := a.String("project")
@@ -382,6 +387,7 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 		editCommand(r, b, projectArg),
 		locateCommand(b, projectArg),
 		worktreeDetailCommand(b, projectArg),
+		projectRestoreCommand(b),
 	)...)
 }
 

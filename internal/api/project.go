@@ -58,12 +58,9 @@ type Project struct {
 	// baseFromOrigin reads projects.base_from_origin for CreateWorktree; nil is on
 	// (WithBaseFromOrigin).
 	baseFromOrigin func() bool
-	// beforeUnregister runs before Unregister forgets a project (WithBeforeUnregister);
-	// nil is nothing.
-	beforeUnregister func(ctx context.Context, projectID string)
-	// afterUnregister runs once Unregister forgot a project, before it replies
-	// (WithAfterUnregister); nil is nothing.
-	afterUnregister func(ctx context.Context, projectID string)
+	// removal forgets a project with its undo, and has the other stores let go of it
+	// (WithRemoval); nil only unregisters it.
+	removal Removal
 }
 
 var _ codefoundryv1connect.ProjectServiceHandler = (*Project)(nil)
@@ -115,33 +112,15 @@ func (h *Project) Register(ctx context.Context, req *connect.Request[v1.Register
 	return connect.NewResponse(&v1.RegisterProjectResponse{Project: projectToProto(r)}), nil
 }
 
-// WithBeforeUnregister sets what runs before Unregister forgets a project: the daemon
-// cleans up the worktrees the app made for it that nothing uses, which nothing can
-// remove once it is gone.
-func (h *Project) WithBeforeUnregister(f func(ctx context.Context, projectID string)) *Project {
-	h.beforeUnregister = f
-	return h
-}
-
-// WithAfterUnregister sets what runs once Unregister forgot a project, before it replies:
-// the daemon has the other stores let go of it (its actions and runs, its place in
-// workspaces), so the reply shows them without it. They also follow the project store's
-// event, which covers a project gone any other way.
-func (h *Project) WithAfterUnregister(f func(ctx context.Context, projectID string)) *Project {
-	h.afterUnregister = f
-	return h
-}
-
-// Unregister forgets a project.
+// Unregister forgets a project: through the removal (WithRemoval), which the project.remove
+// that calls it records an undo of.
 func (h *Project) Unregister(ctx context.Context, id string) error {
-	if h.beforeUnregister != nil {
-		h.beforeUnregister(ctx, id)
+	forget := h.projects.Unregister
+	if h.removal != nil {
+		forget = h.removal.Remove
 	}
-	if err := h.projects.Unregister(ctx, id); err != nil {
+	if err := forget(ctx, id); err != nil {
 		return projectError(err)
-	}
-	if h.afterUnregister != nil {
-		h.afterUnregister(ctx, id)
 	}
 	return nil
 }

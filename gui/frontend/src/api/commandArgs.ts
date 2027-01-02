@@ -188,6 +188,7 @@ export interface CommandArgNames {
   "project.publish-owners": "allow-stale" | "select";
   "project.remove": "project" | "reason";
   "project.rename": "name" | "project";
+  "project.restore": "project";
   "repo.get": "repo" | "select";
   "repo.search": "query" | "select";
   "request.answer": "decision" | "id" | "message";

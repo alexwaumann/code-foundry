@@ -170,7 +170,7 @@ Projects, their checkouts, and what is in them.
 | `project.locate` | project, **path** | Tell a project where its folder went after it was moved or renamed outside the app: it keeps its id, its threads and open tabs follow, and its worktrees are repaired (`left` names those that were not). No undo: locating it again corrects a wrong folder. |  |
 | `project.publish` | project, owner, name, visibility | Put a project on GitHub. With `ask`, the user picks the owner and the visibility in the app's publish dialog. | `project.github.publish` |
 | `project.rename` | **name**, project | Rename a project. |  |
-| `project.remove` ⚿ | project | Stop tracking a project. Clean worktrees that the app made and nobody uses go too. | `project.unregister` |
+| `project.remove` ⚿ | project | Stop tracking a project. Clean worktrees that the app made and nobody uses go too, once its undo can no longer bring the project back. The undo brings back the project under its id, its actions and its places in workspaces. | `project.unregister` |
 | `project.delete` ⚿ | project | Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. Where the Trash refuses it, nothing is deleted. |  |
 
 `project.add` with `ask` opens the Add Project dialog, as the app's own Add project does, and the call waits for the user
@@ -580,7 +580,7 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 
 **An undo's way back.** Only `undo.run` calls them, with what the change recorded, never with arguments of anybody's own.
 
-`git.branch.restore`, which makes a deleted branch again at the commit it was at: open arguments could make any branch again at any commit. `workspace.restore`, which brings a removed workspace back as it was, its folder from where the app kept it: open arguments could move any folder the app keeps for an undo.
+`git.branch.restore`, which makes a deleted branch again at the commit it was at: open arguments could make any branch again at any commit. `workspace.restore`, which brings a removed workspace back as it was, its folder from where the app kept it: open arguments could move any folder the app keeps for an undo. `project.restore`, which registers a removed project again under its id and puts back its actions and its places in workspaces: open arguments could register any folder under any id, or give a project any command as an action.
 
 `view.find` is `page.find` and `thread.find` today, each with `.next` and `.previous`, and `view.back` has `view.forward`: they are internal under those names until they become one name each.
 

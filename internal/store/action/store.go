@@ -342,14 +342,21 @@ func (m *Manager) Delete(ctx context.Context, id string) error {
 // ProjectRemoved forgets an unregistered project's actions (the database cascades; this
 // deletes them too and updates the snapshot) and its runs, killing the background ones
 // still running. Its terminal runs are the shell reaper's: they carry the project label.
+// A project registered again by the time this runs keeps them: the event that this follows
+// can arrive after an undo of the removal put the project back, and Restore, which puts its
+// actions back after the project, takes the same lock.
 func (m *Manager) ProjectRemoved(ctx context.Context, projectID string) {
 	if projectID == "" {
+		return
+	}
+	m.mu.Lock()
+	if _, back := m.opts.Projects.Snapshot().Project(projectID); back {
+		m.mu.Unlock()
 		return
 	}
 	if err := deleteProjectActions(context.WithoutCancel(ctx), m.opts.DB, projectID); err != nil {
 		m.log.Warn("forget an unregistered project's actions", "project", projectID, "err", err)
 	}
-	m.mu.Lock()
 	var gone []string
 	for id, a := range m.byID {
 		if a.ProjectID == projectID {

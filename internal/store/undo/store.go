@@ -134,6 +134,29 @@ func (r *Recorder) Vouch() {
 // Class is the class of what r records.
 func (r *Recorder) Class() Class { return r.plan.Class }
 
+// Vouched reports whether the call's question went because of this undo (Vouch): an act that
+// finds more to take than its undo was prepared for then refuses rather than take it unasked.
+func (r *Recorder) Vouched() bool {
+	if r == nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.vouched
+}
+
+// Holds reports whether ctx's call has written its pending undo (RecordPending) and not ended
+// it yet: what the act holds back for that undo, rather than do at once, it may hold only then.
+func Holds(ctx context.Context) bool {
+	r := From(ctx)
+	if r == nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.pending
+}
+
 type recorderKey struct{}
 
 // WithRecorder is ctx for a call that records its undo with r; nil for one that records none,

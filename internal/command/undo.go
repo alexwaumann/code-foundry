@@ -38,7 +38,7 @@ type Undo struct {
 	// AskedUnlessToast: the command's question (Confirm, as ConfirmIf narrows it) goes for a call
 	// whose undo puts everything back and whose caller shows the toast with it (ShowsToast). It
 	// stays everywhere else: the terminal, a thread, a page's or a plugin's own call. Only an
-	// exact undo may let it go.
+	// exact undo may let it go, and only for a call whose plan loses nothing (UndoPlan.Loses).
 	AskedUnlessToast bool
 }
 
@@ -46,7 +46,9 @@ type Undo struct {
 type UndoPlan struct {
 	// Label is what the change did, as the user reads it: "Removed beta from “login”".
 	Label string
-	// Loses is what taking it back does not put back; "" for nothing.
+	// Loses is what taking it back does not put back; "" for nothing. A call whose plan says
+	// something is lost does not get everything back, so its undo is compensating, whatever the
+	// command's class (planClass), and its question stays (Undo.AskedUnlessToast asks an exact undo).
 	Loses string
 }
 

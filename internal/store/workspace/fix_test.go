@@ -159,6 +159,9 @@ func TestDefaultPrimaryFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := e.pf.Unregister(ctx, "r-web"); err != nil {
+		t.Fatal(err)
+	}
 	if err := e.m.ProjectRemoved(ctx, "r-web"); err != nil {
 		t.Fatal(err)
 	}

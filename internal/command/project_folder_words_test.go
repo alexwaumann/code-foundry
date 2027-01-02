@@ -37,8 +37,8 @@ func TestProjectFolderGoneWords(t *testing.T) {
 		t.Errorf("list:\n%s\nwant:\n%s", res.Message, want)
 	}
 	for _, tt := range []struct{ id, want string }{
-		{"p-gone", "Remove “notes” from Code Foundry?\nIts actions and settings are deleted. Adding it again does not bring them back. Nothing on disk is touched. Threads in it lose their worktree."},
-		{"p-ok", "Remove “app” from Code Foundry?\nIts actions and settings are deleted. Adding it again does not bring them back. The folder stays where it is. Threads in it lose their worktree."},
+		{"p-gone", "Remove “notes” from Code Foundry?\nIts actions, settings and places in workspaces are deleted. Adding it again does not bring them back. Nothing on disk is touched. Threads in it lose their worktree."},
+		{"p-ok", "Remove “app” from Code Foundry?\nIts actions, settings and places in workspaces are deleted. Adding it again does not bring them back. The folder stays where it is. Threads in it lose their worktree."},
 	} {
 		_, err := reg.Invoke(ctx, command.Context{}, "project.remove", map[string]string{"project": tt.id})
 		var ce *command.ConfirmError

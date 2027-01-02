@@ -51,7 +51,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"file.show",
 		// The reads that RegisterReads gives a command of their names, the window's own too.
 		"backdrop.list", "backdrop.read", "ember.task.version", "ember.task.version.file", "file.directories", "file.ignored", "file.infer", "file.viewable",
-		"project.inspect", "project.publish-owners", "repo.get", "repo.search", "thread.commands.builtin", "thread.placement", "thread.request", "worktree.cleanable", "worktree.detail",
+		"project.inspect", "project.publish-owners", "project.restore", "repo.get", "repo.search", "thread.commands.builtin", "thread.placement", "thread.request", "worktree.cleanable", "worktree.detail",
 		"diff.file", "diff.get", "file.match", "file.read", "file.search", "file.stat", "git.branch.list", "git.log", "pr.image", "pr.reviewers", "terminal.text",
 	}
 	var got []string

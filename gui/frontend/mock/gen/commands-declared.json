@@ -2048,11 +2048,12 @@
     },
     "project.remove": {
       "confirm": "Remove “{project}” from Code Foundry?",
-      "confirmDetail": "Its actions and settings are deleted. Adding it again does not bring them back. The folder stays where it is. Threads in it lose their worktree.",
+      "confirmDetail": "Its actions, settings and places in workspaces are deleted. Adding it again does not bring them back. The folder stays where it is. Threads in it lose their worktree.",
       "confirmLabel": "Remove project",
       "speaksForUser": true,
       "computed": [
         "confirm",
+        "confirmIf",
         "when"
       ],
       "args": {
@@ -2075,6 +2076,15 @@
           "context": "project",
           "required": true,
           "id": "project"
+        }
+      }
+    },
+    "project.restore": {
+      "noKeybinding": true,
+      "internal": "undo",
+      "args": {
+        "project": {
+          "required": true
         }
       }
     },

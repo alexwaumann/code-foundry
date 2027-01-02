@@ -449,6 +449,9 @@ func TestSetPortsRefuses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := h.projects.Unregister(ctx, "web"); err != nil {
+		t.Fatal(err)
+	}
 	h.m.ProjectRemoved(ctx, "web")
 	sub := bus.Subscribe[Event](h.bus, 8)
 	defer sub.Close()

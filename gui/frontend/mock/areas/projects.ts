@@ -24,7 +24,7 @@ import { cleanedWorktrees } from "../publicRecords";
 import { renameProjectIn } from "../projectRename";
 import { setIncludeIgnoredIn } from "../includeIgnored";
 import { withProjectUndo } from "./projectUndo";
-import { undoPrincipal } from "../undoCaller";
+import { showsToast, undoPrincipal } from "../undoCaller";
 import { ConfirmNeeded, mergedClean, type MockProject, type MockWorktree, type World } from "../world";
 import type { AreaCommands } from "./area";
 import { fetchOp, gitOpResult, gitOpsCommands, notGit, whyNotGit } from "./projectGitOps";
@@ -258,14 +258,24 @@ async function fetchProject(world: World, id: string): Promise<InvokeOut> {
  * project.remove: first the worktrees the app made that are clean and that no
  * thread, terminal or workspace holds (WithBeforeUnregister), then the project.
  */
-function unregister(world: World, id: string): void {
+function unregister(world: World, id: string, held = false): void {
   const project = projectOf(world, id);
-  if (project.git !== false) {
+  if (project.git !== false && !held) {
     for (const w of [...project.worktrees]) {
       if (!w.isMain && mergedCleanOrClean(w) && !world.cleanupHold(w.path)) world.dropWorktree(w.path);
     }
   }
   world.removeProject(id);
+}
+
+/** What a project's removal loses, as its plan says (command.ProjectRemoval): "" when nothing runs. */
+function removalLoses(n: { running: number; terminals: number }): string {
+  if (n.running > 0 && n.terminals > 0) return "Its running actions and open terminals were stopped";
+  if (n.running === 1) return "Its running action was stopped";
+  if (n.running > 1) return "Its running actions were stopped";
+  if (n.terminals === 1) return "Its open terminal was closed";
+  if (n.terminals > 1) return "Its open terminals were closed";
+  return "";
 }
 
 /** The archived verdict's "may go": made by the app, on a branch, nothing uncommitted (merged or not). */
@@ -512,13 +522,30 @@ function projectCommands(world: World): CommandEntry[] {
     }),
     verb("project.remove", {
       when: hasProject,
+      // Its undo puts back everything but what runs (Undo.AskedUnlessToast, UndoPlan.Loses): not
+      // where the toast offers it, and asked while an action runs or a terminal is open.
+      confirmIf: (ctx, a) => !(showsToast(ctx) && undoPrincipal(ctx) !== "" && removalLoses(world.projectRunning(a.project ?? "")) === ""),
       confirm: (_ctx, a) => [
         `Remove “${name(a.project ?? "")}” from Code Foundry?`,
-        `Its actions and settings are deleted. Adding it again does not bring them back. ${world.projects.get(a.project ?? "")?.error ? "Nothing on disk is touched." : "The folder stays where it is."} Threads in it lose their worktree.`,
+        `Its actions, settings and places in workspaces are deleted. Adding it again does not bring them back. ${world.projects.get(a.project ?? "")?.error ? "Nothing on disk is touched." : "The folder stays where it is."} Threads in it lose their worktree.`,
       ],
-      run: (_ctx, a) => {
-        unregister(world, a.project ?? "");
-        return `removed project ${a.project ?? ""}`;
+      run: (ctx, a) => {
+        const id = a.project ?? "";
+        const gone = world.removedProject(id);
+        const loses = removalLoses(world.projectRunning(id));
+        const principal = undoPrincipal(ctx);
+        // With an undo, the worktrees it made stay until the undo ends (the mock's never does).
+        unregister(world, id, principal !== "");
+        const out = `removed project ${id}`;
+        const undoJson = world.undos.record(principal, "project.remove", `Removed project “${gone.project.name}”`, () => Promise.resolve(world.restoreProject(gone)), loses ? { class: "compensating", loses } : {});
+        return undoJson ? Promise.resolve({ message: out, resultJson: "", undoJson }) : out;
+      },
+    }),
+    // project.remove's way back: the mock's undo restores the project itself, and the internal
+    // check refuses every other caller before this runs.
+    verb("project.restore", {
+      run: () => {
+        throw new CommandError("refused", "project.restore runs only as an undo's way back");
       },
     }),
     verb("worktree.new", {

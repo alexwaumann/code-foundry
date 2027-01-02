@@ -421,7 +421,8 @@ func (m *Manager) ProjectRemoved(ctx context.Context, projectID string) error {
 			continue
 		}
 		_, err := m.update(ctx, w.ID, func(w *Workspace) error {
-			if !w.Member(projectID) {
+			// Registered again since (an undo of its removal), its place comes back rather than goes.
+			if _, back := m.opts.Projects.Snapshot().Project(projectID); back || !w.Member(projectID) {
 				return nil
 			}
 			DropMember(w, projectID)

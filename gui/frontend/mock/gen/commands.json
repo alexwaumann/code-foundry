@@ -5297,7 +5297,7 @@
     {
       "name": "project.remove",
       "title": "Remove Project",
-      "description": "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.",
+      "description": "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch), once its undo can no longer bring it back; nothing else on disk is touched. Its undo brings back the project, its actions and its places in workspaces.",
       "category": "Project",
       "args": [
         {
@@ -5410,6 +5410,24 @@
           "name": "origin-commit",
           "type": "ARG_TYPE_STRING",
           "description": "The commit to make origin's branch again at (git.branch.delete's originCommit)"
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true,
+      "internal": true
+    },
+    {
+      "name": "project.restore",
+      "title": "Restore Project",
+      "description": "Put back what project.remove took, as its undo recorded it: the project, under its id, with its name and include patterns, its actions whose names are free, and its places in workspaces.",
+      "category": "Project",
+      "args": [
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The id of the project that was removed",
+          "positional": true
         }
       ],
       "noPalette": true,
