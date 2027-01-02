@@ -2140,6 +2140,7 @@ type PluginScope string
 PluginScope has "global"
 PluginScope has "thread"
 PluginScope has "project"
+PluginScope has "workspace"
 PluginScope has "worktree"
 PluginScope has "pr"
 PluginScope has "item"

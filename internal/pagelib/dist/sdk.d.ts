@@ -6628,7 +6628,7 @@ declare module "@cf/view" {
       gallery: boolean;
   }
   /** PluginScope is what one tab or page of a plugin is about. */
-  export type PluginScope = "global" | "thread" | "project" | "worktree" | "pr" | "item" | "file";
+  export type PluginScope = "global" | "thread" | "project" | "workspace" | "worktree" | "pr" | "item" | "file";
   /** PluginWake is an event of a plugin that a thread can wait for. */
   export interface PluginWake {
       name: string;

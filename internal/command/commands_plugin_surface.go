@@ -55,7 +55,7 @@ func UiContextToProto(c Context) *v1.UiContext {
 }
 
 // surfaceArgs are the args naming a surface instance: plugin, view, and the
-// context its scope reads (thread or project; --context-* work too).
+// context its scope reads (thread, project or workspace; --context-* work too).
 func surfaceArgs() []ArgSpec {
 	return []ArgSpec{
 		{Name: "plugin", Type: String, Required: true, Positional: true, Description: "Plugin name (code-foundry plugin list)"},
@@ -67,6 +67,7 @@ func surfaceArgs() []ArgSpec {
 		{Name: "file", Type: Path, Description: "File for a file view (with --thread as the thread of its tab)"},
 		{Name: "worktree", Type: Path, Description: "Checkout for a worktree view, as the app's Diff tab gives it (with --thread as the thread of its tab)"},
 		{Name: "project", Type: String, Context: ContextProject, Description: "Project a project scoped view is for"},
+		{Name: "workspace", Type: String, Context: ContextWorkspace, Description: "Workspace a workspace scoped view is for: its id"},
 	}
 }
 
@@ -89,8 +90,10 @@ func surfaceRef(uctx Context, a Args) (*v1.SurfaceRef, error) {
 	if len(given) > 1 {
 		return nil, InvalidArg(given[0], "choose one of --file, --worktree, --item, or --repo and --number")
 	}
-	if a.Given("project") {
-		return nil, InvalidArg("project", "cannot combine a project with an item, file, worktree or pull request")
+	for _, name := range []string{"project", "workspace"} {
+		if a.Given(name) {
+			return nil, InvalidArg(name, "cannot combine a %s with an item, file, worktree or pull request", name)
+		}
 	}
 	ref.Context = &v1.UiContext{Origin: uctx.Origin}
 	if a.Given("thread") {
@@ -167,7 +170,9 @@ func pluginOpen(b PluginSurfaceBackend, lay layoutstore.Store) Command {
 // page's tab is for the thread that the page is in or acts for, so it names none. An HTML page
 // names the plugin; a plugin's page opens a view of its own and leaves it out.
 func pluginOpenArgs() []ArgSpec {
-	args := slices.DeleteFunc(surfaceArgs(), func(a ArgSpec) bool { return slices.Contains([]string{"project", "file", "worktree"}, a.Name) })
+	args := slices.DeleteFunc(surfaceArgs(), func(a ArgSpec) bool {
+		return slices.Contains([]string{"project", "workspace", "file", "worktree"}, a.Name)
+	})
 	for i, a := range args {
 		if a.Name == "thread" {
 			args[i] = notForPages(a)

@@ -1269,6 +1269,7 @@ export class World {
       return t ? { id, archived: t.archivedAt !== null, projectId: t.projectId, worktreePath: t.worktreePath, workspaceId: t.workspaceId, ...(pr ? { pr: { slug: pr.slug, number: pr.number, url: pr.url } } : {}) } : undefined;
     },
     projectExists: (id) => this.projects.has(id),
+    workspaceExists: (id) => this.workspaces.has(id),
     ownedThreads: (owner) => [...this.threads.values()].filter((t) => t.owner === owner).map((t) => t.id),
     archiveThread: (id) => {
       if (this.threads.get(id)?.archivedAt === null) this.archiveThread(id, true);

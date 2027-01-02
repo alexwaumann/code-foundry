@@ -1,7 +1,7 @@
 /**
  * Opening a plugin surface from a `ShowView panel.plugin.<plugin>.<surface>[?thread=…|
- * ?project=…|?worktree=…]` intent (the surface's show command): the query's thread or project
- * becomes the selection when it is not already, then the surface's tab opens (or activates) in
+ * ?project=…|?workspace=…|?worktree=…]` intent (the surface's show command): the query's thread,
+ * project or workspace becomes the selection when it is not already, then the surface's tab opens (or activates) in
  * that selection's panel. A worktree query keeps the selection (the panel shows for whatever
  * holds that worktree now). The caller (views.ts showView) closes a page over the content area
  * first, since it hides the panel.
@@ -13,6 +13,7 @@ import { openTab } from "@/shell/host";
 import { surfaceManifestOf } from "./plugins";
 import { useThreadsStore } from "./threads";
 import { useUiStore } from "./ui";
+import { useWorkspacesStore } from "./workspaces";
 import { surfaceTab } from "@/surfaces/plugin";
 
 export const PLUGIN_VIEW_PREFIX = "panel.plugin.";
@@ -47,10 +48,15 @@ export function showPluginView(name: string): boolean {
   const ui = useUiStore.getState();
   const thread = parsed.params.get("thread") ?? "";
   const project = parsed.params.get("project") ?? "";
+  const workspace = parsed.params.get("workspace") ?? "";
   if (thread) {
     if (!(ui.selection.kind === "thread" && ui.selection.id === thread) && thread in useThreadsStore.getState().byId) ui.select({ kind: "thread", id: thread });
   } else if (project && getUiContext().activeProjectId !== project) {
     ui.select({ kind: "compose", projectId: project });
+  } else if (workspace && getUiContext().activeWorkspaceId !== workspace) {
+    // As a composer tab of the workspace: its first member is the project of the context.
+    const first = useWorkspacesStore.getState().byId[workspace]?.members[0]?.projectId ?? "";
+    ui.select({ kind: "compose", projectId: first, workspaceId: workspace });
   }
   openTab("current", surfaceTab(m));
   return true;

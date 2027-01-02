@@ -120,6 +120,8 @@ const ScopeProject pageapi.PluginScope = "project"
 	ScopeProject: one for each project.
 const ScopeThread pageapi.PluginScope = "thread"
 	ScopeThread: one for each thread, and what a surface without a scope has.
+const ScopeWorkspace pageapi.PluginScope = "workspace"
+	ScopeWorkspace: one for each workspace.
 const ScopeWorktree pageapi.PluginScope = "worktree"
 	ScopeWorktree: one for each checkout.
 const ToastError ToastLevel = "error"
@@ -765,7 +767,7 @@ UiContext.Path string `json:"path,omitempty"`
 UiContext.PathInWorktree string `json:"pathInWorktree,omitempty"`
 	That file's path in WorktreePath, as Git has it: what diff.file takes.
 UiContext.ProjectID string `json:"projectId,omitempty"`
-	ProjectID is the project of that thread or tab.
+	ProjectID is the project of that thread or tab, or the one a project surface shows.
 UiContext.Repo string `json:"repo,omitempty"`
 	Repo and Number are the pull request's, Repo as owner/name.
 UiContext.TerminalID string `json:"terminalId,omitempty"`
@@ -773,7 +775,7 @@ UiContext.TerminalID string `json:"terminalId,omitempty"`
 UiContext.ThreadID string `json:"threadId,omitempty"`
 	ThreadID is the thread the user was in, "" for none.
 UiContext.WorkspaceID string `json:"workspaceId,omitempty"`
-	WorkspaceID is the thread's workspace.
+	WorkspaceID is the thread's workspace, or the one a workspace surface shows.
 UiContext.WorktreePath string `json:"worktreePath,omitempty"`
 	WorktreePath is the checkout's folder, an absolute path.
 type Update[R any] struct

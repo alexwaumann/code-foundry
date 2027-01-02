@@ -312,6 +312,7 @@ export interface PluginDeps {
   openTab: (tab: { kind: string; thread: string; title: string }, focus: boolean, pane?: string, by?: string) => { space?: string; pane?: string; tab?: string; existing?: boolean; rev: number };
   thread: (id: string) => ThreadFacts | undefined;
   projectExists: (id: string) => boolean;
+  workspaceExists: (id: string) => boolean;
   /** The ids of the threads an owner has, archived ones too. */
   ownedThreads: (owner: string) => string[];
   archiveThread: (id: string) => void;
@@ -1867,12 +1868,13 @@ export class MockPlugins {
   // -------------------------------------------------------------------------------------
   // Surfaces
 
-  /** factEnv's thread, project and worktree for a context. */
-  private env(ctx: UiContext | undefined): { thread?: ThreadFacts; projectId: string; worktree: string } {
+  /** factEnv's thread, project, workspace and worktree for a context. */
+  private env(ctx: UiContext | undefined): { thread?: ThreadFacts; projectId: string; workspaceId: string; worktree: string } {
     const thread = ctx?.activeThreadId ? this.deps.thread(ctx.activeThreadId) : undefined;
     const projectId = ctx?.activeProjectId || thread?.projectId || "";
+    const workspaceId = ctx?.activeWorkspaceId || thread?.workspaceId || "";
     const worktree = ctx?.activeWorktreePath || thread?.worktreePath || "";
-    return { thread, projectId: projectId && this.deps.projectExists(projectId) ? projectId : "", worktree };
+    return { thread, projectId: projectId && this.deps.projectExists(projectId) ? projectId : "", workspaceId: workspaceId && this.deps.workspaceExists(workspaceId) ? workspaceId : "", worktree };
   }
 
   /** scopeOf: the instance's scope id for a surface in a context, or why the context lacks it. */
@@ -1883,6 +1885,8 @@ export class MockPlugins {
         return { scope: "global", why: "", threadId: "" };
       case "project":
         return env.projectId ? { scope: `project:${env.projectId}`, why: "", threadId: "" } : { scope: "", why: "it shows a project: select one (or pass --context-project)", threadId: "" };
+      case "workspace":
+        return env.workspaceId ? { scope: `workspace:${env.workspaceId}`, why: "", threadId: "" } : { scope: "", why: "it shows a workspace: select one (or pass --context-workspace)", threadId: "" };
       case "worktree":
         return env.worktree ? { scope: `worktree:${env.worktree}`, why: "", threadId: "" } : { scope: "", why: "it shows a worktree: select one (or pass --context-worktree)", threadId: "" };
       case "pr":
@@ -2577,7 +2581,7 @@ export class MockPlugins {
     if (a.item !== undefined || a.repo !== undefined || a.number !== undefined) throw precondition("the mock daemon opens no tab for an item or a pull request");
     const available = this.surfaceAvailable(p, s, ctx);
     if (!available.ok) throw precondition(available.reason);
-    if (s.scope === "project" || s.scope === "worktree") throw precondition("use the surface's show command for this scope");
+    if (s.scope === "project" || s.scope === "workspace" || s.scope === "worktree") throw precondition(`use the surface's show command for ${s.scope} tabs`);
     const out = this.placeTab(p, s, this.scopeOf(s, ctx).threadId, ctx, a);
     // What a page's plugin.open gives (pageapi.NavigationResult): the message has the tab's ids.
     const tab = JSON.parse(out.resultJson) as { existing?: boolean; focused?: boolean };

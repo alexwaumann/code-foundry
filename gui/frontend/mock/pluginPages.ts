@@ -1,7 +1,7 @@
 /**
  * Page plugins in the mock: those with no program of their own. A surface's view is its
  * document, read from the plugin's folder on the mock disk, with the context it is told
- * (internal/store/plugin frontend.go, target.go, file_surface.go, worktree_surface.go); a page keeps its own values and shares
+ * (internal/store/plugin frontend.go, target.go, file_surface.go, worktree_surface.go, project_target.go); a page keeps its own values and shares
  * some with its surface's other pages (page_preferences.go). Of the operations a page can ask for
  * it has the reads (pageResources.ts) and the actions (artifactActions.ts).
  */
@@ -28,6 +28,7 @@ export interface PageContext {
   threadId?: string;
   projectId?: string;
   worktreePath?: string;
+  workspaceId?: string;
   pathInWorktree?: string;
   repo?: string;
   number?: number;
@@ -60,6 +61,9 @@ const scopeId = (scope: string, path: string, ...more: string[]) => `${scope}:${
 export interface TargetDeps {
   /** The registered checkout that holds a path (pluginFacts.Checkout). */
   checkout: (path: string) => { projectId: string; worktreePath: string } | undefined;
+  /** Whether the host knows a project or a workspace (pluginFacts.Project, .Workspace). */
+  projectExists?: (id: string) => boolean;
+  workspaceExists?: (id: string) => boolean;
   /** The files that the user showed to a File tab's view (plugin.FileGrants, mock/fileGrants.ts). */
   fileGrants?: () => Pick<FileGrants, "showablePlace" | "grant">;
   /** The window's layout tab called id (plugin.Options.TabOf): a Gallery tab's images. */
@@ -75,10 +79,13 @@ const notShown = () => new ConnectError("failed precondition: this file is shown
 const neverShown = () => new ConnectError("failed precondition: pages may not read this file", Code.FailedPrecondition, undefined, [{ desc: FileNeverShownSchema, value: {} }]);
 interface Placed { scope: string; context: PageContext }
 
+/** itemID (target.go): an item's id, and a project's or a workspace's as the stores spell them. */
+const ITEM_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
 /** targetScopes (target.go): the scopes that take a target, by name. */
 const targetScopes: Readonly<Record<string, (value: string, threadId: string, deps: TargetDeps, at?: TabView) => Placed>> = {
   item(item) {
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(item)) throw invalid("expected an item id of 1 to 128 letters, digits, dots, underscores or hyphens starting with a letter or digit");
+    if (!ITEM_ID.test(item)) throw invalid("expected an item id of 1 to 128 letters, digits, dots, underscores or hyphens starting with a letter or digit");
     return { scope: `item:${item}`, context: { item } };
   },
   pr(value, threadId) {
@@ -111,6 +118,17 @@ const targetScopes: Readonly<Record<string, (value: string, threadId: string, de
     const at = deps.checkout(path);
     if (at?.worktreePath !== path) throw new ConnectError(`failed precondition: no project has a checkout at ${path}`, Code.FailedPrecondition);
     return { scope: scopeId("worktree", path, threadId, at.projectId, frame ?? ""), context: { projectId: at.projectId, worktreePath: path, ...(threadId && { threadId }) } };
+  },
+  // project_target.go: the id is all of the context, and the target the scope id.
+  project(id, _threadId, deps) {
+    if (!ITEM_ID.test(id)) throw invalid("expected a project id, as project.list gives it");
+    if (deps.projectExists && !deps.projectExists(id)) throw new ConnectError(`not found: no project ${id}`, Code.NotFound);
+    return { scope: `project:${id}`, context: { projectId: id } };
+  },
+  workspace(id, _threadId, deps) {
+    if (!ITEM_ID.test(id) || !id.startsWith("w-")) throw invalid("expected a workspace id, as workspace.list gives it");
+    if (deps.workspaceExists && !deps.workspaceExists(id)) throw new ConnectError(`not found: no workspace ${id}`, Code.NotFound);
+    return { scope: `workspace:${id}`, context: { workspaceId: id } };
   },
 };
 

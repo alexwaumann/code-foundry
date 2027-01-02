@@ -39,13 +39,13 @@ type UiContext struct {
 	Number int32 `json:"number,omitempty"`
 	// ThreadID is the thread the user was in, "" for none.
 	ThreadID string `json:"threadId,omitempty"`
-	// ProjectID is the project of that thread or tab.
+	// ProjectID is the project of that thread or tab, or the one a project surface shows.
 	ProjectID string `json:"projectId,omitempty"`
 	// WorktreePath is the checkout's folder, an absolute path.
 	WorktreePath string `json:"worktreePath,omitempty"`
 	// TerminalID is the terminal the user was in.
 	TerminalID string `json:"terminalId,omitempty"`
-	// WorkspaceID is the thread's workspace.
+	// WorkspaceID is the thread's workspace, or the one a workspace surface shows.
 	WorkspaceID string `json:"workspaceId,omitempty"`
 }
 

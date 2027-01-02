@@ -4110,6 +4110,12 @@
           "contextBound": true
         },
         {
+          "name": "workspace",
+          "type": "ARG_TYPE_STRING",
+          "description": "Workspace a workspace scoped view is for: its id (default: the active workspace)",
+          "contextBound": true
+        },
+        {
           "name": "action",
           "type": "ARG_TYPE_STRING",
           "description": "The action's name",
@@ -4218,6 +4224,12 @@
           "name": "project",
           "type": "ARG_TYPE_STRING",
           "description": "Project a project scoped view is for (default: the active project)",
+          "contextBound": true
+        },
+        {
+          "name": "workspace",
+          "type": "ARG_TYPE_STRING",
+          "description": "Workspace a workspace scoped view is for: its id (default: the active workspace)",
           "contextBound": true
         },
         {

@@ -372,6 +372,8 @@ const (
 	// ContextPullRequest is Context.ActivePullRequest ("owner/name#123"). An explicit
 	// value is checked and spelled as ParsePullRequestRef has it.
 	ContextPullRequest
+	// ContextWorkspace is Context.ActiveWorkspaceID.
+	ContextWorkspace
 )
 
 // Get returns field f of c.
@@ -387,6 +389,8 @@ func (c Context) Get(f ContextField) string {
 		return c.ActiveWorktreePath
 	case ContextPullRequest:
 		return c.ActivePullRequest
+	case ContextWorkspace:
+		return c.ActiveWorkspaceID
 	default:
 		return ""
 	}
@@ -405,6 +409,8 @@ func (c Context) With(f ContextField, v string) Context {
 		c.ActiveWorktreePath = v
 	case ContextPullRequest:
 		c.ActivePullRequest = v
+	case ContextWorkspace:
+		c.ActiveWorkspaceID = v
 	}
 	return c
 }
@@ -422,6 +428,8 @@ func (f ContextField) Describe() string {
 		return "the active worktree"
 	case ContextPullRequest:
 		return "the pull request tab, else the active thread's pull request"
+	case ContextWorkspace:
+		return "the active workspace"
 	default:
 		return ""
 	}

@@ -65,7 +65,7 @@ func ShowCommand(plugin, surface string) string { return Prefix(plugin) + "show.
 func SurfaceKind(plugin, surface string) string { return "plugin." + plugin + "." + surface }
 
 // ShowViewName is the UiIntent.ShowView name a show command emits: panel.<kind>, plus
-// "?thread=<id>", "?project=<id>" or "?worktree=<path>" when the surface's scope reads
+// "?thread=<id>", "?project=<id>", "?workspace=<id>" or "?worktree=<path>" when the surface's scope reads
 // one (the GUI shows the tab in that selection's panel).
 func ShowViewName(plugin, surface string, scope pageapi.PluginScope, uctx command.Context) string {
 	name := "panel." + SurfaceKind(plugin, surface)
@@ -75,6 +75,10 @@ func ShowViewName(plugin, surface string, scope pageapi.PluginScope, uctx comman
 	case pluginsdk.ScopeProject:
 		if uctx.ActiveProjectID != "" {
 			q.Set("project", uctx.ActiveProjectID)
+		}
+	case pluginsdk.ScopeWorkspace:
+		if uctx.ActiveWorkspaceID != "" {
+			q.Set("workspace", uctx.ActiveWorkspaceID)
 		}
 	case pluginsdk.ScopeWorktree:
 		if uctx.ActiveWorktreePath != "" {
@@ -172,6 +176,8 @@ func (m *Manager) showCommands(name string, mf pluginsdk.Manifest) []command.Com
 				{Name: "focus", Type: command.Bool, Description: "Also take the user's focus to the tab; only when the user asked to be taken there"}}
 		case pluginsdk.ScopeProject:
 			args = []command.ArgSpec{{Name: "project", Type: command.String, Context: command.ContextProject, Description: "Project id"}}
+		case pluginsdk.ScopeWorkspace:
+			args = []command.ArgSpec{{Name: "workspace", Type: command.String, Context: command.ContextWorkspace, Description: "Workspace id"}}
 		case pluginsdk.ScopeWorktree:
 			args = []command.ArgSpec{{Name: "worktree", Type: command.Path, Context: command.ContextWorktree, Description: "Worktree path"}}
 		}

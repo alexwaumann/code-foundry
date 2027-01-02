@@ -206,6 +206,10 @@ func (wakeFacts) Thread(id string) (plugin.ThreadFacts, bool) {
 	return plugin.ThreadFacts{}, false
 }
 
+func (wakeFacts) Workspace(string) (plugin.WorkspaceFacts, bool) {
+	return plugin.WorkspaceFacts{}, false
+}
+
 func (wakeFacts) Project(id string) (plugin.ProjectFacts, bool) {
 	switch id {
 	case "p-gh":

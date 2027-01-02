@@ -190,6 +190,8 @@ const (
 	ScopeThread pageapi.PluginScope = "thread"
 	// ScopeProject: one for each project.
 	ScopeProject pageapi.PluginScope = "project"
+	// ScopeWorkspace: one for each workspace.
+	ScopeWorkspace pageapi.PluginScope = "workspace"
 	// ScopeWorktree: one for each checkout.
 	ScopeWorktree pageapi.PluginScope = "worktree"
 	// ScopePR: one for each pull request.

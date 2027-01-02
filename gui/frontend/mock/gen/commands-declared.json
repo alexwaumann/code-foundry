@@ -1467,6 +1467,9 @@
         },
         "view": {
           "required": true
+        },
+        "workspace": {
+          "context": "workspace"
         }
       }
     },
@@ -1485,6 +1488,9 @@
         },
         "view": {
           "required": true
+        },
+        "workspace": {
+          "context": "workspace"
         }
       }
     },
