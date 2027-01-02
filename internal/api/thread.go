@@ -441,6 +441,10 @@ func itemToProto(it thread.Item) *v1.ThreadItem {
 			}
 			p.Payload = &v1.ThreadItem_Theme{Theme: ti}
 		}
+	case thread.KindChanges:
+		if c := it.Changes; c != nil {
+			p.Payload = &v1.ThreadItem_Changes{Changes: ChangesToProto(c)}
+		}
 	}
 	return p
 }

@@ -76,6 +76,9 @@ message ThreadItem {
     HtmlItem html = 21;
     // A theme the thread saved (theme.save).
     ThemeItem theme = 22;
+    // What the thread, or a page in its tab, changed by its own act in a turn, each with its
+    // undo for the user.
+    ChangesItem changes = 23;
   }
 }
 
@@ -139,6 +142,38 @@ message ThemeItem {
   string undo_id = 6;
   // The undo was used and put the save back, by whoever: the card says "Undone" for good.
   bool undone = 7;
+}
+
+// The changes of a turn that have an undo, made by the thread or by a plugin's page in its tab
+// without a click of the user's (the user's own keep their toast): one item per turn, the oldest
+// first. What a card already offers (a theme card's save) is not listed again.
+message ChangesItem {
+  repeated Change entries = 1;
+  // How many older changes of the turn are no longer listed: past 50, whose undos ran out too.
+  int32 dropped = 2;
+}
+
+// One change with an undo.
+message Change {
+  // The undo that undo.run takes (u-...).
+  string undo_id = 1;
+  // The verb that made it.
+  string command = 2;
+  // What it did, as the undo says it.
+  string label = 3;
+  // What its undo does not put back, said before the press; empty for nothing.
+  string loses = 4;
+  // What the user knows the page by whose own act it was; empty for the thread's.
+  string page = 5;
+  // When it was made.
+  google.protobuf.Timestamp made_at = 6;
+  // Until when its undo can be used; unset for one that lasts as long as what it puts back.
+  google.protobuf.Timestamp expires_at = 7;
+  // Its undo was used and put everything back, by whoever.
+  bool undone = 8;
+  // What the last run of its undo said when it did not put everything back: what stayed as it is
+  // and why. A run that never started (a question declined) leaves none. Empty once undone.
+  string note = 9;
 }
 
 // What the user sent: text as sent (file tags stay "@cf-file://<project id>/<path>" tokens,

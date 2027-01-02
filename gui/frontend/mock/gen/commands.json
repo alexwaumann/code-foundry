@@ -8970,7 +8970,7 @@
         {
           "name": "kinds",
           "type": "ARG_TYPE_STRING",
-          "description": "Only items of these kinds, comma-separated or the flag again: user-message, assistant-text, thinking, tool-call, permission, question, turn-end, error, compaction, command-output, note, artifact, visual, theme. assistant-text is Claude's text; tool-call, permission and question what it asked for",
+          "description": "Only items of these kinds, comma-separated or the flag again: user-message, assistant-text, thinking, tool-call, permission, question, turn-end, error, compaction, command-output, note, artifact, visual, theme, changes. assistant-text is Claude's text; tool-call, permission and question what it asked for",
           "repeatable": true
         },
         {

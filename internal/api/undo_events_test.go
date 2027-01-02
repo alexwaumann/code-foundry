@@ -14,6 +14,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
@@ -26,7 +27,8 @@ type undoFixture struct {
 	evs codefoundryv1connect.EventServiceClient
 }
 
-func newUndoFixture(t *testing.T) undoFixture {
+// newUndoFixture serves the events stream to the window, or to by.
+func newUndoFixture(t *testing.T, by ...capability.Caller) undoFixture {
 	t.Helper()
 	db, b := dbtest.Open(t), bus.New()
 	m := undo.New(undo.Options{DB: db, Bus: b})
@@ -51,7 +53,13 @@ func newUndoFixture(t *testing.T) undoFixture {
 	t.Cleanup(func() { close(done) })
 	mux := http.NewServeMux()
 	for _, r := range []Route{NewEvents(EventsDeps{Bus: b, Undos: m, Done: done}).Route()} {
-		mux.Handle(r.Path, r.Handler)
+		h := r.Handler
+		if len(by) > 0 {
+			h = http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+				r.Handler.ServeHTTP(w, q.WithContext(capability.WithCaller(q.Context(), by[0])))
+			})
+		}
+		mux.Handle(r.Path, h)
 	}
 	srv := httptest.NewUnstartedServer(mux)
 	srv.EnableHTTP2 = true
@@ -156,5 +164,37 @@ func TestUndoToProto(t *testing.T) {
 	}
 	if UndoToProto(undo.Undo{ID: "u-2"}).GetExpiresAt() != nil {
 		t.Error("an undo with no time has one")
+	}
+}
+
+// An agent's stream has only the undos that it may use: its thread's own, and none for an agent of
+// no thread; not the user's, a plugin's or another thread's.
+func TestUndoEventForAnAgent(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		by   capability.Caller
+		want []string
+	}{
+		{"a thread", capability.Caller{Agent: true, Thread: "s-1"}, []string{"Renamed “b” to “c”"}},
+		{"an agent of no thread", capability.Caller{Agent: true}, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newUndoFixture(t, tt.by)
+			f.do("Renamed “a” to “b”", undo.User)
+			f.do("Renamed “b” to “c”", undo.ThreadPrincipal("s-1"))
+			f.do("Renamed “c” to “d”", undo.ThreadPrincipal("s-2"))
+			f.do("Renamed “d” to “e”", undo.PluginPrincipal("tidy"))
+			stream, err := f.evs.Watch(t.Context(), connect.NewRequest(&v1.WatchEventsRequest{Sources: []v1.EventSource{v1.EventSource_EVENT_SOURCE_UNDO}}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, u := range nextUndos(t, stream) {
+				got = append(got, u.GetLabel())
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("undos = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

@@ -19,10 +19,11 @@ type Undos interface {
 	List(ctx context.Context, by string) ([]undo.Undo, error)
 }
 
-// undoList is undo.list. The read has every live undo, which the user may use, and the
-// window and a page have it whole: a page's act after the user's click is the user's, and its
-// undo the user's (command.Context.ShowsToast), so the page reads what its act made. A thread
-// has its own, and an agent of no thread none (Keep).
+// undoList is undo.list. The read has every live undo, which the user may use, and the window
+// has it whole. A page's act after the user's click is the user's, and its undo the user's
+// (command.Context.ShowsToast), so a page reads the user's, and what its act made. A plugin's page
+// or program has its plugin's own besides, and no other plugin's or thread's. A thread has its
+// own, and an agent of no thread none (Keep).
 type undoList struct{ Deps }
 
 var (
@@ -36,8 +37,11 @@ func (u undoList) Read(ctx context.Context, _ pageapi.UndoListArgs) (pageapi.Und
 	return u.list(ctx, undo.User)
 }
 
-// Keep leaves an agent the undos it may use: its thread's own.
+// Keep leaves an agent the undos it may use, its thread's own, and a plugin the user's and its own.
 func (u undoList) Keep(by command.Asker, _ pageapi.UndoListArgs) (func(pageapi.UndoListResult) pageapi.UndoListResult, error) {
+	if by.Outside && by.Plugin != "" {
+		return u.keepPrincipals(undo.User, undo.PluginPrincipal(by.Plugin)), nil
+	}
 	if !by.Agent {
 		return nil, nil
 	}
@@ -58,8 +62,10 @@ func (u undoList) Keep(by command.Asker, _ pageapi.UndoListArgs) (func(pageapi.U
 	}, nil
 }
 
-// DropKey is the agent's thread, whose undos Keep leaves.
-func (undoList) DropKey(by command.Asker, _ pageapi.UndoListArgs) string { return by.Thread }
+// DropKey is the agent's thread, or the plugin, whose undos Keep leaves.
+func (undoList) DropKey(by command.Asker, _ pageapi.UndoListArgs) string {
+	return by.Thread + "\x00" + by.Plugin
+}
 
 func (u undoList) list(ctx context.Context, by string) (pageapi.UndoListResult, error) {
 	out := pageapi.UndoListResult{Items: []pageapi.UndoItem{}}
@@ -78,6 +84,21 @@ func (u undoList) list(ctx context.Context, by string) (pageapi.UndoListResult, 
 		out.Items = append(out.Items, item)
 	}
 	return out, nil
+}
+
+// keepPrincipals keeps the undos that one of principals made.
+func (u undoList) keepPrincipals(principals ...string) func(pageapi.UndoListResult) pageapi.UndoListResult {
+	return func(all pageapi.UndoListResult) pageapi.UndoListResult {
+		own := map[string]bool{}
+		if u.Undos != nil {
+			list, _ := u.Undos.List(context.Background(), undo.User)
+			for _, x := range list {
+				own[x.ID] = slices.Contains(principals, x.Principal)
+			}
+		}
+		all.Items = slices.DeleteFunc(slices.Clone(all.Items), func(x pageapi.UndoItem) bool { return !own[x.UndoID] })
+		return all
+	}
 }
 
 func (u undoList) Changes(pageapi.UndoListArgs) []plugin.Change {

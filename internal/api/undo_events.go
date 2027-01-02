@@ -3,12 +3,15 @@ package api
 import (
 	"context"
 	"log/slog"
+	"slices"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/undo"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // UndoLister is the undo store as the events stream reads it: every live undo that by may use.
@@ -59,6 +62,26 @@ func (s undoSource) event(ctx context.Context) *v1.Event {
 		out.Undos = append(out.Undos, UndoToProto(u))
 	}
 	return &v1.Event{Event: &v1.Event_Undo{Undo: out}}
+}
+
+// agentUndos is ev as the stream of an agent of thread has it: of the undos, its thread's own,
+// which it may use, and none for an agent of no thread, as undo.list keeps them (pageop undo.go).
+// The event is shared, so a changed one is a copy.
+func (h *Events) agentUndos(ctx context.Context, thread string, ev *v1.Event) *v1.Event {
+	if ev.GetUndo() == nil {
+		return ev
+	}
+	own := map[string]bool{}
+	if thread != "" && h.deps.Undos != nil {
+		list, _ := h.deps.Undos.List(ctx, undo.ThreadPrincipal(thread))
+		for _, u := range list {
+			own[u.ID] = true
+		}
+	}
+	out, _ := proto.Clone(ev).(*v1.Event)
+	u := out.GetUndo()
+	u.Undos = slices.DeleteFunc(u.Undos, func(x *v1.Undo) bool { return !own[x.GetId()] })
+	return out
 }
 
 // UndoToProto converts an undo as undo.list has it (command.PublicUndo).

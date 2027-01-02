@@ -1042,6 +1042,8 @@ func FormatThreadItems(snap *v1.ThreadItemsSnapshot, full bool) string {
 					body += ")"
 				}
 			}
+		case it.GetChanges() != nil:
+			body = changesLine(it.GetChanges())
 		default:
 			body = "(unknown item " + it.GetId() + ")"
 		}

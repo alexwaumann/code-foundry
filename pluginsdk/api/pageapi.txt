@@ -45,6 +45,7 @@ const GitOpRunning GitOpState = "running"
 const Invalid ErrorCode = "invalid"
 const ItemArtifact TranscriptItemKind = "artifact"
 const ItemAssistantText TranscriptItemKind = "assistant-text"
+const ItemChanges TranscriptItemKind = "changes"
 const ItemCommandOutput TranscriptItemKind = "command-output"
 const ItemCompaction TranscriptItemKind = "compaction"
 const ItemError TranscriptItemKind = "error"
@@ -3941,9 +3942,23 @@ TranscriptArtifact.Files []string `json:"files"`
 TranscriptArtifact.Icon string `json:"icon,omitempty"`
 TranscriptArtifact.Kind ArtifactKind `json:"kind"`
 TranscriptArtifact.Title string `json:"title,omitempty"`
+type TranscriptChange struct
+TranscriptChange.Command string `json:"command"`
+TranscriptChange.ExpiresAt time.Time `json:"expiresAt,omitzero"`
+TranscriptChange.Label string `json:"label"`
+TranscriptChange.Loses string `json:"loses,omitempty"`
+TranscriptChange.MadeAt time.Time `json:"madeAt,omitzero"`
+TranscriptChange.Note string `json:"note,omitempty"`
+TranscriptChange.Page string `json:"page,omitempty"`
+TranscriptChange.UndoID string `json:"undoId"`
+TranscriptChange.Undone bool `json:"undone,omitempty"`
+type TranscriptChanges struct
+TranscriptChanges.Dropped int `json:"dropped,omitempty"`
+TranscriptChanges.Entries []TranscriptChange `json:"entries"`
 type TranscriptItem struct
 TranscriptItem.APIError bool `json:"apiError,omitempty"`
 TranscriptItem.Artifact *TranscriptArtifact `json:"artifact,omitempty"`
+TranscriptItem.Changes *TranscriptChanges `json:"changes,omitempty"`
 TranscriptItem.Compaction *Compaction `json:"compaction,omitempty"`
 TranscriptItem.CreatedAt time.Time `json:"createdAt,omitzero"`
 TranscriptItem.ID string `json:"id"`
@@ -3976,6 +3991,7 @@ TranscriptItemKind has "note"
 TranscriptItemKind has "artifact"
 TranscriptItemKind has "visual"
 TranscriptItemKind has "theme"
+TranscriptItemKind has "changes"
 func (TranscriptItemKind) Values() []string
 type TranscriptMessage struct
 TranscriptMessage.Attachments []string `json:"attachments"`

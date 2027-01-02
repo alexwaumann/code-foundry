@@ -62,8 +62,8 @@ type UndoCall struct {
 func (c Context) ShowsToast() bool { return !c.Agent && (c.FromWindow() || c.AfterClick) }
 
 // principal is whose the undo of c's call is, who may use it with the user: the user for the
-// user's own call (ByUser, or a page's act after their click), a thread or a search for its own;
-// "" for a caller that the call does not name, which gets no undo.
+// user's own call (ByUser, or a page's act after their click), a thread, a search or a plugin for
+// its own; "" for a caller that the call does not name, which gets no undo.
 func (c Context) principal() string {
 	switch {
 	case c.Search != "":
@@ -74,6 +74,8 @@ func (c Context) principal() string {
 		return ""
 	case c.ByUser() || c.ShowsToast():
 		return undo.User
+	case c.Plugin != "" && (c.Origin == OriginPage || c.Origin == OriginPlugin):
+		return undo.PluginPrincipal(c.Plugin)
 	}
 	return ""
 }
@@ -140,12 +142,14 @@ func (r *Registry) prepareUndo(ctx context.Context, c Command, eff Context, args
 	return undo.WithRecorder(ctx, rec), rec
 }
 
-// withUndo is res with the undo that the call recorded, and the warning of one it could not.
-func withUndo(ctx context.Context, rec *undo.Recorder, res Result) Result {
+// withUndo is res with the undo that eff's call recorded, and the warning of one it could not. A
+// thread's or a page's own undo shows in its thread too (showChange).
+func (r *Registry) withUndo(ctx context.Context, eff Context, rec *undo.Recorder, res Result) Result {
 	u, warning := rec.Made(ctx)
 	if u != nil {
 		pub := PublicUndo(*u)
 		res.Undo = &pub
+		r.showChange(ctx, eff, *u)
 	}
 	if warning != "" {
 		res.Warnings = append(res.Warnings, warning)

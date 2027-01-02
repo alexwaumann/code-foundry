@@ -204,12 +204,14 @@ func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, er
 	return out, nil
 }
 
-// caller is the plugin as the one that runs a command, in the context of one of its tabs.
+// caller is the plugin as the one that runs a command, in the context of one of its tabs. What it
+// does with no click of the user's is its own (command.Context.Plugin). Its program names its own
+// context, so it shows what it did in no thread (PageThread); its page's tab does (CallFrontend).
 func (a *actor) caller(in pluginsdk.UiContext) actionCaller {
 	return actionCaller{actor: a, context: command.Context{
 		ActiveThreadID: in.ThreadID, ActiveProjectID: in.ProjectID, ActiveWorktreePath: in.WorktreePath,
 		ActiveTerminalID: in.TerminalID, ActiveWorkspaceID: in.WorkspaceID,
-		Origin: command.OriginPlugin,
+		Origin: command.OriginPlugin, Plugin: a.name,
 	}}
 }
 

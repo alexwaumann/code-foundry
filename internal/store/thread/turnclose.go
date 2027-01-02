@@ -70,14 +70,14 @@ func isForkNote(it Item) bool {
 }
 
 // startsTurn reports whether an item of kind k can be a turn's first: not an error, a
-// note, an html or theme item or a command output. Those are what the daemon appends on
-// its own, outside a turn too: a note, an html or theme item a verb put in an idle
+// note, an html, theme or changes item or a command output. Those are what the daemon appends on
+// its own, outside a turn too: a note, an html, theme or changes item a verb put in an idle
 // thread, an effort restart's "Set reasoning to …" and "Restarted Claude". Alone they are
 // no turn, so a process ending after them writes no "Interrupted" turn end; inside a turn
 // they follow its first message. A local command's output comes after the message that
 // ran it.
 func startsTurn(k ItemKind) bool {
-	return k != KindError && k != KindNote && k != KindHTML && k != KindTheme && k != KindCommandOutput
+	return k != KindError && k != KindNote && k != KindHTML && k != KindTheme && k != KindChanges && k != KindCommandOutput
 }
 
 func latest(ts ...time.Time) time.Time {

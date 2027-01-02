@@ -213,11 +213,12 @@ const (
 	ItemArtifact      TranscriptItemKind = "artifact"
 	ItemVisual        TranscriptItemKind = "visual"
 	ItemTheme         TranscriptItemKind = "theme"
+	ItemChanges       TranscriptItemKind = "changes"
 )
 
 func (TranscriptItemKind) Values() []string {
 	return []string{string(ItemUserMessage), string(ItemAssistantText), string(ItemThinking), string(ItemToolCall), string(ItemPermission),
-		string(ItemQuestion), string(ItemTurnEnd), string(ItemError), string(ItemCompaction), string(ItemCommandOutput), string(ItemNote), string(ItemArtifact), string(ItemVisual), string(ItemTheme)}
+		string(ItemQuestion), string(ItemTurnEnd), string(ItemError), string(ItemCompaction), string(ItemCommandOutput), string(ItemNote), string(ItemArtifact), string(ItemVisual), string(ItemTheme), string(ItemChanges)}
 }
 
 // TranscriptItem is one item of a conversation. Beside text it has the one object that its
@@ -242,6 +243,7 @@ type TranscriptItem struct {
 	Artifact        *TranscriptArtifact `json:"artifact,omitempty"`
 	Visual          *TranscriptVisual   `json:"visual,omitempty"`
 	Theme           *TranscriptTheme    `json:"theme,omitempty"`
+	Changes         *TranscriptChanges  `json:"changes,omitempty"`
 }
 
 // TranscriptMessage is what a message to Claude has beside its text.
@@ -366,6 +368,27 @@ type TranscriptTheme struct {
 	PreviousGone    bool   `json:"previousGone,omitempty"`
 	UndoID          string `json:"undoId,omitempty" doc:"The undo that puts back what it replaced, while undo.list has it (undo.run)."`
 	Undone          bool   `json:"undone,omitempty" doc:"That undo was used."`
+}
+
+// TranscriptChanges is what the thread, or a plugin's page in its tab, changed by its own act in a
+// turn, each with its undo: one item per turn. What the user did keeps its toast, and what a card
+// offers already (a theme's) is not listed again.
+type TranscriptChanges struct {
+	Entries []TranscriptChange `json:"entries" doc:"The oldest first."`
+	Dropped int                `json:"dropped,omitempty" doc:"How many older changes of the turn are no longer listed."`
+}
+
+// TranscriptChange is one change with an undo.
+type TranscriptChange struct {
+	UndoID    string    `json:"undoId" doc:"The undo that undo.run takes, while undo.list has it."`
+	Command   string    `json:"command"`
+	Label     string    `json:"label" doc:"What it did."`
+	Loses     string    `json:"loses,omitempty" doc:"What its undo does not put back."`
+	Page      string    `json:"page,omitempty" doc:"What the user knows the page by whose own act it was; empty for the thread's."`
+	MadeAt    time.Time `json:"madeAt,omitzero" doc:"When it was made."`
+	ExpiresAt time.Time `json:"expiresAt,omitzero" doc:"Until when its undo can be used; absent for one that lasts as long as what it puts back."`
+	Undone    bool      `json:"undone,omitempty" doc:"Its undo was used and put everything back."`
+	Note      string    `json:"note,omitempty" doc:"What the last use of its undo said when it did not put everything back: what stayed as it is and why."`
 }
 
 // MessageOrigin is who sent a message.

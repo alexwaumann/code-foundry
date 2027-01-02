@@ -291,6 +291,8 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	by.name, by.window, by.yes, by.ask, by.pick, by.reask = g.name, req.Interactive, req.Yes, req.Ask, req.Pick, req.Reask
 	// The tab's file, which the daemon knows and the page never says: only a view's own call has it.
 	by.context.ViewFile = g.file
+	// The page as the user knows it, and the thread of its tab, where what it does on its own shows.
+	by.context.PageName, by.context.PageThread = g.name, uctx.ThreadID
 	if req.Window {
 		by.context.ViewTab = req.Tab
 	}

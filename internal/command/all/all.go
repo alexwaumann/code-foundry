@@ -82,6 +82,8 @@ type Deps struct {
 	Workspace command.WorkspaceBackend
 	// Undos keeps what changes took, for undo.*; nil records nothing, and undo.run has nothing to take.
 	Undos command.UndoStore
+	// UndoLines shows what threads and pages change by their own acts in their threads; nil shows nothing.
+	UndoLines command.UndoLines
 	// Action backs action.* (which also use Project and Thread to find a run's owner).
 	// Nil works like Terminal.
 	Action command.ActionBackend
@@ -220,6 +222,9 @@ func Register(r *command.Registry, d Deps) error {
 	dialog := command.AddProjectDialog{Projects: d.Project, Workspaces: d.Workspace}
 	r.SetDialogs(command.AppDialogs{Emitter: d.Emitter, Viewed: d.Presence.Viewed, Waits: d.Dialogs, Questions: d.Questions})
 	r.SetData(d.Data)
+	if d.UndoLines != nil {
+		r.SetUndoLines(d.UndoLines)
+	}
 	err := errors.Join(
 		command.RegisterUI(r, d.Emitter, command.WithTerminalTabs(d.Layout, d.Terminal)),
 		command.RegisterTerminal(r, command.TerminalDeps{Terminal: d.Terminal, Project: d.Project, Thread: d.Thread, Workspace: d.Workspace, IsShell: d.IsShellTerminal, AwaitOutput: d.AwaitTerminalOutput, BracketedPaste: d.TerminalBracketedPaste, AtPrompt: d.TerminalAtPrompt, Layout: d.Layout}),
