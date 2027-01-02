@@ -74,23 +74,30 @@ test("each view drawn by the plugin chosen for it alone; turned off, the built-i
   await expect.poll(() => drawnBy(page)).toBe("built-in code-foundry");
 });
 
-test("the built-in draws the overview and both pages in one document, never covered", async ({ page }) => {
+test("the built-in draws the overview and both pages in one document, never covered, a view's watch held back or not", async ({ page }) => {
   const pages = await nativePages(page);
   const shop = (await mockPost("workspace?name=shop&projects=repo-gp,repo-cf")) as { id: string };
   const frame = await openProjectsPage(page);
   const documents = await pages.documents();
-  // Once a frame from here: whether the app covers the page in pane p-1.
+  // Each page's first watch answers later than a second: past what the page before waited once (500
+  // ms) and stood in after that (500 ms), within what it waits now (FamilyCarry's CARRY_MS).
+  await mockPost("plugin/open-delay?name=projects&ms=1100");
+  // Once a frame from here: whether the app covers the page in pane p-1, or shows its opening bars
+  // in the page's place.
   await page.evaluate(() => {
     const w = window as unknown as { covered: number };
     w.covered = 0;
     const look = () => {
-      if (document.querySelector('[data-pane-id="p-1"] [data-page-cover]')) w.covered++;
+      if (document.querySelector('[data-pane-id="p-1"] :is([data-page-cover], [data-page-opening])')) w.covered++;
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
   });
   for (let i = 0; i < 2; i++) {
-    await navRow(frame, "p:repo-cf").click();
+    const project = navRow(frame, "p:repo-cf");
+    await project.click();
+    // The press shows at once, in the view before, while the next one's watch is held back.
+    await expect(project).toHaveAttribute("aria-selected", "true");
     await expect(pageSection(frame, "code-foundry")).toBeVisible();
     await frame.locator(".crumb").click();
     await expect(pageSection(frame, "Projects")).toBeVisible();
@@ -104,8 +111,8 @@ test("the built-in draws the overview and both pages in one document, never cove
 });
 
 /** A plugin of one view of the family, whose page names the target it is of. */
-const onePlugin = (name: string, surface: "project" | "workspace") => devPlugin(`/Users/dev/src/${name}`, {
-  "ui/index.html": PAGE,
+const onePlugin = (name: string, surface: "project" | "workspace", page = PAGE) => devPlugin(`/Users/dev/src/${name}`, {
+  "ui/index.html": page,
   "plugin.json": JSON.stringify({
     name, displayName: name, version: "0.1.0", protocol: 2,
     surfaces: [{ id: surface, title: surface, icon: "folder", scope: surface, provides: surface, entry: "ui/index.html" }],
@@ -127,8 +134,11 @@ test("three plugins, a view each: a page drawn or standing in every frame, the p
   await expect.poll(() => drawnBy(page)).toBe("built-in Projects");
   // Once a frame from here: whether pane p-1 shows a page, drawn or standing in, and how many of
   // the Projects tab's documents there are (the spare has no name, Pull Requests its own). A page
-  // stands in for 500 ms at most, so a busy machine may open the next one later: the frames after a
-  // stand-in that ran its whole time are blank by design, and are not counted.
+  // is seen when its frame is laid out at a size and not held behind another (opacity 0), and the
+  // app neither covers it nor shows its opening bars there. Under a layer (the palette closing) it is
+  // laid out blocked, below the app's window, and seen through it all the same. A page stands in
+  // for 500 ms at most, so a busy machine may open the next one later: the frames after a stand-in
+  // that ran its whole time are blank by design, and are not counted.
   await page.evaluate(() => {
     const w = window as unknown as { blank: number; most: number };
     w.blank = 0;
@@ -139,7 +149,7 @@ test("three plugins, a view each: a page drawn or standing in every frame, the p
       const pane = document.querySelector<HTMLElement>('[data-pane-id="p-1"]');
       const all = [...document.querySelectorAll<HTMLIFrameElement>('iframe[data-testid="native-page"]')];
       const frames = all.filter((f) => !["", "Pull Requests"].includes(f.getAttribute("aria-label") ?? ""));
-      const drawn = all.some((f) => f.style.zIndex === "2147483000" && f.style.opacity !== "0" && f.offsetWidth > 0);
+      const drawn = all.some((f) => f.offsetWidth > 0 && f.style.opacity !== "0") && !pane?.querySelector("[data-page-cover], [data-page-opening]");
       const standing = !!pane?.hasAttribute("data-page-standing");
       if (standing) since ??= performance.now();
       else if (since !== undefined) { outlived = performance.now() - since >= 450; since = undefined; }
@@ -190,6 +200,59 @@ test("three plugins, a view each: a page drawn or standing in every frame, the p
   await page.locator('[data-testid="shell-tab"][data-kind="projects"]').click({ button: "middle" });
   await expect(page.locator('[data-testid="shell-tab"][data-kind="projects"]')).toHaveCount(0);
   await expect(named).toHaveCount(0);
+});
+
+test("a plugin's kept document taken back for another target: the page before stands in until it has drawn, its old page never shows", async ({ page }) => {
+  // A page slow to draw a target it is given after its first: it shows the target before for 700
+  // ms, and its word that it drew comes later still. In a browser its thread is the app's, so it is
+  // made slow by waiting, and its word is held back on the way to the app.
+  await onePlugin("alt-project", "project", `<p id="who"></p><script>
+    let last = "";
+    cfView.subscribe(({ instance }) => {
+      const show = () => { document.getElementById("who").textContent = instance; };
+      if (last && instance !== last) setTimeout(show, 700);
+      else show();
+      last = instance;
+    });
+  </script>`);
+  await page.addInitScript(() => {
+    const w = window as unknown as { holdDrawn?: boolean };
+    window.addEventListener("message", (e: MessageEvent<{ json?: unknown } | null>) => {
+      if (!w.holdDrawn || !e.isTrusted || typeof e.data?.json !== "string" || !e.data.json.includes('"cf:view:drawn"')) return;
+      e.stopImmediatePropagation();
+      setTimeout(() => { window.dispatchEvent(new MessageEvent("message", { data: e.data, source: e.source })); }, 800);
+    }, true);
+  });
+  await onePlugin("alt-workspace", "workspace");
+  const shop = (await mockPost("workspace?name=shop&projects=repo-gp,repo-cf")) as { id: string };
+  await mockPost("settings/external?plugins.project_view=plugin.alt-project.project&plugins.workspace_view=plugin.alt-workspace.workspace");
+  await nativePages(page);
+  await openLayout(page, paneNode("p-1", [projectsTab()]), "p-1");
+  await expect.poll(() => drawnBy(page)).toBe("built-in Projects");
+  const go = async (name: string, args: Record<string, string>) => { expect((await invokeAs("", name, args)).ok).toBe(true); };
+  await go("project.open", { project: "repo-cf" });
+  await expect.poll(() => drawnBy(page)).toBe("plugin alt-project/project/project:repo-cf");
+  await go("workspace.open", { workspace: shop.id });
+  await expect.poll(() => drawnBy(page)).toBe(`plugin alt-workspace/workspace/workspace:${shop.id}`);
+  // Once a frame from here: whether alt-project's document is seen in pane p-1 before it has drawn
+  // the next project. It is seen when laid out at a size, not held behind the page that stands in,
+  // and not under the app's cover; it has not drawn while its place in the app is blocked.
+  await page.evaluate(() => {
+    const w = window as unknown as { old: number; holdDrawn: boolean };
+    w.old = 0;
+    w.holdDrawn = true;
+    const look = () => {
+      const pane = document.querySelector('[data-pane-id="p-1"]');
+      const frame = document.querySelector<HTMLIFrameElement>('iframe[data-testid="native-page"][aria-label="alt-project"]');
+      const seen = !!frame && frame.offsetWidth > 0 && frame.style.opacity !== "0" && !pane?.querySelector("[data-page-cover]");
+      if (seen && pane?.querySelector('[data-native-page="blocked"]')) w.old++;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await go("project.open", { project: "repo-gp" });
+  await expect.poll(() => drawnBy(page)).toBe("plugin alt-project/project/project:repo-gp");
+  expect(await page.evaluate(() => (window as unknown as { old: number }).old)).toBe(0);
 });
 
 test("Add project in the overview, answered more than a minute after the click: the tab goes to the new project's page", async ({ page }) => {

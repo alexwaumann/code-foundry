@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { useContext, useEffect } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { emptyEntry, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
-import { FamilyCarry } from "./FamilyCarry";
+import { CARRY_MS, FamilyCarry } from "./FamilyCarry";
 import { HeldContext } from "./heldContext";
 
 // The page's side, that the next one takes the document as the last lets go of it in one commit, is
@@ -66,10 +66,23 @@ it("shows the next body past the wait, as any new one, when its watch is slow", 
   live("index");
   const tab = render(carry("index"));
   tab.rerender(carry("project"));
-  act(() => { vi.advanceTimersByTime(499); });
+  act(() => { vi.advanceTimersByTime(CARRY_MS - 1); });
   expect(shown()).toEqual(["index:shown", "project:held"]);
   act(() => { vi.advanceTimersByTime(1); });
   expect(shown()).toEqual(["project:shown"]);
+});
+
+it("a second press while the first waits wins: the first one's late answer brings nothing back", () => {
+  live("index");
+  const tab = render(carry("index"));
+  tab.rerender(carry("project"));
+  tab.rerender(carry("workspace"));
+  expect(shown()).toEqual(["index:shown", "workspace:held"]);
+  live("project");
+  expect(shown()).toEqual(["index:shown", "workspace:held"]);
+  live("workspace");
+  expect(shown()).toEqual(["workspace:shown"]);
+  expect(events).toEqual(["mount index", "mount project", "unmount project", "mount workspace", "unmount index"]);
 });
 
 it("shows the next body once its watch failed, with what it says", () => {

@@ -27,6 +27,23 @@ export interface PageDocument {
   leaving?: { paneId: string; tabId: string };
 }
 
+/**
+ * By tab, the document that drew there last. A document shows its tab's page as it last was while
+ * no other drew there since: the same document moving within itself (the Projects tab's views of
+ * one plugin). One that another plugin's page drew over in between shows an older page of the tab.
+ */
+const drewLast = new Map<string, string>();
+
+/** The document with id has drawn in tab tabId. */
+export function drewIn(tabId: string, id: string): void {
+  drewLast.set(tabId, id);
+}
+
+/** Whether the document with id was the last to draw in tab tabId. */
+export function drewLastIn(tabId: string, id: string): boolean {
+  return tabId !== "" && drewLast.get(tabId) === id;
+}
+
 /** How long one waits. The next tab asks the daemon for its file and its values first. */
 const WAIT_MS = 2000;
 
@@ -61,6 +78,7 @@ export function newDocument(): PageDocument {
 
 export function closeDocument(doc: PageDocument) {
   forget(doc.id);
+  for (const [tab, id] of drewLast) if (id === doc.id) drewLast.delete(tab);
   tell(doc, { type: "close" });
 }
 

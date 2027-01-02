@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { closeDocument, hideDocument, keepOne, leaveDocument, leavesFor, newDocument, takeDocument, waits, type PageDocument } from "./pageDocuments";
+import { closeDocument, drewIn, drewLastIn, hideDocument, keepOne, leaveDocument, leavesFor, newDocument, takeDocument, waits, type PageDocument } from "./pageDocuments";
 import { pagePort, type Port } from "./pagePort";
 import { takePreloaded } from "./pagePreload";
 import { spareBusy, takeSpare } from "./spareDocument";
@@ -57,11 +57,13 @@ export type PageHandle = {
   /** The document had another tab before this one. It has drawn what that one showed. */
   taken: boolean;
   /**
-   * Taken, in the same tab, where it stood in on screen until now: the tab's page moved to a
-   * target of another view of its family (the Projects tab's overview and pages). It goes on
-   * drawing there, as a page does that moves within one target.
+   * Taken in the tab that it last drew in: the tab's page moved to a target of another view of its
+   * family (the Projects tab's overview and pages), in the same commit, while it stood in, or after.
+   * It goes on drawing there, as a page does that moves within one target.
    */
   stayed: boolean;
+  /** It stayed in the same commit that its last page let it go, and was never blocked in between. */
+  unblocked: boolean;
   /**
    * The origin its messages come from: its own, cf-document://<its id>, for a plugin's page in the
    * window, which may open its dialogs' windows; opaque ("null") otherwise, as in the browser's stand-in.
@@ -429,7 +431,9 @@ export function NativePage(props: ({
     // it was never blocked, so the window never took it from the page.
     const { paneId, tabId } = place.current;
     const unblocked = !!left && left.leaving?.paneId === paneId && left.leaving.tabId === tabId;
-    const stayed = !!left && (unblocked || standsIn(left.id, paneId, tabId));
+    // Or no other drew in the tab since it did, though the tab's body took it again: its props
+    // changed as a slow watch answered, say, after the stand-in ended.
+    const stayed = !!left && (unblocked || standsIn(left.id, paneId, tabId) || drewLastIn(tabId, left.id));
     if (left) left.leaving = undefined;
     let staid: ReturnType<typeof setTimeout> | undefined;
     if (unblocked) {
@@ -502,6 +506,7 @@ export function NativePage(props: ({
       document: doc,
       taken: !!left,
       stayed,
+      unblocked,
       origin: dialogs && !channel.documentsOnly ? `cf-document://${id}` : "null",
       native: write,
     });
@@ -638,7 +643,10 @@ export function NativePage(props: ({
       return;
     }
     const watch = watchLayout(el, write, () => current.current.blocked && !staying.current, () => { keyboard.current?.settle(); },
-      { id: docId.current, paneId: place.current.paneId, shown: (box) => { onScreen.current = box; } });
+      { id: docId.current, paneId: place.current.paneId, shown: (box) => {
+        onScreen.current = box;
+        if (box && place.current.tabId) drewIn(place.current.tabId, docId.current);
+      } });
     relayout.current = watch.schedule;
     return () => {
       relayout.current = () => {};

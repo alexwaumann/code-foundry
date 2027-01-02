@@ -3,11 +3,12 @@ import { usePluginSurfacesStore, type SurfaceEntry } from "@/stores/pluginSurfac
 import { HeldContext } from "./heldContext";
 
 /**
- * How long the page before waits for the next one's watch: past it, the next body shows as any
- * new one does, with its cover while it opens, and the document stands in for it meanwhile
- * (standIn.ts). Well above a daemon's round trip.
+ * How long the page before waits for the next one's watch, live: a busy machine may take a second.
+ * Past it, the next body shows as any new one does, with its opening bars, and the document stands
+ * in for it meanwhile (standIn.ts): a press that changes nothing for longer looks lost, and the
+ * bars say that it was not.
  */
-const CARRY_MS = 500;
+export const CARRY_MS = 2000;
 
 /** The watch has said what its page is, or that there is none to show. */
 function settled(e: SurfaceEntry | undefined): boolean {
