@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef } from "react";
-import { closeDocument, hideDocument, leaveDocument, leavesFor, newDocument, takeDocument, waits, type PageDocument } from "./pageDocuments";
+import { closeDocument, hideDocument, keepOne, leaveDocument, leavesFor, newDocument, takeDocument, waits, type PageDocument } from "./pageDocuments";
 import { pagePort, type Port } from "./pagePort";
 import { takePreloaded } from "./pagePreload";
 import { spareBusy, takeSpare } from "./spareDocument";
-import { drawnIn, failedIn, heldBehind, letGo, onStandInEnded, standIn, stands, standsIn, type Box } from "./standIn";
+import { drawnIn, failedIn, heldBehind, letGo, onStandInEnded, standIn, stands, standsIn, stillShown, type Box } from "./standIn";
+import { pageCachePolicy } from "@/shell/pageCache";
 import { useShellPane } from "@/shell/paneContext";
 import { pageKeyEnded, pageKeyRuns, pageTellsKeyboard } from "@/shell/keyboardAt";
 import { onPageKeyboardAsk, takePageKeyboard } from "@/shell/pageKeyboard";
@@ -301,6 +302,7 @@ export function NativePage(props: ({
   srcDoc?: never;
   packageSession?: never;
   group?: never;
+  family?: never;
   fresh?: never;
   assets?: never;
   fullscreen?: never;
@@ -310,6 +312,11 @@ export function NativePage(props: ({
   packageSession?: string | undefined;
   /** Tabs whose documents are the same but for what they show, and can have each other's. */
   group?: string | undefined;
+  /**
+   * The family of views that the page's is one of (ViewRole.family): left for another plugin's view
+   * of it in the same tab, it stands in longer and waits longer for a move back (standIn.ts, Keep).
+   */
+  family?: string | undefined;
   /** Not with a document that another tab left. */
   fresh?: boolean | undefined;
   assets?: Record<string, { mime: string; data: string }> | undefined;
@@ -392,6 +399,7 @@ export function NativePage(props: ({
     spareBusy();
     const doc = left ?? preloaded ?? spare ?? newDocument();
     const { id } = doc;
+    if (current.current.family && place.current.tabId) keepOne(place.current.tabId, current.current.family);
     docId.current = id;
     // The document can go on with another tab, where this one has nothing to say to it.
     let gone = false;
@@ -598,6 +606,7 @@ export function NativePage(props: ({
       // Left for another target in the pane, it stands in for the page that comes there.
       const box = onScreen.current;
       onScreen.current = null;
+      const { family } = current.current;
       if (stands(id)) letGo(id);
       else if (box && !current.current.backgrounded && leavesFor(group, doc)) {
         // A page that comes to the same tab in this commit takes it as it is; else it stands in, or goes.
@@ -606,10 +615,11 @@ export function NativePage(props: ({
         queueMicrotask(() => {
           if (!doc.leaving) return;
           doc.leaving = undefined;
-          if (waits(doc) && !standIn(at.paneId, at.tabId, id, box)) hideDocument(doc);
+          if (waits(doc) && !standIn(at.paneId, at.tabId, id, box, !!family)) hideDocument(doc);
         });
       }
-      leaveDocument(group, doc);
+      const { paneId, tabId: leftTab } = place.current;
+      leaveDocument(group, doc, family && stillShown(paneId, leftTab) ? { tabId: leftTab, family, ms: pageCachePolicy.keepMs } : undefined);
     };
   }, [attach, src, srcDoc, assets, packageSession, group, sandbox, previewID, fullscreen, dialogs]);
   useLayoutEffect(() => {

@@ -224,6 +224,41 @@ it("has nothing of another target beside a failure", async () => {
   expect(result.current).toEqual({ loading: false, error: "unavailable", code: "unavailable" });
 });
 
+it("gives a component of the new view what a watch had, after a move to another view of its family in the tab (kept), and nothing after any other", async () => {
+  for (const kept of [true, false]) {
+    const { useResource, ids, say, deliver, view } = await open();
+    const before = renderHook(() => useResource("pr.get", args));
+    await settled();
+    say([ids()[0], "a"]);
+    deliver("snapshot", { ...snap, instance: "other", ...(kept && { kept: true }) });
+    await act(() => vi.waitFor(() => { expect(view.getSnapshot()?.instance).toBe("other"); expect(ids()).toHaveLength(2); }));
+    // The view that the move shows mounts its own, before the new number has an answer.
+    const after = renderHook(() => useResource("pr.get", args));
+    expect(after.result.current).toEqual(kept ? { loading: false, data: "a" } : { loading: true });
+    expect(before.result.current.data).toBe("a");
+    act(() => { say([ids()[1], "b"]); });
+    expect(after.result.current).toEqual({ loading: false, data: "b" });
+    cleanup();
+  }
+});
+
+it("asks again for every watch when another body takes the document over at the target it had, keeping what each said", async () => {
+  const { useResource, ids, say, deliver, sent } = await open();
+  const { result } = renderHook(() => useResource("pr.get", args));
+  await settled();
+  say([ids()[0], "a"]);
+  deliver("snapshot", { ...snap, taken: true });
+  await act(() => vi.waitFor(() => { expect(ids()).toHaveLength(2); }));
+  expect(sent("unwatchResource")).toEqual([]);
+  expect(result.current).toEqual({ loading: false, data: "a" });
+  act(() => { say([ids()[1], "b"]); });
+  expect(result.current).toEqual({ loading: false, data: "b" });
+  // Only the first snapshot of the body says so.
+  deliver("snapshot", { ...snap, version: snap.version + 1 });
+  await settled();
+  expect(ids()).toHaveLength(2);
+});
+
 it("takes the first value of each watch for a picture, and no other", async () => {
   const { useResource, say } = await open({ capture: true });
   const { result } = renderHook(() => useResource("pr.get", args));

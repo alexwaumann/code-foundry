@@ -213,6 +213,7 @@
  *   POST /__mock/fs/write?path=…&text=…[&touch=1] (a file's contents on disk, the request's body without text, or touch=1: only its time; reset restores the fixtures)
  *   POST /__mock/fs/remove?path=…                 (a file or folder gone from disk, as rm -rf; a write under it brings the folders back; reset restores)
  *   POST /__mock/built-ins?left-out=projects       (the daemon left that view's built-in out as it started, so the tab has the app's card: mock/pluginStore.ts; reset puts it back)
+ *   POST /__mock/plugin/open-delay?name=…&ms=1000  (a view of that plugin takes this long to open, a slow plugin; reset: 150 ms, as every plugin)
  *   POST /__mock/env?VISUAL=…&EDITOR=…            (the daemon's environment: each key set, or unset when empty; reset clears it: mock/daemonEnv.ts)
  *                                                 A plugin's folder is watched, as the daemon watches the plugins folder and each manifest:
  *                                                 write its plugin.json (~/src/code-foundry/plugins/examples/hello/plugin.json for hello) or remove it.
@@ -1781,6 +1782,10 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
         break;
       }
       world.plugins.builtInsChanged();
+      json(res, 200, { ok: true });
+      break;
+    case "POST /__mock/plugin/open-delay":
+      world.plugins.openMs.set(q.get("name") ?? "", Number(q.get("ms") ?? "150"));
       json(res, 200, { ok: true });
       break;
     case "POST /__mock/env":

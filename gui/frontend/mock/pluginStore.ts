@@ -648,7 +648,11 @@ export class MockPlugins {
     this.secrets = seedSecrets();
     this.logBufs = new Map(seed.plugins.map((p) => [p.name, seedLog(p)]));
     this.dataDirs = new Set(["hello"]);
+    this.openMs.clear();
   }
+
+  /** How long a plugin's view takes to open, by plugin (/__mock/plugin/open-delay): a slow plugin. */
+  readonly openMs = new Map<string, number>();
 
   /** Drops the packages of the built-ins left out since the reset (builtInsLeftOut), as a daemon
    * without them in its map would not list them: a bundled package that is no built-in is not
@@ -1984,7 +1988,7 @@ export class MockPlugins {
       i.view.message = "";
       i.view.hub.publish(i.view.state(p.state));
     }
-    this.later(150, () => {
+    this.later(this.openMs.get(p.name) ?? 150, () => {
       if (this.instances.get(i.key) !== i || i.closed || p.state !== PluginState.RUNNING) return;
       if (frontendOnly(p.manifest)) {
         const context = i.told ?? (i.view.threadId ? { threadId: i.view.threadId } : {});

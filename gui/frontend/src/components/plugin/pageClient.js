@@ -655,11 +655,15 @@
   }
   // Subscriptions belong to the page, so the ones it had start again, each under another number.
   // That is after the page has dropped those of the old target, and React commits first.
-  function restartWatches() {
+  // `kept`: what each said a moment ago in the same tab, of the same arguments, is what a component
+  // of the new view draws first, rather than nothing until the answer under the new number comes:
+  // the view is drawn at once, never blank between the two.
+  /** @param {boolean} kept */
+  function restartWatches(kept) {
     const subs = [...watches.values()];
     for (const sub of subs) {
       renumber(sub);
-      sub.stale = true;
+      if (!kept) sub.stale = true;
     }
     return () => {
       queueMicrotask(() => {
@@ -1179,7 +1183,14 @@
     keepScroll();
   }, { passive: true });
 
-  /** `primes`: the reads that the window makes for the page as it mounts (priming). @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}, writes?: number, covered?: boolean, primes?: {name: string, args: unknown}[]}} Update */
+  /**
+   * `primes`: the reads that the window makes for the page as it mounts (priming). `kept`: the move
+   * to this target is one to another view of the page's family in the same tab, where the document
+   * stayed on screen with its watches live until now (FamilyCarry). `taken`: the first snapshot
+   * of a body that took the document over, which has none of the watches and calls of the body
+   * before it, also when the target is the one the document had.
+   * @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}, writes?: number, covered?: boolean, kept?: boolean, taken?: boolean, primes?: {name: string, args: unknown}[]}} Update
+   */
   host.onmessage = (e) => { receive(e.data); };
   /** @param {unknown} data */
   function receive(data) {
@@ -1247,7 +1258,7 @@
       tellListeners();
       tellObservers();
     } else if (msg?.type === "cf:view:snapshot") {
-      if (snapshot && snapshot.instance !== msg.instance) leaveTarget(() => { show(msg); });
+      if (snapshot && (snapshot.instance !== msg.instance || msg.taken)) leaveTarget(() => { show(msg); });
       else show(msg);
     }
   }
@@ -1280,7 +1291,10 @@
     for (const [key, value] of Object.entries(msg.theme)) root.style.setProperty(key, value);
     const same = common.same(snapshot?.location, msg.location);
     const moved = !!snapshot && snapshot.instance !== msg.instance;
-    if (!moved && same && snapshot?.version === msg.version) return;
+    // Back at the target it had, in a body that has none of its watches: each is asked for again,
+    // and what it said is still of this target.
+    const retaken = !!snapshot && !moved && !!msg.taken;
+    if (!moved && !retaken && same && snapshot?.version === msg.version) return;
     const initial = !snapshot;
     capture = !!msg.capture;
     // Before the calls that waited for the snapshot go.
@@ -1319,7 +1333,7 @@
     pumpFetches();
     pumpCalls();
     if (initial) for (const sub of [...watches.values()]) startResource(sub);
-    const restart = moved ? restartWatches() : undefined;
+    const restart = moved || retaken ? restartWatches(retaken || !!msg.kept) : undefined;
     tellListeners();
     tellObservers();
     restart?.();

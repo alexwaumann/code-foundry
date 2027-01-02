@@ -54,7 +54,7 @@ export function useWorkspaces() {
         return { list, byId: new Map((list ?? []).map((w) => [w.id, w])) };
     }, [data]);
 }
-const WORKTREE_FIELDS = [
+export const WORKTREE_FIELDS = [
     "items.project", "items.path", "items.main", "items.managed", "items.branch", "items.state", "items.error", "items.readAt",
     "items.status", "items.cleanup", "items.operations.kind", "items.operations.state", "items.operations.endedAt",
 ];
@@ -159,8 +159,9 @@ export function useApps() {
     }, []);
     return list;
 }
+export const ACTION_FIELDS = ["items.id", "items.name", "items.icon", "items.position"];
 export function useActions(project) {
-    const { data } = useResource("action.list", { project }, { select: ["items.id", "items.name", "items.icon", "items.position"] });
+    const { data } = useResource("action.list", { project }, { select: [...ACTION_FIELDS] });
     return useMemo(() => data && [...data.items].sort((a, b) => a.position - b.position).map((a) => ({ id: a.id, name: a.name, icon: a.icon })), [data]);
 }
 /** The pull request on a branch, as the app knows it: the first that pr.list gives. */
