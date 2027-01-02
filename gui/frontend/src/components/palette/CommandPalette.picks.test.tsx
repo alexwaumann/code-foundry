@@ -43,6 +43,7 @@ const { seedWorld } = await import("@/test/projectsWorld");
 const { useCommandsStore } = await import("@/stores/commands");
 const { useUiStore } = await import("@/stores/ui");
 const { useWorkspacesStore } = await import("@/stores/workspaces");
+const { useUndosStore } = await import("@/stores/undos");
 const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
 const { useActionsStore } = await import("@/stores/actions");
 const { useThreadsStore } = await import("@/stores/threads");
@@ -70,6 +71,7 @@ const COMMANDS: CommandView[] = [
   cmd("worktree.delete", "Remove Worktree", "Worktree", [arg("worktree", { pick: "worktree" })]),
   cmd("action.run", "Run Action", "Action", [arg("action", { required: true }), arg("worktree", { pick: "checkout" }), arg("mode", { type: "enum", enumValues: ["terminal", "background"] })]),
   cmd("action.edit", "Edit Action", "Action", [arg("action", { required: true }), arg("icon", { type: "enum", enumValues: ["play", "test"] }), arg("project", { pick: "project" })]),
+  cmd("undo.run", "Undo", "Undo", [arg("undo", { pick: "undo", required: true })]),
 ];
 
 const action = (id: string, projectId: string, name: string, position: number) => ({ id, projectId, name, command: `make ${name.toLowerCase()}`, icon: "play", inTerminal: true, onWorktreeCreate: false, position });
@@ -139,6 +141,7 @@ beforeEach(() => {
     order: ["w-1"],
     loaded: true,
   });
+  useUndosStore.setState({ list: null });
 });
 afterEach(() => {
   act(() => {
@@ -344,5 +347,45 @@ describe("a thread, worktree or action to pick", () => {
       expect(screen.getByTestId<HTMLInputElement>("action-name").value).toBe("Check");
     });
     expect(invocationsOf("action.edit")).toEqual([]);
+  });
+});
+
+describe("Undo…", () => {
+  it("is offered while there is a change to take back, and takes the one picked back where the palette is", async () => {
+    await openPalette();
+    expect(row("undo.run …")).toBeNull();
+    expect(row("undo.run")).toBeNull();
+    act(() => {
+      useUiStore.getState().closePalette();
+    });
+    cleanup();
+
+    const until = new Date(2027, 0, 2, 14, 12).getTime();
+    useUndosStore.setState({
+      list: [
+        { id: "u-2", label: "Renamed workspace login to signup", action: "Undo", expiresAtMs: until },
+        { id: "u-1", label: "Archived 2 threads", action: "Undo" },
+      ],
+    });
+    act(() => {
+      useUiStore.getState().select({ kind: "view", name: "projects", projectId: "repo-sk" });
+    });
+    await openPalette();
+    expect(row("undo.run …")?.textContent).toContain("Undo…");
+    // A change is in front of nothing, so the command's own row, which would ask for an id, stays out.
+    expect(row("undo.run")).toBeNull();
+    fireEvent.click(row("undo.run …") as HTMLElement);
+    await settle();
+    expect(screen.getByTestId("goto-pick").textContent).toBe("Undo");
+    expect(pickRows()).toEqual(["Renamed workspace login to signup", "Archived 2 threads"]);
+    expect(screen.getAllByTestId("goto-row").map((r) => within(r).queryByTestId("goto-row-meta")?.textContent ?? "")).toEqual(["until 2:12 PM", ""]);
+    // There is no page of a change to ask about: nothing is dimmed, and the daemon decides when it runs.
+    expect(daemonState.asked).toEqual([]);
+
+    fireEvent.change(screen.getByTestId("goto-input"), { target: { value: "archived" } });
+    fireEvent.keyDown(screen.getByTestId("goto-input"), { key: "Enter" });
+    await settle();
+    expect(useUiStore.getState().palette.open).toBe(false);
+    expect(invocationsOf("undo.run")).toEqual([expect.objectContaining({ args: { undo: "u-1" }, context: ctxWith({ activeProjectId: "repo-sk", activeView: "projects" }) })]);
   });
 });

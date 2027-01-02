@@ -120,6 +120,10 @@ func TestRegisterValidation(t *testing.T) {
 			c.Args = []ArgSpec{{Name: "project", Type: String, Context: ContextProject, Pick: PickProject}}
 		}), ""},
 		{"a picked arg without a context", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "project", Type: String, Pick: PickProject}} }), "context-bound"},
+		{"a picked value without a context", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "undo", Type: String, Pick: PickUndo}} }), ""},
+		{"a picked value in the context", valid(func(c *Command) {
+			c.Args = []ArgSpec{{Name: "undo", Type: String, Context: ContextProject, Pick: PickUndo}}
+		}), "has no context"},
 		{"confirm tone success", valid(func(c *Command) { c.Confirm, c.ConfirmTone = "Sure?", ConfirmToneSuccess }), ""},
 		{"confirm tone without confirm", valid(func(c *Command) { c.ConfirmTone = ConfirmToneSuccess }), "ConfirmTone"},
 		{"confirm tone unknown", valid(func(c *Command) { c.Confirm, c.ConfirmTone = "Sure?", "danger" }), "ConfirmTone"},

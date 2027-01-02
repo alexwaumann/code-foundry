@@ -9767,7 +9767,8 @@
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "The undo's id (u-...), as the change's answer gave it, or undo list",
-          "positional": true
+          "positional": true,
+          "pick": "undo"
         },
         {
           "name": "reason",
@@ -9775,8 +9776,7 @@
           "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
-      "requiresConfirmation": true,
-      "noPalette": true
+      "requiresConfirmation": true
     },
     {
       "name": "file.picked",

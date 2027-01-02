@@ -122,8 +122,9 @@ message ArgSpec {
   // What the arg names, when the palette can pick it where nothing in front names it: "project",
   // "workspace", "thread", "worktree" (one that is not the project's folder) or "checkout" (the
   // project's folder or a worktree). The arg is context-bound, and the window offers the command as "Title…", picks
-  // one of its own, and runs the command with that one in its context. Empty: no pick. The kinds
-  // are open: a new one is a name here and the window's pick of it.
+  // one of its own, and runs the command with that one in its context. "undo" is only a value:
+  // the arg has no context, and the command runs in the palette's own with the one picked in the
+  // arg. Empty: no pick. The kinds are open: a new one is a name here and the window's pick of it.
   string pick = 17;
 }
 
