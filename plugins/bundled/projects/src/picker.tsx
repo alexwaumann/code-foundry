@@ -5,7 +5,7 @@ import { runAsked } from "./actions.js";
 import { AgeText, KindIcon, WorkspaceIcon } from "./bits.js";
 import { useProjects, useThreadList, useWorkspaces } from "./data.js";
 import { projectActivity, projectKind, sortByActivity, workspaceActivity } from "./model.js";
-import { useGo, usePlace } from "./page.js";
+import { useGo } from "./page.js";
 import { view } from "@cf/view";
 
 /** Projects and workspaces by last activity, as the index orders them, with that time. */
@@ -53,7 +53,6 @@ export function PagePicker({ icon, name, project = "", workspace = "" }: { icon:
 
 function PickerItems({ project, workspace }: { project: string; workspace: string }) {
   const go = useGo();
-  const place = usePlace();
   const order = useOrder();
   const projects = useProjects().byId;
   const workspaces = useWorkspaces().byId;
@@ -78,18 +77,17 @@ function PickerItems({ project, workspace }: { project: string; workspace: strin
         </DropdownMenuItem>
       ))}
       <DropdownMenuSeparator />
-      <DropdownMenuItem className="text-cf-text-muted" onSelect={() => void addProject(place)}>Add project</DropdownMenuItem>
+      <DropdownMenuItem className="text-cf-text-muted" onSelect={() => void addProject(go)}>Add project</DropdownMenuItem>
     </>
   );
 }
 
 /**
  * project.add with ask: the app's Add Project dialog (on a tab, with `from`); the project it added
- * shows its page. `place` moves this page's own tab (usePlace): the dialog can be open long past a
- * click, and the user can go to another space meanwhile.
+ * shows its page. The answer in the app's dialog lets the page go on to that page (`go`).
  */
-export async function addProject(place: (to: { project?: string; workspace?: string }) => void, from?: "folder" | "github" | "new"): Promise<void> {
+export async function addProject(go: (to: { project?: string; workspace?: string }) => void, from?: "folder" | "github" | "new"): Promise<void> {
   const added = await runAsked(view.invoke("project.add", from ? { from } : {}, { ask: true }));
-  if (added?.id) place({ project: added.id });
-  else if (added?.workspace?.id) place({ workspace: added.workspace.id });
+  if (added?.id) go({ project: added.id });
+  else if (added?.workspace?.id) go({ workspace: added.workspace.id });
 }

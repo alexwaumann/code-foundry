@@ -11,6 +11,7 @@ import type { LocationChange } from "@/pagelib/view";
 import { locationWrites } from "./locationWrites";
 import type { BuiltInPage, PageLocation } from "./PluginPageBody";
 import { elsewhereOf } from "./elsewhere";
+import { FamilyCarry } from "./FamilyCarry";
 import { PluginSurfaceBody, StandInNotice } from "./PluginSurface";
 import { BuiltInFailure } from "./StateNotice";
 
@@ -58,10 +59,14 @@ export function DefaultView({ view, ...props }: ViewProps & { view: ProvidedView
   const known = usePluginsStore((s) => s.loaded);
   const own = builtIn
     ? <BuiltInBody view={view} panel={builtIn} threadId={threadId} {...props} above={standIn ? <>{props.above}<StandInNotice kind={standIn} /></> : props.above} />
-    : <LeftOut view={view} target={target} location={props.location} above={props.above} />;
-  if (!chosen) return builtIn || (known && !hidden) ? own : null;
-  const watchKey = watchKeyOf([view, chosen.kind, threadId, target].join("/"), tabId);
-  return <ProvidedBody key={watchKey} view={view} panel={chosen} watchKey={watchKey} threadId={threadId} {...props}>{own}</ProvidedBody>;
+    : <LeftOut view={view} target={target} above={props.above} />;
+  const drawn = chosen ?? builtIn;
+  const watchKey = drawn ? watchKeyOf([view, drawn.kind, threadId, target].join("/"), tabId) : "";
+  const family = viewRoles[view].family;
+  const body = chosen
+    ? <ProvidedBody key={watchKey} view={view} panel={chosen} watchKey={watchKey} threadId={threadId} {...props}>{own}</ProvidedBody>
+    : builtIn || (known && !hidden) ? own : null;
+  return <FamilyCarry watchKey={watchKey} carries={drawn && family ? `${family}/${drawn.plugin}` : ""}>{body}</FamilyCarry>;
 }
 
 /**
@@ -69,8 +74,8 @@ export function DefaultView({ view, ...props }: ViewProps & { view: ProvidedView
  * Retry restarts Code Foundry (app.restart asks first when that would cut work off). The palette,
  * the keys and the CLI still move the tab meanwhile: its params are the app's.
  */
-function LeftOut({ view, target, location, above }: { view: ProvidedView; target: string; location: PageLocation | undefined; above: ReactNode }) {
-  const elsewhere = useMemo(() => elsewhereOf(view, target, location), [view, target, location]);
+function LeftOut({ view, target, above }: { view: ProvidedView; target: string; above: ReactNode }) {
+  const elsewhere = useMemo(() => elsewhereOf(view, target), [view, target]);
   return (
     <div className="@container flex min-h-0 min-w-0 flex-1 flex-col" data-testid="builtin-left-out" data-view={view}>
       {above}
@@ -88,7 +93,7 @@ function LeftOut({ view, target, location, above }: { view: ProvidedView; target
 function BuiltInBody({ view, panel, threadId, ...props }: ViewProps & { view: ProvidedView; panel: SurfaceManifest; threadId: string }) {
   const { tabId, target = "" } = props;
   const watchKey = watchKeyOf([view, panel.kind, threadId, target].join("/"), tabId);
-  const builtIn = useMemo(() => ({ elsewhere: elsewhereOf(view, target, props.location) }), [view, target, props.location]);
+  const builtIn = useMemo(() => ({ elsewhere: elsewhereOf(view, target) }), [view, target]);
   return <ProvidedBody key={watchKey} view={view} panel={panel} watchKey={watchKey} threadId={threadId} {...props} builtIn={builtIn} />;
 }
 
@@ -115,6 +120,7 @@ function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, images, 
       location={location}
       setLocation={setLocation}
       reusable={viewRoles[view].reuse}
+      family={viewRoles[view].family}
     />
   );
 }

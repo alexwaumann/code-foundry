@@ -9,11 +9,13 @@ import (
 
 // Views which can be provided by a surface without a when clause: what its provides says.
 const (
-	ViewPRs      = "prs"
-	ViewPR       = "pr"
-	ViewFile     = "file"
-	ViewDiff     = "diff"
-	ViewProjects = "projects"
+	ViewPRs       = "prs"
+	ViewPR        = "pr"
+	ViewFile      = "file"
+	ViewDiff      = "diff"
+	ViewProjects  = "projects"
+	ViewProject   = "project"
+	ViewWorkspace = "workspace"
 )
 
 // ViewRole is one of the app's own views that a surface can draw in place of the original,
@@ -41,6 +43,10 @@ type ViewRole struct {
 	// keeps, and the page may set (cfView.setLocation). The place in the app that draws the view
 	// checks the values.
 	Keeps map[pageapi.PluginScope][]string
+	// Family names the roles that one tab moves between: a page of one plugin that draws two of
+	// them is handed the next target as it would be within one role, so a move between them is no
+	// new page. "" is a family of its own.
+	Family string
 }
 
 // KeptKinds are the kinds of target that Keeps has members for: the role's scopes in their order,
@@ -101,13 +107,24 @@ var viewRoles = []ViewRole{
 		Title: "Diff viewer", Description: "How the changes in a checkout or a pull request are shown.",
 		Reuse: true, Keeps: map[pageapi.PluginScope][]string{"worktree": {"base", "head", "path", "oldPath", "commit"}, "pr": {"path"}},
 	},
+	// The Projects tab: one per space, which shows the index, a project's page or a workspace's
+	// as its params say (ProjectsTab.tsx), each drawn by the plugin chosen for it.
 	{
 		Name: ViewProjects, Opens: "project.open", Scopes: []pageapi.PluginScope{"global"}, Setting: "plugins.projects_view",
-		Title: "Projects", Description: "The projects and workspaces, and each one's page.",
-		// One tab per space moves between the index and the pages by its location, so it is no
-		// other target. A page sets worktree only to null: its cursor reached the row that
-		// project.open --worktree asked for (pageLocation.ts).
-		Keeps: map[pageapi.PluginScope][]string{"global": {"project", "workspace", "worktree"}},
+		Title: "Projects", Description: "Every project and workspace, with what needs a look.",
+		Reuse: true, Family: "projects",
+	},
+	{
+		Name: ViewProject, Opens: "project.open", Scopes: []pageapi.PluginScope{"project"}, Setting: "plugins.project_view",
+		Title: "Project page", Description: "A project's page: its checkouts, worktrees and details.",
+		// A page sets worktree only to null: its cursor reached the row that project.open
+		// --worktree asked for (pageLocation.ts).
+		Reuse: true, Family: "projects", Keeps: map[pageapi.PluginScope][]string{"project": {"worktree"}},
+	},
+	{
+		Name: ViewWorkspace, Opens: "workspace.open", Scopes: []pageapi.PluginScope{"workspace"}, Setting: "plugins.workspace_view",
+		Title: "Workspace page", Description: "A workspace's page: its projects, threads and instructions.",
+		Reuse: true, Family: "projects",
 	},
 }
 

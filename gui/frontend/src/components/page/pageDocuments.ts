@@ -17,6 +17,13 @@ export interface PageDocument {
   readonly missed: Event[];
   /** The window said that it has put an element in full screen, and not yet that it left (NativePage's windowed). */
   fullscreen?: boolean;
+  /** The page had the keyboard when its last tab let it go. */
+  keyboard?: boolean;
+  /**
+   * Where it was on screen as its tab let it go, until the end of that task: a page that takes it
+   * there in the same commit goes on drawing it, never blocked in between (FamilyCarry).
+   */
+  leaving?: { paneId: string; tabId: string };
 }
 
 /** How long one waits. The next tab asks the daemon for its file and its values first. */
@@ -57,7 +64,7 @@ export function leaveDocument(group: string | undefined, doc: PageDocument) {
     closeDocument(doc);
     return;
   }
-  if (!stands(doc.id)) tell(doc, { type: "layout", x: 0, y: 0, w: 0, h: 0, blocked: true, exclude: [] });
+  if (!stands(doc.id) && !doc.leaving) hideDocument(doc);
   const hear = (event: Event) => {
     if ((event as CustomEvent<{ id: string } | undefined>).detail?.id === doc.id) doc.missed.push(event);
   };
@@ -78,6 +85,16 @@ export function leaveDocument(group: string | undefined, doc: PageDocument) {
     },
   };
   waiting.push(entry);
+}
+
+/** Out of sight, and no one can act in it. */
+export function hideDocument(doc: PageDocument) {
+  tell(doc, { type: "layout", x: 0, y: 0, w: 0, h: 0, blocked: true, exclude: [] });
+}
+
+/** Whether the document waits for the next tab of its group, which no tab has taken yet. */
+export function waits(doc: PageDocument): boolean {
+  return waiting.some((w) => w.doc === doc);
 }
 
 /** The document that a tab of the group left last, if one waits. */

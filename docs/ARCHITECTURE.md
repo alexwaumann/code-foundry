@@ -376,8 +376,10 @@ There are no single permissions, since a backend runs as the user and could get 
 
 A plugin's view can stand in for one of the app's own. The roles are declared once, in
 `pluginsdk/unstable/hostkit/view_role.go`: the pull requests dashboard, a pull request, a file, the
-diff of a checkout and the diff of a pull request, and the Projects pages. A setting chooses the
-plugin for each. Only the user can change it.
+diff of a checkout and the diff of a pull request, and the Projects tab's overview, project page and
+workspace page. A setting chooses the plugin for each. Only the user can change it. The Projects tab
+picks the role from its params, and a plugin that draws two of them keeps one document across a move
+between them (`family`).
 
 Their packages ship with the app, in `plugins/bundled`, and are built-in plugins (below): always on,
 and what opens unless the user chose another. An HTML file shown Rendered stays with the app's own

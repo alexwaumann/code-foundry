@@ -25,11 +25,15 @@ type BuiltIn struct {
 // builtIns is the one map of the built-in views, by kind. Only it makes a package built-in,
 // never a manifest, so that no other package can claim to be one.
 var builtIns = map[string]BuiltIn{
-	"prs":      {Package: "pull-requests", Surface: "queue"},
-	"pr":       {Package: "pull-requests", Surface: "detail"},
-	"file":     {Package: "file-viewer", Surface: "file"},
-	"diff":     {Package: "diff-viewer", Surface: "diff"},
-	"projects": {Package: "projects", Surface: "page"},
+	"prs":  {Package: "pull-requests", Surface: "queue"},
+	"pr":   {Package: "pull-requests", Surface: "detail"},
+	"file": {Package: "file-viewer", Surface: "file"},
+	"diff": {Package: "diff-viewer", Surface: "diff"},
+	// The Projects tab's three pages, one package: a page moves from one to the next as it would
+	// within one role (hostkit.ViewRole.Family).
+	"projects":  {Package: "projects", Surface: "page"},
+	"project":   {Package: "projects", Surface: "project"},
+	"workspace": {Package: "projects", Surface: "workspace"},
 }
 
 // BuiltIns are the app's built-in views, by kind: Options.BuiltIns unless a test sets its own.

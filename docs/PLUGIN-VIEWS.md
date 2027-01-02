@@ -70,13 +70,18 @@ plugin draws is a view of its own, with no kind.
 | `pr` | `pr.open` | one pull request |
 | `diff` | `diff.open` | a comparison: of a checkout, or of a pull request |
 | `file` | `file.open` | one file, or several images |
-| `projects` | `project.open` | projects, worktrees and workspaces |
+| `projects` | `project.open` | every project and workspace: the Projects tab's overview |
+| `project` | `project.open --project` | one project: its checkouts, worktrees and details |
+| `workspace` | `workspace.open` | one workspace: its projects, threads and instructions |
 
-- A kind can be added at any time without breaking a plugin, so five is enough to start. Artifacts are core: they hold what
+- A kind can be added at any time without breaking a plugin, so five was enough to start. Artifacts are core: they hold what
   the user keeps, and decide what is trusted.
 - `pr-diff` went into `diff`: one surface takes a checkout or a pull request as its target. Both draw changed files,
   and only where they come from differs.
 - A `file` view can say which files it is for, such as `*.md`. The built-in opens the others.
+- The Projects tab shows one of three kinds, as its params say (`ProjectsTab.tsx`), each with its own setting, so a
+  plugin can draw one page and leave the rest to the built-in. A plugin that draws two of them goes from one to the other
+  in the same document, uncovered, as it would within one kind (`family` in `view_role.go`, `FamilyCarry.tsx`).
 
 **No contract (settled).** The action defines what can be asked. A view uses what it wants of it. The built-ins support
 everything, held by a test.

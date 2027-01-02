@@ -11,13 +11,8 @@ export interface Place {
 /** Moves to another page (the index with neither), after a click or key press in this one. */
 export const GoContext = createContext<(to: Place) => void>(() => undefined);
 export const useGo = () => useContext(GoContext);
-/**
- * Moves this page's own tab, for a move that no click in the page started: the app's commands act
- * on the current space and take a click, so such a move through them could land in another
- * space's tab, or be refused and leave the page where it was.
- */
-export const PlaceContext = createContext<(to: Place) => void>(() => undefined);
-export const usePlace = () => useContext(PlaceContext);
+/** The page is in the app's Projects tab, which moves itself off what went. */
+export const HostedContext = createContext(false);
 
 export function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
@@ -144,12 +139,17 @@ export function Crumb() {
   );
 }
 
-/** A page shown for something that went goes back to the index; only once it was there, as one just added comes after its page. */
+/**
+ * In a tab of the plugin's own, a page shown for something that went goes back to the index; only
+ * once it was there, as one just added comes after its page. The app's Projects tab does that
+ * itself, whoever draws it.
+ */
 export function useGoneToIndex(loaded: boolean, exists: boolean) {
-  const go = usePlace();
+  const go = useGo();
+  const hosted = useContext(HostedContext);
   const [seen, setSeen] = useState(exists);
   if (exists && !seen) setSeen(true);
   useEffect(() => {
-    if (loaded && seen && !exists) go({});
-  }, [loaded, seen, exists, go]);
+    if (!hosted && loaded && seen && !exists) go({});
+  }, [hosted, loaded, seen, exists, go]);
 }

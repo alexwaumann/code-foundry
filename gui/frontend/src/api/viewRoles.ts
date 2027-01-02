@@ -4,12 +4,15 @@
  * The app's views a plugin's surface can draw, by the role its manifest provides. scopes: what
  * one instance shows, and the kinds of target its surface takes. reuse: one page can draw several
  * targets in turn. keeps: by the kind of target, the members of its location that the page may set.
- * title: the setting's. opens: the app's command that opens the view, and so its built-in.
+ * title: the setting's. opens: the app's command that opens the view, and so its built-in. family:
+ * the roles one tab moves between, whose page one plugin hands on ("" for a family of its own).
  */
 export const viewRoles = {
-  "prs": { scopes: ["global"], setting: "plugins.pull_requests_view", reuse: false, keeps: {}, title: "Pull requests dashboard", opens: "pr.dashboard.open" },
-  "pr": { scopes: ["pr"], setting: "plugins.pull_request_view", reuse: true, keeps: {}, title: "Pull request details", opens: "pr.open" },
-  "file": { scopes: ["file"], setting: "plugins.file_view", reuse: true, keeps: { "file": ["ask"], "gallery": ["path"] }, title: "File viewer", opens: "file.open" },
-  "diff": { scopes: ["worktree", "pr"], setting: "plugins.diff_view", reuse: true, keeps: { "worktree": ["base", "head", "path", "oldPath", "commit"], "pr": ["path"] }, title: "Diff viewer", opens: "diff.open" },
-  "projects": { scopes: ["global"], setting: "plugins.projects_view", reuse: false, keeps: { "global": ["project", "workspace", "worktree"] }, title: "Projects", opens: "project.open" },
+  "prs": { scopes: ["global"], setting: "plugins.pull_requests_view", reuse: false, keeps: {}, title: "Pull requests dashboard", opens: "pr.dashboard.open", family: "" },
+  "pr": { scopes: ["pr"], setting: "plugins.pull_request_view", reuse: true, keeps: {}, title: "Pull request details", opens: "pr.open", family: "" },
+  "file": { scopes: ["file"], setting: "plugins.file_view", reuse: true, keeps: { "file": ["ask"], "gallery": ["path"] }, title: "File viewer", opens: "file.open", family: "" },
+  "diff": { scopes: ["worktree", "pr"], setting: "plugins.diff_view", reuse: true, keeps: { "worktree": ["base", "head", "path", "oldPath", "commit"], "pr": ["path"] }, title: "Diff viewer", opens: "diff.open", family: "" },
+  "projects": { scopes: ["global"], setting: "plugins.projects_view", reuse: true, keeps: {}, title: "Projects", opens: "project.open", family: "projects" },
+  "project": { scopes: ["project"], setting: "plugins.project_view", reuse: true, keeps: { "project": ["worktree"] }, title: "Project page", opens: "project.open", family: "projects" },
+  "workspace": { scopes: ["workspace"], setting: "plugins.workspace_view", reuse: true, keeps: {}, title: "Workspace page", opens: "workspace.open", family: "projects" },
 } as const;

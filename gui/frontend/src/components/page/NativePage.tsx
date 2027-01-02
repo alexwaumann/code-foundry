@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
-import { closeDocument, leaveDocument, leavesFor, newDocument, takeDocument, type PageDocument } from "./pageDocuments";
+import { closeDocument, hideDocument, leaveDocument, leavesFor, newDocument, takeDocument, waits, type PageDocument } from "./pageDocuments";
 import { pagePort, type Port } from "./pagePort";
 import { takePreloaded } from "./pagePreload";
 import { spareBusy, takeSpare } from "./spareDocument";
-import { drawnIn, failedIn, heldBehind, letGo, onStandInEnded, standIn, stands, type Box } from "./standIn";
+import { drawnIn, failedIn, heldBehind, letGo, onStandInEnded, standIn, stands, standsIn, type Box } from "./standIn";
 import { useShellPane } from "@/shell/paneContext";
 import { pageKeyEnded, pageKeyRuns, pageTellsKeyboard } from "@/shell/keyboardAt";
 import { onPageKeyboardAsk, takePageKeyboard } from "@/shell/pageKeyboard";
@@ -56,6 +56,12 @@ export type PageHandle = {
   /** The document had another tab before this one. It has drawn what that one showed. */
   taken: boolean;
   /**
+   * Taken, in the same tab, where it stood in on screen until now: the tab's page moved to a
+   * target of another view of its family (the Projects tab's overview and pages). It goes on
+   * drawing there, as a page does that moves within one target.
+   */
+  stayed: boolean;
+  /**
    * The origin its messages come from: its own, cf-document://<its id>, for a plugin's page in the
    * window, which may open its dialogs' windows; opaque ("null") otherwise, as in the browser's stand-in.
    */
@@ -87,6 +93,8 @@ function bounds(el: Element) {
 // pane-local. It leaves its own document and adjacent panes interactive.
 const layers = '[role="dialog"]:not([data-page-dialog]), [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"]))';
 const blockers = '[data-page-input="block"], [data-slot="dialog-overlay"], ' + layers;
+/** How long a page that took a document on screen (`stayed`) is laid out unblocked before its body is ready. */
+const STAY_MS = 1000;
 /** How long a hidden document waits before it lays its pages out, in place of an animation frame. */
 export const HIDDEN_LAYOUT_MS = 100;
 
@@ -357,6 +365,8 @@ export function NativePage(props: ({
    * as the tab settles): the new watch takes the want over, for the ask was served once already.
    */
   const carried = useRef(false);
+  /** It took a document that stayed on screen in its tab (`stayed`), and its body is not ready yet. */
+  const staying = useRef(false);
   const relayout = useRef<() => void>(() => {});
   /** Where the page was on screen when it last drew there: what it stands in at when it goes. */
   const onScreen = useRef<Box | null>(null);
@@ -406,7 +416,24 @@ export function NativePage(props: ({
     }, () => { relayout.current(); });
     keyboard.current = keys;
     const untell = pageTellsKeyboard(el, keys.has);
-    if (carried.current) keys.want();
+    // On screen in its tab until now: the page that was there let it go in this same commit, or it
+    // stood in since. It goes on drawing there, and keeps the keyboard it had: in the same commit
+    // it was never blocked, so the window never took it from the page.
+    const { paneId, tabId } = place.current;
+    const unblocked = !!left && left.leaving?.paneId === paneId && left.leaving.tabId === tabId;
+    const stayed = !!left && (unblocked || standsIn(left.id, paneId, tabId));
+    if (left) left.leaving = undefined;
+    let staid: ReturnType<typeof setTimeout> | undefined;
+    if (unblocked) {
+      // Laid out unblocked from the first, until its body is ready to be (or it never is).
+      staying.current = true;
+      staid = setTimeout(() => {
+        staying.current = false;
+        relayout.current();
+      }, STAY_MS);
+    }
+    if (unblocked && left.keyboard) keys.entered(el);
+    else if (carried.current || (stayed && left.keyboard)) keys.want();
     carried.current = false;
     attach({
       id,
@@ -466,6 +493,7 @@ export function NativePage(props: ({
       evict: () => { if (packageSession && !group) write({ type: "evict" }); },
       document: doc,
       taken: !!left,
+      stayed,
       origin: dialogs && !channel.documentsOnly ? `cf-document://${id}` : "null",
       native: write,
     });
@@ -549,6 +577,8 @@ export function NativePage(props: ({
     else queueMicrotask(() => { if (!gone) given.missed.splice(0).forEach(receive); });
     return () => {
       clearTimeout(timer);
+      clearTimeout(staid);
+      staying.current = false;
       // A chord that waited for the page runs with it or not at all.
       clearTimeout(waited);
       waiting = [];
@@ -556,6 +586,7 @@ export function NativePage(props: ({
       window.removeEventListener("pagehide", close);
       attach(null);
       carried.current = keys.pending();
+      doc.keyboard = keys.has();
       keys.stop();
       untell();
       pageKeyEnded(el);
@@ -568,7 +599,16 @@ export function NativePage(props: ({
       const box = onScreen.current;
       onScreen.current = null;
       if (stands(id)) letGo(id);
-      else if (box && !current.current.backgrounded && leavesFor(group, doc)) standIn(place.current.paneId, place.current.tabId, id, box);
+      else if (box && !current.current.backgrounded && leavesFor(group, doc)) {
+        // A page that comes to the same tab in this commit takes it as it is; else it stands in, or goes.
+        const at = { ...place.current };
+        doc.leaving = at;
+        queueMicrotask(() => {
+          if (!doc.leaving) return;
+          doc.leaving = undefined;
+          if (waits(doc) && !standIn(at.paneId, at.tabId, id, box)) hideDocument(doc);
+        });
+      }
       leaveDocument(group, doc);
     };
   }, [attach, src, srcDoc, assets, packageSession, group, sandbox, previewID, fullscreen, dialogs]);
@@ -587,7 +627,7 @@ export function NativePage(props: ({
       write({ type: "layout", x: 0, y: 0, w: 0, h: 0, blocked: true, exclude: [] });
       return;
     }
-    const watch = watchLayout(el, write, () => current.current.blocked, () => { keyboard.current?.settle(); },
+    const watch = watchLayout(el, write, () => current.current.blocked && !staying.current, () => { keyboard.current?.settle(); },
       { id: docId.current, paneId: place.current.paneId, shown: (box) => { onScreen.current = box; } });
     relayout.current = watch.schedule;
     return () => {
@@ -598,7 +638,10 @@ export function NativePage(props: ({
   // The user went to the page's tab: it takes the keyboard (shell/pageKeyboard.ts), as the view it
   // stands for does when it comes to the front. On screen only, and in a pane.
   const tabId = useShellPane()?.tabId ?? "";
-  const { takesKeyboard, backgrounded } = props;
+  const { takesKeyboard, backgrounded, blocked } = props;
+  useLayoutEffect(() => {
+    if (!blocked) staying.current = false;
+  }, [blocked]);
   useLayoutEffect(() => {
     if (!takesKeyboard || backgrounded || tabId === "") return;
     const serve = () => {

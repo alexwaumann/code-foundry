@@ -42,9 +42,14 @@ it("leaves a seeded plugin that a test names as a built-in as it is", () => {
 it("drops the package of a built-in left out after the reset, as the daemon would not list it, and the reset brings it back", () => {
   const world = new World();
   expect(world.plugins.builtInKind("projects")).toBe("plugin.projects.page");
+  // The package stays while one of its views is still a built-in.
   builtInsLeftOut(["projects"]);
   world.plugins.builtInsChanged();
   expect(world.plugins.builtInKind("projects")).toBe("");
+  expect(world.plugins.builtInKind("project")).toBe("plugin.projects.project");
+  expect(world.plugins.pluginMsg("projects")).toBeDefined();
+  builtInsLeftOut(["project", "workspace"]);
+  world.plugins.builtInsChanged();
   expect(world.plugins.pluginMsg("projects")).toBeUndefined();
   resetBuiltIns();
   world.plugins.reset();
@@ -53,6 +58,6 @@ it("drops the package of a built-in left out after the reset, as the daemon woul
 
 it("refuses a kind that has no built-in, and changes nothing", () => {
   const before = structuredClone(mockBuiltIns);
-  expect(() => { builtInsLeftOut(["projects", "project"]); }).toThrow("no built-in for project");
+  expect(() => { builtInsLeftOut(["projects", "thread"]); }).toThrow("no built-in for thread");
   expect(mockBuiltIns).toEqual(before);
 });

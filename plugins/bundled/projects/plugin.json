@@ -5,6 +5,8 @@
   "protocol": 2,
   "description": "The Projects pages: every project and workspace with what needs a look, a project's checkouts, worktrees without threads, details and search includes, and a workspace's projects, threads and instructions. A starting point for a Projects view of your own.",
   "surfaces": [
-    { "id": "page", "title": "Projects", "icon": "folders", "entry": "ui/index.html", "scope": "global", "provides": "projects" }
+    { "id": "page", "title": "Projects", "icon": "folders", "entry": "ui/index.html", "scope": "global", "provides": "projects" },
+    { "id": "project", "title": "Project", "icon": "folder", "entry": "ui/index.html", "scope": "project", "provides": "project" },
+    { "id": "workspace", "title": "Workspace", "icon": "layers", "entry": "ui/index.html", "scope": "workspace", "provides": "workspace" }
   ]
 }

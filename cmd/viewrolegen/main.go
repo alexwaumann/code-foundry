@@ -27,7 +27,8 @@ func table(roles []hostkit.ViewRole) string {
 	b.WriteString("/**\n * The app's views a plugin's surface can draw, by the role its manifest provides. scopes: what\n" +
 		" * one instance shows, and the kinds of target its surface takes. reuse: one page can draw several\n" +
 		" * targets in turn. keeps: by the kind of target, the members of its location that the page may set.\n" +
-		" * title: the setting's. opens: the app's command that opens the view, and so its built-in.\n */\n")
+		" * title: the setting's. opens: the app's command that opens the view, and so its built-in. family:\n" +
+		" * the roles one tab moves between, whose page one plugin hands on (\"\" for a family of its own).\n */\n")
 	b.WriteString("export const viewRoles = {\n")
 	for _, r := range roles {
 		// Go's quoting is JavaScript's for these: printable ASCII.
@@ -48,7 +49,7 @@ func table(roles []hostkit.ViewRole) string {
 		if len(keeps) > 0 {
 			kept = "{ " + strings.Join(keeps, ", ") + " }"
 		}
-		fmt.Fprintf(&b, "  %q: { scopes: [%s], setting: %q, reuse: %t, keeps: %s, title: %q, opens: %q },\n", r.Name, strings.Join(scopes, ", "), r.Setting, r.Reuse, kept, r.Title, r.Opens)
+		fmt.Fprintf(&b, "  %q: { scopes: [%s], setting: %q, reuse: %t, keeps: %s, title: %q, opens: %q, family: %q },\n", r.Name, strings.Join(scopes, ", "), r.Setting, r.Reuse, kept, r.Title, r.Opens, r.Family)
 	}
 	b.WriteString("} as const;\n")
 	return b.String()

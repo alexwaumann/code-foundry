@@ -227,6 +227,8 @@ const appBuiltIns: Readonly<Record<string, { package: string; surface: string }>
   file: { package: "file-viewer", surface: "file" },
   diff: { package: "diff-viewer", surface: "diff" },
   projects: { package: "projects", surface: "page" },
+  project: { package: "projects", surface: "project" },
+  workspace: { package: "projects", surface: "workspace" },
 };
 export const mockBuiltIns: Record<string, { package: string; surface: string }> = { ...appBuiltIns };
 

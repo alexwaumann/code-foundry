@@ -1276,3 +1276,89 @@ describe("what the press that opened the tab read ahead", () => {
     expect(posts("snapshot").at(-1)).not.toHaveProperty("primes");
   });
 });
+
+describe("a move to another view of the family", () => {
+  // The Projects tab's overview and a project's page, two surfaces of one plugin.
+  const INDEX = "reader/page/global";
+  const PROJECT = "reader/project/project:p1";
+  const OTHER = "reader/other/project:p1";
+  const surfaceOf = (instance: string) => instance.split("/")[1] ?? "";
+  /** The body of tab `tab` that shows a target of the view its surface draws; `family` the views'. */
+  function familyView(instance: string, { tab = "tab P", family = "projects" } = {}) {
+    const page = { key: "ui/index.html", title: "Projects", html: "<p>projects</p>", preferencesId: id(instance), actions: [], details: { labels: {}, requests: [] }, bundle, preferences: { state: "", shared: "", since: 0 } };
+    const watchKey = "w " + instance;
+    act(() => {
+      usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: surfaceOf(instance), context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version: 1, page, error: null, notShown: false, neverShown: false, away: false, rejoined: false, opened: { version: 1, preferencesId: page.preferencesId }, target: "" } } }));
+    });
+    return (
+      <ShellPaneContext key={tab} value={{ paneId: "p", tabId: tab, focused: true }}>
+        <ViewContext value={{ watchKey, instance }}>
+          <PluginPageBody key={instance} page={page} version={1} opened={1} identity={tab + instance} tabId={tab} provider="Reader" reusable family={family || undefined} />
+        </ViewContext>
+      </ShellPaneContext>
+    );
+  }
+  const layouts = (doc: string) => messages.filter((m) => m.type === "layout" && m.id === doc);
+
+  beforeEach(() => {
+    // On screen: where a page is drawn is what it stands in at, or goes on at.
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ x: 0, y: 0, width: 800, height: 600 }));
+    vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => setTimeout(() => { f(performance.now()); }, 0));
+    vi.stubGlobal("cancelAnimationFrame", (n: number) => { clearTimeout(n); });
+  });
+
+  async function onIndex() {
+    const tab = render(familyView(INDEX));
+    receive(undefined, { type: "cf:view:ready" });
+    await tick();
+    drawn(INDEX);
+    await tick();
+    expect(layouts(mounts()[0] ?? "").at(-1)).toMatchObject({ blocked: false, w: 800 });
+    return tab;
+  }
+
+  it("goes on in the same document in the same tab, drawn over and never blocked, and the page still says it drew", async () => {
+    const tab = await onIndex();
+    const [doc = ""] = mounts();
+    const before = layouts(doc).length;
+    tab.rerender(familyView(PROJECT));
+    await tick();
+    expect(mounts()).toEqual([doc]);
+    expect(cover()).toBeNull();
+    expect(layouts(doc).slice(before).some((m) => m.blocked)).toBe(false);
+    expect(screen.getByTestId("plugin-document").dataset.nativePage).toBe("ready");
+    expect(posts("snapshot").at(-1)).toMatchObject({ instance: PROJECT, covered: true });
+    // One that never says so is as busy as any other, and opens again.
+    drawn(PROJECT);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(mounts()).toEqual([doc]);
+  });
+
+  it("opens again when the page does not say that it drew the new target", async () => {
+    const tab = await onIndex();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    tab.rerender(familyView(PROJECT));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(mounts()).toHaveLength(2);
+  });
+
+  it("is covered in another tab, as a tab of one surface is", async () => {
+    const tab = await onIndex();
+    tab.rerender(familyView(PROJECT, { tab: "tab Q" }));
+    await tick();
+    expect(mounts()).toHaveLength(1);
+    expect(cover()).toBeTruthy();
+  });
+
+  it("is a new document without a family", async () => {
+    const tab = render(familyView(PROJECT, { family: "" }));
+    receive(undefined, { type: "cf:view:ready" });
+    await tick();
+    drawn(PROJECT);
+    tab.rerender(familyView(OTHER, { family: "" }));
+    await tick();
+    expect(mounts()).toHaveLength(2);
+  });
+});
