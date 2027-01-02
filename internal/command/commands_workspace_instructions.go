@@ -44,7 +44,8 @@ func workspaceInstructionsEdit(r *Registry, b WorkspaceLister) Command {
 	}
 }
 
-// instructionsDraft is the draft of workspace.instructions.edit: the file the instructions are in
+// instructionsDraft is the draft of workspace.instructions.edit. It starts with what the thread is
+// for, as its first words name the thread's row and tab; then the file the instructions are in
 // (CLAUDE.md, else AGENTS.md; where a new one goes when there is none), that they reach every thread
 // of the workspace, and where its skills go. It ends where the user writes what they want.
 func instructionsDraft(w *v1.Workspace) string {
@@ -56,7 +57,7 @@ func instructionsDraft(w *v1.Workspace) string {
 	rest := " They reach every thread in the workspace, so keep them to what spans its projects. Its skills go in " +
 		dir + "/.claude/skills/<name>/SKILL.md."
 	if w.GetInstructions() == "" {
-		return "Workspace " + w.GetName() + " has no instructions yet; they go in " + file + "." + rest + " Write them to say: "
+		return "Write the instructions of workspace " + w.GetName() + ": they go in " + file + "." + rest + " They should say: "
 	}
-	return "Workspace " + w.GetName() + "'s instructions are in " + file + "." + rest + " Read them, then change them: "
+	return "Change the instructions of workspace " + w.GetName() + ": they are in " + file + "." + rest + " Read them, then change them: "
 }

@@ -98,9 +98,9 @@ func TestWorkspaceInstructionsEdit(t *testing.T) {
 	if none.Params["workspace"] != "ws-1" || none.Params[core.PrimaryParam] != "workspace" {
 		t.Errorf("params %v, want ws-1 started in its folder", none.Params)
 	}
-	if want := "Workspace Login has no instructions yet; they go in /Users/me/.code-foundry/workspaces/ws-1/CLAUDE.md. " +
+	if want := "Write the instructions of workspace Login: they go in /Users/me/.code-foundry/workspaces/ws-1/CLAUDE.md. " +
 		"They reach every thread in the workspace, so keep them to what spans its projects. Its skills go in " +
-		"/Users/me/.code-foundry/workspaces/ws-1/.claude/skills/<name>/SKILL.md. Write them to say: "; none.Params[core.TextParam] != want {
+		"/Users/me/.code-foundry/workspaces/ws-1/.claude/skills/<name>/SKILL.md. They should say: "; none.Params[core.TextParam] != want {
 		t.Errorf("text %q,\nwant %q", none.Params[core.TextParam], want)
 	}
 
@@ -113,7 +113,7 @@ func TestWorkspaceInstructionsEdit(t *testing.T) {
 	if shop.ID == none.ID {
 		t.Fatalf("the draft's tab %s was taken for the next composer", none.ID)
 	}
-	if !strings.HasPrefix(shop.Params[core.TextParam], "Workspace Shop's instructions are in /Users/me/shop/CLAUDE.md.") ||
+	if !strings.HasPrefix(shop.Params[core.TextParam], "Change the instructions of workspace Shop: they are in /Users/me/shop/CLAUDE.md.") ||
 		!strings.HasSuffix(shop.Params[core.TextParam], "/Users/me/shop/.claude/skills/<name>/SKILL.md. Read them, then change them: ") {
 		t.Errorf("text %q", shop.Params[core.TextParam])
 	}

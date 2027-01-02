@@ -8,7 +8,7 @@ import { useProjects, useThreadList, useWorkspaces, useWorktrees } from "./data.
 import { checkoutOpenIn, workspaceMenu, workspaceOpenIn } from "./entries.js";
 import { OpenInSplit, Overflow, type Entry } from "./menus.js";
 import {
-  COMPACT_BELOW, WORKSPACE_PRIMARY, hasChanges, instructionsName, instructionsPrompt, instructionsThread, isWorking, memberCaption, memberCheckoutPath,
+  COMPACT_BELOW, WORKSPACE_PRIMARY, hasChanges, instructionsName, isWorking, memberCaption, memberCheckoutPath,
   projectKind, threadChangesCell, threadPlace, tildify, workspaceContents, workspaceFolder, workspaceHasTerminal, workspaceNameError, workspaceThreads,
   type Project, type Thread, type Workspace, type Worktree,
 } from "./model.js";
@@ -299,40 +299,15 @@ function Threads({ ws, members, ids, caption, threads, projects, terminal }: {
   );
 }
 
-/** Per workspace, the thread the last Edit instructions press sent to or started. */
-const lastEdit = new Map<string, string>();
-
-const live = (t: Thread) => t.status === "busy" || t.state === "starting";
-
 /**
- * Edit instructions: steers the user's thread already in the workspace's folder and shows it, else
- * starts one there (in the members' own checkouts: it edits instructions, not code) with the file as
- * context. While the thread the last press reached is still live, a press only shows it.
+ * Edit instructions: a new thread's composer in the workspace's folder, its draft saying where the
+ * file and the skills are (workspace.instructions.edit). Nothing goes until the user sends it, and a
+ * draft already in a composer is kept.
  */
-async function editInstructions(ws: Workspace, threads: readonly Thread[]): Promise<void> {
-  const target = instructionsThread(threads, ws);
-  const last = lastEdit.get(ws.id) ?? "";
-  const lastThread = last ? threads.find((t) => t.id === last) : undefined;
-  if (target === null && last && (!lastThread || live(lastThread))) return void run(view.invoke("thread.open", { thread: last, focus: true }));
-  if (target !== null && target.id === last && live(target)) return void run(view.invoke("thread.open", { thread: last, focus: true }));
-  const prompt = instructionsPrompt(ws);
-  if (target !== null) {
-    if ((await run(view.invoke("thread.send", { thread: target.id, text: prompt }))) === null) return;
-    lastEdit.set(ws.id, target.id);
-    void run(view.invoke("thread.open", { thread: target.id, focus: true }));
-    return;
-  }
-  const made = await run(view.invoke("thread.new", { workspace: ws.id, project: WORKSPACE_PRIMARY, newWorktree: false, prompt }));
-  if (made) lastEdit.set(ws.id, made.thread.id);
-}
+const editInstructions = (ws: Workspace) => void run(view.invoke("workspace.instructions.edit", { workspace: ws.id }));
 
 /** Instructions and skills: what every thread in the workspace gets, in Details' grammar. */
-function Contents({ ws, threads, terminal, compact }: { ws: Workspace; threads: readonly Thread[] | undefined; terminal: boolean; compact: boolean }) {
-  const [busy, setBusy] = useState(false);
-  // Until thread.list has answered, the thread already in the folder is unknown: a press then
-  // would start a second one beside it, so the button waits.
-  const reach = threads ? instructionsThread(threads, ws) : null;
-  const reachText = !threads ? "Waiting for the list of threads" : reach ? `Sends to ${reach.name}` : "Starts a thread";
+function Contents({ ws, terminal, compact }: { ws: Workspace; terminal: boolean; compact: boolean }) {
   const file = ws.instructions;
   const dir = workspaceFolder(ws);
   return (
@@ -347,17 +322,7 @@ function Contents({ ws, threads, terminal, compact }: { ws: Workspace; threads: 
           right={
             <>
               {file && <DetailButton onClick={() => void run(view.invoke("file.open", { path: file }))}>View</DetailButton>}
-              <Tip label={reachText}>
-                <span className="inline-flex">
-                  <DetailButton busy={busy || !threads} onClick={() => {
-                    if (!threads) return;
-                    setBusy(true);
-                    void editInstructions(ws, threads).finally(() => setBusy(false));
-                  }}>
-                    {busy ? (reach ? "Sending…" : "Starting…") : file ? "Edit instructions" : "Write instructions"}
-                  </DetailButton>
-                </span>
-              </Tip>
+              <DetailButton onClick={() => editInstructions(ws)}>{file ? "Edit instructions" : "Write instructions"}</DetailButton>
             </>
           }
         />
@@ -466,7 +431,7 @@ export function WorkspacePage({ id }: { id: string }) {
               />
               <Members ws={ws} members={members} projects={projects} />
               <Threads ws={ws} members={members} ids={listed.ids} caption={listed.caption} threads={byId} projects={projects.byId} terminal={terminal} />
-              <Contents ws={ws} threads={threadList} terminal={terminal} compact={compact} />
+              <Contents ws={ws} terminal={terminal} compact={compact} />
             </>
           )}
         </div>
