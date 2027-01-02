@@ -12,10 +12,9 @@
  * - an unlinked tab of another kind: none;
  * - a space with no pane: home (the empty space shows the composer).
  */
-import { applyLayoutOp } from "@/api/layout";
 import { afterRev, focusTabNow, runLayoutCommand } from "@/shell/commands";
 import { EMBER_VIEW, emberThreadOf } from "@/ember/state";
-import { useLayoutStore, type LayoutState, type TabEntry } from "./layout";
+import { applyLayout, useLayoutStore, type LayoutState, type TabEntry } from "./layout";
 import { requestPaneFocus } from "./shellView";
 import { revealAndRename } from "./sidebarRename";
 import { useThreadsStore } from "./threads";
@@ -104,7 +103,7 @@ export type RouteAction =
   /** Nothing to change: the focused tab already shows it. */
   | { kind: "stay" }
   /** A layout verb: thread.open, composer.open. */
-  | { kind: "command"; name: string; args: Record<string, string>; params?: Record<string, string> }
+  | { kind: "command"; name: string; args: Record<string, string> }
   /** Focus an open tab (and set its params when they differ). */
   | { kind: "focus"; tab: string; params?: Record<string, string> }
   /** Set the focused tab's params (the Projects tab moving between its pages). */
@@ -147,7 +146,11 @@ export function planRoute(sel: Selection, s: LayoutState, opts: SelectOptions = 
       // The empty space shows the home composer without a tab.
       if (!focused && Object.keys(params).length === 0) return { kind: "stay" };
       if (focused?.kind === "compose" && sameParams(focused.params, params)) return { kind: "stay" };
-      return { kind: "command", name: "composer.open", args: { ...params, focus: "true" }, params };
+      // composer.open gives the space's empty composer what was picked in the same commit, no-project
+      // too (without it the composer keeps what it had): a write after its answer could land on a
+      // pick the user made in that composer meanwhile.
+      const from = Object.keys(params).length > 0 ? params : { "no-project": "true" };
+      return { kind: "command", name: "composer.open", args: { ...from, focus: "true" } };
     }
   }
 }
@@ -173,20 +176,17 @@ async function run(action: RouteAction): Promise<number | null> {
     case "stay":
     case "none":
       return null;
-    case "command": {
-      const res = await runLayoutCommand(action.name, action.args);
-      // New thread focuses the space's empty composer: it now starts from what was picked.
-      if (res?.tabId && action.params) return (await applyLayoutOp({ op: "set_tab_params", tab: res.tabId, params: action.params })).rev;
-      return res?.revision ?? null;
-    }
+    case "command":
+      return (await runLayoutCommand(action.name, action.args))?.revision ?? null;
+    // In the window's order (applyLayout): a write of the tab's params sent since is not undone by this one.
     case "focus":
       await focusTabNow(action.tab);
-      if (action.params) return (await applyLayoutOp({ op: "set_tab_params", tab: action.tab, params: action.params })).rev;
+      if (action.params) return (await applyLayout({ op: "set_tab_params", tab: action.tab, params: action.params })).rev;
       return null;
     case "params":
-      return (await applyLayoutOp({ op: "set_tab_params", tab: action.tab, params: action.params })).rev;
+      return (await applyLayout({ op: "set_tab_params", tab: action.tab, params: action.params })).rev;
     case "open":
-      return (await applyLayoutOp({ op: "open_surface", tab: { kind: action.tabKind, params: action.params }, focus: true })).rev;
+      return (await applyLayout({ op: "open_surface", tab: { kind: action.tabKind, params: action.params }, focus: true })).rev;
   }
 }
 
