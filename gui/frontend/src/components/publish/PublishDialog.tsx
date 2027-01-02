@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { useBeforeClose, useDialogShown, type DialogRenderProps } from "@/lib/openDialog";
 import { projectNameError, type PublishOwnerView, type Visibility } from "@/lib/publish";
-import { runAsked, type AskedAnswer, type AskedRun } from "@/stores/askedOpenDialog";
+import { runAsked, useClosesWhenGone, type AskedAnswer, type AskedRun } from "@/stores/askedOpenDialog";
 import { publishProject } from "@/stores/publish";
 import { useProjectsStore } from "@/stores/projects";
 import { PublishPicker } from "./PublishPicker";
@@ -52,6 +52,7 @@ function PublishBody({ projectId, given, asked, onDone, onCancel }: PublishDialo
   const running = useRef(false);
   useBeforeClose(() => !running.current);
   const shown = useDialogShown();
+  useClosesWhenGone(useProjectsStore((s) => projectId in s.byId), busy, asked, "the project was removed while its dialog was open", onCancel);
   const [error, setError] = useState<string | null>(null);
   const owners = usePublishOwners(
     true,

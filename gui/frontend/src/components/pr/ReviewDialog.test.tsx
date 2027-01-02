@@ -424,7 +424,7 @@ describe("a caller's ask (pr.review with ask)", () => {
     expect(dialog()).toBeNull();
     // The first caller hears the review itself, from the daemon: its run carried d1.
     expect(reviews()).toEqual([[expect.objectContaining({ dialog: "d1", window: "w1" }), true]]);
-    expect(answers()).toEqual([{ dialog: "d2", window: "w1", answer: "declined", value: "#139 was reviewed by an earlier try" }]);
+    expect(answers()).toEqual([{ dialog: "d2", window: "w1", answer: "gone", value: "#139 was reviewed by an earlier try" }]);
   });
 });
 

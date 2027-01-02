@@ -213,6 +213,9 @@ type DialogAnswer struct {
 	LastRefusal string
 	// Reason: how the user closed a dialog whose close is an answer (AppDialog.Closed).
 	Reason pageapi.DialogCancelReason
+	// Gone: what the dialog asked about went, or was done by another run, while it showed, in
+	// the window's words: it closed with nothing left to ask (goneError).
+	Gone string
 }
 
 // DialogWords are the errors of the windows' dialogs for `ask` (windowdialog.Words): the
@@ -380,9 +383,19 @@ func (r *Registry) ackDialog(ctx context.Context, c Command, params map[string]s
 		return Result{}, busyError(dlg)
 	case ans.Value.Shown:
 		return Result{Message: "opened " + dlg.Name + " in the app; " + dlg.Shows + " shows what the user does there"}, nil
+	case ans.Value.Gone != "":
+		return Result{}, goneError(ans.Value.Gone)
 	}
 	// Nobody waits for the user here: a decline is the window that could not show it.
 	return Result{}, couldNotShow(dlg, ans.Value.Value)
+}
+
+// goneError is the window's answer that what the dialog asked about went while it showed, or was
+// done by another run (the worktree was removed elsewhere, the pull request merged by an earlier
+// try): the dialog showed and closed, with nothing left to ask. Cancelled, which pages keep quiet
+// about, in the window's words alone: not couldNotShow, since it did show, and not the user's no.
+func goneError(why string) error {
+	return Failed(pageapi.Errorf(pageapi.Cancelled, "%s", why))
 }
 
 // couldNotShow is the window's answer that it could not show dlg, for the reason it gives: no
@@ -471,6 +484,8 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 	switch {
 	case err != nil:
 		return Result{}, dialogError(dlg, err)
+	case ans.Value.Gone != "":
+		return Result{}, goneError(ans.Value.Gone)
 	case ans.Cancelled && ans.Value.LastRefusal != "":
 		// The caller hears what the user saw last: still the user's no, with its reason.
 		return Result{}, Failed(pageapi.Errorf(pageapi.Declined, "the user closed %s after its last try was refused: %s", dlg.Name, ans.Value.LastRefusal))
@@ -663,14 +678,15 @@ func (r *Registry) dialogAnswered() Command {
 			"the user closed it (declined; with a value, " +
 			"the window could not show it, for the reason that the value gives; refused: after the refusal of its last run, which the value gives), " +
 			"started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). " +
+			"gone: what the dialog asked about went, or was done by another run, while it showed, so it closed with nothing left to ask, for the reason that the value gives. " +
 			"busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
 		Category: "Window",
 		JSON:     NoJSON,
 		Args: []ArgSpec{
 			{Name: "dialog", Type: String, Required: true, Description: "The dialog's id, the ShowView's"},
 			{Name: "window", Type: String, Required: true, Description: "The window that answers: its events stream's client id"},
-			{Name: "answer", Type: Enum, Enum: []string{"done", "declined", "refused", "started", "stopped", "busy", "shown"}, Required: true, Description: "What became of the dialog"},
-			{Name: "value", Type: String, Description: "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog, or for a question (dialog.show) or a pick (picker.show) how the user closed it (cancel, close, escape, outside); with refused: the refusal the user saw"},
+			{Name: "answer", Type: Enum, Enum: []string{"done", "declined", "refused", "gone", "started", "stopped", "busy", "shown"}, Required: true, Description: "What became of the dialog"},
+			{Name: "value", Type: String, Description: "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog, or for a question (dialog.show) or a pick (picker.show) how the user closed it (cancel, close, escape, outside); with refused: the refusal the user saw; with gone: what went, which the caller hears"},
 		},
 		Run: func(_ context.Context, _ Context, a Args) (Result, error) {
 			id, window := a.String("dialog"), a.String("window")
@@ -704,6 +720,11 @@ func (r *Registry) dialogAnswered() Command {
 				}
 				ans.Cancelled = true
 				ans.Value.LastRefusal = strings.TrimSpace(a.String("value"))
+			case "gone":
+				if strings.TrimSpace(a.String("value")) == "" {
+					return Result{}, InvalidArg("value", "gone names what went, which the caller hears")
+				}
+				ans.Value.Gone = strings.TrimSpace(a.String("value"))
 			case "busy":
 				ans.Value.Busy = true
 			case "shown":

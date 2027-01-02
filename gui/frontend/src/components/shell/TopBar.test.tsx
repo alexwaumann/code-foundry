@@ -562,7 +562,7 @@ describe("the remove space dialog", () => {
       await removedElsewhere();
       await settle();
       expect(screen.queryByTestId("remove-space-dialog")).toBeNull();
-      expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined", value: "the space was removed while its dialog was open" }]);
+      expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "gone", value: "the space was removed while its dialog was open" }]);
       expect(runs.filter((r) => r.name === "space.remove")).toEqual([]);
     });
 

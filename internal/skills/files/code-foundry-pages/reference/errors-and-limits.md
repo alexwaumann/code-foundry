@@ -18,7 +18,8 @@ as `failed`. Show `error` in the page where it happened (that row, that button);
     click.
   - `declined`: the user said no: not an error. Button back, at most a muted "Not merged".
   - `confirmation-required`: only at the command line, where nobody was asked: a page's user is.
-  - `cancelled`: the page ended the call itself (its `signal`): show nothing.
+  - `cancelled`: the page ended the call itself (its `signal`), or the app's dialog it asked for
+    closed because what it asked about went meanwhile (the message says what): show nothing.
   - `untrusted`: the user does not trust the page (any more): every call gets it.
   - `invalid`: a wrong or missing arg, or no such verb or action: fix the call (`code-foundry help <verb>`).
   - `not-found`: no such thread, PR or repo (gone or misnamed), or none the user may see.

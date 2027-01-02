@@ -287,6 +287,60 @@ test("a leftover's Remove worktree and Clean up… are the app's own dialogs; th
   await expect.poll(async () => (await invokeAs("", "worktree.list", { project: "repo-cf" })).resultJson.includes(USAGE)).toBe(false);
 });
 
+/**
+ * What the pages of `page` hear refused (code and words) and the toasts they post, in each page's
+ * window as `__refused` and `__toasts`: the refusals from what the shell hands the page's relay
+ * (browserPageRelay.js), by a listener before the relay's; the toasts from the page's port, whose
+ * postMessage the relay and the page's kit take after this.
+ */
+const recordPages = (page: Page) =>
+  page.addInitScript(() => {
+    const heard: { code: string; error: string }[] = [];
+    const toasts: unknown[] = [];
+    Object.assign(window, { __refused: heard, __toasts: toasts });
+    addEventListener("message", (e: MessageEvent<{ cfHost?: string; data?: { result?: { ok?: boolean; code?: string; error?: string } } } | null>) => {
+      const r = e.data?.cfHost === "post" ? e.data.data?.result : undefined;
+      if (r?.ok === false) heard.push({ code: r.code ?? "", error: r.error ?? "" });
+    }, true);
+    const post = Object.getOwnPropertyDescriptor(MessagePort.prototype, "postMessage")?.value as (...args: unknown[]) => void;
+    MessagePort.prototype.postMessage = function (this: MessagePort, ...args: unknown[]) {
+      const sent = args[0] as { type?: string; command?: string; args?: unknown } | null;
+      if (sent?.type === "cf:view:invoke" && sent.command === "notification.post") toasts.push(sent.args);
+      Reflect.apply(post, this, args);
+    } as typeof MessagePort.prototype.postMessage;
+  });
+
+/** Resolves once the page has taken what its port had for it: a message of its own, posted after, comes after it. */
+const pageCaughtUp = (frame: FrameLocator) =>
+  frame.locator("body").evaluate(() => new Promise<void>((resolve) => {
+    const c = new MessageChannel();
+    c.port1.onmessage = () => { resolve(); };
+    c.port2.postMessage(0);
+  }));
+
+// The worktree removed behind the dialog's back (from the command line here): the dialog closes, as
+// there is nothing left to ask, and the page that asked hears a cancel, which it keeps quiet about.
+// It used to hear that the window could not show the dialog, and said so in a toast.
+test("a leftover's Remove worktree dialog whose worktree the command line removes closes, and no toast comes up", async ({ page }) => {
+  await mockPost("leftovers?project=repo-cf");
+  await recordPages(page);
+  const frame = await openProjectsPage(page, { project: "repo-cf" });
+  const row = navRow(frame, `pw:${SPIKE}`);
+  await row.hover();
+  await row.getByRole("button", { name: "Remove worktree" }).click();
+  await expect(page.getByTestId("remove-worktree-dialog")).toContainText("code-foundry @ cf/perf-spike");
+  expect((await invokeAs("", "worktree.delete", { worktree: SPIKE }, true)).ok).toBe(true);
+  await expect(page.getByTestId("remove-worktree-dialog")).toHaveCount(0);
+  await expect(row).toHaveCount(0);
+  // The page has its answer, which the window hands it once its watches have caught up.
+  const inPage = <T,>(read: () => T) => frame.locator("body").evaluate(read);
+  await expect.poll(() => inPage(() => (window as { __refused?: unknown[] }).__refused)).toEqual([{ code: "cancelled", error: "the worktree was removed while its dialog was open" }]);
+  // Once it has taken it, a toast that it gave would have gone out to the window already.
+  await pageCaughtUp(frame);
+  expect(await inPage(() => (window as { __toasts?: unknown[] }).__toasts)).toEqual([]);
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+});
+
 /** The daemon's answers to worktree.cleanable: the page's read (its context names the page), else the window's. */
 const cleanableRead = (page: Page, who: "page" | "window", handle: (route: Route, body: Buffer) => Promise<void>) =>
   page.route("**/codefoundry.v1.CommandService/Invoke", async (route) => {

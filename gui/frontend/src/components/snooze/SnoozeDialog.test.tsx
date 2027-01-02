@@ -311,7 +311,7 @@ describe("SnoozeDialog for a caller's ask", () => {
       await Promise.resolve();
     });
     expect(shows()).toBe(false);
-    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined", value: "the thread was removed while its dialog was open" }]);
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "gone", value: "the thread was removed while its dialog was open" }]);
     expect(invocationsOf("thread.snooze")).toHaveLength(0);
   });
 
@@ -332,7 +332,7 @@ describe("SnoozeDialog for a caller's ask", () => {
       await Promise.resolve();
     });
     expect(shows()).toBe(false);
-    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined", value: "the threads were removed while their dialog was open" }]);
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "gone", value: "the threads were removed while their dialog was open" }]);
   });
 
   it("Cancel is the user's no", async () => {

@@ -235,7 +235,7 @@ describe("worktree.delete with ask", () => {
     await vi.waitFor(() => {
       expect(shown()).toBeUndefined();
     });
-    expect(invokeCommand.mock.calls.filter((c) => c[0] === "dialog.answered").map((c) => c[2] as Record<string, string>)).toEqual([{ dialog: "d1", window: "w1", answer: "declined", value: "the worktree was removed while its dialog was open" }]);
+    expect(invokeCommand.mock.calls.filter((c) => c[0] === "dialog.answered").map((c) => c[2] as Record<string, string>)).toEqual([{ dialog: "d1", window: "w1", answer: "gone", value: "the worktree was removed while its dialog was open" }]);
     expect(deleteCalls()).toHaveLength(0);
   });
 
