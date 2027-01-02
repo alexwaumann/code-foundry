@@ -17,6 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/db"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
+	"github.com/alexwaumann/code-foundry/internal/held"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
@@ -30,11 +31,17 @@ type storeEnv struct {
 	pf     *projecttest.Fake
 	// db is the database that m was opened on.
 	db *sql.DB
+	// held is where Remove puts a folder aside (Options.Held.Dir). trash is the held place's
+	// Trash, with what the end of an undo moved there; refuse, when set, is what it answers
+	// instead.
+	held   string
+	trash  string
+	refuse error
 }
 
 func newStoreEnv(t *testing.T) *storeEnv {
 	t.Helper()
-	e := &storeEnv{t: t, dir: t.TempDir(), home: t.TempDir(), dbPath: dbtest.Path(t), pf: projecttest.New(nil)}
+	e := &storeEnv{t: t, dir: t.TempDir(), home: t.TempDir(), dbPath: dbtest.Path(t), pf: projecttest.New(nil), held: filepath.Join(t.TempDir(), "held"), trash: t.TempDir()}
 	e.pf.Put(project.Project{ID: "r-web", Name: "web", Path: "/src/web", Git: true})
 	e.pf.Put(project.Project{ID: "r-api", Name: "api", Path: "/src/api", Git: true})
 	e.pf.Put(project.Project{ID: "r-docs", Name: "docs", Path: "/src/docs"})
@@ -50,12 +57,29 @@ func (e *storeEnv) open() {
 	}
 	e.t.Cleanup(func() { _ = d.Close() })
 	e.db = d
-	m, err := New(context.Background(), Options{DB: d, Projects: e.pf, Dir: e.dir, Home: e.home,
+	m, err := New(context.Background(), Options{DB: d, Projects: e.pf, Dir: e.dir, Home: e.home, Held: e.place(),
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		e.t.Fatal(err)
 	}
 	e.m = m
+}
+
+// place is the store's held place, whose Trash is toTrash.
+func (e *storeEnv) place() held.Place {
+	return held.Place{Dir: e.held, Trash: e.toTrash, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+}
+
+// toTrash is the held place's Trash: path moves into e.trash, under its own name.
+func (e *storeEnv) toTrash(path string) (string, error) {
+	if e.refuse != nil {
+		return "", e.refuse
+	}
+	went := filepath.Join(e.trash, filepath.Base(path))
+	if err := os.Rename(path, went); err != nil {
+		return "", err
+	}
+	return went, nil
 }
 
 func write(t *testing.T, path, text string) {

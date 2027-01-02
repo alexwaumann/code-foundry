@@ -3445,11 +3445,12 @@
     },
     "workspace.remove": {
       "confirm": "Remove the workspace “{workspace}”?",
-      "confirmDetail": "Its instructions and skills are deleted, unless it has a root folder: that stays with everything in it. The projects stay.",
+      "confirmDetail": "Its folder goes to the Trash with its instructions and skills, unless it has a root folder: that stays with everything in it. The projects stay.",
       "confirmLabel": "Remove workspace",
       "speaksForUser": true,
       "computed": [
-        "confirm"
+        "confirm",
+        "confirmIf"
       ],
       "args": {
         "workspace": {
@@ -3465,6 +3466,15 @@
         },
         "workspace": {
           "context": "workspace"
+        }
+      }
+    },
+    "workspace.restore": {
+      "noKeybinding": true,
+      "internal": "undo",
+      "args": {
+        "workspace": {
+          "required": true
         }
       }
     },

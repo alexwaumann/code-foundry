@@ -189,7 +189,7 @@ on its GitHub tab with that repository looked up, for a page that needs it as a 
 | `workspace.new` | name, projects, root, primary | Make a workspace. With only `root`, every repository in that folder becomes a project, and the workspace is named after it. With `ask`, the New Workspace dialog. | `project.add-workspace` |
 | `workspace.edit` ⚿ | **workspace**, name, add-project, remove-project, primary, root | Change a workspace in one step: every part is checked, then all are saved or none. | `workspace.add-project`, `workspace.remove-project`, `workspace.set-primary`, `workspace.set-root` |
 | `workspace.rename` | **name**, workspace | Rename a workspace (names are unique, whatever their case). |  |
-| `workspace.remove` ⚿ | **workspace** | Forget a workspace. |  |
+| `workspace.remove` ⚿ | **workspace** | Forget a workspace. Its undo brings it back with its folder, which goes to the Trash once the undo has run out. |  |
 
 ### worktree
 
@@ -579,7 +579,7 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 
 **An undo's way back.** Only `undo.run` calls them, with what the change recorded, never with arguments of anybody's own.
 
-`git.branch.restore`, which makes a deleted branch again at the commit it was at: open arguments could make any branch again at any commit.
+`git.branch.restore`, which makes a deleted branch again at the commit it was at: open arguments could make any branch again at any commit. `workspace.restore`, which brings a removed workspace back as it was, its folder from where the app kept it: open arguments could move any folder the app keeps for an undo.
 
 `view.find` is `page.find` and `thread.find` today, each with `.next` and `.previous`, and `view.back` has `view.forward`: they are internal under those names until they become one name each.
 

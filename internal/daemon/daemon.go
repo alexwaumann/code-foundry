@@ -583,6 +583,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	st.undo.SetRules(commands.UndoRules())
 	defer startUndoFollow(ctx, log.With("store", "undo"), events, st.undo, st.thread)()
 	st.undo.Settle(ctx)
+	sweepHeld(ctx, log.With("store", "held"), st.undo, st.held)
 	defer startUndoSweep(ctx, st.undo)()
 	if err := plugins.Start(ctx); err != nil {
 		log.Error("plugins did not start", "err", err)

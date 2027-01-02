@@ -17,8 +17,10 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/held"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/undo"
+	"github.com/alexwaumann/code-foundry/internal/trash"
 )
 
 // ProjectSource is the part of the project store workspaces need: resolving member
@@ -27,7 +29,7 @@ type ProjectSource interface {
 	Snapshot() *project.Snapshot
 }
 
-// Options configures a Manager. DB, Projects and Dir are required.
+// Options configures a Manager. DB, Projects, Dir and Held.Dir are required.
 type Options struct {
 	DB       *sql.DB
 	Projects ProjectSource
@@ -41,9 +43,13 @@ type Options struct {
 	// while a thread runs there; the daemon wires it to the thread store, which this
 	// store never looks at. The error names the threads.
 	InUse func(Workspace) error
-	Bus   *bus.Bus     // default: a private bus
-	Log   *slog.Logger // default: slog.Default()
-	Now   func() time.Time
+	// Held is where Remove puts a synthetic workspace's folder aside until its undo ends, when
+	// it goes on to the Trash (paths.Held). Its Dir is required; its Trash is trash.Move and its
+	// Log the store's when nil. A test gives a Trash of its own.
+	Held held.Place
+	Bus  *bus.Bus     // default: a private bus
+	Log  *slog.Logger // default: slog.Default()
+	Now  func() time.Time
 }
 
 // Manager is the Store backed by SQLite.
@@ -61,14 +67,20 @@ var _ Store = (*Manager)(nil)
 // New loads persisted workspaces and makes their managed dirs (EnsureDirs; a failure is
 // logged, the store still opens).
 func New(ctx context.Context, opts Options) (*Manager, error) {
-	if opts.DB == nil || opts.Projects == nil || opts.Dir == "" {
-		return nil, errors.New("workspace: Options.DB, Options.Projects and Options.Dir are required")
+	if opts.DB == nil || opts.Projects == nil || opts.Dir == "" || opts.Held.Dir == "" {
+		return nil, errors.New("workspace: Options.DB, Options.Projects, Options.Dir and Options.Held.Dir are required")
 	}
 	if opts.Bus == nil {
 		opts.Bus = bus.New()
 	}
 	if opts.Log == nil {
 		opts.Log = slog.Default()
+	}
+	if opts.Held.Trash == nil {
+		opts.Held.Trash = trash.Move
+	}
+	if opts.Held.Log == nil {
+		opts.Held.Log = opts.Log
 	}
 	if opts.Now == nil {
 		opts.Now = time.Now
@@ -434,13 +446,38 @@ func (m *Manager) Remove(ctx context.Context, ref string) error {
 			return fmt.Errorf("%w: workspace %s: %w", ErrFailedPrecondition, w.Name, err)
 		}
 	}
-	if err := deleteWorkspace(context.WithoutCancel(ctx), m.opts.DB, w.ID); err != nil {
+	// Its undo is written before anything goes and made live with what went (Gone, with where its
+	// folder is held): a crash in between leaves a record that the next start settles by what
+	// stands (GoneStands), and a held folder that no undo names then goes to the Trash.
+	g := goneOf(w)
+	if _, err := os.Lstat(w.ManagedDir); w.Synthetic() && errors.Is(err, os.ErrNotExist) {
+		g.NoFolder = true // nothing is held, and the undo makes it anew
+	}
+	if err := undo.RecordPending(ctx, g.Part()); err != nil {
 		return err
 	}
+	var went []undo.Part
+	defer func() { undo.Happened(ctx, went...) }()
+	// The rows go first, so that a crash before the folder moves leaves it where the undo finds
+	// it. Where the folder cannot be put aside, they come back, and nothing has changed.
+	bg := context.WithoutCancel(ctx)
+	if err := deleteWorkspace(bg, m.opts.DB, w.ID); err != nil {
+		return err
+	}
+	aside, err := m.holdDir(w)
+	if err != nil {
+		saveErr := saveWorkspace(bg, m.opts.DB, w, nil)
+		if saveErr == nil {
+			return fmt.Errorf("%w: %w; nothing changed", ErrFailedPrecondition, err)
+		}
+		err = fmt.Errorf("%w; the workspace is removed, and its folder stays: %w", err, saveErr)
+	}
+	g.Held = aside
+	went = append(went, g.Part())
 	delete(m.byID, w.ID)
 	m.rebuild(Removed{ID: w.ID})
-	m.log.Info("workspace removed", "workspace", w.ID, "name", w.Name, "synthetic", w.Synthetic())
-	return removeDir(m.log, m.opts.Dir, w)
+	m.log.Info("workspace removed", "workspace", w.ID, "name", w.Name, "synthetic", w.Synthetic(), "held", aside)
+	return err
 }
 
 // EnsureDirs implements Store.

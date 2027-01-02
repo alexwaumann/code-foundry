@@ -53,13 +53,28 @@ func (h *Workspace) Edit(ctx context.Context, ref string, p command.EditWorkspac
 // Stands is how the part c of an earlier edit stands now.
 func (h *Workspace) Stands(c workspace.Change) (undo.Where, string) { return h.store.Stands(c) }
 
-// Remove forgets a workspace.
+// Remove forgets a workspace, its folder kept aside until its undo ends.
 func (h *Workspace) Remove(ctx context.Context, ref string) error {
 	if err := h.store.Remove(ctx, ref); err != nil {
 		return workspaceError(err)
 	}
 	return nil
 }
+
+// GoneStands is how the workspace that a remove forgot stands now.
+func (h *Workspace) GoneStands(g workspace.Gone) (undo.Where, string) { return h.store.GoneStands(g) }
+
+// Restore puts back the workspace that a remove forgot.
+func (h *Workspace) Restore(ctx context.Context, g workspace.Gone) (*v1.Workspace, error) {
+	w, err := h.store.Restore(ctx, g)
+	if err != nil {
+		return nil, workspaceError(err)
+	}
+	return workspaceToProto(w), nil
+}
+
+// FinishGone moves the folder that a remove kept aside on to the Trash, once its undo ended.
+func (h *Workspace) FinishGone(g workspace.Gone) { h.store.FinishGone(g) }
 
 // workspaceEventToProto converts a bus event (or a *workspace.Snapshot) to the wire
 // event.

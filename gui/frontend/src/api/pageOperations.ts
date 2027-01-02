@@ -2028,7 +2028,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       workspace: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["workspace.list"],
+    changes: ["thread.read", "undo.list", "workspace.list"],
   }],
   ["workspace.rename", {
     kind: "action", watch: false, needs: "", args: {

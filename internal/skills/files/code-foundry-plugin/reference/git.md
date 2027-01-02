@@ -111,7 +111,7 @@ The app's own actions do it, by the names and arguments of its command line, in 
 | `git.branch.delete`, `git.init` | Deletes a branch with no worktree, with an `undo` that makes it again where it went from (`undo.run`); makes a folder a repository. | The branch, with the `commit` and `originCommit` it was at; the project. |
 | `project.add`, `project.new`, `project.edit`, `project.rename`, `project.publish` | Adds a folder or clones a repository; starts an empty project; changes, renames, or puts it on GitHub. | The project. |
 | `project.remove`, `project.delete` | Stops tracking a project; deletes one that New Project made. | Nothing. |
-| `workspace.new`, `workspace.edit`, `workspace.rename`, `workspace.remove` | Makes, changes, renames or forgets a workspace. | The workspace. |
+| `workspace.new`, `workspace.edit`, `workspace.rename`, `workspace.remove` | Makes, changes, renames or forgets a workspace; a forgotten one comes back with its folder by its `undo`, and the folder goes to the Trash once the undo has run out. | The workspace. |
 | `undo.run` | Takes back a change that an action made after the user's click, by the `undoId` of an item of "undo.list": each thing it touched that still stands as the change left it. It is used once, and lasts 10 minutes. The app offers it in a toast too. | What it put back, in `done`, and left as it is, in `refused`, each with a `code`. |
 | `action.add`, `action.edit`, `action.remove` | A project's saved commands. | The action. |
 | `action.run`, `action.stop` | Runs one for a thread or a worktree; stops a run. | The run, with its output once it ended in the background. |
@@ -131,7 +131,7 @@ whose message has the end of what it printed. Nothing cancels one, in the app ei
 Whatever the action changes is in your watches by the time it resolves. What would delete the
 user's work, or speaks for them, asks first in the app's dialog: `project.remove`,
 `project.delete`, `workspace.remove`, and `workspace.edit` that takes a project out, though
-after the user's click that one asks nothing: the app offers Undo in a toast instead. So do
+after the user's click the last two ask nothing: the app offers Undo in a toast instead. So do
 `action.add` and `action.edit` from an HTML page, which save a command that runs later.
 
 `{ ask: true }` beside the arguments opens the app's own dialog for the action, with what you
