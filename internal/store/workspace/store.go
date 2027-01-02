@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -194,10 +195,10 @@ func (m *Manager) primaryOf(w Workspace, ref string) (string, error) {
 	return memberRef(w, snap, ref)
 }
 
-// fallbackPrimary is where new threads of w start once its default primary is gone:
+// FallbackPrimary is where new threads of w start once its default primary is gone:
 // the first member left of a synthetic workspace (its managed dir holds no code), else
 // PrimaryWorkspace.
-func fallbackPrimary(w Workspace) string {
+func FallbackPrimary(w Workspace) string {
 	if w.Synthetic() && len(w.Members) > 0 {
 		return w.Members[0]
 	}
@@ -270,41 +271,127 @@ func (m *Manager) update(ctx context.Context, ref string, fn func(*Workspace) er
 	return m.commit(ctx, w)
 }
 
-// AddProject implements Store.
-func (m *Manager) AddProject(ctx context.Context, ref, projectRef string) (Workspace, error) {
-	r, err := ResolveProject(m.opts.Projects.Snapshot(), projectRef)
+// Edit implements Store. What needs no workspace (the name's form, the root folder, the
+// projects added) is checked before the lock; the rest against the workspace under it. Then
+// one transaction saves the record (commit). A new root's links are made before it is saved,
+// from the edited record, and made again from the old one when the links or the save fail:
+// links are derived from the record (ensureDir, which every spawn and start runs again), so
+// what a crash between the two leaves is mended by the next spawn.
+func (m *Manager) Edit(ctx context.Context, ref string, e Edit) (Workspace, error) {
+	if e.Empty() {
+		return Workspace{}, fmt.Errorf("%w: nothing to change", ErrInvalidArgument)
+	}
+	var name, root string
+	var err error
+	if strings.TrimSpace(e.Name) != "" {
+		if name, err = cleanName(e.Name); err != nil {
+			return Workspace{}, err
+		}
+	}
+	if strings.TrimSpace(e.RootPath) != "" {
+		if root, err = m.cleanRoot(e.RootPath); err != nil {
+			return Workspace{}, err
+		}
+	}
+	add, err := m.resolveMembers(e.Add)
 	if err != nil {
 		return Workspace{}, err
 	}
-	return m.update(ctx, ref, func(w *Workspace) error {
-		if w.Member(r.ID) {
-			return fmt.Errorf("%w: %s is already in workspace %s", ErrFailedPrecondition, r.Name, w.Name)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	before, err := ResolveWorkspace(m.Snapshot(), ref)
+	if err != nil {
+		return Workspace{}, err
+	}
+	w := before
+	w.Members = slices.Clone(w.Members)
+	remove, err := m.takenOut(w, e.Remove, add)
+	if err != nil {
+		return Workspace{}, err
+	}
+	for _, pid := range add {
+		if w.Member(pid) {
+			r, _ := m.opts.Projects.Snapshot().Project(pid)
+			return Workspace{}, fmt.Errorf("%w: %s is already in workspace %s", ErrFailedPrecondition, cmp.Or(r.Name, pid), w.Name)
 		}
-		w.Members = sortedMembers(append(w.Members, r.ID))
-		m.log.Info("workspace project added", "workspace", w.ID, "project", r.ID)
-		return nil
-	})
+	}
+	w.Members = slices.DeleteFunc(w.Members, func(id string) bool { return slices.Contains(remove, id) })
+	w.Members = sortedMembers(append(w.Members, add...))
+	switch {
+	case strings.TrimSpace(e.DefaultPrimary) != "":
+		if w.DefaultPrimary, err = m.primaryOf(w, e.DefaultPrimary); err != nil {
+			return Workspace{}, err
+		}
+	case slices.Contains(remove, w.DefaultPrimary):
+		w.DefaultPrimary = FallbackPrimary(w)
+	}
+	if name != "" {
+		if err := nameFree(m.Snapshot(), name, w.ID); err != nil {
+			return Workspace{}, err
+		}
+		w.Name = name
+	}
+	if root != "" {
+		if w.Synthetic() {
+			return Workspace{}, fmt.Errorf("%w: workspace %s has no root (its folder is %s); a root is set when it is created", ErrFailedPrecondition, w.Name, w.ManagedDir)
+		}
+		w.RootPath = root
+		if err := ensureDir(m.log, w); err != nil {
+			m.relink(before)
+			return Workspace{}, err
+		}
+	}
+	saved, err := m.commit(ctx, w)
+	if err != nil {
+		if root != "" {
+			m.relink(before)
+		}
+		return Workspace{}, err
+	}
+	m.log.Info("workspace edited", "workspace", w.ID, "name", saved.Name, "added", add, "removed", remove,
+		"default_primary", saved.DefaultPrimary, "root", saved.RootPath)
+	return saved, nil
 }
 
-// RemoveProject implements Store.
-func (m *Manager) RemoveProject(ctx context.Context, ref, projectRef string) (Workspace, error) {
-	return m.update(ctx, ref, func(w *Workspace) error {
-		pid, err := memberRef(*w, m.opts.Projects.Snapshot(), projectRef)
+// takenOut resolves Edit's Remove refs against w's members, refusing one listed twice or
+// also added (add, resolved).
+func (m *Manager) takenOut(w Workspace, refs, add []string) ([]string, error) {
+	snap := m.opts.Projects.Snapshot()
+	var out []string
+	for _, ref := range refs {
+		pid, err := memberRef(w, snap, ref)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		DropMember(w, pid)
-		m.log.Info("workspace project removed", "workspace", w.ID, "project", pid, "default_primary", w.DefaultPrimary)
-		return nil
-	})
+		name := pid
+		if r, ok := snap.Project(pid); ok {
+			name = r.Name
+		}
+		switch {
+		case slices.Contains(out, pid):
+			return nil, fmt.Errorf("%w: project %s is listed twice", ErrInvalidArgument, name)
+		case slices.Contains(add, pid):
+			return nil, fmt.Errorf("%w: project %s is both added and taken out", ErrInvalidArgument, name)
+		}
+		out = append(out, pid)
+	}
+	return out, nil
+}
+
+// relink makes w's links again after an Edit that did not save: they follow the record that
+// stays. A failure is logged; the next spawn tries again.
+func (m *Manager) relink(w Workspace) {
+	if err := ensureDir(m.log, w); err != nil {
+		m.log.Warn("workspace links not put back after a failed edit; the next spawn makes them", "workspace", w.ID, "err", err)
+	}
 }
 
 // DropMember removes pid from w's members (in place); a default primary that was pid
-// moves (fallbackPrimary). The workspacetest fake uses it too.
+// moves (FallbackPrimary). The workspacetest fake uses it too.
 func DropMember(w *Workspace, pid string) {
 	w.Members = slices.DeleteFunc(w.Members, func(id string) bool { return id == pid })
 	if w.DefaultPrimary == pid {
-		w.DefaultPrimary = fallbackPrimary(*w)
+		w.DefaultPrimary = FallbackPrimary(*w)
 	}
 }
 
@@ -326,52 +413,6 @@ func (m *Manager) ProjectRemoved(ctx context.Context, projectID string) error {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
-}
-
-// SetRoot implements Store.
-func (m *Manager) SetRoot(ctx context.Context, ref, root string) (Workspace, error) {
-	if strings.TrimSpace(root) == "" {
-		return Workspace{}, fmt.Errorf("%w: a root folder is required", ErrInvalidArgument)
-	}
-	clean, err := m.cleanRoot(root)
-	if err != nil {
-		return Workspace{}, err
-	}
-	return m.update(ctx, ref, func(w *Workspace) error {
-		if w.Synthetic() {
-			return fmt.Errorf("%w: workspace %s has no root (its folder is %s); a root is set when it is created", ErrFailedPrecondition, w.Name, w.ManagedDir)
-		}
-		m.log.Info("workspace root changed", "workspace", w.ID, "from", w.RootPath, "to", clean)
-		w.RootPath = clean
-		return ensureDir(m.log, *w)
-	})
-}
-
-// Rename implements Store.
-func (m *Manager) Rename(ctx context.Context, ref, name string) (Workspace, error) {
-	name, err := cleanName(name)
-	if err != nil {
-		return Workspace{}, err
-	}
-	return m.update(ctx, ref, func(w *Workspace) error {
-		if err := nameFree(m.Snapshot(), name, w.ID); err != nil {
-			return err
-		}
-		w.Name = name
-		return nil
-	})
-}
-
-// SetDefaultPrimary implements Store.
-func (m *Manager) SetDefaultPrimary(ctx context.Context, ref, primary string) (Workspace, error) {
-	return m.update(ctx, ref, func(w *Workspace) error {
-		p, err := m.primaryOf(*w, primary)
-		if err != nil {
-			return err
-		}
-		w.DefaultPrimary = p
-		return nil
-	})
 }
 
 // Remove implements Store.

@@ -39,45 +39,9 @@ func (h *Workspace) Create(ctx context.Context, p command.CreateWorkspaceParams)
 	return workspaceToProto(w), nil
 }
 
-// AddProject adds a member project.
-func (h *Workspace) AddProject(ctx context.Context, ref, projectRef string) (*v1.Workspace, error) {
-	w, err := h.store.AddProject(ctx, ref, projectRef)
-	if err != nil {
-		return nil, workspaceError(err)
-	}
-	return workspaceToProto(w), nil
-}
-
-// RemoveProject drops a member project.
-func (h *Workspace) RemoveProject(ctx context.Context, ref, projectRef string) (*v1.Workspace, error) {
-	w, err := h.store.RemoveProject(ctx, ref, projectRef)
-	if err != nil {
-		return nil, workspaceError(err)
-	}
-	return workspaceToProto(w), nil
-}
-
-// Rename renames a workspace.
-func (h *Workspace) Rename(ctx context.Context, ref, name string) (*v1.Workspace, error) {
-	w, err := h.store.Rename(ctx, ref, name)
-	if err != nil {
-		return nil, workspaceError(err)
-	}
-	return workspaceToProto(w), nil
-}
-
-// SetDefaultPrimary sets where new threads in a workspace start.
-func (h *Workspace) SetDefaultPrimary(ctx context.Context, ref, defaultPrimary string) (*v1.Workspace, error) {
-	w, err := h.store.SetDefaultPrimary(ctx, ref, defaultPrimary)
-	if err != nil {
-		return nil, workspaceError(err)
-	}
-	return workspaceToProto(w), nil
-}
-
-// SetRoot points a rooted workspace at another folder.
-func (h *Workspace) SetRoot(ctx context.Context, ref, rootPath string) (*v1.Workspace, error) {
-	w, err := h.store.SetRoot(ctx, ref, rootPath)
+// Edit changes a workspace in one step: every part or none.
+func (h *Workspace) Edit(ctx context.Context, ref string, p command.EditWorkspaceParams) (*v1.Workspace, error) {
+	w, err := h.store.Edit(ctx, ref, workspace.Edit{Name: p.Name, Remove: p.Remove, Add: p.Add, DefaultPrimary: p.DefaultPrimary, RootPath: p.RootPath})
 	if err != nil {
 		return nil, workspaceError(err)
 	}

@@ -84,10 +84,10 @@ export async function cleanup(project, inView) {
  * when they started in it.
  */
 export async function removeMember(ws, project, name) {
-    if ((await run(view.invoke("workspace.edit", { workspace: ws.id, removeProject: project }, { yes: true }))) === null)
+    if ((await run(view.invoke("workspace.edit", { workspace: ws.id, removeProject: [project] }, { yes: true }))) === null)
         return;
     const posted = await view.invoke("notification.post", { title: `${name} is out of “${ws.name}”`, level: "success", toast: true, action: "Undo" });
     if (!posted.ok || posted.data?.action !== "pressed")
         return;
-    void run(view.invoke("workspace.edit", { workspace: ws.id, addProject: project, ...(ws.defaultPrimary === project ? { primary: project } : {}) }));
+    void run(view.invoke("workspace.edit", { workspace: ws.id, addProject: [project], ...(ws.defaultPrimary === project ? { primary: project } : {}) }));
 }

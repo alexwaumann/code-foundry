@@ -4578,16 +4578,18 @@ declare module "@cf/view" {
           },
           ShownInWindows | null
       ];
-      /** Change what is in a workspace: add a project, take one out (threads keep their projects), set where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or point a workspace with a root at the folder it moved to (its links are made again). Nothing on disk changes but the links. The parts run in that order and stop at the first refusal. The result waits for the page's watches of workspace.list. */
+      /** Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links. The result waits for the page's watches of workspace.list. */
       "workspace.edit": [
           {
               /** Workspace id or name (`active`: the active one) */
               workspace: string;
-              /** Add this project (id, name, or absolute path) */
-              addProject?: string;
-              /** Take this project out (id or name) */
-              removeProject?: string;
-              /** Where new threads start: a project of the workspace (id or name), or workspace */
+              /** A new name (names are unique, whatever their case) */
+              name?: string;
+              /** Projects to add (id, name, or absolute path), comma-separated or repeated */
+              addProject?: string[];
+              /** Projects to take out (id or name), before those added */
+              removeProject?: string[];
+              /** Where new threads start: a project of the workspace after the edit (id or name), or workspace */
               primary?: string;
               /** The folder the workspace's root moved to, under home */
               root?: string;

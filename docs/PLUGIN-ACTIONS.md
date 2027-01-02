@@ -186,7 +186,7 @@ on its GitHub tab with that repository looked up, for a page that needs it as a 
 | --- | --- | --- | --- |
 | `workspace.list` ᴿ | workspace | The user's workspaces: projects that threads work in together. | `workspace.get` |
 | `workspace.new` | name, projects, root, primary | Make a workspace. With only `root`, every repository in that folder becomes a project, and the workspace is named after it. With `ask`, the New Workspace dialog. | `project.add-workspace` |
-| `workspace.edit` ⚿ | **workspace**, add-project, remove-project, primary, root | Change what is in a workspace. | `workspace.add-project`, `workspace.remove-project`, `workspace.set-primary`, `workspace.set-root` |
+| `workspace.edit` ⚿ | **workspace**, name, add-project, remove-project, primary, root | Change a workspace in one step: every part is checked, then all are saved or none. | `workspace.add-project`, `workspace.remove-project`, `workspace.set-primary`, `workspace.set-root` |
 | `workspace.rename` | **name**, workspace | Rename a workspace (names are unique, whatever their case). |  |
 | `workspace.remove` ⚿ | **workspace** | Forget a workspace. |  |
 

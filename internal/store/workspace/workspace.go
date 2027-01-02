@@ -129,6 +129,29 @@ type CreateOptions struct {
 	DefaultPrimary string
 }
 
+// Edit is what Store.Edit changes; a field left empty stays as it is.
+type Edit struct {
+	// Name is a new name, free case-insensitively.
+	Name string
+	// Remove are members to take out (project refs, as CreateOptions.Members; an id names an
+	// unregistered member too) and Add projects to add. Taking out comes first, so one call can
+	// swap members; a project in both, or twice in one, is refused.
+	Remove, Add []string
+	// DefaultPrimary is a member after the edit (a ref) or PrimaryWorkspace. Empty: it stays,
+	// and when it was a member taken out it moves (FallbackPrimary): to the first member left
+	// of a synthetic workspace, else PrimaryWorkspace.
+	DefaultPrimary string
+	// RootPath is the folder a rooted workspace's root moved to (checked as Create's root).
+	// A synthetic workspace has none to move.
+	RootPath string
+}
+
+// Empty reports whether e changes nothing.
+func (e Edit) Empty() bool {
+	return strings.TrimSpace(e.Name) == "" && len(e.Remove) == 0 && len(e.Add) == 0 &&
+		strings.TrimSpace(e.DefaultPrimary) == "" && strings.TrimSpace(e.RootPath) == ""
+}
+
 // Store is the workspace store API. *Manager implements it; workspacetest.Fake is an
 // in-memory fake.
 type Store interface {
@@ -136,23 +159,14 @@ type Store interface {
 	Snapshot() *Snapshot
 	// Create saves a workspace and makes its managed dir (EnsureDirs).
 	Create(ctx context.Context, opts CreateOptions) (Workspace, error)
-	// AddProject adds a member (ref as CreateOptions.Members).
-	AddProject(ctx context.Context, workspace, project string) (Workspace, error)
-	// RemoveProject drops a member; nothing on disk changes. A default primary that was
-	// the member moves (fallbackPrimary): to the first member left of a synthetic
-	// workspace, else PrimaryWorkspace.
-	RemoveProject(ctx context.Context, workspace, project string) (Workspace, error)
+	// Edit changes a workspace in one step: it checks every part, then saves all of them or
+	// none (Edit's fields say what each part is). Nothing on disk changes but a rooted
+	// workspace's links, which follow a new root.
+	Edit(ctx context.Context, workspace string, e Edit) (Workspace, error)
 	// ProjectRemoved drops an unregistered project from every workspace it is a member
-	// of, the default primary moving as with RemoveProject. The daemon calls it on the
-	// project store's ProjectRemoved event (and at start for members already gone).
+	// of, the default primary moving as a removal in Edit moves it. The daemon calls it on
+	// the project store's ProjectRemoved event (and at start for members already gone).
 	ProjectRemoved(ctx context.Context, projectID string) error
-	// SetRoot points a rooted workspace at another folder (validated as Create's root):
-	// its links are made again for the new root. A synthetic workspace is refused.
-	SetRoot(ctx context.Context, workspace, root string) (Workspace, error)
-	// Rename renames a workspace; the name must be free (case-insensitively).
-	Rename(ctx context.Context, workspace, name string) (Workspace, error)
-	// SetDefaultPrimary sets a member (ref) or PrimaryWorkspace as the default primary.
-	SetDefaultPrimary(ctx context.Context, workspace, primary string) (Workspace, error)
 	// Remove forgets a workspace: a synthetic one's managed dir goes with it, a rooted
 	// one's symlinks only. A synthetic one is refused while Options.InUse says a thread
 	// runs in its managed dir.

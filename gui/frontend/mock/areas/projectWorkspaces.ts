@@ -93,16 +93,21 @@ export function workspaceCommands(world: World, addFolder: (root: string, name: 
       // Only taking a project out asks: nothing else here loses anything.
       confirmIf: (_ctx, a) => (a["remove-project"] ?? "") !== "",
       confirm: (ctx, a) => {
-        if (!(a["remove-project"] ?? "")) return "";
+        const removed = splitList(a["remove-project"] ?? "");
+        if (removed.length === 0) return "";
         const named = (a.workspace ?? "").trim();
         const ref = (named === "active" ? "" : named) || (ctx?.activeWorkspaceId ?? "");
         if (!ref) return "";
         const w = [...world.workspaces.values()].find((x) => x.id === ref || x.name.toLowerCase() === ref.toLowerCase());
         if (!w) return "";
-        const q = `Remove ${legible(name(a["remove-project"] ?? ""))} from workspace ${legible(w.name)}? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.`;
+        const them = removed.length > 1 ? "their threads keep their checkouts; new threads in the workspace no longer check them out." : "its threads keep their checkouts; new threads in the workspace no longer check it out.";
+        const q = `Remove ${andList(removed.map((p) => legible(name(p))))} from workspace ${legible(w.name)}? Nothing on disk is deleted, and ${them}`;
         // The rest of the call waits with it, and a yes carries it out. A question cannot refuse, so a character that the user would not see is written out.
+        const adds = splitList(a["add-project"] ?? "");
         const also = [
-          ...(a["add-project"] ? [`adds the project ${legible(name(a["add-project"]))}`] : []),
+          ...(a.name ? [`renames it to ${legible(a.name)}`] : []),
+          ...(adds.length === 1 ? [`adds the project ${legible(name(adds[0] ?? ""))}`] : []),
+          ...(adds.length > 1 ? [`adds the projects ${andList(adds.map((p) => legible(name(p))))}`] : []),
           ...(a.primary ? [`sets where new threads start to ${legible(name(a.primary))}`] : []),
           ...(a.root ? [`points its root at ${legible(tildePath(a.root))}`] : []),
         ];
@@ -110,29 +115,20 @@ export function workspaceCommands(world: World, addFolder: (root: string, name: 
       },
       run: (ctx, a) => {
         const ref = wsRef(ctx, a);
-        const add = a["add-project"] ?? "", rm = a["remove-project"] ?? "", primary = a.primary ?? "", root = a.root ?? "";
-        if (!add && !rm && !primary && !root) throw new CommandError("invalid", "invalid argument: workspace: say what to change: --add-project, --remove-project, --primary or --root");
-        // In this order, stopping at the first refusal.
-        let w: MockWorkspace | undefined;
-        const did: string[] = [];
-        if (add) {
-          w = world.addWorkspaceProject(ref, add);
-          did.push(`added ${name(add)}`);
+        const e = { name: (a.name ?? "").trim(), remove: splitList(a["remove-project"] ?? ""), add: splitList(a["add-project"] ?? ""), primary: a.primary ?? "", root: a.root ?? "" };
+        if (!e.name && e.remove.length === 0 && e.add.length === 0 && !e.primary && !e.root) {
+          throw new CommandError("invalid", "invalid argument: workspace: say what to change: --name, --add-project, --remove-project, --primary or --root");
         }
-        if (rm) {
-          w = world.removeWorkspaceProject(ref, rm);
-          did.push(`removed ${name(rm)}`);
-        }
-        if (primary) w = world.setWorkspacePrimary(ref, primary);
-        if (root) w = world.setWorkspaceRoot(ref, root);
-        if (!w) throw new CommandError("invalid", "invalid argument: workspace: say what to change");
+        // Every part checked, then all of them or none.
+        const w = world.editWorkspace(ref, e);
+        const did = [...(e.remove.length > 0 ? [`removed ${e.remove.map(name).join(", ")}`] : []), ...(e.add.length > 0 ? [`added ${e.add.map(name).join(", ")}`] : [])];
         const msg = `workspace ${describe(world, w)}`;
         return workspaceOut(world, did.length > 0 ? `${did.join(", ")}; ${msg}` : msg, w);
       },
     }),
     verb("workspace.rename", {
       run: (ctx, a) => {
-        const w = world.renameWorkspace(wsRef(ctx, a), a.name ?? "");
+        const w = world.editWorkspace(wsRef(ctx, a), { name: a.name ?? "", remove: [], add: [] });
         return workspaceOut(world, `renamed workspace ${describe(world, w)}`, w);
       },
     }),

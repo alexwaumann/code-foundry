@@ -48,16 +48,20 @@ func removeWorkspaceConfirm(ctx context.Context, b WorkspaceBackend, ref string)
 	return question, "Its instructions and skills are deleted. This cannot be undone. The projects stay."
 }
 
-// removeProjectConfirm is workspace.edit --remove-project's prompt: the project (by its name) and
-// the workspace ref names (by its name; "" when it cannot be read: the static prompt), each with
-// any character that the user would not see written out.
-func removeProjectConfirm(ctx context.Context, b WorkspaceBackend, project, ref string) string {
-	if ref == "" {
+// removeProjectConfirm is workspace.edit --remove-project's prompt: the projects (by their names)
+// and the workspace ref names (by its name; "" when it cannot be read: the static prompt), each
+// with any character that the user would not see written out.
+func removeProjectConfirm(ctx context.Context, b WorkspaceBackend, projects []string, ref string) string {
+	if ref == "" || len(projects) == 0 {
 		return ""
 	}
 	w, err := findWorkspace(ctx, b, ref)
 	if err != nil {
 		return ""
 	}
-	return "Remove " + legible(project) + " from workspace " + legible(w.GetName()) + "? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out."
+	them := "its threads keep their checkouts; new threads in the workspace no longer check it out."
+	if len(projects) > 1 {
+		them = "their threads keep their checkouts; new threads in the workspace no longer check them out."
+	}
+	return "Remove " + andList(legibles(projects)) + " from workspace " + legible(w.GetName()) + "? Nothing on disk is deleted, and " + them
 }

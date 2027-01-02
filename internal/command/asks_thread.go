@@ -350,6 +350,15 @@ func legible(s string) string {
 	return sb.String()
 }
 
+// legibles is legible of each of ss.
+func legibles(ss []string) []string {
+	out := make([]string, len(ss))
+	for i, s := range ss {
+		out[i] = legible(s)
+	}
+	return out
+}
+
 // editThreadAsk is thread.edit's question, before a call that changes the permission mode. The
 // rest of the call waits with it, since a call changes all that it names or nothing.
 func editThreadAsk(b ThreadBackend) func(context.Context, Context, Args) (*request.Ask, error) {

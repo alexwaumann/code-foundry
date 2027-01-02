@@ -39,7 +39,7 @@ func TestWorkspaceNameRules(t *testing.T) {
 			_, err := e.m.Create(ctx, CreateOptions{Name: strings.ToUpper(victim.ID), Members: []string{"web"}})
 			return err
 		}, ErrInvalidArgument},
-		{"rename to an id", func() error { _, err := e.m.Rename(ctx, "victim", victim.ID); return err }, ErrInvalidArgument},
+		{"rename to an id", func() error { _, err := e.m.Edit(ctx, "victim", Edit{Name: victim.ID}); return err }, ErrInvalidArgument},
 		{"the NFD spelling of a taken name", func() error {
 			_, err := e.m.Create(ctx, CreateOptions{Name: nfd, Members: []string{"web"}})
 			return err
@@ -91,9 +91,9 @@ func TestWorkspaceRootRules(t *testing.T) {
 	}
 }
 
-// A moved root: RootMissing at the next EnsureDirs, links dropped; SetRoot points it at
+// A moved root: RootMissing at the next EnsureDirs, links dropped; Edit's RootPath points it at
 // the new folder and links again; a synthetic workspace has no root to set.
-func TestSetRoot(t *testing.T) {
+func TestEditRoot(t *testing.T) {
 	e := newStoreEnv(t)
 	ctx := context.Background()
 	root := filepath.Join(e.home, "root1")
@@ -112,15 +112,15 @@ func TestSetRoot(t *testing.T) {
 	if got, _ := e.m.Snapshot().Workspace(w.ID); !got.RootMissing || got.Instructions != "" {
 		t.Fatalf("after the move: %+v, want RootMissing", got)
 	}
-	if _, err := e.m.SetRoot(ctx, "rooted", filepath.Join(e.home, "nope")); !errors.Is(err, ErrInvalidArgument) {
-		t.Errorf("SetRoot to a missing folder = %v", err)
+	if _, err := e.m.Edit(ctx, "rooted", Edit{RootPath: filepath.Join(e.home, "nope")}); !errors.Is(err, ErrInvalidArgument) {
+		t.Errorf("Edit root to a missing folder = %v", err)
 	}
-	got, err := e.m.SetRoot(ctx, "rooted", moved)
+	got, err := e.m.Edit(ctx, "rooted", Edit{RootPath: moved})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.RootPath != realPath(moved) || got.RootMissing || got.Instructions != filepath.Join(realPath(moved), "CLAUDE.md") {
-		t.Fatalf("after SetRoot: %+v", got)
+		t.Fatalf("after Edit root: %+v", got)
 	}
 	if linkTarget(filepath.Join(w.ManagedDir, "CLAUDE.md")) != filepath.Join(realPath(moved), "CLAUDE.md") {
 		t.Error("link not made for the new root")
@@ -133,8 +133,8 @@ func TestSetRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.m.SetRoot(ctx, syn.ID, moved); !errors.Is(err, ErrFailedPrecondition) {
-		t.Errorf("SetRoot of a synthetic workspace = %v", err)
+	if _, err := e.m.Edit(ctx, syn.ID, Edit{RootPath: moved}); !errors.Is(err, ErrFailedPrecondition) {
+		t.Errorf("Edit root of a synthetic workspace = %v", err)
 	}
 }
 
@@ -305,10 +305,10 @@ func TestIsKeyword(t *testing.T) {
 	if err != nil || w.DefaultPrimary != "r-ws" {
 		t.Fatalf("default primary \"workspace\" with a project of that name = %+v, %v", w, err)
 	}
-	if w, err = e.m.SetDefaultPrimary(ctx, w.ID, "web"); err != nil {
+	if w, err = e.m.Edit(ctx, w.ID, Edit{DefaultPrimary: "web"}); err != nil {
 		t.Fatal(err)
 	}
-	if w, err = e.m.SetDefaultPrimary(ctx, w.ID, "workspace"); err != nil || w.DefaultPrimary != "r-ws" {
+	if w, err = e.m.Edit(ctx, w.ID, Edit{DefaultPrimary: "workspace"}); err != nil || w.DefaultPrimary != "r-ws" {
 		t.Fatalf("set-primary workspace = %+v, %v", w, err)
 	}
 }

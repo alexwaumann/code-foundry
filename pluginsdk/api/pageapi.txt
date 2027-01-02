@@ -4165,9 +4165,10 @@ type WorkRoute struct
 WorkRoute.Goes WorkPlace `json:"goes"`
 WorkRoute.Places []WorkPlace `json:"places"`
 type WorkspaceEditArgs struct
-WorkspaceEditArgs.AddProject string `json:"addProject,omitempty"`
+WorkspaceEditArgs.AddProject []string `json:"addProject,omitempty"`
+WorkspaceEditArgs.Name string `json:"name,omitempty"`
 WorkspaceEditArgs.Primary string `json:"primary,omitempty"`
-WorkspaceEditArgs.RemoveProject string `json:"removeProject,omitempty"`
+WorkspaceEditArgs.RemoveProject []string `json:"removeProject,omitempty"`
 WorkspaceEditArgs.Root string `json:"root,omitempty"`
 WorkspaceEditArgs.Workspace string `"json:\"workspace\" doc:\"Workspace id or name (`active`: the active one)\""`
 type WorkspaceListArgs struct
