@@ -13,6 +13,7 @@ import { resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { ShellPaneContext } from "@/shell/paneContext";
 import { ViewContext } from "./context";
 import { PluginPageBody } from "./PluginPageBody";
+import { CARRY_MS } from "./FamilyCarry";
 import { pageClient } from "./pageCalls";
 import { rememberTab, tabState } from "./pageState";
 import { useMenus } from "./tabMenu";
@@ -1344,6 +1345,44 @@ describe("a move to another view of the family", () => {
     await act(() => vi.advanceTimersByTimeAsync(0));
     await act(() => vi.advanceTimersByTimeAsync(500));
     expect(mounts()).toHaveLength(2);
+  });
+
+  it("taken back in its tab after it let go (a slow watch), drawn over, and takes no press until it has drawn", async () => {
+    const tab = await onIndex();
+    const [doc = ""] = mounts();
+    // Its body goes with no other in its place: the document waits for the next of its group.
+    tab.rerender(<></>);
+    await tick();
+    tab.rerender(familyView(PROJECT));
+    await tick();
+    expect(mounts()).toEqual([doc]);
+    expect(cover()).toBeNull();
+    expect(posts("snapshot").at(-1)).toMatchObject({ instance: PROJECT, kept: true });
+    expect(layouts(doc).at(-1)).toMatchObject({ blocked: true, w: 800 });
+    receive(PROJECT, { type: "cf:view:entered" });
+    await tick();
+    expect(layouts(doc).at(-1)).toMatchObject({ blocked: true });
+    receive(PROJECT, { type: "cf:view:drawn" });
+    await tick();
+    expect(layouts(doc).at(-1)).toMatchObject({ blocked: false, w: 800 });
+  });
+
+  it("takes presses again past the carry's wait when the page never says that it drew", async () => {
+    const tab = await onIndex();
+    const [doc = ""] = mounts();
+    tab.rerender(<></>);
+    await tick();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    tab.rerender(familyView(PROJECT));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    receive(PROJECT, { type: "cf:view:entered" });
+    await act(() => vi.advanceTimersByTimeAsync(CARRY_MS - 1));
+    expect(layouts(doc).at(-1)).toMatchObject({ blocked: true });
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(layouts(doc).at(-1)).toMatchObject({ blocked: false, w: 800 });
+    expect(mounts()).toEqual([doc]);
+    expect(cover()).toBeNull();
   });
 
   it("is covered in another tab, as a tab of one surface is", async () => {

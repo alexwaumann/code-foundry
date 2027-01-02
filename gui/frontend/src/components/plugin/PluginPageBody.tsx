@@ -33,6 +33,7 @@ import { closePageDialogs, pageDialogMessage, pageDialogSaid } from "./pageDialo
 import { pageDialogOnTop, usePageDialogsStore } from "@/stores/pageDialogs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { frameChordOf, frameChordRuns, frameSaveChord } from "@/keys/frameKeys";
 import { copyText } from "@/lib/clipboard";
 import { notify } from "@/lib/notify";
@@ -56,6 +57,7 @@ import type { LocationWrite } from "./locationWrites";
 import { retitleTab } from "@/shell/host";
 import { tabTitleOf } from "./tabTitle";
 import { BuiltInFailure, type Elsewhere } from "./StateNotice";
+import { CARRY_MS } from "./FamilyCarry";
 
 
 const probeInterval = 3000;
@@ -248,6 +250,17 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   // still changes in one go, so no page is drawn with one target's data and another's name.
   const [stayed, setStayed] = useState(false);
   const covered = stage !== "drawn" && !stayed;
+  // Drawn over its own last page after that let go of it, it takes no press or key until it has
+  // drawn this target, so that one meant for a row of the view before does not land on this one.
+  // Not past the carry's wait, should the page never say so. Taken in the same commit, it has the
+  // new target before anything can be pressed, and keeps the keyboard it had.
+  const [guard, setGuard] = useState(false);
+  const guarded = guard && stage !== "drawn";
+  useEffect(() => {
+    if (!guarded) return;
+    const timer = setTimeout(() => { setGuard(false); }, CARRY_MS);
+    return () => { clearTimeout(timer); };
+  }, [guarded]);
   const [fresh, setFresh] = useState(false);
   // Why this target did not stay with the document of another, for whoever develops the plugin.
   const replaced = useRef("");
@@ -421,6 +434,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       setReady(h.taken ? h : null);
       setStage(h.taken ? "given" : "drawn");
       setStayed(h.stayed && !!family);
+      setGuard(h.stayed && !h.unblocked && !!family);
       setMenu(menu && { port: h, ...menu });
       setSaves(saves ? { port: h, revision: saves } : undefined);
       setUnheld(unheld ? h : undefined);
@@ -1043,7 +1057,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         name={provider ?? page.title}
         testId="plugin-document"
         attach={attach}
-        blocked={!ready || !loaded || covered}
+        blocked={!ready || !loaded || covered || guarded}
         backgrounded={behind}
         dialogShown={dialogOpen}
         takesKeyboard={!capture}
@@ -1056,8 +1070,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
           if (missing && missing.length < 20) missing.push(url);
         }}
       />
-      {covered ? <div className="absolute inset-0 bg-cf-surface" role="status" aria-label="Loading view" data-page-cover="" />
-        : (!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view" data-page-cover=""><Skeleton className="h-20" /></div>}
+      {/* A document that had another page covers it with bars only if it takes a while: most draw in a few frames. */}
+      {(covered || !ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view" data-page-cover=""><Skeleton className={cn("h-20", covered && ready && loaded && "animate-late")} /></div>}
     </div>
   </>;
 }
