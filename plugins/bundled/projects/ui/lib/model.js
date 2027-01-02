@@ -312,6 +312,11 @@ export function leftoverReason(w, o) {
 }
 /** Merged and clean, not main, held by no thread or terminal: what worktree.cleanup removes. */
 export const cleanable = (worktrees, project) => worktrees.filter((w) => w.project === project && !w.isMain && w.removable && !w.held).length;
+/**
+ * Whether worktree.cleanable's answer says that nothing would go: only an answer with no rows.
+ * A read that failed says nothing either way, and the cleanup's own answer then speaks.
+ */
+export const nothingToClean = (read) => read.ok && read.data !== null && read.data.items.length === 0;
 /** A terminal that runs belongs to the worktree or runs inside it. */
 export const terminalHolds = (terminals, path) => terminals.some((t) => t.running && (t.worktree === path || isWithin(t.cwd, path)));
 export function remoteDetail(r) {
