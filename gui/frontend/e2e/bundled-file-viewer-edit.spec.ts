@@ -46,6 +46,9 @@ async function opened(page: Page): Promise<void> {
   await nativePages(page);
   await openApp(page);
   await row(page, "s:s-r1").click();
+  // On screen before it opens a file: a thread's tab opens beside a thread that is in a pane, and
+  // before that is only remembered with it, where a second thread's request would not find it.
+  await expect.poll(() => page.evaluate(`__cfModule("/src/stores/layout.ts").then((m) => Object.values(m.useLayoutStore.getState().tabs).some((t) => t.kind === "thread" && t.thread === "s-r1" && t.paneId !== ""))`)).toBe(true);
 }
 
 /** Types at the end of line `n`, in the page. */
