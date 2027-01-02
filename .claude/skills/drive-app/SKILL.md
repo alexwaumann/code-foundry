@@ -125,7 +125,8 @@ $G call window_control '{"action":"set_zoom","zoom":1.25}'      # native zoom (W
 
 - Plugin pages, the bundled viewers and HTML pages in a tab are web views of their own under the
   app's: `eval` and the server's `dom_*` tools do not see them, `page` does. A page that the app
-  blocks (a menu or a dialog is open) refuses input, as it does a user's.
+  blocks (a menu or a dialog is open) refuses input, as it does a user's. A page's own dialog is a
+  view over the whole app: `pages` lists it under `dialogs`, and `page -` is it while it is on screen.
 - `click`, `move`, `scroll`, `type` and `press` are the app's own AppKit events (`gui/drive_darwin.go`):
   they take the way of a user's, through the menus, the page router and the native text system,
   and under real focus bring the window to the front. They reach no other app. `cmd+c` writes the user's clipboard, and

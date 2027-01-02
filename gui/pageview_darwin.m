@@ -347,9 +347,10 @@ BOOL cfMayTakeKeyboard(NSView *view, BOOL blocked, NSView *(*back)(NSWindow *)) 
 // The window that a plugin's page opened for one of its dialogs (pagelib/dialog.tsx). Its document is
 // the page's own: the page draws into it with a React portal from its own script, so that state, data
 // and calls stay in the one page. It has no bridge of its own, opens nothing and goes nowhere. It lies
-// above the shell over the whole app, transparent, and its document draws all of the dialog: the
-// backdrop, the frame and the content. It is out of sight until its document says it has drawn it at
-// its size, and while one of the app's own dialogs is over it (layoutDialog:).
+// above the shell over the whole app, transparent, and its document draws the dialog's frame and
+// content; the shell draws the dim under it, beneath its toasts (components/plugin/PageDialogs.tsx).
+// It is out of sight until its document says it has drawn it at its size and the dim is on screen,
+// and while one of the app's own dialogs is over it (layoutDialog:).
 @interface CFDialogView : WKWebView
 @property(copy) NSString *key;
 @property(assign) CFPageView *owner;

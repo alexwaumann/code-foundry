@@ -31,10 +31,27 @@ static NSArray<WKWebView *> *pagesOf(NSWindow *win) {
     return pages;
 }
 
+// The windows of pages' dialogs, siblings of the shell above it over the whole app (pageview_darwin.m).
+static NSArray<WKWebView *> *dialogsOf(NSWindow *win) {
+    NSMutableArray *dialogs = [NSMutableArray array];
+    for (NSView *view in win.contentView.subviews) {
+        if ([view isKindOfClass:NSClassFromString(@"CFDialogView")]) [dialogs addObject:view];
+    }
+    return dialogs;
+}
+
+// A dialog's name for the drive: its page's, and its key in that page.
+static NSString *dialogID(WKWebView *dialog) {
+    return [NSString stringWithFormat:@"%@/%@", [[dialog valueForKey:@"owner"] valueForKey:@"pageID"], [dialog valueForKey:@"key"]];
+}
+
 static WKWebView *viewNamed(NSWindow *win, NSString *identifier) {
     if (!identifier.length) return cfShotWebView(win.contentView);
     for (WKWebView *page in pagesOf(win)) {
         if ([[page valueForKey:@"pageID"] isEqual:identifier]) return page;
+    }
+    for (WKWebView *dialog in dialogsOf(win)) {
+        if ([dialogID(dialog) isEqual:identifier]) return dialog;
     }
     return nil;
 }
@@ -161,9 +178,7 @@ void cfDriveFocus(void *window, bool simulate, uintptr_t token) {
     behind = simulate;
     if (!simulate) unnameKeyWindow();
     for (WKWebView *view in [pagesOf(driven) arrayByAddingObject:cfShotWebView(driven.contentView)]) watchOcclusion(view, !simulate);
-    for (NSView *view in driven.contentView.subviews) {
-        if ([view isKindOfClass:NSClassFromString(@"CFDialogView")]) watchOcclusion((WKWebView *)view, !simulate);
-    }
+    for (WKWebView *view in dialogsOf(driven)) watchOcclusion(view, !simulate);
     // WebKit asks again when the window says so, and only then: until it does, a document that was
     // hidden stays so, gets no frames, and a dialog closing in it blocks the page under it for good.
     [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:driven];
@@ -189,7 +204,16 @@ void cfDriveViews(void *window, uintptr_t token) {
             @"hidden":@(page.hidden), @"blocked":[page valueForKey:@"blocked"], @"keyboard":@(focused(page)),
         }];
     }
-    done(token, @{@"zoom":@(shell.pageZoom), @"key":@(win.keyWindow), @"focus":simulated ? @"simulated" : @"real", @"keyboard":@(focused(shell)), @"sheet":@((BOOL)(win.attachedSheet != nil)), @"pages":pages}, nil);
+    NSMutableArray *dialogs = [NSMutableArray array];
+    for (WKWebView *dialog in dialogsOf(win)) {
+        NSRect box = [dialog convertRect:dialog.bounds toView:shell];
+        [dialogs addObject:@{
+            @"id":dialogID(dialog), @"x":@(NSMinX(box)), @"y":@(NSMinY(box)), @"w":@(NSWidth(box)), @"h":@(NSHeight(box)),
+            // Out of sight until drawn, and while one of the app's dialogs is over it: it takes no input.
+            @"hidden":@((BOOL)(dialog.hidden || dialog.alphaValue < 0.01)), @"keyboard":@(focused(dialog)),
+        }];
+    }
+    done(token, @{@"zoom":@(shell.pageZoom), @"key":@(win.keyWindow), @"focus":simulated ? @"simulated" : @"real", @"keyboard":@(focused(shell)), @"sheet":@((BOOL)(win.attachedSheet != nil)), @"pages":pages, @"dialogs":dialogs}, nil);
 }
 
 static void evalIn(WKWebView *view, WKFrameInfo *frame, NSString *js, uintptr_t token) {
@@ -209,7 +233,9 @@ void cfDriveEval(void *window, const char *identifier, const char *script, uintp
         return;
     }
     SEL frames = NSSelectorFromString(@"_frames:");
-    if (!*identifier || [[view valueForKey:@"direct"] boolValue] || ![view respondsToSelector:frames]) {
+    // A dialog's document is its page's own window, with no frame of the page's file in it.
+    BOOL dialog = [view isKindOfClass:NSClassFromString(@"CFDialogView")];
+    if (!*identifier || dialog || [[view valueForKey:@"direct"] boolValue] || ![view respondsToSelector:frames]) {
         evalIn(view, nil, js, token);
         return;
     }
