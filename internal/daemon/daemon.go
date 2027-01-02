@@ -282,6 +282,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 			holders:   st.archived.holders,
 			removing:  beforeRemoval(log, st.thread.RememberHead),
 			terminals: func() []terminal.Terminal { return st.terminal.List(context.Background()) },
+			deletes:   st.newProjects,
+			held:      st.held,
 		})
 	// Before anything can locate a project; a move stored before a stop follows now.
 	if err := st.project.FollowMoves(ctx, folderMoved(log, st.thread, st.layout)); err != nil {
@@ -464,7 +466,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Project:                projectAPI,
 		Clone:                  projectAPI.CloneRef,
 		NewProjects: command.NewProjectDeps{
-			Backend: projectAPI,
+			Backend:  projectAPI,
+			Removals: projectAPI,
 			HasOrigin: func(c command.Context) bool {
 				r, ok := st.project.Snapshot().Owner(c.ActiveProjectID, c.ActiveWorktreePath)
 				return ok && slices.Contains(r.Remotes, "origin")

@@ -112,8 +112,8 @@ func projectRestoreCommand(b ProjectRemovals) Command {
 		Internal: ForUndo, NoPalette: true, NoKeybinding: true, NoIndex: true,
 		JSON:  NoJSON,
 		Title: "Restore Project",
-		Description: "Put back what project.remove took, as its undo recorded it: the project, under its id, with its name and include " +
-			"patterns, its actions whose names are free, and its places in workspaces.",
+		Description: "Put back what project.remove or project.delete took, as its undo recorded it: the project, under its id, with its " +
+			"name and include patterns, the folder that a delete kept, its actions whose names are free, and its places in workspaces.",
 		Category: "Project",
 		Args: []ArgSpec{
 			{Name: "project", Type: String, Required: true, Positional: true, Description: "The id of the project that was removed"},

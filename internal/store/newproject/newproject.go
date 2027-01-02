@@ -368,33 +368,18 @@ func (s *Store) publish(ctx context.Context, r project.Project, slug string, vis
 
 // Delete implements Service. Only a project whose folder is directly inside the
 // projects directory (what Create makes) can be deleted; anything else, including a
-// project being published, is refused. The folder goes to the Trash first, so that where
-// the Trash refuses it nothing is deleted and the project stays; then the project is
+// project being published, is refused (Deleting). The folder goes to the Trash first, so that
+// where the Trash refuses it nothing is deleted and the project stays; then the project is
 // unregistered, and should that fail the folder comes back. Nothing on GitHub is touched,
 // and nothing outside the folder: the worktrees made for it stay where they are, and git
 // knows them again if the user puts the folder back.
 func (s *Store) Delete(ctx context.Context, id string, opts DeleteOptions) error {
-	r, ok := s.opts.Projects.Snapshot().Project(id)
-	if !ok {
-		return fmt.Errorf("%w: %q", ErrNotFound, id)
+	r, release, err := s.Deleting(ctx, id, opts)
+	if err != nil {
+		return err
 	}
-	if !s.Deletable(r.Path) {
-		return fmt.Errorf("%w: %s is not in the projects directory %s", ErrFailedPrecondition, r.Path, s.opts.Root)
-	}
-	if other, where := nestedIn(s.opts.Projects.Snapshot(), r); other != "" {
-		return fmt.Errorf("%w: %s holds %s at %s; deleting its folder would delete that too", ErrFailedPrecondition, r.Name, other, where)
-	}
-	if !s.claim(r.ID) {
-		return refuse.Passing("%w: %s is being published", ErrFailedPrecondition, r.Name)
-	}
-	defer s.release(r.ID)
+	defer release()
 	log := s.opts.Log.With("project", r.ID, "path", r.Path)
-	if opts.Untouched {
-		if why := s.touched(ctx, r.Path); why != "" {
-			log.Info("delete: the folder stays", "why", why)
-			return fmt.Errorf("%w: %s %s, so it stays where it is", ErrFailedPrecondition, r.Path, why)
-		}
-	}
 	went, err := s.opts.Trash(r.Path)
 	if err != nil {
 		log.Warn("delete: the Trash refused the folder", "err", err)
@@ -409,6 +394,35 @@ func (s *Store) Delete(ctx context.Context, id string, opts DeleteOptions) error
 	}
 	log.Info("project deleted: its folder is in the Trash", "trash", went)
 	return nil
+}
+
+// Deleting is the project id as it is now, where Delete may delete it (opts): its folder is
+// directly inside the projects directory and holds no other project, and, untouched, nothing
+// but what Create made. It is claimed against a publish until release, for a caller that
+// deletes it itself: the daemon's removal, which keeps the folder for the delete's undo.
+func (s *Store) Deleting(ctx context.Context, id string, opts DeleteOptions) (project.Project, func(), error) {
+	r, ok := s.opts.Projects.Snapshot().Project(id)
+	if !ok {
+		return project.Project{}, nil, fmt.Errorf("%w: %q", ErrNotFound, id)
+	}
+	if !s.Deletable(r.Path) {
+		return project.Project{}, nil, fmt.Errorf("%w: %s is not in the projects directory %s", ErrFailedPrecondition, r.Path, s.opts.Root)
+	}
+	if other, where := nestedIn(s.opts.Projects.Snapshot(), r); other != "" {
+		return project.Project{}, nil, fmt.Errorf("%w: %s holds %s at %s; deleting its folder would delete that too", ErrFailedPrecondition, r.Name, other, where)
+	}
+	if !s.claim(r.ID) {
+		return project.Project{}, nil, refuse.Passing("%w: %s is being published", ErrFailedPrecondition, r.Name)
+	}
+	release := func() { s.release(r.ID) }
+	if opts.Untouched {
+		if why := s.touched(ctx, r.Path); why != "" {
+			release()
+			s.opts.Log.Info("delete: the folder stays", "project", r.ID, "path", r.Path, "why", why)
+			return project.Project{}, nil, fmt.Errorf("%w: %s %s, so it stays where it is", ErrFailedPrecondition, r.Path, why)
+		}
+	}
+	return r, release, nil
 }
 
 // emptyTree is git's id of the tree with nothing in it, the tree of Create's commit.

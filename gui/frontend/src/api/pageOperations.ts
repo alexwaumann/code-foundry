@@ -1116,7 +1116,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       project: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["pr.get", "project.list", "worktree.list"],
+    changes: ["action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "undo.list", "workspace.list", "worktree.list"],
   }],
   ["project.edit", {
     kind: "action", watch: false, needs: "", args: {

@@ -6,6 +6,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // NewProjects is a fake command.NewProjectBackend. Err, when set, is returned by every call.
@@ -14,6 +15,9 @@ import (
 type NewProjects struct {
 	Calls
 	Err error
+	// DeletedParts are what Delete records its undo with, as the daemon's delete does (none for
+	// untouched, the Add Project dialog's cleanup).
+	DeletedParts []undo.Part
 }
 
 var _ command.NewProjectBackend = (*NewProjects)(nil)
@@ -52,11 +56,18 @@ type DeleteProject struct {
 	Untouched bool
 }
 
-// Delete records the request.
-func (f *NewProjects) Delete(_ context.Context, id string, untouched bool) error {
+// Delete records the request, and the undo of DeletedParts unless untouched.
+func (f *NewProjects) Delete(ctx context.Context, id string, untouched bool) error {
 	f.record(DeleteProject{id, untouched})
 	if f.Err != nil {
 		return f.Err
 	}
+	if untouched {
+		return nil
+	}
+	if err := undo.RecordPending(ctx, f.DeletedParts...); err != nil {
+		return err
+	}
+	undo.Happened(ctx, f.DeletedParts...)
 	return nil
 }

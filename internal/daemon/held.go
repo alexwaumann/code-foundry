@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/alexwaumann/code-foundry/internal/held"
+	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
@@ -14,6 +15,7 @@ import (
 // holds one: what the start keeps of the held folders.
 var heldBy = map[string]func(undo.Part) string{
 	"workspace.remove": workspace.HeldBy,
+	"project.delete":   project.HeldBy,
 }
 
 // sweepHeld moves on to the Trash each held folder that no live undo names, once the undos are

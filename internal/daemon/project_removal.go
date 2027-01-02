@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/held"
 	refusal "github.com/alexwaumann/code-foundry/internal/refuse" // auth.go has a refuse of its own
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -39,6 +40,7 @@ type removalProjects interface {
 	Snapshot() *project.Snapshot
 	UnregisterAt(ctx context.Context, id, path string) error
 	RepositoryOf(id string) (project.Repository, bool)
+	RegistrationStands(r project.Registration) (undo.Where, string)
 	RegistrationChecked(ctx context.Context, r project.Registration) (undo.Where, string)
 	Restore(ctx context.Context, r project.Registration) (project.Project, error)
 	FinishRemoved(ctx context.Context, r project.Registration, hold func(path string) string, removing func(context.Context, project.Worktree)) []project.RemovedWorktree
@@ -79,6 +81,10 @@ type projectRemoval struct {
 	removing func(context.Context, project.Worktree)
 	// terminals are the terminals now; nil for none.
 	terminals func() []terminal.Terminal
+	// deletes checks a project's delete (project_delete.go), and held keeps its folder until the
+	// undo ends; its Trash takes the folder of a delete with no undo.
+	deletes removalDeletes
+	held    held.Place
 }
 
 // errTooLarge is a plan whose parts are over what an undo may hold: the call asks, and goes on
@@ -164,6 +170,9 @@ func (r *projectRemoval) Stands(ctx context.Context, part undo.Part) (undo.Where
 		if err != nil {
 			return undo.Gone, err.Error()
 		}
+		if g.Held != "" {
+			return r.deletedStands(ctx, g)
+		}
 		return r.projects.RegistrationChecked(ctx, g)
 	case strings.HasPrefix(part.ID, "action:"):
 		a, err := action.ParseActionPart(part)
@@ -207,6 +216,9 @@ func (r *projectRemoval) Restore(ctx context.Context, part undo.Part) error {
 		if err != nil {
 			return err
 		}
+		if g.Held != "" {
+			return r.restoreDeleted(ctx, g)
+		}
 		_, err = r.projects.Restore(ctx, g)
 		return err
 	case strings.HasPrefix(part.ID, "action:"):
@@ -249,6 +261,10 @@ func (r *projectRemoval) Finish(ctx context.Context, part undo.Part) {
 	g, err := project.ParseRegistration(part)
 	if err != nil {
 		r.log.Warn("finish a project's removal", "part", part.ID, "err", err)
+		return
+	}
+	if g.Held != "" {
+		r.held.Release(g.Held) // a delete's folder goes on to the Trash; it held no worktrees
 		return
 	}
 	// This part's own hold (removalHolds) does not keep the worktrees from it: an undo that

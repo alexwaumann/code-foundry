@@ -37,12 +37,18 @@ type removalFakes struct {
 	// reason for another repository at the folder.
 	repo    project.Repository
 	changed string
+	// locatedAt, when set, is where a locate that finished since the project was read put it:
+	// UnregisterAt refuses any other folder as changed, as the store does ("" is wherever it is).
+	locatedAt string
 }
 
 func (f *removalFakes) Snapshot() *project.Snapshot { return &project.Snapshot{Projects: f.projects} }
-func (f *removalFakes) UnregisterAt(_ context.Context, id, _ string) error {
+func (f *removalFakes) UnregisterAt(_ context.Context, id, path string) error {
 	if f.unregErr != nil {
 		return f.unregErr
+	}
+	if f.locatedAt != "" && path != "" && path != f.locatedAt {
+		return refusal.Changed("%w: project %s was located at %s since it was read at %s; remove it again", project.ErrFailedPrecondition, id, f.locatedAt, path)
 	}
 	f.projects = slices.DeleteFunc(f.projects, func(p project.Project) bool { return p.ID == id })
 	f.log = append(f.log, "unregister")

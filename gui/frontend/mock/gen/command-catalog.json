@@ -9095,7 +9095,7 @@
       "category": "Project",
       "confirm": true,
       "asks": true,
-      "description": "Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. Only projects there can be deleted. Where the Trash refuses the folder (its volume has none), nothing is deleted. Its worktrees stay where they are, and a repository on GitHub is not touched.",
+      "description": "Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. Only projects there can be deleted. Its undo brings back the project, its folder, its actions and its places in workspaces: the app keeps the folder until the undo runs out, then moves it to the Trash. Where it cannot keep it, the folder goes to the Trash at once and there is no undo; where the Trash refuses it too (its volume has none), nothing is deleted. Its worktrees stay where they are, and a repository on GitHub is not touched.",
       "args": [
         {
           "name": "project",
@@ -9619,7 +9619,7 @@
       "kind": "action",
       "category": "Project",
       "internal": "undo",
-      "description": "Put back what project.remove took, as its undo recorded it: the project, under its id, with its name and include patterns, its actions whose names are free, and its places in workspaces.",
+      "description": "Put back what project.remove or project.delete took, as its undo recorded it: the project, under its id, with its name and include patterns, the folder that a delete kept, its actions whose names are free, and its places in workspaces.",
       "args": [
         {
           "name": "project",

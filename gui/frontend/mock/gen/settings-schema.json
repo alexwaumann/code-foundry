@@ -1858,7 +1858,7 @@
     {
       "key": "keybindings.project.delete",
       "title": "Delete Project",
-      "description": "Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. Only projects there can be deleted. Where the Trash refuses the folder (its volume has none), nothing is deleted. Its worktrees stay where they are, and a repository on GitHub is not touched.",
+      "description": "Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. Only projects there can be deleted. Its undo brings back the project, its folder, its actions and its places in workspaces: the app keeps the folder until the undo runs out, then moves it to the Trash. Where it cannot keep it, the folder goes to the Trash at once and there is no undo; where the Trash refuses it too (its volume has none), nothing is deleted. Its worktrees stay where they are, and a repository on GitHub is not touched.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "project.delete",

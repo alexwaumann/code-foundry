@@ -613,7 +613,7 @@ var projects = []Action{
 	{Name: "project.new", Args: Args{"name": "fresh"}, Makes: ids{"fresh": "id"},
 		Changes: "project.list worktree.list"},
 	{Name: "project.delete", User: true, Args: Args{"project": "$fresh"},
-		Changes: "project.list worktree.list"},
+		Changes: "project.list undo.list worktree.list"},
 	{Name: "project.add", Args: Args{"path": "$plain"}, Makes: ids{"plain": "id"}, Before: steps{file("plain/a.txt", ""), folder("plain", "plain")},
 		Changes: "project.list worktree.list"},
 	{Name: "git.init", Args: Args{"project": "$plain"},

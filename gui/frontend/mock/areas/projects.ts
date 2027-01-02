@@ -731,11 +731,19 @@ function projectCommands(world: World): CommandEntry[] {
         const path = world.projects.get(a.project ?? "")?.path ?? "";
         return [`Delete “${name(a.project ?? "")}” and its folder?`, `${path ? tildePath(path) : "Its folder"} goes to the Trash with everything in it. GitHub is not touched.`];
       },
-      run: (_ctx, a) => {
+      // Its undo is project.remove's with the folder (commands_project_delete_undo.go): the mock
+      // keeps no folder, so the undo brings the project back as project.remove's does. The Add
+      // Project dialog's cleanup (untouched) records none.
+      run: (ctx, a) => {
         const id = a.project ?? "";
         const named = name(id);
-        deleteProject(world, id, (path) => nestedIn(world, id, path), a.untouched === "true");
-        return `deleted ${named}: its folder is in the Trash`;
+        const untouched = a.untouched === "true";
+        const gone = world.removedProject(id);
+        const loses = removalLoses(world.projectRunning(id));
+        deleteProject(world, id, (path) => nestedIn(world, id, path), untouched);
+        const undoJson = untouched ? undefined : world.undos.record(undoPrincipal(ctx), "project.delete", `Deleted project “${gone.project.name}”`, () => Promise.resolve(world.restoreProject(gone)), loses ? { class: "compensating", loses } : {});
+        if (!undoJson) return `deleted ${named}: its folder is in the Trash`;
+        return Promise.resolve({ message: `deleted ${named}: its folder goes to the Trash when its undo runs out`, resultJson: "", undoJson });
       },
     }),
     verb("project.rename", {
