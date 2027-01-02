@@ -211,7 +211,7 @@ func TestUsedOnce(t *testing.T) {
 	if took != 1 {
 		t.Fatalf("%d presses took it, want 1", took)
 	}
-	if err := f.m.End(ctx, u.ID, true); err != nil {
+	if err := f.m.End(ctx, u.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.m.Take(ctx, u.ID, undo.User); !errors.Is(err, undo.ErrUsed) {
@@ -222,28 +222,29 @@ func TestUsedOnce(t *testing.T) {
 	}
 }
 
-func TestNothingDoneGoesBackToLive(t *testing.T) {
+// What is still to put back keeps the undo live, with those parts alone.
+func TestWhatIsLeftGoesBackToLive(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	u := f.record(t, plan(undo.User, "declined"), part("a"))
+	u := f.record(t, plan(undo.User, "declined"), part("a"), part("b"))
 	if _, err := f.m.Take(ctx, u.ID, undo.User); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.m.Take(ctx, u.ID, undo.User); !errors.Is(err, undo.ErrUsed) {
 		t.Errorf("while running: %v, want ErrUsed", err)
 	}
-	if err := f.m.End(ctx, u.ID, false); err != nil {
+	if err := f.m.End(ctx, u.ID, u.Parts[1:]); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.m.Get(ctx, u.ID, undo.User); err != nil {
-		t.Errorf("back to live: %v", err)
+	if got, err := f.m.Get(ctx, u.ID, undo.User); err != nil || len(got.Parts) != 1 || got.Parts[0].ID != u.Parts[1].ID {
+		t.Errorf("back to live: %+v %v, want the part left alone", got.Parts, err)
 	}
 	// Its time ran out while it ran: used all the same.
 	if _, err := f.m.Take(ctx, u.ID, undo.User); err != nil {
 		t.Fatal(err)
 	}
 	f.clock.add(undo.For)
-	if err := f.m.End(ctx, u.ID, false); err != nil {
+	if err := f.m.End(ctx, u.ID, u.Parts[1:]); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.m.Get(ctx, u.ID, undo.User); !errors.Is(err, undo.ErrUsed) {

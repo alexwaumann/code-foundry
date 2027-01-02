@@ -103,7 +103,7 @@ type UndoStore interface {
 	Get(ctx context.Context, id, by string) (undo.Undo, error)
 	List(ctx context.Context, by string) ([]undo.Undo, error)
 	Take(ctx context.Context, id, by string) (undo.Undo, error)
-	End(ctx context.Context, id string, used bool) error
+	End(ctx context.Context, id string, left []undo.Part) error
 }
 
 // SetUndos is where the registry records undos; none records nothing. Call it before the first Invoke.

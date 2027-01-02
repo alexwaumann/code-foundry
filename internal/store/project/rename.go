@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"unicode"
@@ -67,13 +68,22 @@ func (g *Git) Rename(ctx context.Context, id, name string) (Project, error) {
 	if err != nil {
 		return Project{}, err
 	}
-	if st.meta.Load().Name != name {
-		res, err := g.db.ExecContext(ctx, `UPDATE projects SET name = ? WHERE id = ?`, name, id)
+	if err := stillAsLeft(ctx, st, FieldName); err != nil {
+		return Project{}, err
+	}
+	if was := st.meta.Load().Name; was != name {
+		err := g.write(ctx, Change{Project: id, Field: FieldName, Before: []string{was}, After: []string{name}}, func(tx *sql.Tx) error {
+			res, err := tx.ExecContext(ctx, `UPDATE projects SET name = ? WHERE id = ?`, name, id)
+			if err != nil {
+				return fmt.Errorf("project: rename %s: %w", id, err)
+			}
+			if n, _ := res.RowsAffected(); n == 0 {
+				return errNoProject(id)
+			}
+			return nil
+		})
 		if err != nil {
-			return Project{}, fmt.Errorf("project: rename %s: %w", id, err)
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return Project{}, errNoProject(id)
+			return Project{}, err
 		}
 		g.mu.Lock()
 		if g.projects[id] != st { // unregistered meanwhile

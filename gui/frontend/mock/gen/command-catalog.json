@@ -17933,7 +17933,8 @@
         "refused",
         "refused.part",
         "refused.code",
-        "refused.error"
+        "refused.error",
+        "kept"
       ]
     },
     {

@@ -3,6 +3,8 @@ package command
 import (
 	"context"
 	"strings"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 // editCommand is project.edit: change a project's own settings, one or more at once. Today that
@@ -12,7 +14,7 @@ func editCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 	projectArg.Positional = true
 	return Command{
 		Name:  "project.edit",
-		Page:  &PageAction{Changes: []string{"project.list"}},
+		Page:  &PageAction{Changes: []string{"project.list", "undo.list"}},
 		JSON:  projectJSON,
 		Title: "Edit Project",
 		// Without a setting to change it means nothing: the row asks for one.
@@ -31,7 +33,14 @@ func editCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 				Description: `The patterns with commas between them, "" for none of its own`},
 		},
 		When: hasProject,
+		Undo: projectFieldUndo(b, func(p *v1.Project, _ Args) string {
+			return "Changed the ignored files that “" + p.GetName() + "” searches"
+		}),
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			ctx, err := undoingProject(ctx)
+			if err != nil {
+				return Result{}, err
+			}
 			patterns := splitList(a.String("include-ignored"))
 			p, err := b.SetIncludeIgnored(ctx, a.String("project"), patterns)
 			if err != nil {

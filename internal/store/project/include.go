@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -42,8 +43,14 @@ func (g *Git) SetIncludeIgnored(ctx context.Context, id string, patterns []strin
 	if st == nil {
 		return Project{}, errNoProject(id)
 	}
-	if !slices.Equal(st.meta.Load().IncludeIgnored, patterns) {
-		if err := g.storeIncludes(ctx, id, patterns); err != nil {
+	if err := stillAsLeft(ctx, st, FieldIncludeIgnored); err != nil {
+		return Project{}, err
+	}
+	if was := st.meta.Load().IncludeIgnored; !slices.Equal(was, patterns) {
+		err := g.write(ctx, Change{Project: id, Field: FieldIncludeIgnored, Before: was, After: patterns}, func(tx *sql.Tx) error {
+			return storeIncludes(ctx, tx, id, patterns)
+		})
+		if err != nil {
 			return Project{}, err
 		}
 		g.mu.Lock()
@@ -67,9 +74,9 @@ func (g *Git) SetIncludeIgnored(ctx context.Context, id string, patterns []strin
 
 // storeIncludes writes id's row, or deletes it for no patterns. A project row that is
 // gone (unregistered) is ErrNotFound: the foreign key refuses the insert.
-func (g *Git) storeIncludes(ctx context.Context, id string, patterns []string) error {
+func storeIncludes(ctx context.Context, tx *sql.Tx, id string, patterns []string) error {
 	if len(patterns) == 0 {
-		if _, err := g.db.ExecContext(ctx, `DELETE FROM project_include_ignored WHERE project_id = ?`, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM project_include_ignored WHERE project_id = ?`, id); err != nil {
 			return fmt.Errorf("project: include patterns of %s: %w", id, err)
 		}
 		return nil
@@ -78,7 +85,7 @@ func (g *Git) storeIncludes(ctx context.Context, id string, patterns []string) e
 	if err != nil {
 		return fmt.Errorf("project: include patterns of %s: %w", id, err)
 	}
-	res, err := g.db.ExecContext(ctx, `INSERT INTO project_include_ignored (project_id, patterns)
+	res, err := tx.ExecContext(ctx, `INSERT INTO project_include_ignored (project_id, patterns)
 		SELECT id, ? FROM projects WHERE id = ?
 		ON CONFLICT (project_id) DO UPDATE SET patterns = excluded.patterns`, string(data), id)
 	if err != nil {

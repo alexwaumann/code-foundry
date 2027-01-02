@@ -323,7 +323,7 @@ func (u pageUndos) Take(ctx context.Context, id, by string) (undo.Undo, error) {
 	return u.Get(ctx, id, by)
 }
 func (pageUndos) List(context.Context, string) ([]undo.Undo, error) { return nil, nil }
-func (pageUndos) End(context.Context, string, bool) error           { return nil }
+func (pageUndos) End(context.Context, string, []undo.Part) error    { return nil }
 func (pageUndos) Recorder(undo.Plan) *undo.Recorder                 { return nil }
 
 // pageThreads is commandtest.Thread with the rest of a conversation: s-2 waits for its

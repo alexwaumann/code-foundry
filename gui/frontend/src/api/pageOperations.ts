@@ -1133,7 +1133,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       includeIgnored: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["project.list"],
+    changes: ["project.list", "undo.list"],
   }],
   ["project.inspect", {
     kind: "read", watch: false, needs: "", args: {
@@ -1191,7 +1191,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       name: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["project.list"],
+    changes: ["project.list", "undo.list"],
   }],
   ["repo.get", {
     kind: "read", watch: false, needs: "", args: {
@@ -1964,7 +1964,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       undo: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["undo.list", "workspace.list"],
+    changes: ["project.list", "undo.list", "workspace.list"],
   }],
   ["url.open", {
     kind: "action", watch: false, needs: "", args: {

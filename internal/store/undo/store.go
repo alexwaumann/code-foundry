@@ -291,17 +291,23 @@ func (m *Manager) Take(ctx context.Context, id, by string) (Undo, error) {
 	return u, nil
 }
 
-// End ends the undo id that Take took: used, or live again when nothing was done for a reason
-// that can pass (used false). One whose time ran out meanwhile is used all the same.
-func (m *Manager) End(ctx context.Context, id string, used bool) error {
+// End ends the undo id that Take took: live again with left, the parts that are still to put
+// back (refused for a reason that may pass), where there are any; used else. One whose time ran
+// out meanwhile is used all the same.
+func (m *Manager) End(ctx context.Context, id string, left []Part) error {
 	m.mu.Lock()
 	u, err := m.get(ctx, id)
 	if err == nil {
 		to := Used
-		if !used && (u.ExpiresAt.IsZero() || m.now().Before(u.ExpiresAt)) {
+		if len(left) > 0 && (u.ExpiresAt.IsZero() || m.now().Before(u.ExpiresAt)) {
 			to = Live
 		}
-		err = m.move(ctx, id, Running, to, to == Used)
+		if to == Live && len(left) != len(u.Parts) {
+			err = m.keep(ctx, id, left)
+		}
+		if err == nil {
+			err = m.move(ctx, id, Running, to, to == Used)
+		}
 		u.State = to
 	}
 	m.mu.Unlock()
@@ -411,6 +417,18 @@ func (m *Manager) settled(ctx context.Context, u Undo, left []Part) {
 	if err != nil {
 		m.log.Warn("undo: settle", "undo", u.ID, "err", err)
 	}
+}
+
+// keep makes left the parts of the running undo id. m.mu is held.
+func (m *Manager) keep(ctx context.Context, id string, left []Part) error {
+	raw, err := json.Marshal(left)
+	if err != nil {
+		return fmt.Errorf("undo: keep %s: %w", id, err)
+	}
+	if _, err := m.opts.DB.ExecContext(ctx, `UPDATE undos SET parts = ? WHERE id = ? AND state = ?`, string(raw), id, string(Running)); err != nil {
+		return fmt.Errorf("undo: keep %s: %w", id, err)
+	}
+	return nil
 }
 
 // move changes id's state from from to to, refusing (ErrUsed) when it is not in from. ended

@@ -4059,6 +4059,7 @@ type UndoListResult struct
 UndoListResult.Items []UndoItem `json:"items"`
 type UndoRan struct
 UndoRan.Done []string `json:"done"`
+UndoRan.Kept []string `json:"kept"`
 UndoRan.Refused []UndoRefusal `json:"refused"`
 UndoRan.UndoID string `json:"undoId"`
 type UndoRefusal struct

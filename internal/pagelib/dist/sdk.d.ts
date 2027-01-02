@@ -3676,7 +3676,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Change a project's own settings. includeIgnored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env.local, docs/scratch/), replacing the project's list; "" clears it. A name never reaches inside an ignored folder that does not match itself. The result waits for the page's watches of project.list. */
+      /** Change a project's own settings. includeIgnored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env.local, docs/scratch/), replacing the project's list; "" clears it. A name never reaches inside an ignored folder that does not match itself. The result waits for the page's watches of project.list, undo.list. */
       "project.edit": [
           {
               /** Project id, name, or a path inside it */
@@ -3726,7 +3726,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. Names are unique among projects, whatever their case, and may not contain / or ,. The result waits for the page's watches of project.list. */
+      /** Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. Names are unique among projects, whatever their case, and may not contain / or ,. The result waits for the page's watches of project.list, undo.list. */
       "project.rename": [
           {
               /** Project id, name, or a path inside it */
@@ -4562,7 +4562,7 @@ declare module "@cf/view" {
           },
           VisualResult | null
       ];
-      /** Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you. The result waits for the page's watches of undo.list, workspace.list. */
+      /** Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you. The result waits for the page's watches of project.list, undo.list, workspace.list. */
       "undo.run": [
           {
               /** The undo's id (u-...), as the change's answer gave it, or undo list */
@@ -9450,6 +9450,8 @@ declare module "@cf/view" {
       done: string[];
       /** The parts left as they are, and why. */
       refused: UndoRefusal[];
+      /** The refused parts that the undo keeps, since their refusal may pass (unavailable, timeout, declined, a question): undo.run of the same undo tries them again. The undo is used once this is empty. */
+      kept: string[];
   }
   /** UndoRefusal is a part of a change that undo.run left as it is. */
   export interface UndoRefusal {

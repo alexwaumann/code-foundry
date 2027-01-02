@@ -41,7 +41,7 @@ func (noUndos) List(context.Context, string) ([]undo.Undo, error) { return nil, 
 func (noUndos) Take(context.Context, string, string) (undo.Undo, error) {
 	return undo.Undo{}, undo.ErrNotFound
 }
-func (noUndos) End(context.Context, string, bool) error { return nil }
+func (noUndos) End(context.Context, string, []undo.Part) error { return nil }
 
 // undoList is undo.list: the read of the same name (internal/pageop undo.go).
 func undoList(r *Registry) Command {
@@ -120,7 +120,7 @@ func undoRun(r *Registry, s UndoStore, codeOf func(error) pageapi.ErrorCode) Com
 	return Command{
 		Name:  "undo.run",
 		JSON:  reflect.TypeFor[pageapi.UndoRan](),
-		Page:  &PageAction{Changes: []string{"undo.list", "workspace.list"}},
+		Page:  &PageAction{Changes: []string{"project.list", "undo.list", "workspace.list"}},
 		Title: "Undo",
 		Description: "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, " +
 			"and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.",
@@ -146,8 +146,8 @@ func undoRun(r *Registry, s UndoStore, codeOf func(error) pageapi.ErrorCode) Com
 			if err != nil {
 				return Result{}, undoGone(id, err, time.Now())
 			}
-			ran, used, err := runWayBack(ctx, r, uctx, u, codeOf)
-			if endErr := s.End(context.WithoutCancel(ctx), u.ID, used); endErr != nil {
+			ran, left, err := runWayBack(ctx, r, uctx, u, codeOf)
+			if endErr := s.End(context.WithoutCancel(ctx), u.ID, left); endErr != nil {
 				r.log.Warn("undo not ended", "undo", u.ID, "err", endErr)
 			}
 			if err != nil {
@@ -163,23 +163,26 @@ func undoRun(r *Registry, s UndoStore, codeOf func(error) pageapi.ErrorCode) Com
 }
 
 // runWayBack puts back each part of u that still stands as the change left it, as the caller of
-// undo.run. used is false when nothing was done, for a reason that can pass: the undo is then
-// live again. err is a question that the first way back asks after all (the state moved between
-// undo.run's question and its run), with nothing done.
-func runWayBack(ctx context.Context, r *Registry, uctx Context, u undo.Undo, codeOf func(error) pageapi.ErrorCode) (ran pageapi.UndoRan, used bool, err error) {
-	ran = pageapi.UndoRan{UndoID: u.ID, Done: []string{}, Refused: []pageapi.UndoRefusal{}}
+// undo.run. left are the parts refused for a reason that may pass, which the undo keeps for
+// another run (ran.Kept names them); the rest of a refusal is final. err is a question that the
+// first way back asks after all (the state moved between undo.run's question and its run), with
+// nothing done: the undo keeps every part.
+func runWayBack(ctx context.Context, r *Registry, uctx Context, u undo.Undo, codeOf func(error) pageapi.ErrorCode) (ran pageapi.UndoRan, left []undo.Part, err error) {
+	ran = pageapi.UndoRan{UndoID: u.ID, Done: []string{}, Refused: []pageapi.UndoRefusal{}, Kept: []string{}}
 	c, ok := r.Get(u.Command)
 	if !ok || c.Undo == nil {
 		for _, p := range u.Parts {
 			ran.Refused = append(ran.Refused, pageapi.UndoRefusal{Part: p.ID, Code: pageapi.Failed, Error: "this version cannot take back " + u.Command})
 		}
-		return ran, true, nil
+		return ran, nil, nil
 	}
-	passing := true // every refusal so far can pass
 	for _, p := range u.Parts {
 		refuse := func(code pageapi.ErrorCode, why string) {
 			ran.Refused = append(ran.Refused, pageapi.UndoRefusal{Part: p.ID, Code: code, Error: why})
-			passing = passing && passes(code)
+			if passes(code) {
+				ran.Kept = append(ran.Kept, p.ID)
+				left = append(left, p)
+			}
 		}
 		switch w, why := c.Undo.Stands(ctx, p); w {
 		case undo.AsBefore:
@@ -203,7 +206,7 @@ func runWayBack(ctx context.Context, r *Registry, uctx Context, u undo.Undo, cod
 		case err == nil:
 			ran.Done = append(ran.Done, p.ID)
 		case errors.As(err, &ce) && len(ran.Done) == 0 && len(ran.Refused) == 0:
-			return ran, false, err
+			return ran, u.Parts, err
 		case errors.Is(err, undo.ErrMoved):
 			// Changed under the store's lock since Stands looked: as before is done, else it stays.
 			if w, why := c.Undo.Stands(ctx, p); w == undo.AsBefore {
@@ -212,18 +215,19 @@ func runWayBack(ctx context.Context, r *Registry, uctx Context, u undo.Undo, cod
 				refuse(pageapi.Changed, cmp.Or(why, err.Error()))
 			}
 		case errors.Is(err, ErrNeedsConfirmation):
-			// A question after some parts were put back: this one waits for another run.
+			// A question after some parts were put back: the undo keeps this one for another run,
+			// which asks it first.
 			refuse(pageapi.ConfirmationRequired, err.Error())
 		default:
 			refuse(codeOf(err), err.Error())
 		}
 	}
-	return ran, len(ran.Done) > 0 || !passing, nil
+	return ran, left, nil
 }
 
 // passes reports whether a way back refused with code may get through in a moment, as the code
-// itself says (pageapi.ErrorCode.Retried), or once the user answers: an undo refused only so did
-// nothing, and stays live. not-applicable and the rest get the same no again.
+// itself says (pageapi.ErrorCode.Retried), or once the user answers: the undo keeps a part refused
+// so. not-applicable and the rest get the same no again.
 func passes(code pageapi.ErrorCode) bool {
 	return code.Retried() || code == pageapi.Declined || code == pageapi.ConfirmationRequired
 }
@@ -269,10 +273,14 @@ func undoMessage(u undo.Undo, ran pageapi.UndoRan) string {
 	for _, f := range ran.Refused {
 		why = append(why, f.Part+": "+f.Error)
 	}
+	msg := fmt.Sprintf("put back %d of %d of %s; left as it is: %s", len(ran.Done), len(ran.Done)+len(ran.Refused), u.Label, strings.Join(why, "; "))
 	if len(ran.Done) == 0 {
-		return "nothing put back of " + u.Label + ": " + strings.Join(why, "; ")
+		msg = "nothing put back of " + u.Label + ": " + strings.Join(why, "; ")
 	}
-	return fmt.Sprintf("put back %d of %d of %s; left as it is: %s", len(ran.Done), len(ran.Done)+len(ran.Refused), u.Label, strings.Join(why, "; "))
+	if len(ran.Kept) > 0 {
+		msg += fmt.Sprintf(" (the undo keeps %s: code-foundry undo run %s tries again)", strings.Join(ran.Kept, ", "), u.ID)
+	}
+	return msg
 }
 
 // UndoLine is the line that the command line prints on stderr for an answer's undo, so that a

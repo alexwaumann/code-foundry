@@ -23,6 +23,7 @@ import { formatCheckouts, formatWorktrees } from "./lifecycleWords";
 import { cleanedWorktrees } from "../publicRecords";
 import { renameProjectIn } from "../projectRename";
 import { setIncludeIgnoredIn } from "../includeIgnored";
+import { withProjectUndo } from "./projectUndo";
 import { ConfirmNeeded, mergedClean, type MockProject, type MockWorktree, type World } from "../world";
 import type { AreaCommands } from "./area";
 import { fetchOp, gitOpResult, gitOpsCommands, notGit, whyNotGit } from "./projectGitOps";
@@ -671,18 +672,22 @@ function projectCommands(world: World): CommandEntry[] {
     }),
     verb("project.rename", {
       when: hasProject,
-      run: (_ctx, a) => {
+      run: async (ctx, a) => {
+        const was = world.projects.get(a.project ?? "")?.name ?? "";
         const r = renameProjectIn(world, a.project ?? "", a.name ?? "");
-        return projectOut(world, `renamed project ${r.id} to ${r.name}`, r.id);
+        const out = await projectOut(world, `renamed project ${r.id} to ${r.name}`, r.id);
+        return withProjectUndo(world, ctx, "project.rename", `Renamed “${was}” to “${r.name}”`, { project: r.id, field: "name", before: [was], after: [r.name] }, out);
       },
     }),
     verb("project.edit", {
       when: hasProject,
-      run: (_ctx, a) => {
+      run: async (ctx, a) => {
         const p = projectOf(world, a.project ?? "");
+        const was = [...(p.includeIgnored ?? [])];
         const list = (a["include-ignored"] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
         const set = setIncludeIgnoredIn(world, p.id, list);
-        return projectOut(world, set.length > 0 ? `project ${p.name} includes ignored files matching ${set.join(", ")}` : `project ${p.name} includes no ignored files of its own`, p.id);
+        const out = await projectOut(world, set.length > 0 ? `project ${p.name} includes ignored files matching ${set.join(", ")}` : `project ${p.name} includes no ignored files of its own`, p.id);
+        return withProjectUndo(world, ctx, "project.edit", `Changed the ignored files that “${p.name}” searches`, { project: p.id, field: "include-ignored", before: was, after: set }, out);
       },
     }),
   ];
