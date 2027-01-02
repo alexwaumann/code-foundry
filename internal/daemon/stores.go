@@ -164,6 +164,8 @@ type stores struct {
 	// archived removes an archived thread's worktree-mode worktrees nobody else has, in the
 	// background (cleanup_archived.go); stopped after thread, before project.
 	archived *archiveCleaner
+	// holds are the worktrees that undos hold from every cleanup (undo_holds.go).
+	holds *undoHolds
 	// stopBranchLinks stops the glue that links each thread to the pull requests on its
 	// branches, from the GitHub store's cached lists (linked_prs_branch.go).
 	stopBranchLinks func()
@@ -359,12 +361,16 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 	s.memory.Load()
 	// Hand edits reach the Settings page within a moment.
 	s.memory.Watch(ctx)
+	s.holds = &undoHolds{undos: s.undo, sources: []holdSource{
+		archiveHolds(func() *thread.Snapshot { return s.thread.Snapshot() }, func(t thread.Thread) []thread.Checkout { return s.thread.CheckoutsOf(t) }),
+	}}
 	s.archived = &archiveCleaner{
 		log: log.With("store", "thread"), projects: s.project,
 		checkouts: func(t thread.Thread) []thread.Checkout { return s.thread.CheckoutsOf(t) },
 		threads:   func() *thread.Snapshot { return s.thread.Snapshot() },
 		terminals: func() []terminal.Terminal { return s.terminal.List(context.Background()) },
 		remember:  func(w project.Worktree) { s.thread.RememberHead(w) },
+		held:      s.holds,
 	}
 	s.archived.ctx, s.archived.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	threadLog := log.With("store", "thread")

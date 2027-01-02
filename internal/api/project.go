@@ -42,6 +42,9 @@ type Project struct {
 	// cleanupHold backs CleanupWorktrees' and RemoveWorktree's non-git check
 	// (project_cleanup.go); nil holds nothing.
 	cleanupHold func(project.Worktree) string
+	// cleanupKept is why an undo keeps a worktree from CleanupWorktrees for a while
+	// (WithCleanupKept).
+	cleanupKept func(project.Worktree) string
 	// cleanupAbandoned backs CleanupWorktrees' project.CleanupOptions.Abandoned; nil
 	// abandons nothing.
 	cleanupAbandoned func(project.Worktree) bool

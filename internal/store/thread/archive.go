@@ -1,12 +1,14 @@
 package thread
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/refuse"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // Archive archives or unarchives a thread.
@@ -28,20 +30,7 @@ func (m *Manager) Archive(ctx context.Context, id string, archived bool) (Thread
 // it untouched.
 func (m *Manager) archive(ctx context.Context, id string, archived bool, closing *runner) (Thread, error) {
 	if !archived {
-		m.mu.Lock()
-		defer m.mu.Unlock()
-		rec, err := m.record(id)
-		if err != nil {
-			return Thread{}, err
-		}
-		if err := m.refuseHeldLocked(rec, askedBy(ctx), true, false, "unarchive"); err != nil {
-			return Thread{}, err
-		}
-		m.dropPutAwayLocked(rec, "the thread was unarchived")
-		if m.unarchiveLocked(rec) {
-			m.commitLocked(rec, true)
-		}
-		return rec.s, nil
+		return m.unarchive(ctx, id)
 	}
 	if _, err := m.Get(ctx, id); err != nil {
 		return Thread{}, err
@@ -105,6 +94,58 @@ func (m *Manager) archive(ctx context.Context, id string, archived bool, closing
 		return s, &CascadeError{ID: id, Failed: failed}
 	}
 	return s, nil
+}
+
+// unarchive is Archive(false). A way back of an archive's undo (UndoingArchive) unarchives
+// only while the thread is still archived with the ArchivedAt that archive set, and puts back
+// what it took with it (archive_undo.go).
+func (m *Manager) unarchive(ctx context.Context, id string) (Thread, error) {
+	m.mu.Lock()
+	rec, err := m.record(id)
+	if err != nil {
+		m.mu.Unlock()
+		return Thread{}, err
+	}
+	if err := m.refuseHeldLocked(rec, askedBy(ctx), true, false, "unarchive"); err != nil {
+		m.mu.Unlock()
+		return Thread{}, err
+	}
+	a, undoing := UndoingArchiveIn(ctx, id)
+	if undoing {
+		if w, why := StandsArchived(rec.s, true, a); w != undo.AsLeft {
+			m.mu.Unlock()
+			return Thread{}, fmt.Errorf("%w: %s", undo.ErrMoved, cmp.Or(why, "it is not archived"))
+		}
+	}
+	m.dropPutAwayLocked(rec, "the thread was unarchived")
+	changed := m.unarchiveLocked(rec)
+	var event *ReminderEvent
+	if undoing {
+		var back bool
+		back, event = m.putBackLocked(rec, a)
+		changed = changed || back
+	}
+	if changed {
+		m.commitLocked(rec, true)
+	}
+	if undoing {
+		m.putBackSubscriptionsLocked(a.Subscriptions)
+	}
+	s := rec.s
+	m.mu.Unlock()
+	if !undoing || a.Reminder == nil {
+		return s, nil
+	}
+	if event != nil {
+		ev := EventSnooze{PullRequest: event.PullRequest, Condition: event.Condition, Plugin: event.Plugin, Args: event.Args}
+		if _, err := m.SnoozeUntilEvent(ctx, id, ev); err != nil {
+			// It happened meanwhile, or can no longer: the thread stays in the list.
+			m.log.Info("the snooze until an event an archive ended is not put back", "thread", id, "err", err)
+		}
+	} else if a.Reminder.Until != 0 && !fromMillis(a.Reminder.Until).After(m.opts.Now()) {
+		m.wakeSnoozed() // its time passed meanwhile: it wakes as it would have
+	}
+	return m.Get(ctx, id)
 }
 
 // cascadeTargets are the threads archiving id takes with it now (ArchiveCascade): not
@@ -200,6 +241,7 @@ func (m *Manager) archiveFrom(ctx context.Context, id string, wasInterrupted boo
 	if rec.run != nil || rec.s.State != StateDisconnected {
 		return Thread{}, false, refuse.Passing("%w: thread %s was started while being archived", ErrFailedPrecondition, id)
 	}
+	pinned, reminder := rec.s.Pinned, ReminderOf(rec.s) // what the undo puts back
 	// The close cut off a turn (or a pending request): the archive stopped it, not a
 	// failure, so it reads idle "archived" rather than error "interrupted".
 	stopped := !wasInterrupted && putAwayStatus(&rec.s, ReasonArchived, m.opts.Now())
@@ -209,12 +251,17 @@ func (m *Manager) archiveFrom(ctx context.Context, id string, wasInterrupted boo
 		return rec.s, false, nil
 	}
 	newly := rec.s.ArchivedAt.IsZero()
+	var parts []undo.Part
 	if newly {
 		rec.s.ArchivedAt = m.opts.Now()
+		if undo.From(ctx) != nil {
+			parts = []undo.Part{archivedPart(rec, pinned, reminder, stopped)}
+		}
 	}
 	rec.s.Pinned = false
-	m.commitLocked(rec, true)
-	if newly && m.opts.Archived != nil {
+	// An archive its call can undo holds its worktrees until the undo ends (FinishArchived).
+	held := m.commitPartsLocked(ctx, rec, true, parts)
+	if newly && !held && m.opts.Archived != nil {
 		m.opts.Archived(rec.s) // its worktrees nobody else has go (the daemon's cleanupArchived)
 	}
 	return rec.s, true, nil

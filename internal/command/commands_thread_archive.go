@@ -46,10 +46,13 @@ func threadArchive(b ThreadBackend, l layoutstore.Store) Command {
 		When:         hasThreadOrCLI,
 		Confirm:      "Archive thread {thread}? Claude is still working; archiving ends the turn.",
 		ConfirmLabel: "Archive",
-		// The user's own archive is undone from the app's message, which says that Claude stopped.
-		ConfirmIf: othersAsked(func(ctx context.Context, c Context, a Args) bool {
-			return notSelf(c, a, "archiving") == nil && archiveConfirm(ctx, b, c, a) != ""
-		}),
+		// The window's archive is not asked about, though a stopped turn does not come back: its
+		// Undo toast says that Claude was stopped, and brings back the rest. The terminal, a page
+		// and a thread are asked.
+		ConfirmIf: func(ctx context.Context, c Context, a Args) bool {
+			return !c.ShowsToast() && notSelf(c, a, "archiving") == nil && archiveConfirm(ctx, b, c, a) != ""
+		},
+		Undo: archiveUndo(b, archiveUndoPlan(b)),
 		DynamicConfirm: func(ctx context.Context, c Context, a Args) (string, string) {
 			return archiveConfirm(ctx, b, c, a), ""
 		},
@@ -80,6 +83,10 @@ func threadArchive(b ThreadBackend, l layoutstore.Store) Command {
 				return archiveThreads(ctx, b, c, ids, a), nil
 			}
 			id := ids[0]
+			ctx, back, err := undoingArchive(ctx)
+			if err != nil {
+				return Result{}, err
+			}
 			res, err := b.Archive(ctx, id, a.Bool("archived"), askingThread(c))
 			if err != nil {
 				return Result{}, err
@@ -92,7 +99,13 @@ func threadArchive(b ThreadBackend, l layoutstore.Store) Command {
 			if s.GetArchivedAt() != nil {
 				verb = "archived"
 			}
-			return Result{Message: verb + " thread " + threadLabel(s), JSON: oneThread(s.GetId())}, nil
+			out := Result{Message: verb + " thread " + threadLabel(s), JSON: oneThread(s.GetId())}
+			if back {
+				if w := worktreeGone(ctx, b, id); w != "" {
+					out.Warnings = append(out.Warnings, threadLabel(s)+": "+w)
+				}
+			}
+			return out, nil
 		},
 	}
 }

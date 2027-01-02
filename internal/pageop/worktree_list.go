@@ -116,12 +116,16 @@ func (p worktreeList) ReadPart(ctx context.Context, a pageapi.WorktreeListArgs, 
 		// Only a removable one: the hold is cleanup's, which keeps every other anyway, and a
 		// thread on a main checkout then wakes nobody's page.
 		held := p.CleanupHolds()
+		kept := p.CleanupKept()
 		for i := range out.Items {
 			if out.Items[i].Path == "" || !out.Items[i].Cleanup.Removable {
 				continue
 			}
 			if thread, term := held(out.Items[i].Path); thread != "" || term != "" {
 				out.Items[i].Cleanup.HeldBy = &pageapi.WorktreeHold{Thread: thread, Terminal: term}
+			} else if why := kept(out.Items[i].Path); why != "" {
+				// It goes when the undo runs out, unless it is taken back: not removable now, and why.
+				out.Items[i].Cleanup.Removable, out.Items[i].Cleanup.Reason = false, why
 			}
 		}
 	}

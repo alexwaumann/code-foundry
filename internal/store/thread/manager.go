@@ -415,6 +415,9 @@ type Manager struct {
 
 	// subs are the wake subscriptions (subscriptions.go).
 	subs *subscriptions
+	// undoSubs are the wake subscriptions that archives' undos put back once both their ends
+	// are back (archive_undo.go); guarded by mu.
+	undoSubs []undoSub
 	// reqs are the request ids being created now (requests.go).
 	reqs requests
 	// removed are the tombstones of removed threads (tombstones.go).
@@ -515,6 +518,9 @@ type record struct {
 	// ends need not tell (setup_unread.go). In memory only.
 	archiveTold map[string]bool
 	archivedBy  string
+	// archiveSubs are the wake subscriptions of the thread and to it that an archive under
+	// way deleted (unwatchForArchive), for its undo (archive_undo.go). In memory only.
+	archiveSubs []Subscription
 	// unreadHold: the user marked the stopped thread unread (unread.go), and the viewer
 	// already there does not see it until a new viewer or the focus. In memory only.
 	unreadHold bool
@@ -764,8 +770,8 @@ func (m *Manager) commitLocked(rec *record, persist bool) {
 }
 
 // commitPartsLocked is commitLocked for a change that ctx's call can take back: parts, of its
-// undo, go in the transaction that saves the row (saveRow).
-func (m *Manager) commitPartsLocked(ctx context.Context, rec *record, persist bool, parts []undo.Part) {
+// undo, go in the transaction that saves the row (saveRow). recorded says whether they did.
+func (m *Manager) commitPartsLocked(ctx context.Context, rec *record, persist bool, parts []undo.Part) (recorded bool) {
 	m.putAwayPassUpsLocked(rec) // an archived or removed lead's or worker's pass-ups go (passup.go)
 	m.rehostAppAsksLocked(rec)  // and what it showed for a thread below it (appask.go)
 	if m.applyWaitingLocked(rec) {
@@ -776,7 +782,8 @@ func (m *Manager) commitPartsLocked(ctx context.Context, rec *record, persist bo
 		if rec.wait.passUp {
 			saved = rec.rawThread() // the overlay is the open requests', which a restart loses or opens again
 		}
-		if err := m.saveRow(ctx, saved, parts); err != nil {
+		var err error
+		if recorded, err = m.saveRow(ctx, saved, parts); err != nil {
 			m.log.Error("persist thread", "thread", rec.s.ID, "err", err)
 		}
 	}
@@ -789,6 +796,7 @@ func (m *Manager) commitPartsLocked(ctx context.Context, rec *record, persist bo
 	m.rewaitLocked(subscribers)
 	m.releaseHeldLocked(rec.s.ID) // a lead's held wake (subscriptions_hold.go)
 	m.backstopLocked(rec)         // a worker's permission prompt its lead left (passup_backstop.go)
+	return recorded
 }
 
 func (m *Manager) record(id string) (*record, error) {

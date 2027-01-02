@@ -23,3 +23,11 @@ func (h *Thread) Stands(c thread.Change) (undo.Where, string) { return h.store.S
 
 // WorkspaceName is the name of workspace ref (an id or a name); ref when it is not known.
 func (h *Thread) WorkspaceName(ref string) string { return h.store.WorkspaceName(ref) }
+
+// StandsArchived is how a thread's part of an archive's undo stands now.
+func (h *Thread) StandsArchived(a thread.Archived) (undo.Where, string) {
+	return h.store.StandsArchived(a)
+}
+
+// FinishArchived ends an archive's undo, unused, for a's thread: its worktree cleanup runs.
+func (h *Thread) FinishArchived(a thread.Archived) { h.store.FinishArchived(a) }

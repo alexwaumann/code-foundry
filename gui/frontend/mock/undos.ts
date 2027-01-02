@@ -16,7 +16,15 @@ const FOR_MS = 10 * 60_000;
 /** The user's principal, who may use every undo (undo.User). */
 export const USER = "user";
 
-interface MockUndo {
+/** undo.Class, and what taking it back does not put back (UndoPlan.Loses); an exact one loses nothing. */
+export interface UndoHow {
+  class?: "exact" | "compensating";
+  loses?: string;
+  /** For one that lasts as long as what it puts back (Undo.For below 0): where that stands now. */
+  stands?: () => Standing;
+}
+
+interface MockUndo extends UndoHow {
   id: string;
   command: string;
   principal: string;
@@ -24,8 +32,6 @@ interface MockUndo {
   createdAt: number;
   /** Puts the change back; what it says is what it left as it is, for each part. */
   back: () => Promise<{ done: string[]; refused: { part: string; code: string; error: string }[] }>;
-  /** For one that lasts as long as what it puts back (Undo.For below 0): where that stands now. */
-  stands?: () => Standing;
 }
 
 /** undo.Standing: where what a lasting undo took stands, and why ("" as left). */
@@ -59,7 +65,7 @@ export class MockUndos {
       undos: this.usable().map((u) => {
         const s = u.stands?.();
         return {
-          id: u.id, label: u.label, action: "Undo", command: u.command, class: "exact", createdAt: timestampFromMs(u.createdAt),
+          id: u.id, label: u.label, action: "Undo", command: u.command, class: u.class ?? "exact", ...(u.loses && { loses: u.loses }), createdAt: timestampFromMs(u.createdAt),
           ...(s ? { stands: s.stands, why: s.why } : { expiresAt: timestampFromMs(u.createdAt + FOR_MS) }),
         };
       }),
@@ -73,12 +79,12 @@ export class MockUndos {
 
   /**
    * Records a change of command for principal, and returns its undo as the answer carries it (pageapi.Undo); undefined for a caller that gets none.
-   * With stands, it has no expiry: it lasts as long as what it puts back, and undo.list says where that stands.
+   * With how.stands, it has no expiry: it lasts as long as what it puts back, and undo.list says where that stands.
    */
-  record(principal: string, command: string, label: string, back: MockUndo["back"], stands?: () => Standing): string | undefined {
+  record(principal: string, command: string, label: string, back: MockUndo["back"], how: UndoHow = {}): string | undefined {
     if (!principal) return undefined;
     const id = "u-" + (++this.n).toString(16).padStart(12, "0");
-    const u: MockUndo = { id, command, principal, label, createdAt: this.now(), back, ...(stands && { stands }) };
+    const u: MockUndo = { id, command, principal, label, createdAt: this.now(), back, ...how };
     this.live.unshift(u);
     this.changed(id);
     return JSON.stringify(this.envelope(u));
@@ -131,6 +137,6 @@ export class MockUndos {
   }
 
   private envelope(u: MockUndo) {
-    return { undoId: u.id, class: "exact" as const, action: "Undo", label: u.label, ...(!u.stands && { expiresAt: new Date(u.createdAt + FOR_MS).toISOString() }) };
+    return { undoId: u.id, class: u.class ?? ("exact" as const), action: "Undo", label: u.label, ...(u.loses && { loses: u.loses }), ...(!u.stands && { expiresAt: new Date(u.createdAt + FOR_MS).toISOString() }) };
   }
 }

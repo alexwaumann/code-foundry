@@ -1119,7 +1119,10 @@ type CleanupWorktreesResponse struct {
 	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	// Removed worktrees (their state just before removal), in the project's order, with
 	// why each could go. With dry_run, the ones that would be.
-	Removed       []*RemovedWorktree `protobuf:"bytes,4,rep,name=removed,proto3" json:"removed,omitempty"`
+	Removed []*RemovedWorktree `protobuf:"bytes,4,rep,name=removed,proto3" json:"removed,omitempty"`
+	// Worktrees that would go but that an undo keeps for a while: an archive's, until it runs
+	// out. reason says until when.
+	Kept          []*RemovedWorktree `protobuf:"bytes,5,rep,name=kept,proto3" json:"kept,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1164,6 +1167,13 @@ func (x *CleanupWorktreesResponse) GetProjectId() string {
 func (x *CleanupWorktreesResponse) GetRemoved() []*RemovedWorktree {
 	if x != nil {
 		return x.Removed
+	}
+	return nil
+}
+
+func (x *CleanupWorktreesResponse) GetKept() []*RemovedWorktree {
+	if x != nil {
+		return x.Kept
 	}
 	return nil
 }
@@ -3336,11 +3346,12 @@ const file_codefoundry_v1_project_proto_rawDesc = "" +
 	"\x17CleanupWorktreesRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x17\n" +
-	"\adry_run\x18\x03 \x01(\bR\x06dryRunJ\x04\b\x04\x10\x05R\x05force\"\x89\x01\n" +
+	"\adry_run\x18\x03 \x01(\bR\x06dryRunJ\x04\b\x04\x10\x05R\x05force\"\xbe\x01\n" +
 	"\x18CleanupWorktreesResponse\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x129\n" +
-	"\aremoved\x18\x04 \x03(\v2\x1f.codefoundry.v1.RemovedWorktreeR\aremovedJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04R\askipped\"\xa3\x01\n" +
+	"\aremoved\x18\x04 \x03(\v2\x1f.codefoundry.v1.RemovedWorktreeR\aremoved\x123\n" +
+	"\x04kept\x18\x05 \x03(\v2\x1f.codefoundry.v1.RemovedWorktreeR\x04keptJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04R\askipped\"\xa3\x01\n" +
 	"\x0fRemovedWorktree\x124\n" +
 	"\bworktree\x18\x01 \x01(\v2\x18.codefoundry.v1.WorktreeR\bworktree\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12/\n" +
@@ -3601,46 +3612,47 @@ var file_codefoundry_v1_project_proto_depIdxs = []int32{
 	5,  // 4: codefoundry.v1.RegisterProjectResponse.project:type_name -> codefoundry.v1.Project
 	12, // 5: codefoundry.v1.InspectFolderResponse.child_repos:type_name -> codefoundry.v1.ChildRepo
 	15, // 6: codefoundry.v1.CleanupWorktreesResponse.removed:type_name -> codefoundry.v1.RemovedWorktree
-	6,  // 7: codefoundry.v1.RemovedWorktree.worktree:type_name -> codefoundry.v1.Worktree
-	0,  // 8: codefoundry.v1.RemovedWorktree.kind:type_name -> codefoundry.v1.CleanupKind
-	6,  // 9: codefoundry.v1.UncommittedWork.worktrees:type_name -> codefoundry.v1.Worktree
-	5,  // 10: codefoundry.v1.ProjectEvent.project_updated:type_name -> codefoundry.v1.Project
-	6,  // 11: codefoundry.v1.ProjectEvent.worktree_updated:type_name -> codefoundry.v1.Worktree
-	31, // 12: codefoundry.v1.ProjectEvent.worktree_removed:type_name -> codefoundry.v1.WorktreeRef
-	30, // 13: codefoundry.v1.ProjectEvent.snapshot:type_name -> codefoundry.v1.ProjectSnapshot
-	20, // 14: codefoundry.v1.ProjectEvent.worktree_detail_updated:type_name -> codefoundry.v1.WorktreeDetailRef
-	18, // 15: codefoundry.v1.ProjectEvent.worktree_files_changed:type_name -> codefoundry.v1.WorktreeFilesChanged
-	19, // 16: codefoundry.v1.WorktreeFilesChanged.files:type_name -> codefoundry.v1.ChangedFile
-	1,  // 17: codefoundry.v1.ChangedFile.op:type_name -> codefoundry.v1.FileOp
-	43, // 18: codefoundry.v1.WorktreeDetailRef.computed_at:type_name -> google.protobuf.Timestamp
-	2,  // 19: codefoundry.v1.DiffSource.kind:type_name -> codefoundry.v1.DiffSourceKind
-	2,  // 20: codefoundry.v1.ResolvedDiffSource.kind:type_name -> codefoundry.v1.DiffSourceKind
-	22, // 21: codefoundry.v1.CompareWorktreeRequest.base:type_name -> codefoundry.v1.DiffSource
-	22, // 22: codefoundry.v1.CompareWorktreeRequest.head:type_name -> codefoundry.v1.DiffSource
-	25, // 23: codefoundry.v1.CompareWorktreeResponse.files:type_name -> codefoundry.v1.CompareFile
-	23, // 24: codefoundry.v1.CompareWorktreeResponse.base:type_name -> codefoundry.v1.ResolvedDiffSource
-	23, // 25: codefoundry.v1.CompareWorktreeResponse.head:type_name -> codefoundry.v1.ResolvedDiffSource
-	21, // 26: codefoundry.v1.GetWorktreeCompareFileResponse.old:type_name -> codefoundry.v1.FileVersion
-	21, // 27: codefoundry.v1.GetWorktreeCompareFileResponse.new:type_name -> codefoundry.v1.FileVersion
-	29, // 28: codefoundry.v1.WorktreeDetail.files:type_name -> codefoundry.v1.FileChange
-	43, // 29: codefoundry.v1.WorktreeDetail.computed_at:type_name -> google.protobuf.Timestamp
-	5,  // 30: codefoundry.v1.ProjectSnapshot.projects:type_name -> codefoundry.v1.Project
-	3,  // 31: codefoundry.v1.GitHubRepository.visibility:type_name -> codefoundry.v1.RepositoryVisibility
-	32, // 32: codefoundry.v1.SearchGitHubResponse.repositories:type_name -> codefoundry.v1.GitHubRepository
-	32, // 33: codefoundry.v1.LookupGitHubResponse.repository:type_name -> codefoundry.v1.GitHubRepository
-	39, // 34: codefoundry.v1.CloneProjectEvent.progress:type_name -> codefoundry.v1.CloneProgress
-	5,  // 35: codefoundry.v1.CloneProjectEvent.project:type_name -> codefoundry.v1.Project
-	42, // 36: codefoundry.v1.ListPublishOwnersResponse.owners:type_name -> codefoundry.v1.PublishOwner
-	43, // 37: codefoundry.v1.ListPublishOwnersResponse.fetched_at:type_name -> google.protobuf.Timestamp
-	4,  // 38: codefoundry.v1.PublishOwner.kind:type_name -> codefoundry.v1.PublishOwnerKind
-	3,  // 39: codefoundry.v1.PublishOwner.allowed:type_name -> codefoundry.v1.RepositoryVisibility
-	37, // 40: codefoundry.v1.ProjectService.Clone:input_type -> codefoundry.v1.CloneProjectRequest
-	38, // 41: codefoundry.v1.ProjectService.Clone:output_type -> codefoundry.v1.CloneProjectEvent
-	41, // [41:42] is the sub-list for method output_type
-	40, // [40:41] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	15, // 7: codefoundry.v1.CleanupWorktreesResponse.kept:type_name -> codefoundry.v1.RemovedWorktree
+	6,  // 8: codefoundry.v1.RemovedWorktree.worktree:type_name -> codefoundry.v1.Worktree
+	0,  // 9: codefoundry.v1.RemovedWorktree.kind:type_name -> codefoundry.v1.CleanupKind
+	6,  // 10: codefoundry.v1.UncommittedWork.worktrees:type_name -> codefoundry.v1.Worktree
+	5,  // 11: codefoundry.v1.ProjectEvent.project_updated:type_name -> codefoundry.v1.Project
+	6,  // 12: codefoundry.v1.ProjectEvent.worktree_updated:type_name -> codefoundry.v1.Worktree
+	31, // 13: codefoundry.v1.ProjectEvent.worktree_removed:type_name -> codefoundry.v1.WorktreeRef
+	30, // 14: codefoundry.v1.ProjectEvent.snapshot:type_name -> codefoundry.v1.ProjectSnapshot
+	20, // 15: codefoundry.v1.ProjectEvent.worktree_detail_updated:type_name -> codefoundry.v1.WorktreeDetailRef
+	18, // 16: codefoundry.v1.ProjectEvent.worktree_files_changed:type_name -> codefoundry.v1.WorktreeFilesChanged
+	19, // 17: codefoundry.v1.WorktreeFilesChanged.files:type_name -> codefoundry.v1.ChangedFile
+	1,  // 18: codefoundry.v1.ChangedFile.op:type_name -> codefoundry.v1.FileOp
+	43, // 19: codefoundry.v1.WorktreeDetailRef.computed_at:type_name -> google.protobuf.Timestamp
+	2,  // 20: codefoundry.v1.DiffSource.kind:type_name -> codefoundry.v1.DiffSourceKind
+	2,  // 21: codefoundry.v1.ResolvedDiffSource.kind:type_name -> codefoundry.v1.DiffSourceKind
+	22, // 22: codefoundry.v1.CompareWorktreeRequest.base:type_name -> codefoundry.v1.DiffSource
+	22, // 23: codefoundry.v1.CompareWorktreeRequest.head:type_name -> codefoundry.v1.DiffSource
+	25, // 24: codefoundry.v1.CompareWorktreeResponse.files:type_name -> codefoundry.v1.CompareFile
+	23, // 25: codefoundry.v1.CompareWorktreeResponse.base:type_name -> codefoundry.v1.ResolvedDiffSource
+	23, // 26: codefoundry.v1.CompareWorktreeResponse.head:type_name -> codefoundry.v1.ResolvedDiffSource
+	21, // 27: codefoundry.v1.GetWorktreeCompareFileResponse.old:type_name -> codefoundry.v1.FileVersion
+	21, // 28: codefoundry.v1.GetWorktreeCompareFileResponse.new:type_name -> codefoundry.v1.FileVersion
+	29, // 29: codefoundry.v1.WorktreeDetail.files:type_name -> codefoundry.v1.FileChange
+	43, // 30: codefoundry.v1.WorktreeDetail.computed_at:type_name -> google.protobuf.Timestamp
+	5,  // 31: codefoundry.v1.ProjectSnapshot.projects:type_name -> codefoundry.v1.Project
+	3,  // 32: codefoundry.v1.GitHubRepository.visibility:type_name -> codefoundry.v1.RepositoryVisibility
+	32, // 33: codefoundry.v1.SearchGitHubResponse.repositories:type_name -> codefoundry.v1.GitHubRepository
+	32, // 34: codefoundry.v1.LookupGitHubResponse.repository:type_name -> codefoundry.v1.GitHubRepository
+	39, // 35: codefoundry.v1.CloneProjectEvent.progress:type_name -> codefoundry.v1.CloneProgress
+	5,  // 36: codefoundry.v1.CloneProjectEvent.project:type_name -> codefoundry.v1.Project
+	42, // 37: codefoundry.v1.ListPublishOwnersResponse.owners:type_name -> codefoundry.v1.PublishOwner
+	43, // 38: codefoundry.v1.ListPublishOwnersResponse.fetched_at:type_name -> google.protobuf.Timestamp
+	4,  // 39: codefoundry.v1.PublishOwner.kind:type_name -> codefoundry.v1.PublishOwnerKind
+	3,  // 40: codefoundry.v1.PublishOwner.allowed:type_name -> codefoundry.v1.RepositoryVisibility
+	37, // 41: codefoundry.v1.ProjectService.Clone:input_type -> codefoundry.v1.CloneProjectRequest
+	38, // 42: codefoundry.v1.ProjectService.Clone:output_type -> codefoundry.v1.CloneProjectEvent
+	42, // [42:43] is the sub-list for method output_type
+	41, // [41:42] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_project_proto_init() }

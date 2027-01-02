@@ -270,6 +270,24 @@ func TestTooLargeToRecord(t *testing.T) {
 	}
 }
 
+// What a part too large to keep holds back is finished once the act ends, as it would have
+// been at once without an undo, where it stands as the act left it.
+func TestTooLargeToRecordFinishes(t *testing.T) {
+	f := newFixture(t)
+	big := undo.Part{ID: "big", Data: json.RawMessage(`"` + strings.Repeat("x", undo.MaxParts) + `"`)}
+	f.rules.set("big", undo.AsLeft)
+	if _, _, err := f.recordErr(plan(undo.User, "held"), nil, big); err != nil {
+		t.Fatal(err)
+	}
+	f.rules.set("big", undo.AsBefore)
+	if _, _, err := f.recordErr(plan(undo.User, "not done"), nil, big); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(f.rules.finished, ","); got != "held/big" {
+		t.Errorf("finished %q, want held/big alone", got)
+	}
+}
+
 func TestUsedOnce(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()

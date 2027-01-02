@@ -258,7 +258,7 @@ func (rm spaceRemoval) question() (question, detail string) {
 func (l layout) spaceRemove() Command {
 	return Command{
 		Name: "space.remove", Title: "Remove Space", Category: layoutCategory,
-		JSON: layoutJSON, Page: &PageAction{Changes: []string{"layout.get", "thread.list"}},
+		JSON: layoutJSON, Page: &PageAction{Changes: []string{"layout.get", "thread.list", "undo.list"}},
 		Description: "Remove a space (default: the current one): its tabs and panes close, and its threads move to another " +
 			"space (--to; default the space on its left) or, with --archive, are all archived. The last space cannot be removed.",
 		Args: []ArgSpec{
@@ -282,6 +282,8 @@ func (l layout) spaceRemove() Command {
 			return err == nil && (rm.tabs > 0 || len(rm.threads) > 0)
 		},
 		ConfirmLabel: "Remove space",
+		// With archive, its threads come back as an archive's do; the space and its tabs do not.
+		Undo: l.spaceRemoveUndo(),
 		// With ask: the window's Remove Space dialog, as its own Remove… opens it, on what the
 		// call gives. The dialog is the question, so its own run answers the confirmation yes.
 		Dialog: &AppDialog{
@@ -330,6 +332,36 @@ func (l layout) spaceRemove() Command {
 			return layoutResult(uctx, c, msg), nil
 		},
 	}
+}
+
+// spaceRemoveUndo is space.remove's undo: with archive, that of an archive of its threads
+// (archiveUndo); moving them to another space records nothing to take back.
+func (l layout) spaceRemoveUndo() *Undo {
+	if l.thread == nil {
+		return nil
+	}
+	return archiveUndo(l.thread, func(ctx context.Context, uctx Context, a Args) (UndoPlan, error) {
+		rm, err := l.removal(ctx, uctx, a)
+		if err != nil {
+			return UndoPlan{}, err
+		}
+		plan := UndoPlan{Label: "Removed the space " + quoted(rm.space.Name)}
+		if rm.to != nil || len(rm.threads) == 0 {
+			return plan, nil
+		}
+		var threads []*v1.Thread
+		for _, id := range rm.threads {
+			if t, err := l.thread.Get(ctx, id, false); err == nil {
+				threads = append(threads, t)
+			}
+		}
+		plan.Label += " and archived " + plural(len(rm.threads), "thread")
+		plan.Loses = "The space and its tabs stay removed"
+		if stopped := archiveLoses(append(threads, cascadeOf(ctx, l.thread, threads)...)); stopped != "" {
+			plan.Loses = stopped + ". " + plan.Loses
+		}
+		return plan, nil
+	})
 }
 
 // ViewSpaceRemove is the ShowView of space.remove with ask: the Remove Space dialog for the space

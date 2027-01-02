@@ -115,7 +115,7 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 					return nil, err
 				}
 				if len(dry.GetRemoved()) == 0 {
-					return nil, NothingToAsk(nothingToClean(dry.GetProjectId()))
+					return nil, NothingToAsk(Result{Message: cleanupMessage(dry), JSON: worktreeCleanupOf(dry)})
 				}
 				params := map[string]string{"project": dry.GetProjectId()}
 				if len(picked) > 0 {
@@ -302,15 +302,19 @@ func nothingToClean(project string) Result {
 }
 
 // cleanupMessage says what a cleanup removed: "Removed 2 worktrees: cf/a, cf/b", or
-// "No merged worktrees to remove".
+// "No merged worktrees to remove"; and what an undo keeps for a while: "; cf/c is kept until
+// 3:27 PM, so the archive can be undone".
 func cleanupMessage(res *v1.CleanupWorktreesResponse) string {
-	rm := res.GetRemoved()
-	if len(rm) == 0 {
-		return "No merged worktrees to remove"
+	msg := "No merged worktrees to remove"
+	if rm := res.GetRemoved(); len(rm) > 0 {
+		names := make([]string, len(rm))
+		for i, r := range rm {
+			names[i] = worktreeLabel(r.GetWorktree())
+		}
+		msg = "Removed " + plural(len(rm), "worktree") + ": " + strings.Join(names, ", ")
 	}
-	names := make([]string, len(rm))
-	for i, r := range rm {
-		names[i] = worktreeLabel(r.GetWorktree())
+	for _, k := range res.GetKept() {
+		msg += "; " + worktreeLabel(k.GetWorktree()) + " is " + k.GetReason()
 	}
-	return "Removed " + plural(len(rm), "worktree") + ": " + strings.Join(names, ", ")
+	return msg
 }

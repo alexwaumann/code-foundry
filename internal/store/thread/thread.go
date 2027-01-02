@@ -710,6 +710,12 @@ type Store interface {
 	Stands(c Change) (undo.Where, string)
 	// WorkspaceName is the name of workspace ref (an id or a name); ref when it is not known.
 	WorkspaceName(ref string) string
+	// StandsArchived is how the thread of a, a part of an archive's undo, stands now
+	// (StandsArchived). A way back carries its part in ctx (UndoingArchive).
+	StandsArchived(a Archived) (undo.Where, string)
+	// FinishArchived ends the archive's undo that a is a part of, unused: the thread's
+	// worktree cleanup runs, while the thread is still archived as that archive left it.
+	FinishArchived(a Archived)
 	// RegenerateName names the thread again with the utility model from its most recent
 	// turns, replacing any name, and returns it renamed (regenerate.go). It ignores
 	// threads.auto_name. ErrFailedPrecondition for a resident thread, one with no user

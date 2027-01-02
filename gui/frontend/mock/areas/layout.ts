@@ -46,6 +46,9 @@ import { NO_WINDOW, type Among, type Where } from "../sidebarOrders";
 import type { AreaCommands } from "./area";
 import { gitHubRefusal, gitOpResult, openBranchPullRequest, openUrlOp } from "./projectGitOps";
 import * as B from "./lifecycleBackend";
+import { archiveShot, withArchiveUndo } from "./threadArchiveUndo";
+import { threadNamed, threadShot, withThreadUndo } from "./threadUndo";
+import { trimSpace } from "../goStrings";
 import { quoted } from "./lifecycleWords";
 // The pickers of thread.goto, pr.goto and file.goto register themselves.
 import "./pickers";
@@ -601,8 +604,10 @@ function spaceCommands(world: World): CommandEntry[] {
           return false;
         }
       },
-      run: (ctx, a) => {
+      run: async (ctx, a) => {
         const rm = removal(world, ctx, a);
+        // What it archives comes back with its undo, not the space (spaceRemoveUndo).
+        const shot = !rm.to && rm.threads.length > 0 ? archiveShot(world, rm.threads) : null;
         // thread.archive with the asking thread (askingThread: the CLI's thread, "" for the window);
         // a refusal is the Archive's code and words after "archive thread <id>: ".
         if (!rm.to) {
@@ -617,7 +622,10 @@ function spaceCommands(world: World): CommandEntry[] {
         const c = apply(world, { op: "remove_space", space: rm.space.id, ...(rm.to ? { to: rm.to.id } : {}) }, !callerIsUser(ctx));
         let msg = `removed space ${rm.space.id} ${goQuote(rm.space.name)}`;
         if (rm.threads.length > 0) msg += rm.to ? `; ${plural(rm.threads.length, "thread")} moved to ${goQuote(rm.to.name)}` : `; archived ${plural(rm.threads.length, "thread")}`;
-        return layoutResult(ctx, c, msg);
+        const res = await layoutResult(ctx, c, msg);
+        if (!shot) return res;
+        const stays = "The space and its tabs stay removed";
+        return withArchiveUndo(world, ctx, "space.remove", shot, res, `Removed the space “${rm.space.name}” and archived ${plural(rm.threads.length, "thread")}`, shot.loses ? `${shot.loses}. ${stays}` : stays);
       },
     }),
     verb("space.focus", {
@@ -839,8 +847,9 @@ function fileExists(world: World, path: string, base: string): boolean {
   }
 }
 
-/** layout.renameThread: a thread's tab renames the thread (thread.rename), or names it again (RegenerateName). */
-async function renameThread(world: World, thread: string, name: string, auto: boolean): Promise<InvokeOut> {
+/** layout.renameThread: a thread's tab renames the thread (thread.rename), or names it again (RegenerateName), with the rename's undo (tabRenameUndo). */
+async function renameThread(world: World, ctx: Ctx, thread: string, name: string, auto: boolean): Promise<InvokeOut> {
+  const before = threadShot(world, thread), of = threadNamed(world, thread);
   let t;
   if (auto) t = await B.regenerateName(world, thread);
   else {
@@ -848,14 +857,15 @@ async function renameThread(world: World, thread: string, name: string, auto: bo
     t = B.rename(world, thread, name);
   }
   const label = t.name ? `${t.name} (${t.id})` : t.id;
-  return { message: `renamed thread ${label}`, resultJson: toJsonString(ThreadSchema, create(ThreadSchema, world.threadMsg(t))) };
+  const out = { message: `renamed thread ${label}`, resultJson: toJsonString(ThreadSchema, create(ThreadSchema, world.threadMsg(t))) };
+  return withThreadUndo(world, ctx, "tab.rename", thread, before, auto ? `Renamed ${of} by its task` : `Renamed ${of} to “${trimSpace(name)}”`, out);
 }
 
 function tabCommands(world: World): CommandEntry[] {
   const L = world.layout;
   const renameTab = (ctx: Ctx, a: Args, name: string, auto: boolean): Promise<InvokeOut> => {
     const { tab } = tabArg(L.state(), ctx, a, "tab");
-    if (tab.kind === "thread") return renameThread(world, tab.thread ?? "", name, auto);
+    if (tab.kind === "thread") return renameThread(world, ctx, tab.thread ?? "", name, auto);
     const c = apply(world, { op: "rename_tab", tab: tab.id, name }, !callerIsUser(ctx));
     return layoutResult(ctx, c, name ? `renamed tab ${tab.id} to ${goQuote(name)}` : `tab ${tab.id} goes by its automatic name`);
   };

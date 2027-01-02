@@ -108,6 +108,9 @@ type Recorder struct {
 	// dropped: a later write's parts took the undo over MaxParts, and it was deleted: the call
 	// records no more, as an undo of only some of what it did would mislead.
 	dropped bool
+	// unkept are the parts handed to Record that no undo keeps (too large): what they hold back
+	// is finished once the act ends (Made), as it would have been at once without an undo.
+	unkept  []Part
 	warning string
 }
 
@@ -173,6 +176,7 @@ func Record(ctx context.Context, tx *sql.Tx, parts ...Part) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.dropped {
+		r.unkept = append(r.unkept, parts...)
 		return nil
 	}
 	if r.id == "" || r.pending {
@@ -203,6 +207,7 @@ func Record(ctx context.Context, tx *sql.Tx, parts ...Part) error {
 			return fmt.Errorf("undo: record %s: %w", r.plan.Command, err)
 		}
 		r.dropped = true
+		r.unkept = append(append(r.unkept, before...), parts...)
 		r.warning = "this cannot be undone: too large to record"
 		return nil
 	}
@@ -318,6 +323,7 @@ func (r *Recorder) write(ctx context.Context, db execer, state State, parts []Pa
 			return fmt.Errorf("%w: what it changes is over %d KiB, so it asks first: run it again and answer its question", ErrTooLarge, MaxParts>>10)
 		}
 		r.warning = "this cannot be undone: too large to record"
+		r.unkept = append(r.unkept, parts...)
 		return nil
 	}
 	now := r.m.now()
@@ -376,15 +382,22 @@ func (r *Recorder) Made(ctx context.Context) (*Undo, string) {
 	}
 	ctx = context.WithoutCancel(ctx) // the act happened: the bound holds though its caller went
 	r.mu.Lock()
-	id, warning := r.id, r.warning
+	id, warning, unkept := r.id, r.warning, r.unkept
+	r.unkept = nil
 	if r.pending || r.failed {
 		id = "" // its act did not end, or it could not be made live
 	}
 	r.mu.Unlock()
+	m := r.m
+	if len(unkept) > 0 {
+		m.mu.Lock()
+		rules := m.rules
+		m.mu.Unlock()
+		m.finish(ctx, rules, Undo{Command: r.plan.Command, Principal: r.plan.Principal, Label: r.plan.Label, Parts: unkept})
+	}
 	if id == "" {
 		return nil, warning
 	}
-	m := r.m
 	m.mu.Lock()
 	u, err := m.get(ctx, id)
 	if err != nil || u.State != Live { // the act's transaction did not commit after all
@@ -472,6 +485,15 @@ func (m *Manager) List(ctx context.Context, by string) ([]Undo, error) {
 		}
 	}
 	return all, nil
+}
+
+// Holding is every principal's undos that may still be taken back: the live ones, their time
+// run out or not until the sweep ends them, and those running now. What they hold back, such
+// as an archive's worktree, waits for their end.
+func (m *Manager) Holding(ctx context.Context) ([]Undo, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.query(ctx, `WHERE state IN (?, ?)`, string(Live), string(Running))
 }
 
 // Take moves the live undo id to running for by, in the step that checks it: a second press,

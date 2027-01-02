@@ -11,7 +11,9 @@ export function undoPrincipal(ctx: UiContext | undefined): string {
   return "";
 }
 
-/** Context.ShowsToast: the window, or a page's act after the user's click in it. */
+/** Context.ShowsToast: the window, or a page's act after the user's click in it. The window names
+ * the thread it shows as its caller, so only a thread's own call (Context.Agent) is left out. */
 export function showsToast(ctx: UiContext | undefined): boolean {
-  return !callerThread(ctx) && (fromWindow(ctx) || afterClick(ctx));
+  const agent = callerThread(ctx) !== "" && !callerIsUser(ctx);
+  return !agent && (fromWindow(ctx) || afterClick(ctx));
 }

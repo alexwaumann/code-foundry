@@ -7,7 +7,7 @@ import { dismissUndo } from "@/stores/undoToast";
 
 // The put-away Undo toast on the app's real card: the logic is stores/putAwayUndo.test.ts's;
 // here what sonner draws of it.
-const p = { kind: "archive" as const, ids: ["s-1"], untilMs: null, names: ["Fix the login bug"], focused: "", places: {} };
+const p = { kind: "save" as const, ids: ["s-1"], untilMs: null, names: ["Fix the login bug"], focused: "", places: {} };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -37,7 +37,7 @@ describe("the undo toast", () => {
       showUndo(p);
       vi.advanceTimersByTime(1); // sonner draws a new toast on its next tick
     });
-    const undo = list(screen.getByText("Archived"));
+    const undo = list(screen.getByText("Saved for later"));
     expect(undo.dataset.yPosition).toBe("bottom");
     expect(undo.dataset.xPosition).toBe("left");
     expect(undo.style.getPropertyValue("--offset-left")).toBe("20px");
@@ -53,12 +53,12 @@ describe("the undo toast", () => {
       showUndo(p);
       vi.advanceTimersByTime(7000);
     });
-    expect(screen.queryByText("Archived")).not.toBeNull();
+    expect(screen.queryByText("Saved for later")).not.toBeNull();
     act(() => {
-      fireEvent.pointerOver(screen.getByText("Archived"));
+      fireEvent.pointerOver(screen.getByText("Saved for later"));
       vi.advanceTimersByTime(20_000);
     });
-    expect(screen.queryByText("Archived")).not.toBeNull();
+    expect(screen.queryByText("Saved for later")).not.toBeNull();
     // Off the toast, it goes after the second that was left.
     act(() => {
       fireEvent.pointerOver(document.body);
@@ -68,6 +68,6 @@ describe("the undo toast", () => {
     act(() => {
       vi.advanceTimersByTime(500);
     });
-    expect(screen.queryByText("Archived")).toBeNull();
+    expect(screen.queryByText("Saved for later")).toBeNull();
   });
 });

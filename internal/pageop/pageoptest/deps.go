@@ -57,6 +57,7 @@ func Deps() pageop.Deps {
 		Desktop: desktoptest.New(journal), Operations: journal,
 		Actions: actiontest.New(b), Terminals: terminaltest.New(b), Requests: &request.Store{}, Undos: noUndos{},
 		CleanupHolds: func() func(string) (string, string) { return func(string) (string, string) { return "", "" } },
+		CleanupKept:  func() func(string) string { return func(string) string { return "" } },
 		Settings:     noSettings{}, Update: noUpdate{},
 		Notification: noNotifications{}, Skill: noSkills{},
 		Health: noBuild{}, Themes: usertheme.New(usertheme.Options{Dir: "themes", Bus: b}), ThemeReports: theme.NewReports(), App: &pageop.AppProcess{},

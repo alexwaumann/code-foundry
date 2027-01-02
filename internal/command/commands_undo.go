@@ -147,14 +147,14 @@ func undoRun(r *Registry, s UndoStore, codeOf func(error) pageapi.ErrorCode) Com
 			if err != nil {
 				return Result{}, undoGone(id, err, time.Now())
 			}
-			ran, left, err := runWayBack(ctx, r, uctx, u, codeOf)
+			ran, left, warnings, err := runWaysBack(ctx, r, uctx, u, codeOf)
 			if endErr := s.End(context.WithoutCancel(ctx), u.ID, left); endErr != nil {
 				r.log.Warn("undo not ended", "undo", u.ID, "err", endErr)
 			}
 			if err != nil {
 				return Result{}, err
 			}
-			res := Result{Message: undoMessage(u, ran), JSON: ran}
+			res := Result{Message: undoMessage(u, ran), JSON: ran, Warnings: warnings}
 			if len(ran.Refused) > 0 {
 				res.ExitCode = 1
 			}
@@ -170,13 +170,20 @@ func undoRun(r *Registry, s UndoStore, codeOf func(error) pageapi.ErrorCode) Com
 // first way back asks after all (the state moved between undo.run's question and its run), with
 // nothing done: the undo keeps every part.
 func runWayBack(ctx context.Context, r *Registry, uctx Context, u undo.Undo, codeOf func(error) pageapi.ErrorCode) (ran pageapi.UndoRan, left []undo.Part, err error) {
+	ran, left, _, err = runWaysBack(ctx, r, uctx, u, codeOf)
+	return ran, left, err
+}
+
+// runWaysBack is runWayBack with what the ways back warned of, such as a thread's worktree that
+// was deleted since (warnings).
+func runWaysBack(ctx context.Context, r *Registry, uctx Context, u undo.Undo, codeOf func(error) pageapi.ErrorCode) (ran pageapi.UndoRan, left []undo.Part, warnings []string, err error) {
 	ran = pageapi.UndoRan{UndoID: u.ID, Done: []string{}, Refused: []pageapi.UndoRefusal{}, Kept: []string{}}
 	c, ok := r.Get(u.Command)
 	if !ok || c.Undo == nil {
 		for _, p := range u.Parts {
 			ran.Refused = append(ran.Refused, pageapi.UndoRefusal{Part: p.ID, Code: pageapi.Failed, Error: "this version cannot take back " + u.Command})
 		}
-		return ran, nil, nil
+		return ran, nil, nil, nil
 	}
 	for _, p := range u.Parts {
 		refuse := func(code pageapi.ErrorCode, why string) {
@@ -204,13 +211,14 @@ func runWayBack(ctx context.Context, r *Registry, uctx Context, u undo.Undo, cod
 			refuse(pageapi.Failed, err.Error())
 			continue
 		}
-		_, err = r.Invoke(ctx, uctx.asker(), call.Command, call.Args, answerIn(ctx).passOn(), wayBack(p))
+		res, err := r.Invoke(ctx, uctx.asker(), call.Command, call.Args, answerIn(ctx).passOn(), wayBack(p))
 		var ce *ConfirmError
 		switch {
 		case err == nil:
 			ran.Done = append(ran.Done, p.ID)
+			warnings = append(warnings, res.Warnings...)
 		case errors.As(err, &ce) && len(ran.Done) == 0 && len(ran.Refused) == 0:
-			return ran, u.Parts, err
+			return ran, u.Parts, nil, err
 		case errors.Is(err, undo.ErrMoved):
 			// Changed under the store's lock since Stands looked: as before is done, else it stays.
 			if w, why := c.Undo.Stands(ctx, p); w == undo.AsBefore {
@@ -226,7 +234,7 @@ func runWayBack(ctx context.Context, r *Registry, uctx Context, u undo.Undo, cod
 			refuse(codeOf(err), err.Error())
 		}
 	}
-	return ran, left, nil
+	return ran, left, warnings, nil
 }
 
 // passes reports whether a way back refused with code may get through in a moment, as the code
