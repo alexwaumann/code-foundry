@@ -232,9 +232,24 @@ async function openLive(page: Page): Promise<void> {
   await expect(pane(page).getByTestId("thread-queued")).toBeInViewport();
 }
 
-/** Wheels the chat up by `px`, so the list stops following its bottom. */
+/**
+ * Wheels the chat up by `px`, so the list stops following its bottom. Once the list has stopped
+ * moving: WebKit drops a wheel that lands just after the list's own scroll to its bottom (the rows
+ * measured as the chat opens), and the list then follows its bottom as before.
+ */
 async function wheelUp(page: Page, px: number): Promise<void> {
-  const box = await page.getByTestId("thread-timeline").boundingBox();
+  const timeline = pane(page).getByTestId("thread-timeline");
+  await expect.poll(() => timeline.evaluate((el) => new Promise<boolean>((still) => {
+    let moved = false;
+    const scrolled = () => { moved = true; };
+    el.addEventListener("scroll", scrolled);
+    const height = el.scrollHeight;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      el.removeEventListener("scroll", scrolled);
+      still(!moved && el.scrollHeight === height);
+    }));
+  }))).toBe(true);
+  const box = await timeline.boundingBox();
   if (!box) throw new Error("no timeline");
   await page.mouse.move(box.x + 300, box.y + 200);
   await page.mouse.wheel(0, -px);
@@ -267,6 +282,24 @@ test("the live timer keeps the original start, and Jump to bottom returns to the
   const activity = page.getByRole("dialog", { name: "Activity" });
   await activity.getByRole("button", { name: /Does the notes worker/ }).click();
   await expect(activity.getByTestId("thread-tool").last()).toBeInViewport();
+});
+
+// On a busy Mac the scroll of a wheel lands well after the wheel itself: the list stays where the wheel took it.
+test("a wheel up whose scroll lands late still stops the chat following its bottom", async ({ page }) => {
+  await openLive(page);
+  // The page's clock jumps ahead right after the wheel's own handlers (this one is added after the
+  // app's), as a main thread held that long would have it when the wheel's scroll lands.
+  await page.evaluate(() => {
+    const now = performance.now.bind(performance);
+    let ahead = 0;
+    performance.now = () => now() + ahead;
+    window.addEventListener("wheel", () => {
+      ahead = 1000;
+    }, { once: true });
+  });
+  await wheelUp(page, 900);
+  await expect(jumpShown(page)).toBeVisible();
+  await expect(pane(page).getByTestId("thread-queued")).not.toBeInViewport();
 });
 
 test("the prompt rail ticks what the user wrote, not the wakes; a tick brings its prompt to the top", async ({ page }) => {
