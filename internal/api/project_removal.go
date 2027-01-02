@@ -18,6 +18,9 @@ import (
 type Removal interface {
 	Plan(ctx context.Context, id string) (command.ProjectRemoval, error)
 	Remove(ctx context.Context, id string) error
+	// Delete is project.delete's: a removal that also takes the folder New Project made, kept
+	// until the undo ends; untouched only while it holds nothing but what New Project made.
+	Delete(ctx context.Context, id string, untouched bool) error
 	Stands(ctx context.Context, p undo.Part) (undo.Where, string)
 	Restore(ctx context.Context, p undo.Part) error
 	Finish(ctx context.Context, p undo.Part)

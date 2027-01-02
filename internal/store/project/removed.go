@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
@@ -18,7 +19,8 @@ import (
 // Registration is a project as project.remove's undo records it: what its registration held
 // (its name, when it was added, its include patterns), the worktrees the app made for it, which
 // the removal holds back until the undo ends instead of removing them at once, and what tells its
-// repository from another one at its folder since (folderStands).
+// repository from another one at its folder since (folderStands). project.delete's undo records
+// it too, with where its folder is held until the undo ends.
 type Registration struct {
 	ID             string   `json:"id"`
 	Path           string   `json:"path"`
@@ -33,6 +35,10 @@ type Registration struct {
 	Git       bool   `json:"git,omitempty"`
 	OriginURL string `json:"originURL,omitempty"`
 	Head      string `json:"head,omitempty"`
+	// Held is where project.delete keeps the folder until its undo ends (internal/held), which
+	// puts it back at Path first; "" for a removal, which leaves the folder where it is, and for
+	// a delete whose record was written before the folder moved.
+	Held string `json:"held,omitempty"`
 }
 
 // RegistrationOf is p as project.remove's undo records it, with repo, its Repository
@@ -54,6 +60,19 @@ func RegistrationOf(p Project, repo Repository) Registration {
 func (r Registration) Part() undo.Part {
 	data, _ := json.Marshal(r) // strings and a number: it cannot fail
 	return undo.Part{ID: RegistrationPartID(r.ID), Data: data}
+}
+
+// HeldBy is where the part p of project.delete's undo holds the project's folder, "" when it
+// holds none: what the start keeps of the held folders (held.Place.Sweep).
+func HeldBy(p undo.Part) string {
+	if !strings.HasPrefix(p.ID, RegistrationPartID("")) {
+		return ""
+	}
+	r, err := ParseRegistration(p)
+	if err != nil {
+		return ""
+	}
+	return r.Held
 }
 
 // RegistrationPartID is the id of the part of project.remove's undo that records the project id.

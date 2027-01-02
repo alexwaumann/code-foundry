@@ -171,7 +171,7 @@ Projects, their checkouts, and what is in them.
 | `project.publish` | project, owner, name, visibility | Put a project on GitHub. With `ask`, the user picks the owner and the visibility in the app's publish dialog. | `project.github.publish` |
 | `project.rename` | **name**, project | Rename a project. |  |
 | `project.remove` ⚿ | project | Stop tracking a project. Clean worktrees that the app made and nobody uses go too, once its undo can no longer bring the project back. The undo brings back the project under its id, its actions and its places in workspaces. | `project.unregister` |
-| `project.delete` ⚿ | project | Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. Where the Trash refuses it, nothing is deleted. |  |
+| `project.delete` ⚿ | project | Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. The undo brings back the project, its folder, its actions and its places in workspaces: the app keeps the folder until the undo runs out. Where it cannot keep it, the folder goes to the Trash at once with no undo; where the Trash refuses it too, nothing is deleted. |  |
 
 `project.add` with `ask` opens the Add Project dialog, as the app's own Add project does, and the call waits for the user
 there: the window in front shows it, and the call answers with what the user added, the project as `project.list` has it

@@ -1423,7 +1423,7 @@ export interface CommandTypes {
     /** With ask: the Add Project dialog's tab to open on, a folder on this Mac, a repository on GitHub, or a new project */
     from?: ProjectAddFrom;
   }, ProjectAdded | null];
-  /** Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. Only projects there can be deleted. Where the Trash refuses the folder (its volume has none), nothing is deleted. Its worktrees stay where they are, and a repository on GitHub is not touched. The result waits for the page's watches of pr.get, project.list, worktree.list. */
+  /** Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. Only projects there can be deleted. Its undo brings back the project, its folder, its actions and its places in workspaces: the app keeps the folder until the undo runs out, then moves it to the Trash. Where it cannot keep it, the folder goes to the Trash at once and there is no undo; where the Trash refuses it too (its volume has none), nothing is deleted. Its worktrees stay where they are, and a repository on GitHub is not touched. The result waits for the page's watches of action.list, action.output, action.runs, diff.file, diff.get, git.branch.list, pr.get, project.list, undo.list, workspace.list, worktree.list. */
   "project.delete": [{
     /** Project id, name, or a path inside it */
     project: string;

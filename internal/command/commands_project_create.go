@@ -48,6 +48,8 @@ type NewProjectDeps struct {
 	// Folder is the folder of the project with id, which project.delete's question names; ""
 	// when it is not known (nil, too), and the question says "Its folder".
 	Folder func(ctx context.Context, id string) string
+	// Removals back project.delete's undo, as they do project.remove's; nil records none.
+	Removals ProjectRemovals
 }
 
 // ViewProjectPublish is the ShowView name that opens the publish dialog for the project in its
@@ -168,11 +170,15 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 		Command{
 			Name: "project.delete",
 			// pr.get: whether a project has its GitHub repository decides if a new thread clones it (work).
-			Page:  &PageAction{Changes: []string{"pr.get", "project.list", "worktree.list"}},
+			// The rest as project.remove's: the delete is a removal, which its reply shows done.
+			Page: &PageAction{Changes: []string{"action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get",
+				"project.list", "undo.list", "workspace.list", "worktree.list"}},
 			JSON:  NoJSON,
 			Title: "Delete Project",
 			Description: "Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. " +
-				"Only projects there can be deleted. Where the Trash refuses the folder (its volume has none), nothing is deleted. " +
+				"Only projects there can be deleted. Its undo brings back the project, its folder, its actions and its places in workspaces: " +
+				"the app keeps the folder until the undo runs out, then moves it to the Trash. Where it cannot keep it, the folder goes to " +
+				"the Trash at once and there is no undo; where the Trash refuses it too (its volume has none), nothing is deleted. " +
 				"Its worktrees stay where they are, and a repository on GitHub is not touched.",
 			Category: "Project",
 			Args: []ArgSpec{
@@ -201,13 +207,14 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 				return deleteConfirm(legible(r.projectNamer(ctx)(id))), deleteDetail(folder)
 			},
 			SpeaksForUser: true,
+			Undo:          projectDeleteUndo(d.Removals),
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				id := a.String("project")
 				name := r.projectNamer(ctx)(id)
 				if err := b.Delete(ctx, id, a.Bool("untouched")); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "deleted " + name + ": its folder is in the Trash"}, nil
+				return Result{Message: deletedMessage(ctx, name)}, nil
 			},
 		},
 	)...)

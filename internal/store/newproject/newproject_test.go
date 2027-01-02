@@ -670,6 +670,48 @@ func TestDeleteWhilePublishing(t *testing.T) {
 	}
 }
 
+// Deleting claims the project against a publish until its caller releases it, and a refusal
+// claims nothing; nothing of the folder or the project is touched.
+func TestDeleting(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "projects")
+	p := filepath.Join(root, "demo")
+	if err := os.MkdirAll(p, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p, "notes.md"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	projects := newFakeProjects(project.Project{ID: "p", Name: "demo", Path: p, Git: true})
+	s, err := New(Options{Root: root, Projects: projects, Trash: func(string) (string, error) {
+		t.Error("Deleting moved the folder")
+		return "", nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, release, err := s.Deleting(context.Background(), "p", DeleteOptions{})
+	if err != nil || r.Path != p {
+		t.Fatalf("Deleting = %+v, %v", r, err)
+	}
+	if s.claim("p") {
+		t.Error("a publish could start while the project is being deleted")
+	}
+	release()
+	if !s.claim("p") {
+		t.Fatal("still claimed after release")
+	}
+	s.release("p")
+	if _, _, err := s.Deleting(context.Background(), "p", DeleteOptions{Untouched: true}); !errors.Is(err, ErrFailedPrecondition) {
+		t.Errorf("untouched with a file of the user's: %v", err)
+	}
+	if !s.claim("p") {
+		t.Error("a refused Deleting kept its claim")
+	}
+	if _, err := os.Stat(filepath.Join(p, "notes.md")); err != nil || len(projects.unregistered) != 0 {
+		t.Errorf("touched: %v, unregistered %v", err, projects.unregistered)
+	}
+}
+
 // TestDeleteUntouched: with Untouched, Delete takes only a folder that holds what Create made,
 // and leaves every other one, and the project, as they were.
 func TestDeleteUntouched(t *testing.T) {

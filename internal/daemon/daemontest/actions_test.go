@@ -16,7 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-var stories = map[string][]Action{"projects": projects, "moved": movedFolder, "threads": threads, "app": app, "ember": emberStory, "window": window, "removal": removal}
+var stories = map[string][]Action{"projects": projects, "moved": movedFolder, "threads": threads, "app": app, "ember": emberStory, "window": window, "removal": removal, "deletion": deletion}
 
 // TestActions runs what needs no GitHub. PullRequests has the rest, which
 // internal/store/gh.TestPullRequestActions runs, where the fake GitHub is.
