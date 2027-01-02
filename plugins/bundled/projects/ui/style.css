@@ -38,9 +38,19 @@ input, textarea { -webkit-user-select: text; user-select: text }
   .column { margin-inline: auto; max-width: 72rem; outline: none }
   /* Hover actions: hidden at rest, shown on hover, with the keyboard cursor on the row, or while their menu is open. */
   .row-actions { opacity: 0; transition: opacity 150ms }
-  .member-row { padding-inline: .875rem }
-  /* A narrow row cuts the caption before the name. */
-  .member-caption { flex-shrink: 10000 }
+  .member-row { position: relative; padding-inline: .875rem }
+  /*
+   * Over the row's end, on the row's own background: the card's surface with the same tint the
+   * row has (--row-tint), faded in at its start so that the text it covers does not stop at an edge.
+   */
+  .overlay-actions {
+    position: absolute; inset-block: 0; right: 0; display: flex; align-items: center; gap: .25rem;
+    padding-inline: 1.5rem .875rem; border-radius: inherit;
+    background: linear-gradient(var(--row-tint, transparent), var(--row-tint, transparent)), var(--cf-surface);
+    mask-image: linear-gradient(to right, transparent, #000 1.5rem);
+  }
+  /* A narrow row cuts the caption before the name, and never to a stub. */
+  .member-caption { flex-shrink: 10000; min-width: 3rem }
   .pill svg { width: .875rem; height: .875rem }
   .pill-small svg { width: .75rem; height: .75rem }
   .github-mark { color: color-mix(in oklab, var(--cf-info-text) 90%, transparent) }
@@ -123,6 +133,9 @@ input, textarea { -webkit-user-select: text; user-select: text }
 @layer utilities {
   .nav-row:hover { background: color-mix(in oklab, var(--cf-control-hover) 50%, transparent) }
   .nav-row.selected { background: var(--cf-control-hover); box-shadow: 0 0 0 1px color-mix(in oklab, var(--cf-focus) 40%, transparent) }
+  /* The tint a member row's actions lie on: the row's own (.overlay-actions). */
+  .nav-row.member-row:hover { --row-tint: color-mix(in oklab, var(--cf-control-hover) 50%, transparent) }
+  .nav-row.member-row.selected { --row-tint: var(--cf-control-hover) }
   .member-row:hover .row-actions,
   .member-row:focus-within .row-actions,
   .member-row[aria-selected=true] .row-actions,

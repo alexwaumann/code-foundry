@@ -6364,12 +6364,6 @@ export class World {
   }
 
   /**
-   * ProjectService.Register (the Add Project dialog's On this Mac tab and an existing clone
-   * destination), with the daemon's rules: "~" expands, the path must be absolute and
-   * under home, a folder inside a git repository adds that repository, any other folder
-   * a project without git, and an already registered project is returned unchanged.
-   */
-  /**
    * A folder went from disk (gone) or a file was written under one (back): a project at or under
    * it has the daemon's error while its folder is not there (project.probeGit, errFolderGone), and
    * worktree.list refuses it. The daemon clears it once the folder is back.
@@ -6384,6 +6378,12 @@ export class World {
     }
   }
 
+  /**
+   * ProjectService.Register (the Add Project dialog's On this Mac tab and an existing clone
+   * destination), with the daemon's rules: "~" expands, the path must be absolute and
+   * under home, a folder inside a git repository adds that repository, any other folder
+   * a project without git, and an already registered project is returned unchanged.
+   */
   registerFolder(raw: string): MockProject {
     const path = this.folderPath(raw);
     const registered = (p: string) =>

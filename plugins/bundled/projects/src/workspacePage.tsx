@@ -57,9 +57,13 @@ function HoverAction({ label, icon, onClick, destructive }: { label: string; ico
   );
 }
 
-/** A row's trailing actions: hidden at rest, shown on hover or with the keyboard cursor on the row. */
+/**
+ * A row's trailing actions: hidden at rest, shown on hover or with the keyboard cursor on the row.
+ * They lie over the row's end rather than taking room from it, so the name has the whole row at rest
+ * and nothing moves when they show.
+ */
 function RowActions({ children }: { children: ReactNode }) {
-  return <span className="row-actions ml-auto flex shrink-0 items-center gap-1">{children}</span>;
+  return <span className="row-actions overlay-actions">{children}</span>;
 }
 
 const ROW = "member-row flex h-full items-center gap-2.5 border-cf-divider text-body";
@@ -108,7 +112,7 @@ function MemberRow({ ws, id, p, first }: { ws: Workspace; id: string; p: Project
         <KindIcon kind={p ? projectKind(p).kind : "git"} />
         <span className="min-w-0 shrink truncate font-medium">{p?.name ?? id}</span>
         {isDefault && <StartsHere />}
-        {p ? <span className="member-caption min-w-0 truncate text-caption text-cf-text-muted">{memberCaption(p)}</span> : <span className="shrink-0 text-caption text-cf-warning-text">not registered</span>}
+        {p ? <span className="member-caption truncate text-caption text-cf-text-muted">{memberCaption(p)}</span> : <span className="shrink-0 text-caption text-cf-warning-text">not registered</span>}
         <RowActions>
           {!isDefault && <HoverAction label="Start here" icon={<MapPin />} onClick={() => setPrimary(ws.id, id)} />}
           <HoverAction label="Remove" icon={<Unlink />} destructive onClick={() => void removeMember(ws.id, id)} />
