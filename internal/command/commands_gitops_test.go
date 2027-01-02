@@ -165,8 +165,9 @@ func TestGitOpsRefusesADirectoryOutsideProjects(t *testing.T) {
 		t.Run(tt.cmd, func(t *testing.T) {
 			reg, be := newGitOpsRegistry(t)
 			_, err := reg.Invoke(context.Background(), tt.ctx, tt.cmd, tt.args)
-			if !errors.Is(err, command.ErrInvalidArgs) || err.Error() != tt.wantMsg {
-				t.Fatalf("err = %v, want an invalid argument %q", err, tt.wantMsg)
+			// Not found, exit 1: the call is well formed, and no project has the folder.
+			if ce, ok := errors.AsType[*connect.Error](err); !ok || ce.Code() != connect.CodeNotFound || ce.Message() != tt.wantMsg {
+				t.Fatalf("err = %v, want not found %q", err, tt.wantMsg)
 			}
 			if n := len(be.Requests()); n != 0 {
 				t.Errorf("%d backend requests, want none", n)

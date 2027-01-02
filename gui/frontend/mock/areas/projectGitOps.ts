@@ -502,7 +502,7 @@ function remoteRules(world: World) {
 export function gitHubRefusal(world: World, ctx: UiContext | undefined): CommandError | null {
   const at = ctx?.activeWorktreePath ?? "";
   if (!at) return new CommandError("invalid", "needs a worktree whose branch's pull request to open, or the pull request's number");
-  if (outside(world, ctx)) return new CommandError("invalid", `${at} is not inside a registered project: run it inside a project's worktree, or pass --worktree`);
+  if (outside(world, ctx)) return new CommandError("notfound", `${at} is not inside a registered project: run it inside a project's worktree, or pass --worktree`);
   const { hasGitHub, whyNoGitHub } = remoteRules(world);
   return hasGitHub(ctx) ? null : new CommandError("unavailable", `pr.open: not available in this context: ${whyNoGitHub(ctx)}`, true, { why: "not-applicable" });
 }
@@ -524,7 +524,7 @@ export function gitOpsCommands(world: World, fetchProject: (id: string) => Promi
     (run: (ctx: UiContext | undefined, args: Record<string, string>) => Promise<InvokeOut>) =>
     (ctx: UiContext | undefined, args: Record<string, string>): Promise<InvokeOut> => {
       if (outside(world, ctx)) {
-        throw new CommandError("invalid", `${ctx?.activeWorktreePath ?? ""} is not inside a registered project: run it inside a project's worktree, or pass --worktree`);
+        throw new CommandError("notfound", `${ctx?.activeWorktreePath ?? ""} is not inside a registered project: run it inside a project's worktree, or pass --worktree`);
       }
       return run(ctx, args);
     };

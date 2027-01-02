@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"connectrpc.com/connect"
+
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
@@ -49,7 +51,9 @@ func TestPROpenInBrowser(t *testing.T) {
 		args    map[string]string
 		wantReq any
 		wantErr error
-		wantMsg string
+		// wantCode is the Connect code of an error that is not one of the registry's.
+		wantCode connect.Code
+		wantMsg  string
 	}{
 		{name: "the branch's, from the context", ctx: command.Context{ActiveWorktreePath: "/gh"}, args: map[string]string{"browser": "true"},
 			wantReq: commandtest.OpenPullRequest{WorktreePath: "/gh"}},
@@ -66,7 +70,7 @@ func TestPROpenInBrowser(t *testing.T) {
 		{name: "a subdirectory not on GitHub", args: map[string]string{"browser": "true", "worktree": "/wt/sub"},
 			wantErr: command.ErrNotApplicable, wantMsg: "pr.open: not available in this context: repository is not on GitHub"},
 		{name: "in no project", args: map[string]string{"browser": "true", "worktree": "/elsewhere/sub"},
-			wantErr: command.ErrInvalidArgs, wantMsg: "/elsewhere/sub is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
+			wantCode: connect.CodeNotFound, wantMsg: "not_found: /elsewhere/sub is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
 		{name: "no worktree and no number", args: map[string]string{"browser": "true"}, wantErr: command.ErrInvalidArgs},
 		{name: "a pane is for a tab", ctx: command.Context{ActiveWorktreePath: "/gh"}, args: map[string]string{"browser": "true", "pane": "p-1"},
 			wantErr: command.ErrInvalidArgs},
@@ -76,8 +80,8 @@ func TestPROpenInBrowser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, be := newPROpenRegistry(t)
 			res, err := reg.Invoke(context.Background(), tt.ctx, "pr.open", tt.args)
-			if tt.wantErr != nil {
-				if !errors.Is(err, tt.wantErr) || tt.wantMsg != "" && err.Error() != tt.wantMsg {
+			if tt.wantErr != nil || tt.wantCode != 0 {
+				if tt.wantErr != nil && !errors.Is(err, tt.wantErr) || tt.wantCode != 0 && connect.CodeOf(err) != tt.wantCode || tt.wantMsg != "" && err.Error() != tt.wantMsg {
 					t.Fatalf("err = %v, want %v %q", err, tt.wantErr, tt.wantMsg)
 				}
 				if n := len(be.Requests()); n != 0 {

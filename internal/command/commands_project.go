@@ -392,7 +392,7 @@ func removableWorktree(ctx context.Context, b ProjectLister, path string) (proje
 	}
 	id, at, ok := ownerWorktree(res, "", realPath(path), "")
 	if !ok {
-		return "", "", InvalidArg("worktree", "%s is not a worktree of a registered project (code-foundry worktree list)", path)
+		return "", "", noWorktree(path)
 	}
 	for _, r := range res {
 		for _, w := range r.GetWorktrees() {

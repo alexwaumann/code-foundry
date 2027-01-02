@@ -2,6 +2,9 @@ package command
 
 import (
 	"context"
+	"fmt"
+
+	"connectrpc.com/connect"
 )
 
 // whyNoWorktree explains an unavailable worktree command: which flag is missing, else
@@ -16,8 +19,8 @@ func whyNoWorktree(notGit NotGitFunc) func(Context) string {
 }
 
 // worktreeProject is the project a worktree command acts in: project when given, else
-// the registered project the worktree at path belongs to. A path no project has is an
-// argument error naming --project.
+// the registered project the worktree at path belongs to. A path no project has is not found
+// (noWorktree).
 func worktreeProject(ctx context.Context, b ProjectLister, project, path string) (string, error) {
 	if project != "" {
 		return project, nil
@@ -29,7 +32,13 @@ func worktreeProject(ctx context.Context, b ProjectLister, project, path string)
 	if id, _, ok := ownerWorktree(res, "", realPath(path), ""); ok {
 		return id, nil
 	}
-	return "", InvalidArg("worktree", "%s is not a worktree of a registered project (code-foundry worktree list)", path)
+	return "", noWorktree(path)
+}
+
+// noWorktree is the refusal of a worktree path that no registered project has, as one removed
+// meanwhile: not-found (exit 1), since the call is well formed and names nothing there.
+func noWorktree(path string) error {
+	return connect.NewError(connect.CodeNotFound, fmt.Errorf("%s is not a worktree of a registered project (code-foundry worktree list)", path))
 }
 
 // gitInitCommand is git.init: make a project without git a git repository.

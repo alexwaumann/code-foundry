@@ -433,7 +433,7 @@ function projectCommands(world: World): CommandEntry[] {
     params: (_w, _c, a) => {
       const path = a.worktree ?? "";
       const project = [...world.projects.values()].find((p) => p.worktrees.some((w) => w.path === path));
-      if (!project) throw new CommandError("invalid", `invalid argument: worktree: ${path} is not a worktree of a registered project (code-foundry worktree list)`);
+      if (!project) throw new CommandError("notfound", `${path} is not a worktree of a registered project (code-foundry worktree list)`);
       if (project.worktrees.some((w) => w.path === path && w.isMain))
         throw new CommandError("invalid", `invalid argument: worktree: ${path} is the main checkout of ${project.name}, which worktree.delete does not remove: project.remove stops tracking the project`);
       return { project: project.id, worktree: path, ...(a["delete-branch"] === "true" && { "delete-branch": "true" }), ...(a.force === "true" && { force: "true" }) };
@@ -509,7 +509,7 @@ function projectCommands(world: World): CommandEntry[] {
         const path = a.worktree ?? "";
         // The worktree names its project.
         const projectId = [...world.projects.values()].find((p) => p.worktrees.some((w) => w.path === path))?.id ?? "";
-        if (!projectId) throw new CommandError("invalid", `invalid argument: worktree: ${path} is not a worktree of a registered project (code-foundry worktree list)`);
+        if (!projectId) throw new CommandError("notfound", `${path} is not a worktree of a registered project (code-foundry worktree list)`);
         const force = a.force === "true";
         try {
           removeWorktree(world, { projectId, path, deleteBranch: a["delete-branch"] === "true", force });
