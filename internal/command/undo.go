@@ -132,7 +132,7 @@ func (r *Registry) prepareUndo(ctx context.Context, c Command, eff Context, args
 		return undo.WithRecorder(ctx, nil), nil
 	}
 	plan, err := c.Undo.Prepare(ctx, eff, args)
-	rec := store.Recorder(undo.Plan{Command: c.Name, Principal: by, Class: c.Undo.Class, Action: c.Undo.Action,
+	rec := store.Recorder(undo.Plan{Command: c.Name, Principal: by, Class: planClass(c.Undo.Class, plan), Action: c.Undo.Action,
 		Label: plan.Label, Loses: plan.Loses, For: c.Undo.For})
 	if err != nil {
 		r.log.Warn("undo not prepared", "command", c.Name, "err", err)
@@ -140,6 +140,15 @@ func (r *Registry) prepareUndo(ctx context.Context, c Command, eff Context, args
 		return undo.WithRecorder(ctx, nil), rec
 	}
 	return undo.WithRecorder(ctx, rec), rec
+}
+
+// planClass is the class of a call's undo: an exact one whose plan says what taking it back
+// does not put back is compensating, and so keeps the command's question (confirmIf).
+func planClass(class undo.Class, plan UndoPlan) undo.Class {
+	if class == undo.Exact && plan.Loses != "" {
+		return undo.Compensating
+	}
+	return class
 }
 
 // withUndo is res with the undo that eff's call recorded, and the warning of one it could not. A

@@ -26,7 +26,7 @@ import (
 func threadSnooze(b ThreadBackend, l layoutstore.Store) Command {
 	return Command{
 		Name:  "thread.snooze",
-		Page:  &PageAction{Changes: []string{"layout.get", "thread.list"}},
+		Page:  &PageAction{Changes: []string{"layout.get", "thread.list", "undo.list"}},
 		JSON:  reflect.TypeFor[pageapi.ThreadBatch](),
 		Title: "Snooze Thread",
 		Description: "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin " +
@@ -64,8 +64,20 @@ func threadSnooze(b ThreadBackend, l layoutstore.Store) Command {
 			View: ViewThreadSnooze, Name: "the Snooze dialog", Shows: "thread.list",
 			Params: snoozeDialogParams,
 		},
+		Undo: remindedUndo(b, snoozeUndoPlan(b), snoozeWayBack),
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 			now := time.Now()
+			switch ctx, back, ok, err := undoingReminded(ctx); {
+			case err != nil:
+				return Result{}, err
+			case ok:
+				// The way back of an undo: the store puts back what the part says.
+				res, err := b.Snooze(ctx, SnoozeThreadParams{ID: back.Thread, ByThreadID: askingThread(c)})
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: snoozedMessage(res.Thread, now), JSON: oneThread(back.Thread)}, nil
+			}
 			ids, err := targetThreads(c, a)
 			if err != nil {
 				return Result{}, err
@@ -106,6 +118,20 @@ func threadSnooze(b ThreadBackend, l layoutstore.Store) Command {
 			return Result{Message: "snoozed thread " + threadLabel(s) + " until " + formatSnoozeTime(until, now, time.Local), JSON: oneThread(s.GetId())}, nil
 		},
 	}
+}
+
+// snoozedMessage says how thread s is snoozed after an undo's way back: until an event or a
+// time, saved for later, or not at all.
+func snoozedMessage(s *v1.Thread, now time.Time) string {
+	switch {
+	case s.GetSnoozeEvent() != nil:
+		return "snoozed thread " + threadLabel(s) + " until " + s.GetSnoozeEvent().GetWaitingFor()
+	case s.GetSavedAt() != nil:
+		return "saved thread " + threadLabel(s) + " for later"
+	case s.GetSnoozedUntil() != nil:
+		return "snoozed thread " + threadLabel(s) + " until " + formatSnoozeTime(s.GetSnoozedUntil().AsTime(), now, time.Local)
+	}
+	return "unsnoozed thread " + threadLabel(s)
 }
 
 // snoozeUntilMiss explains a time given as until, which was the time until 1.0.0 and is the

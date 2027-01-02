@@ -472,8 +472,8 @@ func (f *Fake) Rename(ctx context.Context, id, name string) (thread.Thread, erro
 }
 
 // Pin records "Pin <id> <pinned>" and sets Pinned. Pinning unarchives and unsnoozes.
-func (f *Fake) Pin(_ context.Context, id string, pinned bool) (thread.Thread, error) {
-	return f.mutate(fmt.Sprintf("Pin %s %t", id, pinned), id, func(s *thread.Thread) error {
+func (f *Fake) Pin(ctx context.Context, id string, pinned bool) (thread.Thread, error) {
+	return f.remindedCall(ctx, fmt.Sprintf("Pin %s %t", id, pinned), id, func(s *thread.Thread) error {
 		s.Pinned = pinned
 		if pinned {
 			s.ArchivedAt, s.SnoozedUntil, s.SavedAt, s.SnoozeEvent = time.Time{}, time.Time{}, time.Time{}, nil
@@ -576,12 +576,12 @@ func (f *Fake) FinishArchived(a thread.Archived) {
 // SnoozedUntil, clearing SavedAt: a live thread stays live, a pin stays; unsnoozing
 // clears SnoozedUntil and SavedAt only. No shells are involved and nothing wakes: tests
 // Put the woken state.
-func (f *Fake) Snooze(_ context.Context, id string, until time.Time) (thread.Thread, error) {
+func (f *Fake) Snooze(ctx context.Context, id string, until time.Time) (thread.Thread, error) {
 	call := "Snooze " + id + " -"
 	if !until.IsZero() {
 		call = "Snooze " + id + " " + until.UTC().Format("2006-01-02T15:04:05.000Z07:00")
 	}
-	return f.mutate(call, id, func(s *thread.Thread) error {
+	return f.remindedCall(ctx, call, id, func(s *thread.Thread) error {
 		if until.IsZero() {
 			s.SnoozedUntil, s.SavedAt, s.SnoozeEvent = time.Time{}, time.Time{}, nil
 			return nil
@@ -627,8 +627,8 @@ func (f *Fake) MarkUnread(_ context.Context, id string) (thread.Thread, error) {
 // SaveForLater records "SaveForLater <id>". Like a snooze it unarchives the thread and
 // leaves its process and pin alone; it clears SnoozedUntil and sets SavedAt to Now unless
 // already set.
-func (f *Fake) SaveForLater(_ context.Context, id string) (thread.Thread, error) {
-	return f.mutate("SaveForLater "+id, id, func(s *thread.Thread) error {
+func (f *Fake) SaveForLater(ctx context.Context, id string) (thread.Thread, error) {
+	return f.remindedCall(ctx, "SaveForLater "+id, id, func(s *thread.Thread) error {
 		if err := f.refuseResident(id, "snoozed"); err != nil {
 			return err
 		}
@@ -643,14 +643,14 @@ func (f *Fake) SaveForLater(_ context.Context, id string) (thread.Thread, error)
 // SnoozeUntilEvent records "SnoozeUntilEvent <id> <pr|plugin> <condition>" and saves the
 // thread for later (as SaveForLater) waiting on the event; it never ends: tests Put the
 // ended state.
-func (f *Fake) SnoozeUntilEvent(_ context.Context, id string, ev thread.EventSnooze) (thread.Thread, error) {
+func (f *Fake) SnoozeUntilEvent(ctx context.Context, id string, ev thread.EventSnooze) (thread.Thread, error) {
 	target, kind, cond := ev.PullRequest, thread.TargetPullRequest, ev.Condition
 	if ev.Plugin != "" {
 		target, kind, cond = ev.Plugin, thread.TargetPlugin, thread.CondFired
 	} else if cond == "" {
 		cond = thread.CondChecksDone
 	}
-	return f.mutate("SnoozeUntilEvent "+id+" "+target+" "+string(cond), id, func(s *thread.Thread) error {
+	return f.remindedCall(ctx, "SnoozeUntilEvent "+id+" "+target+" "+string(cond), id, func(s *thread.Thread) error {
 		if (ev.PullRequest == "") == (ev.Plugin == "") {
 			return fmt.Errorf("%w: give a pull request or a plugin's wake source", thread.ErrInvalidArgument)
 		}

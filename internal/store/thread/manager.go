@@ -1389,8 +1389,12 @@ func (m *Manager) Rename(ctx context.Context, id, name string) (Thread, error) {
 
 // Pin sets or clears the user's pin. It works in any state and is persisted. Pinning an
 // archived or snoozed thread unarchives or unsnoozes it, so a thread (AskedBy) may pin
-// such a thread only when it created it (holds.go).
+// such a thread only when it created it (holds.go). The pin and the reminder it found go in
+// its call's undo, and the way back of one comes here too (snooze_undo.go).
 func (m *Manager) Pin(ctx context.Context, id string, pinned bool) (Thread, error) {
+	if r, ok := UndoingRemindedIn(ctx, id); ok {
+		return m.putBackReminded(ctx, id, r) // the way back of a pin's undo (snooze_undo.go)
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec, err := m.record(id)
@@ -1402,13 +1406,14 @@ func (m *Manager) Pin(ctx context.Context, id string, pinned bool) (Thread, erro
 			return Thread{}, err
 		}
 	}
+	was, reminder := rec.s.Pinned, ReminderOf(rec.s) // what its undo puts back
 	unarchived := pinned && m.unarchiveLocked(rec)
 	unsnoozed := pinned && m.unsnoozeLocked(rec)
 	if rec.s.Pinned == pinned && !unarchived && !unsnoozed {
 		return rec.s, nil
 	}
 	rec.s.Pinned = pinned
-	m.commitLocked(rec, true)
+	m.commitPartsLocked(ctx, rec, true, remindedParts(ctx, rec, was, reminder, false, unarchived))
 	return rec.s, nil
 }
 

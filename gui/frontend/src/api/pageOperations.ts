@@ -1740,7 +1740,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
-    changes: ["thread.list"],
+    changes: ["thread.list", "undo.list"],
   }],
   ["thread.placement", {
     kind: "read", watch: false, needs: "", args: {
@@ -1890,7 +1890,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       arg: { type: "strings", required: false },
     },
     argsLimit: 8192,
-    changes: ["layout.get", "thread.list"],
+    changes: ["layout.get", "thread.list", "thread.read", "undo.list"],
   }],
   ["thread.space.move", {
     kind: "action", watch: false, needs: "", args: {

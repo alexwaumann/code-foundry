@@ -327,9 +327,9 @@ func (m *Manager) snoozePullRequest(caller context.Context, target string, c Con
 		return PullRequestInfo{}, refuse.Passing("%w: could not check pull request %s on GitHub (%s); try again", ErrFailedPrecondition, target,
 			oneLine(err.Error(), maxHeaderSummary))
 	case prAlreadyMet(c, p):
-		return PullRequestInfo{}, fmt.Errorf("%w: %s; there is nothing to wait for", ErrFailedPrecondition, alreadyWords(c, p))
+		return PullRequestInfo{}, eventPastError{fmt.Errorf("%w: %s; there is nothing to wait for", ErrFailedPrecondition, alreadyWords(c, p))}
 	case prCannotFire(c, p):
-		return PullRequestInfo{}, fmt.Errorf("%w: %s is %s, so it can no longer %s", ErrFailedPrecondition, n, p.State, canNoLonger(c))
+		return PullRequestInfo{}, eventPastError{fmt.Errorf("%w: %s is %s, so it can no longer %s", ErrFailedPrecondition, n, p.State, canNoLonger(c))}
 	}
 	return p, nil
 }

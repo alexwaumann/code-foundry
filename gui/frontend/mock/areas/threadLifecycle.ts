@@ -37,6 +37,7 @@ import type { AreaCommands } from "./area";
 import * as B from "./lifecycleBackend";
 import { threadNamed, threadShot, withThreadUndo } from "./threadUndo";
 import { archiveShot, withArchiveUndo } from "./threadArchiveUndo";
+import { pinLabel, remindedShot, snoozeLabel, withRemindedUndo } from "./threadSnoozeUndo";
 import { showsToast } from "../undoCaller";
 import { readFor } from "../readRegistry";
 import { snoozeChoices, threadRecord } from "../publicRecords";
@@ -1003,7 +1004,11 @@ export const commands: AreaCommands = (w) => {
     verb("thread.snooze", {
       when: hasThreadOrCLI,
       enums: { until: { miss: snoozeUntilMiss } },
-      run: (c, a) => out(runSnooze(w, c, a)),
+      run: (c, a) => {
+        const shot = remindedShot(w, targetThreads(c, a));
+        const o = runSnooze(w, c, a);
+        return out(withRemindedUndo(w, c, "thread.snooze", shot, o, snoozeLabel(w, shot, a.snoozed === "false")));
+      },
     }),
     verb("thread.snooze-options", {
       run: (_c, a) => {
@@ -1026,8 +1031,10 @@ export const commands: AreaCommands = (w) => {
     verb("thread.pin", {
       when: hasThread,
       run: (c, a) => {
-        const s = msg(w, B.pin(w, a.thread ?? "", !has(a, "pinned") || bool(a, "pinned"), askingThread(c)));
-        return out(result(`${s.pinned ? "pinned" : "unpinned"} thread ${threadLabel(s)}`));
+        const pinned = !has(a, "pinned") || bool(a, "pinned");
+        const shot = remindedShot(w, [a.thread ?? ""]);
+        const s = msg(w, B.pin(w, a.thread ?? "", pinned, askingThread(c)));
+        return out(withRemindedUndo(w, c, "thread.pin", shot, result(`${s.pinned ? "pinned" : "unpinned"} thread ${threadLabel(s)}`), pinLabel(w, shot, pinned)));
       },
     }),
     verb("thread.shell.stop", {

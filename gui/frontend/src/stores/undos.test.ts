@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ThreadView } from "@/api/threads";
 import type { UndoView } from "@/api/undo";
 import type { Notice } from "@/lib/notify";
 
@@ -12,6 +13,8 @@ const { runCommandForResult } = await import("./commands");
 const { dismissUndo, UNDO_TOAST_ID, undoShowing } = await import("./undoToast");
 const { installKeybindings } = await import("@/keys/bindings");
 const { useUiStore } = await import("./ui");
+const { pinThread } = await import("./threadActions");
+const { useThreadsStore } = await import("./threads");
 
 const removed: UndoView = { id: "u-000000000001", label: "Removed api from “Shop”", action: "Undo" };
 const invoked = () => invokeCommand.mock.calls.map((c) => ({ name: c[0] as string, args: c[2] as Record<string, string> }));
@@ -26,6 +29,27 @@ beforeEach(() => {
 afterEach(() => {
   stop();
   useUiStore.getState().setRenaming(null);
+});
+
+describe("a pin's undo", () => {
+  const pinned: UndoView = { id: "u-000000000003", label: "Pinned “Fix”", action: "Undo" };
+  afterEach(() => {
+    dismissUndo();
+    useThreadsStore.setState({ byId: {} });
+  });
+  it.each([
+    { name: "pinning from the row's menu, which shows the pin", pin: true, source: { inView: true }, had: {}, toast: false },
+    { name: "unpinning from the row's menu", pin: false, source: { inView: true }, had: {}, toast: false },
+    { name: "pinning from the row's menu a snoozed thread, which pinning again does not snooze", pin: true, source: { inView: true }, had: { snoozedUntilMs: 1 }, toast: true },
+    { name: "pinning from the row's menu a thread saved for later", pin: true, source: { inView: true }, had: { savedAtMs: 1 }, toast: true },
+    { name: "pinning from the row's menu an archived thread", pin: true, source: { inView: true }, had: { archivedAtMs: 1 }, toast: true },
+    { name: "pinning from the header's or a tab's menu", pin: true, source: {}, had: {}, toast: true },
+  ])("$name: toast $toast", async ({ pin, source, had, toast }) => {
+    useThreadsStore.setState({ byId: { "s-1": { id: "s-1", name: "Fix", projectId: "", worktreePath: "", workspaceId: "", archivedAtMs: null, snoozedUntilMs: null, savedAtMs: null, ...had } as unknown as ThreadView } });
+    invokeCommand.mockResolvedValueOnce({ message: "pinned thread s-1", resultJson: "", undo: pinned });
+    await pinThread("s-1", pin, source);
+    expect(toasts().filter((t) => t.id === UNDO_TOAST_ID)).toHaveLength(toast ? 1 : 0);
+  });
 });
 
 describe("the daemon's undo in the window", () => {
