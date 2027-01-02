@@ -20,7 +20,7 @@ import (
 // terminal.remove run in one Enter on the active one). thread.interrupt stays for the
 // keyboard.
 var noPalette = []string{
-	"action.edit", "action.list", "action.output", "action.remove", "action.run", "action.runs", "action.stop",
+	"action.list", "action.output", "action.remove", "action.runs", "action.stop",
 	"app.open", "app.status", "daemon.start", "dictation.hold-key", "dictation.learn", "dictation.unlearn", "dictation.vocabulary.list", "palette.open",
 	"artifact.attach", "artifact.delete", "artifact.edit", "artifact.list", "artifact.open", "artifact.save", "command.list", "composer.stage",
 	"dictation.status",
@@ -43,7 +43,7 @@ var noPalette = []string{
 	"theme.list", "theme.report", "theme.restore", "theme.save", "thread.artifact.link",
 	"thread.agents", "thread.ask", "thread.pass-up",
 	"thread.list",
-	"thread.message.cancel", "thread.message.resend", "thread.project.add", "thread.project.remove", "thread.search", "thread.read", "thread.report",
+	"thread.message.cancel", "thread.message.resend", "thread.search", "thread.read", "thread.report",
 	"thread.respond", "thread.send", "thread.setup.discard", "thread.shell.stop", "thread.snooze-options", "thread.subscribe", "thread.subscriptions",
 	"thread.unsubscribe", "thread.wait", "thread.edit", "thread.visual.add",
 	"undo.list", "undo.run", // the palette's Undo… picks from undo.list

@@ -5,7 +5,8 @@ import { liveArgOf } from "./liveArgs";
  * Args the palette prompts for: required ones, plus enums (a pick list costs one Enter on
  * the highlighted default, and is how thread.new offers model/effort from its ArgSpec),
  * plus the one a live pick list asks for (palette/liveArgs: Switch Space's space, Delete
- * Theme's theme). Other optional args take daemon defaults. Of a command with rows the rows
+ * Theme's theme). A command with a live list asks for no enum: the one picked has its own (Run
+ * Action's mode, Edit Action's icon, which its editor shows). Other optional args take daemon defaults. Of a command with rows the rows
  * say which optional args are asked (command.Row.Ask), and one a row gives is not asked but
  * where it says so, with what it gives as the default.
  */
@@ -13,7 +14,7 @@ export function promptedArgs(c: CommandView): ArgSpecView[] {
   const live = liveArgOf(callOf(c));
   const given = c.given ?? {};
   return c.args
-    .filter((a) => (a.required && !(a.name in given)) || (c.asks ? c.asks.includes(a.name) : a.type === "enum" && !PLACE_ENUMS.has(a.name)) || a.name === live)
+    .filter((a) => (a.required && !(a.name in given)) || (c.asks ? c.asks.includes(a.name) : live === undefined && a.type === "enum" && !PLACE_ENUMS.has(a.name)) || a.name === live)
     .map((a) => (a.name in given ? { ...a, defaultValue: given[a.name] ?? "" } : a));
 }
 

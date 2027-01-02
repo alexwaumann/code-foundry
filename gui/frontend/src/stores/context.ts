@@ -44,6 +44,11 @@ export function workspaceContext(workspaceId: string): UiContextView {
   return { ...emptyContext, activeView: "projects", activeWorkspaceId: workspaceId };
 }
 
+/** The context of an action on one thread, as with the thread in front: its place and its workspace. */
+export function threadContext(threadId: string): UiContextView {
+  return deriveContext({ kind: "thread", id: threadId }, useProjectsStore.getState(), useThreadsStore.getState());
+}
+
 /**
  * Derives the UiContext the daemon sees from the current selection. A thread contributes
  * its place (project, worktree) and its workspace. The composer looks only at its project.

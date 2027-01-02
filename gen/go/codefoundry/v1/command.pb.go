@@ -292,7 +292,8 @@ type ArgSpec struct {
 	// gives way to project and worktree); an explicit value still goes with them.
 	ThreadEnvUnless []string `protobuf:"bytes,16,rep,name=thread_env_unless,json=threadEnvUnless,proto3" json:"thread_env_unless,omitempty"`
 	// What the arg names, when the palette can pick it where nothing in front names it: "project",
-	// "workspace". The arg is context-bound, and the window offers the command as "Title…", picks
+	// "workspace", "thread", "worktree" (one that is not the project's folder) or "checkout" (the
+	// project's folder or a worktree). The arg is context-bound, and the window offers the command as "Title…", picks
 	// one of its own, and runs the command with that one in its context. Empty: no pick. The kinds
 	// are open: a new one is a name here and the window's pick of it.
 	Pick          string `protobuf:"bytes,17,opt,name=pick,proto3" json:"pick,omitempty"`

@@ -39,7 +39,7 @@ func threadMove(r *Registry, b ThreadBackend, e Emitter) Command {
 		Dialog:   movePicker(b),
 		Args: []ArgSpec{
 			{Name: "project", Type: String, Positional: true, Description: "Project or workspace; for a thread with a project, one of its projects (id or name)"},
-			threadArg(),
+			picked(threadArg(), PickThread),
 			{Name: "workspace", Type: String, Description: "Workspace id or name (a thread without a project); project is then where it runs (workspace: its folder)"},
 			{Name: "worktree", Type: Path, Description: "An existing checkout to run in; for a thread with a project, one of its checkout paths"},
 			{Name: "new-worktree", Type: Bool, Description: "New worktree, branch named from the conversation; =false: the project's folder (default: threads.default_worktree)"},

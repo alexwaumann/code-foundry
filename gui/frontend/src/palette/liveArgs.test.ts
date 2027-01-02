@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setUserThemes, themeById, type UserThemeFile } from "@/themes";
+import { useActionsStore } from "@/stores/actions";
+import { emptyContext } from "@/stores/context";
 import { resetLayout } from "@/stores/layout";
+import { useThreadsStore } from "@/stores/threads";
+import { seedWorld } from "@/test/projectsWorld";
 import { layoutOf, seedLayout, space } from "@/test/shellLayout";
 import { hasLiveChoices, liveArgOf, liveChoices } from "./liveArgs";
 
@@ -41,7 +45,7 @@ describe("Switch Space's choices", () => {
       ],
       "sp-b",
     );
-    expect(liveChoices("space.focus", "space")).toEqual([
+    expect(liveChoices("space.focus", "space", emptyContext)).toEqual([
       { value: "sp-a", label: "Main", hint: "1" },
       { value: "sp-c", label: "Quiet", hint: "3" },
     ]);
@@ -53,7 +57,7 @@ describe("Switch Space's choices", () => {
       ["sp-b", "Work"],
       ["sp-c", "Work"],
     ]);
-    expect(liveChoices("space.focus", "space")?.map((c) => c.value)).toEqual(["sp-b", "sp-c"]);
+    expect(liveChoices("space.focus", "space", emptyContext)?.map((c) => c.value)).toEqual(["sp-b", "sp-c"]);
   });
 
   it("only for its own arg", async () => {
@@ -61,15 +65,15 @@ describe("Switch Space's choices", () => {
       ["sp-a", "Main"],
       ["sp-b", "Two"],
     ]);
-    expect(liveChoices("space.focus", "index")).toBeNull();
-    expect(liveChoices("space.remove", "space")).toBeNull();
+    expect(liveChoices("space.focus", "index", emptyContext)).toBeNull();
+    expect(liveChoices("space.remove", "space", emptyContext)).toBeNull();
   });
 });
 
 describe("Delete Theme's choices", () => {
   it("the user's themes only, by id with name and scheme", () => {
     setUserThemes([userFile("ocean-dusk", "Ocean Dusk", "catppuccin-mocha"), userFile("paper", "Paper", "github-light")], false);
-    expect(liveChoices("theme.delete", "theme")).toEqual([
+    expect(liveChoices("theme.delete", "theme", emptyContext)).toEqual([
       { value: "ocean-dusk", label: "Ocean Dusk", hint: "dark" },
       { value: "paper", label: "Paper", hint: "light" },
     ]);
@@ -78,23 +82,46 @@ describe("Delete Theme's choices", () => {
 
 describe("hasLiveChoices", () => {
   it("false with one space, true with two; true before the layout has loaded", async () => {
-    expect(hasLiveChoices("space.focus")).toBe(true);
+    expect(hasLiveChoices("space.focus", emptyContext)).toBe(true);
     await seedSpaces([["sp-a", "Main"]]);
-    expect(hasLiveChoices("space.focus")).toBe(false);
+    expect(hasLiveChoices("space.focus", emptyContext)).toBe(false);
     await seedSpaces([
       ["sp-a", "Main"],
       ["sp-b", "Two"],
     ]);
-    expect(hasLiveChoices("space.focus")).toBe(true);
+    expect(hasLiveChoices("space.focus", emptyContext)).toBe(true);
   });
 
   it("false with no theme of the user's, true with one", () => {
-    expect(hasLiveChoices("theme.delete")).toBe(false);
+    expect(hasLiveChoices("theme.delete", emptyContext)).toBe(false);
     setUserThemes([userFile("paper", "Paper", "github-light")], false);
-    expect(hasLiveChoices("theme.delete")).toBe(true);
+    expect(hasLiveChoices("theme.delete", emptyContext)).toBe(true);
   });
 
   it("true for a command with no live arg", () => {
-    expect(hasLiveChoices("git.fetch")).toBe(true);
+    expect(hasLiveChoices("git.fetch", emptyContext)).toBe(true);
+  });
+});
+
+describe("the lists of a thread's projects and of actions", () => {
+  it("Remove Project from Thread lists the thread's projects but the one it runs in; Add lists the others", () => {
+    seedWorld();
+    useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-1": { ...s.byId["s-1"], projectIds: ["repo-cf", "repo-dot"] } as never } }));
+    const ctx = { ...emptyContext, activeThreadId: "s-1" };
+    expect(liveChoices("thread.project.remove", "project", ctx)?.map((c) => c.label)).toEqual(["dotfiles"]);
+    expect(liveChoices("thread.project.add", "project", ctx)?.map((c) => c.label)).toEqual(["ghostty-playground", "sketches", "writing"]);
+  });
+
+  it("actions by id: of the thread's projects, named by project when it has several, else of the project in front", () => {
+    seedWorld();
+    const a = (id: string, projectId: string, name: string) => ({ id, projectId, name, command: "make", icon: "play", inTerminal: true, onWorktreeCreate: false, position: 0 });
+    useActionsStore.setState({ byId: { "a-1": a("a-1", "repo-cf", "Check"), "a-2": a("a-2", "repo-dot", "Check") } as never, byProject: { "repo-cf": ["a-1"], "repo-dot": ["a-2"] } });
+    expect(liveChoices("action.run", "action", { ...emptyContext, activeProjectId: "repo-dot" })).toEqual([{ value: "a-2", label: "Check", hint: "make" }]);
+    useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-1": { ...s.byId["s-1"], projectIds: ["repo-cf", "repo-dot"] } as never } }));
+    expect(liveChoices("action.edit", "action", { ...emptyContext, activeThreadId: "s-1" })).toEqual([
+      { value: "a-1", label: "Check", hint: "code-foundry" },
+      { value: "a-2", label: "Check", hint: "dotfiles" },
+    ]);
+    expect(hasLiveChoices("action.run", { ...emptyContext, activeProjectId: "repo-sk" })).toBe(false);
   });
 });

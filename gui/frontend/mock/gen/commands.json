@@ -179,7 +179,8 @@
           "name": "project",
           "type": "ARG_TYPE_STRING",
           "description": "Project: id, name, or a path inside it (default: the thread's, the worktree's, or the working directory's)",
-          "contextBound": true
+          "contextBound": true,
+          "pick": "project"
         },
         {
           "name": "here",
@@ -205,7 +206,6 @@
           "internal": true
         }
       ],
-      "noPalette": true,
       "dialog": true
     },
     {
@@ -351,7 +351,8 @@
           "name": "worktree",
           "type": "ARG_TYPE_PATH",
           "description": "Without a thread: the registered worktree it runs in (default: the active worktree)",
-          "contextBound": true
+          "contextBound": true,
+          "pick": "checkout"
         },
         {
           "name": "mode",
@@ -384,8 +385,7 @@
           "type": "ARG_TYPE_BOOL",
           "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
         }
-      ],
-      "noPalette": true
+      ]
     },
     {
       "name": "action.stop",
@@ -5317,7 +5317,8 @@
           "type": "ARG_TYPE_PATH",
           "description": "Worktree path (default: the active worktree)",
           "positional": true,
-          "contextBound": true
+          "contextBound": true,
+          "pick": "worktree"
         },
         {
           "name": "delete-branch",
@@ -7840,7 +7841,8 @@
           "type": "ARG_TYPE_STRING",
           "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
-          "contextBound": true
+          "contextBound": true,
+          "pick": "thread"
         },
         {
           "name": "project",
@@ -7849,8 +7851,7 @@
           "description": "Project id or name",
           "positional": true
         }
-      ],
-      "noPalette": true
+      ]
     },
     {
       "name": "thread.visual.add",
@@ -8612,7 +8613,8 @@
           "type": "ARG_TYPE_STRING",
           "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
-          "contextBound": true
+          "contextBound": true,
+          "pick": "thread"
         },
         {
           "name": "workspace",
@@ -9047,7 +9049,8 @@
           "type": "ARG_TYPE_STRING",
           "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
-          "contextBound": true
+          "contextBound": true,
+          "pick": "thread"
         },
         {
           "name": "project",
@@ -9056,8 +9059,7 @@
           "description": "Project id or name",
           "positional": true
         }
-      ],
-      "noPalette": true
+      ]
     },
     {
       "name": "thread.remove",

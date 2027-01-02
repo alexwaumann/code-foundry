@@ -259,11 +259,10 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			},
 		},
 		Command{
-			Name:      "action.edit",
-			Page:      &PageAction{Changes: []string{"action.list"}},
-			JSON:      actionJSON,
-			NoPalette: true,
-			Title:     "Edit Action",
+			Name:  "action.edit",
+			Page:  &PageAction{Changes: []string{"action.list"}},
+			JSON:  actionJSON,
+			Title: "Edit Action",
 			Description: "Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. " +
 				"With --ask the app's action editor asks the user, with what the call gives filled in, and the call answers with " +
 				"the action once it is saved.",
@@ -288,7 +287,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				modeArg,
 				{Name: "on-worktree-create", Type: Bool, Description: "Run when a new thread creates its worktree"},
 				{Name: "position", Type: Int, Description: "Move to this 0-based place in the project's list"},
-				projectArg, hereArg,
+				picked(projectArg, PickProject), hereArg,
 			},
 			When:           canUseActions,
 			WhyUnavailable: whyNoProject,
@@ -366,9 +365,8 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				// With wait, a page waits for the run an hour at most; the run goes on past that.
 				Takes: time.Hour,
 			},
-			JSON:      actionRunJSON,
-			NoPalette: true,
-			Title:     "Run Action",
+			JSON:  actionRunJSON,
+			Title: "Run Action",
 			Description: "Run an action for a thread (--thread; default: the active one): an action of any of its projects, in its checkout of that project; " +
 				"else for a worktree (--worktree; default: the active one), else the registered worktree containing the working directory. " +
 				"It runs where the action says (a terminal, or the background); --mode says where instead. A terminal run gets a tab in the window: " +
@@ -379,7 +377,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			Args: []ArgSpec{
 				refArg,
 				{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "The thread it runs for (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the active one)" + IDHelp},
-				{Name: "worktree", Type: Path, Context: ContextWorktree, Description: "Without a thread: the registered worktree it runs in"},
+				{Name: "worktree", Type: Path, Context: ContextWorktree, Pick: PickCheckout, Description: "Without a thread: the registered worktree it runs in"},
 				modeArg,
 				{Name: "wait", Type: Bool, Description: "Wait for the run to finish; print its output (background) and exit with its code. " +
 					"Interrupting the wait stops a background run; one that runs out of time (a page's, after an hour) leaves it going"},
