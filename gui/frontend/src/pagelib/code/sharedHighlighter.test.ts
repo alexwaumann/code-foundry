@@ -18,7 +18,9 @@ describe("the shared highlighter", () => {
     const { getSharedHighlighter } = await import("@pierre/diffs");
     colours = async (lang, code) => {
       const highlighter = await getSharedHighlighter({ themes: ["pierre-dark"], langs: [lang] as never[] });
-      return new Set(highlighter.codeToTokensBase(code, { lang, theme: "pierre-dark" }).flat().map((t) => t.color));
+      // No time limit: Shiki leaves the rest of a line without colours after 500 ms, and a language's
+      // first line makes its expressions, which takes longer than that on a busy machine.
+      return new Set(highlighter.codeToTokensBase(code, { lang, theme: "pierre-dark", tokenizeTimeLimit: 0 }).flat().map((t) => t.color));
     };
   });
   afterAll(() => { vi.unstubAllGlobals(); });
