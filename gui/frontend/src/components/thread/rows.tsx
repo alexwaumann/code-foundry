@@ -61,6 +61,7 @@ import { ForkFromHereButton } from "./ForkFromHere";
 import { useForkFromTurn } from "./forkFromTurn";
 import { HtmlRow } from "./InlineHtml";
 import { ThemeCardRow } from "./ThemeCard";
+import { ChangesRow } from "./ChangesRow";
 import { ToolPathChip } from "./PathChip";
 import { AgentReport, ToolDetail } from "./ToolDetail";
 import { GutterCopy } from "./GutterCopy";
@@ -1171,6 +1172,8 @@ export function TimelineRowView({ row }: { row: TimelineRow }) {
       return <WorkerCardRow row={row} />;
     case "peer":
       return <PeerLineRow row={row} />;
+    case "changes":
+      return <ChangesRow row={row} />;
     default:
       return <WorkNodeView node={row} />;
   }

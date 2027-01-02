@@ -29,6 +29,7 @@ import { fromOf, sentOf, type MessageFromView, type SentMessageView } from "./re
 import { toMcpStatusView, type McpStatusView } from "./mcp";
 import { toSlashCommandViews, type SlashCommandView } from "./slashCommands";
 import { toUserThemeFile } from "./theme";
+import { toChangesView, type ChangesView } from "./undoChanges";
 import type { UserThemeFile } from "@/themes";
 import { ms } from "./timestamp";
 
@@ -244,6 +245,8 @@ export type ThreadItemView = ItemBase &
      * the undo that puts that back (undo.list has it), "" for none; undone once it was used.
      */
     | { kind: "theme"; theme: UserThemeFile | null; applied: boolean; previous: string; undoId: string; undone: boolean }
+    /** What the thread, or a page in its tab, changed on its own in a turn, each with its undo (api/undoChanges). */
+    | ({ kind: "changes" } & ChangesView)
   );
 
 export type ThreadItemKind = ThreadItemView["kind"];
@@ -449,6 +452,8 @@ export function toThreadItemView(it: ThreadItem): ThreadItemView | null {
     case "theme":
       return { ...base, kind: "theme", theme: p.value.theme ? toUserThemeFile(p.value.theme) : null, applied: p.value.applied, previous: p.value.previous,
         undoId: p.value.undoId, undone: p.value.undone };
+    case "changes":
+      return { ...base, kind: "changes", ...toChangesView(p.value) };
     default:
       return null;
   }

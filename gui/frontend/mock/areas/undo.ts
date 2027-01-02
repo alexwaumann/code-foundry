@@ -5,6 +5,7 @@
 import { type CommandEntry, verb } from "../command";
 import { CommandError } from "../errors";
 import { undoPrincipal } from "../undoCaller";
+import { noteUndo } from "../undoLines";
 import type { World } from "../world";
 
 /** formatUndos. */
@@ -31,6 +32,7 @@ export function commands(world: World): CommandEntry[] {
         const u = world.undos.take(id, undoPrincipal(ctx));
         if (!u) throw new CommandError("notfound", `no undo ${id} that you may use (undo list has yours)`);
         const ran = await u.back();
+        noteUndo(world, u.id, ran);
         // One without an expiry keeps a part that moved on: it may stand as the change left it again.
         const kept = u.stands ? ran.refused.filter((f) => f.code === "changed").map((f) => f.part) : [];
         if (kept.length > 0) world.undos.keep(u);

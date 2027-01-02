@@ -36,6 +36,8 @@ function shape(rows: readonly TimelineRow[]): string[] {
         return `setup${r.folded ? "(folded)" : ""}`;
       case "workers":
         return `workers(${r.lines.map((l) => l.id).join(",")})`;
+      case "changes":
+        return `changes(${r.ids.join(",")})`;
       default:
         return `${r.type}:${r.id}`;
     }
@@ -546,6 +548,32 @@ describe("theme cards (theme items)", () => {
   it("saved between turns: no turn of their own, and the next message starts one", () => {
     const items = [user("u1"), end("e1"), item("theme", { id: "c" }), user("u2"), text("b"), end("e2")];
     expect(shape(buildRows(buildTurns(items), open))).toEqual(["user:u1", "header(folded 0)", "theme:c", "user:u2", "header(folded 0)", "final:b"]);
+  });
+});
+
+describe("changes (changes items)", () => {
+  it("come under the reply once the turn ends, above its gutter, and are no step", () => {
+    const items = [user("u1"), tool("Bash"), item("changes", { id: "c" }), tool("Bash"), text("a"), end("e1")];
+    const rows = buildRows(buildTurns(items), open);
+    expect(shape(rows)).toEqual(["user:u1", "header(folded 2)", "final:a", "changes(c)"]);
+    expect(rows.slice(-2).map((r) => r.type)).toEqual(["changes", "gutter"]);
+    expect(rowHolding(rows, "c")?.key).toBe("c:u1");
+  });
+
+  it("wait for the turn's end while it runs, so that nothing moves what the user reads", () => {
+    const items = [user("u1"), tool("Bash"), item("changes", { id: "c" }), tool("Read", { toolStatus: "running" })];
+    expect(shape(buildRows(buildTurns(items), { fold: () => undefined, working: true }))).not.toContain("changes(c)");
+    // A turn that ended with no turn_end (its process stopped) is not the open one.
+    expect(shape(buildRows(buildTurns(items), open))).toContain("changes(c)");
+  });
+
+  it("made between turns (a page's own act) join the last turn's row; the next message starts a turn", () => {
+    const items = [user("u1"), item("changes", { id: "c1" }), text("a"), end("e1"), item("changes", { id: "c2" }), user("u2"), text("b"), end("e2")];
+    expect(shape(buildRows(buildTurns(items), open))).toEqual(["user:u1", "header(folded 0)", "final:a", "changes(c1,c2)", "user:u2", "header(folded 0)", "final:b"]);
+  });
+
+  it("before any turn: a row of their own", () => {
+    expect(shape(buildRows(buildTurns([item("changes", { id: "c" })]), open))).toEqual(["changes(c)"]);
   });
 });
 

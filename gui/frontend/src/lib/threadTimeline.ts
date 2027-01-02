@@ -31,6 +31,10 @@
  * - while the thread is on a turn, each run of work between two texts (steers, notes,
  *   permission requests and questions) collapses into one strip row showing the latest
  *   step and the run's step count (`stripRuns`). Finished turns are unaffected;
+ * - what the thread, or a plugin's page in its tab, changed on its own with an undo (changes
+ *   items) is one row under the turn's reply, above its gutter, once the turn has ended, so that
+ *   it never pushes what the user reads while the turn runs; changes between two turns join the
+ *   last turn's row. Folding leaves it;
  * - a thread's setup (lib/threadSetup) is one row under its first user message, above the
  *   turn: its checklist while it runs, and once done a fold line like a turn's. A setup that
  *   did not finish has a synthetic turn end after the message: the turn never ran, so it has
@@ -205,6 +209,12 @@ export type TimelineRow =
       fold?: "folded" | "open" | "none";
     }
   /**
+   * What the thread, or a page in its tab, changed on its own in a turn (components/thread
+   * ChangesRow): its changes items, under the reply once the turn has ended. Its key is
+   * `c:<turn key>`.
+   */
+  | { type: "changes"; key: string; ids: string[]; turn: string }
+  /**
    * The card for a run of turns this thread's own workers started (lib/workerRuns), where
    * the run begins. Its key is `w:<the anchoring turn's key>`, so it updates in place.
    */
@@ -273,6 +283,8 @@ export interface TimelineTurn {
   body: WorkNode[];
   /** The turn_end item; "" while the turn runs. */
   end: string;
+  /** Its changes items, and those made between it and the next turn; absent for none. */
+  changes?: string[];
   /**
    * Its opening messages all wait in Claude Code's queue (sent as the previous turn ended:
    * Claude starts them as this turn once it reads them): no header yet, not live.
@@ -426,11 +438,11 @@ function foldsAway(n: WorkNode, reply: readonly string[] | null): boolean {
  * a page shown while the thread is at its prompt arrives open.
  */
 function isAside(t: { user: readonly string[]; items: readonly TimelineItem[] }): boolean {
-  return t.user.length === 0 && t.items.every((x) => x.kind === "commandOutput" || x.kind === "html" || x.kind === "theme");
+  return t.user.length === 0 && t.items.every((x) => x.kind === "commandOutput" || x.kind === "html" || x.kind === "theme" || x.kind === "changes");
 }
 
 /** Kinds the daemon appends on its own, outside a turn too: alone they are no turn (turnclose.go startsTurn). */
-const NOT_TURN: ReadonlySet<TimelineItem["kind"]> = new Set<TimelineItem["kind"]>(["error", "note", "html", "theme", "commandOutput"]);
+const NOT_TURN: ReadonlySet<TimelineItem["kind"]> = new Set<TimelineItem["kind"]>(["error", "note", "html", "theme", "changes", "commandOutput"]);
 
 /**
  * Whether a group holds a turn, as the daemon's openTurn has it: a message, or an item
@@ -486,7 +498,7 @@ export function buildTurns(all: readonly TimelineItem[]): TimelineTurn[] {
   for (const it of items) if (it.kind === "permission" && it.toolUseId && toolUses.has(it.toolUseId)) permissions.set(it.toolUseId, it);
 
   const turns: TimelineTurn[] = [];
-  let cur: { key: string; user: string[]; items: TimelineItem[]; end: string } | null = null;
+  let cur: { key: string; user: string[]; items: TimelineItem[]; end: string; changes: string[] } | null = null;
   const senders: Record<string, { from?: string; at?: number }> = {};
   const close = () => {
     if (!cur) return;
@@ -494,7 +506,10 @@ export function buildTurns(all: readonly TimelineItem[]): TimelineTurn[] {
     markFinal(body);
     const own = cur.user.filter((u) => u in senders);
     const waiting = cur.user.length > 0 && cur.items.length === 0 && cur.end === "" && cur.user.every((u) => queued.has(u));
-    turns.push({ key: cur.key, user: cur.user, ...(own.length > 0 ? { senders: Object.fromEntries(own.map((u) => [u, senders[u] ?? {}])) } : {}), body, end: cur.end, ...(waiting ? { waiting: true as const } : {}) });
+    turns.push({
+      key: cur.key, user: cur.user, ...(own.length > 0 ? { senders: Object.fromEntries(own.map((u) => [u, senders[u] ?? {}])) } : {}), body, end: cur.end,
+      ...(cur.changes.length > 0 ? { changes: cur.changes } : {}), ...(waiting ? { waiting: true as const } : {}),
+    });
     cur = null;
   };
   const queued = new Set(top.flatMap((it) => (it.kind === "user" && it.delivery === "queued" ? [it.id] : [])));
@@ -527,7 +542,7 @@ export function buildTurns(all: readonly TimelineItem[]): TimelineTurn[] {
       // A user message starts a turn, unless it follows another one with nothing between.
       if (!cur || cur.items.length > 0) {
         close();
-        cur = { key: it.id, user: [], items: [], end: "" };
+        cur = { key: it.id, user: [], items: [], end: "", changes: [] };
       }
       cur.user.push(it.id);
       if (it.from || it.at !== undefined) senders[it.id] = sender(it);
@@ -547,7 +562,24 @@ export function buildTurns(all: readonly TimelineItem[]): TimelineTurn[] {
       turns.push({ key: it.id, user: [], body: workNodes([it], children, permissions), end: "" });
       continue;
     }
-    cur ??= { key: it.id, user: [], items: [], end: "" };
+    if (it.kind === "changes") {
+      // Its turn's, drawn at the turn's end; between two turns (a page's own act, the thread's
+      // own once its turn ended) the last turn's; alone before any turn.
+      if (cur && holdsTurn(cur)) {
+        cur.changes.push(it.id);
+        continue;
+      }
+      let prev: TimelineTurn | undefined;
+      for (const t of turns) if (t.user.length > 0 || t.end !== "") prev = t;
+      if (prev) {
+        prev.changes = [...(prev.changes ?? []), it.id];
+        continue;
+      }
+      close();
+      turns.push({ key: it.id, user: [], body: [], end: "", changes: [it.id] });
+      continue;
+    }
+    cur ??= { key: it.id, user: [], items: [], end: "", changes: [] };
     if (it.kind === "turnEnd") {
       cur.end = it.id;
       close();
@@ -616,6 +648,7 @@ export function defaultFolded(turn: TimelineTurn): boolean {
  * turn runs there, so the live header goes after it.
  */
 function isNoteTurn(t: TimelineTurn): boolean {
+  if (t.user.length === 0 && t.end === "" && t.body.length === 0 && t.changes) return true; // changes alone
   if (t.user.length > 0 || t.end !== "" || t.body.length === 0) return false;
   return (t.body.length === 1 && t.body[0]?.type === "system") || t.body.every((n) => n.type === "html" || n.type === "theme") || t.body.every((n) => n.type === "steer");
 }
@@ -721,6 +754,8 @@ export function buildRows(turns: readonly TimelineTurn[], opts: TimelineOptions)
       }
       for (const n of t === stripped ? stripRuns(nodes) : nodes) if (!folded || !foldsAway(n, reply)) rows.push(n.type === "steer" ? { ...n, since } : n);
     });
+    // Once the turn is no longer the open one: while it runs the palette's Undo… has them, and nothing moves what the user reads.
+    if (t.changes && !(working && t === last && t.end === "")) rows.push({ type: "changes", key: `c:${t.key}`, ids: t.changes, turn: t.key });
     if (finished(t)) rows.push({ type: "gutter", key: `f:${t.key}`, id: t.end, turn: t.key, steps, reply: (reply ?? []).join("\n"), latest: t === latest, ...(split ? { split: true as const } : {}) });
   });
   // Under the first message, or at the end for a thread without one (made with no prompt).
@@ -794,6 +829,8 @@ export function rowHolding(rows: readonly TimelineRow[], itemId: string): Timeli
       case "workers":
       case "peer":
         return false;
+      case "changes":
+        return r.ids.includes(itemId);
       default:
         return nodeHolds(r, itemId);
     }
