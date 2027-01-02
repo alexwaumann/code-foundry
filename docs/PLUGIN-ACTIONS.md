@@ -167,6 +167,7 @@ Projects, their checkouts, and what is in them.
 | `project.new` | **name** | Start an empty project. | `project.create` |
 | `project.add` | path or repo, from | Add a folder, or clone a repository first. With `ask`, the user adds one in the Add Project dialog, on the tab that `from` names; with `repo` too, its GitHub tab shows that repository and the clone is the user's click. | `project.clone` |
 | `project.edit` | project, include-ignored | Change a project's own settings: the ignored files that its searches include. `review-in` comes with the setting that it would change, which no project has yet. | `project.files.include` |
+| `project.locate` | project, **path** | Tell a project where its folder went after it was moved or renamed outside the app: it keeps its id, its threads and open tabs follow, and its worktrees are repaired (`left` names those that were not). No undo: locating it again corrects a wrong folder. |  |
 | `project.publish` | project, owner, name, visibility | Put a project on GitHub. With `ask`, the user picks the owner and the visibility in the app's publish dialog. | `project.github.publish` |
 | `project.rename` | **name**, project | Rename a project. |  |
 | `project.remove` ⚿ | project | Stop tracking a project. Clean worktrees that the app made and nobody uses go too. | `project.unregister` |

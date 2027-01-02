@@ -176,6 +176,8 @@ type Project struct {
 	Projects          []*v1.Project
 	CreateWorktreeErr error
 	OnCreateWorktree  func(command.CreateWorktreeParams)
+	// Left is what Locate answers it left of the worktrees.
+	Left []command.LeftWorktree
 	// OnCleanup answers CleanupWorktrees (dry runs included); nil answers an empty
 	// response for the requested project.
 	OnCleanup func(*v1.CleanupWorktreesRequest) (*v1.CleanupWorktreesResponse, error)

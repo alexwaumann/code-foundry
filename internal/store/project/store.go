@@ -228,6 +228,12 @@ type Git struct {
 	routes map[string]watchTarget
 	// made is the worktrees the app made, by path (made.go); guarded by mu.
 	made map[string]madeWorktree
+	// moved is where each located project lives now, by id, removed ones too (moved.go); guarded by mu.
+	moved map[string]string
+	// follower follows a stored move (moved_follow.go); guarded by followMu, which a move holds
+	// while its followers run.
+	followMu sync.Mutex
+	follower Follower
 
 	// pubMu serializes snapshot rebuild + store + publish so events are ordered and
 	// each one reflects the snapshot current when it was published.
@@ -365,6 +371,9 @@ func Start(ctx context.Context, opts Options) (*Git, error) {
 		g.projects[m.ID] = st
 	}
 	if g.made, err = g.loadMade(ctx); err != nil {
+		return nil, err
+	}
+	if g.moved, err = g.loadMoved(ctx); err != nil {
 		return nil, err
 	}
 	g.hydrateSnapshots(ctx)
@@ -680,12 +689,13 @@ func (g *Git) Register(ctx context.Context, path string) (Project, error) {
 		return Project{}, outsideRoot(mainPath)
 	}
 	m := &projectMeta{
-		ID: projectID(mainPath), Path: mainPath, Name: filepath.Base(mainPath),
+		Path: mainPath, Name: filepath.Base(mainPath),
 		RegisteredAt: g.now().Truncate(time.Millisecond), Git: isGit,
 	}
 
 	g.mu.Lock()
-	_, exists := g.projects[m.ID]
+	var exists bool
+	m.ID, exists = g.idForLocked(mainPath) // by path: a moved project keeps its id (moved.go)
 	st := &projectState{wts: map[string]*wtSlot{}}
 	if !exists {
 		st.meta.Store(m)
@@ -1489,7 +1499,9 @@ func (g *Git) reconcile(ctx context.Context, id string) {
 	}
 
 	g.mu.Lock()
-	if g.projects[id] != st {
+	// Unregistered, or moved while this read the old folder (moved.go): the move's own
+	// reconcile reads the new one.
+	if g.projects[id] != st || st.meta.Load().Path != prev.Path {
 		g.mu.Unlock()
 		return
 	}

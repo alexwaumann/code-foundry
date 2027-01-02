@@ -419,6 +419,9 @@ type Registry interface {
 	SetIncludeIgnored(ctx context.Context, id string, patterns []string) (Project, error)
 	// Refresh reconciles one project (or all when id is empty) and waits for its status.
 	Refresh(ctx context.Context, id string) error
+	// Locate points a project at the folder it moved to (moved.go's rules), keeping its id,
+	// and waits for the reconcile there.
+	Locate(ctx context.Context, id, path string) (Located, error)
 }
 
 // GitReader reads a project's refs and the contents of its worktrees from git. Nothing in

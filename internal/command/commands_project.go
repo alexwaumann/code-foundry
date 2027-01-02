@@ -120,6 +120,8 @@ type ProjectBackend interface {
 	InitGit(ctx context.Context, id string) (*v1.Project, error)
 	Rename(ctx context.Context, id, name string) (*v1.Project, error)
 	SetIncludeIgnored(ctx context.Context, id string, patterns []string) (*v1.Project, error)
+	// Locate points a project at the folder it moved to (project.locate).
+	Locate(ctx context.Context, id, path string) (Located, error)
 	// Refresh reads a project's Git status again now (git.fetch --project).
 	Refresh(ctx context.Context, id string) error
 	// WorktreeDetail is a worktree's changed files against its base, kept fresh while asked for
@@ -378,6 +380,7 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 		branchRestoreCommand(b, notGit),
 		renameCommand(r, b, projectArg),
 		editCommand(r, b, projectArg),
+		locateCommand(b, projectArg),
 		worktreeDetailCommand(b, projectArg),
 	)...)
 }

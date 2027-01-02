@@ -174,6 +174,9 @@ func (r *runner) respawn() {
 		r.closeTimer = nil
 	}
 	r.closeStep, r.killed = 0, false
+	if to := r.takeFolderMove(); to != "" {
+		st.movedTo = to
+	}
 	r.stopStreamTimers()
 	st.conn.Close()
 	// Anything the old process still asked on its way out died with it.
@@ -288,6 +291,11 @@ func (r *runner) onRestarted() {
 	}
 	if st.effort != st.restartFrom {
 		st.proj.w.add(Item{ID: st.proj.nextID("effort"), Kind: KindCommandOutput, Text: "Set reasoning to " + label})
+	}
+	if st.movedTo != "" {
+		// The move set the project list stale too, which is no news beside this.
+		st.proj.w.add(Item{ID: st.proj.nextID("restart"), Kind: KindCommandOutput, Text: FolderRestartNote + st.movedTo})
+		st.movedTo, st.dirsApplied = "", false
 	}
 	if st.dirsApplied {
 		st.dirsApplied = false

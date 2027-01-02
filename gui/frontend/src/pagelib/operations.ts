@@ -1435,6 +1435,13 @@ export interface CommandTypes {
     /** The patterns with commas between them, "" for none of its own */
     includeIgnored: string;
   }, ProjectSummary | null];
+  /** Tell a project where its folder went after it was moved or renamed outside the app. The project keeps its id, threads, workspaces and actions; its worktrees are repaired, and its threads and open tabs follow. The folder it was added at must be gone from there, and the new one must be the same repository: the same origin, or without one the commit last checked out. There is no undo: locate it again to correct a wrong folder. A call may take up to a minute. The result waits for the page's watches of diff.file, diff.get, git.branch.list, project.list, thread.list, thread.read, worktree.list. */
+  "project.locate": [{
+    /** Project id, name, or a path inside it */
+    project: string;
+    /** The folder the project is in now (~ for home) */
+    path: string;
+  }, ProjectLocated | null];
   /** Start an empty project in ~/.code-foundry/projects/<name>: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists. The result waits for the page's watches of project.list, worktree.list. */
   "project.new": [{
     /** Folder name: letters, digits, -, _ and . (not starting with .) */
@@ -5439,6 +5446,20 @@ export interface RecentlyMerged {
   items: PullRequest[];
   /** The dashboard's list, which is of every repository, is cut short, so this one may lack some. */
   more: boolean;
+}
+
+/** ProjectLocated is project.locate's --json: the project at the folder it moved to. */
+export interface ProjectLocated {
+  project: ProjectSummary;
+  /** Its linked worktrees that were not repaired, each with why: missing, locked, or not of the repository in the new folder. Empty when all of them work. */
+  left: LeftWorktree[];
+}
+
+/** LeftWorktree is a linked worktree that project.locate left as it was. */
+export interface LeftWorktree {
+  path: string;
+  /** For people to read. */
+  why: string;
 }
 
 /** RepoVisibility is who can see a repository on GitHub. */

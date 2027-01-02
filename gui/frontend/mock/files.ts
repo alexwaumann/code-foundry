@@ -722,6 +722,13 @@ export class MockFiles {
     this.removedTrees.add(root);
   }
 
+  /** Whether abs went with a removeTree, a registered checkout too: a project's own folder that is gone (project.locate). */
+  removedTree(abs: string): boolean {
+    const real = systemReal(abs);
+    for (const t of this.removedTrees) if (real === t || real.startsWith(`${t}/`)) return true;
+    return false;
+  }
+
   /** abs is in a removed tree that no registered checkout took again. */
   removed(abs: string): boolean {
     const real = systemReal(abs);

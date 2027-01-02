@@ -121,6 +121,9 @@ type streamState struct {
 	// dirsApplied: the restart under way gives Claude a changed project set
 	// (runner.dirsStale); onRestarted notes it.
 	dirsApplied bool
+	// movedTo: the restart under way is in the folder the thread's own moved to
+	// (folder_moved.go); onRestarted notes it.
+	movedTo string
 	// restartFrom is the effort of the process a restart replaced (onRestarted notes a
 	// change).
 	restartFrom  string

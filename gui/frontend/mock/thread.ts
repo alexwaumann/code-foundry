@@ -1270,6 +1270,11 @@ export class MockThreadLogs {
     this.append(id, this.item(id, { case: "note", value: { text } }));
   }
 
+  /** A line the daemon writes in the timeline (commandOutput), such as a restart's. */
+  addOutput(id: string, text: string): void {
+    this.append(id, this.item(id, { case: "commandOutput", value: { text } }));
+  }
+
   /**
    * thread.edit --effort (effort.go): an effort that is not one of
    * Claude's is refused, and so is a thread whose setup runs. A stopped thread only keeps it

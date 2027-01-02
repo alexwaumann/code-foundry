@@ -115,3 +115,15 @@ type CleanedWorktree struct {
 	Kind   CleanupKind `json:"kind,omitempty" doc:"merged: its branch is in origin's default branch. squash-merged: a rebased or squash-merged copy of its changes is. no-commits: none since it was made. Left out for another reason, such as an archived thread's checkout."`
 	Reason string      `json:"reason" doc:"Why it could go, for people to read."`
 }
+
+// ProjectLocated is project.locate's --json: the project at the folder it moved to.
+type ProjectLocated struct {
+	Project ProjectSummary `json:"project"`
+	Left    []LeftWorktree `json:"left" doc:"Its linked worktrees that were not repaired, each with why: missing, locked, or not of the repository in the new folder. Empty when all of them work."`
+}
+
+// LeftWorktree is a linked worktree that project.locate left as it was.
+type LeftWorktree struct {
+	Path string `json:"path"`
+	Why  string `json:"why" doc:"For people to read."`
+}

@@ -36,7 +36,7 @@ var noPalette = []string{
 	"plugin.search", "plugin.secrets.delete", "plugin.secrets.list",
 	"plugin.uninstall", "pr.auto-merge", "pr.checkbox", "pr.close", "pr.close --closed=false", "pr.draft", "pr.draft --draft=false",
 	"pr.branches", "pr.get", "pr.get --fresh", "pr.list", "pr.open", "pr.revert", "pr.task",
-	"pr.task --kind ask", "pr.task --kind explain", "pr.task --kind findings", "git.branch.delete", "git.branch.restore", "workspace.restore", "project.edit", "project.list", "request.answer", "request.list", "settings.get",
+	"pr.task --kind ask", "pr.task --kind explain", "pr.task --kind findings", "git.branch.delete", "git.branch.restore", "workspace.restore", "project.edit", "project.locate", "project.list", "request.answer", "request.list", "settings.get",
 	"search.promote", "search.list", "search.record", "search.remove", "search.start", "search.report",
 	"search.seen", "search.stop", "settings.reset", "settings.set", "skill.list", "skill.search", "skill.enable", "skill.enable --enabled=false",
 	"skill.install", "skill.setup", "skill.uninstall", "terminal.detach-companion", "terminal.list", "terminal.open",

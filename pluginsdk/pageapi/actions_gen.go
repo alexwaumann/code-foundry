@@ -110,6 +110,8 @@ var (
 	ProjectDelete = action[ProjectDeleteArgs, None]("project.delete", AnyPage, changes("pr.get", "project.list", "worktree.list"), "Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. Only projects there can be deleted. Where the Trash refuses the folder (its volume has none), nothing is deleted. Its worktrees stay where they are, and a repository on GitHub is not touched.")
 	// ProjectEdit is project.edit.
 	ProjectEdit = action[ProjectEditArgs, *ProjectSummary]("project.edit", AnyPage, changes("project.list", "thread.read", "undo.list"), "Change a project's own settings. includeIgnored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env.local, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.")
+	// ProjectLocate is project.locate.
+	ProjectLocate = action[ProjectLocateArgs, *ProjectLocated]("project.locate", AnyPage, changes("diff.file", "diff.get", "git.branch.list", "project.list", "thread.list", "thread.read", "worktree.list"), "Tell a project where its folder went after it was moved or renamed outside the app. The project keeps its id, threads, workspaces and actions; its worktrees are repaired, and its threads and open tabs follow. The folder it was added at must be gone from there, and the new one must be the same repository: the same origin, or without one the commit last checked out. There is no undo: locate it again to correct a wrong folder.", takes(time.Minute))
 	// ProjectNew is project.new.
 	ProjectNew = action[ProjectNewArgs, *ProjectSummary]("project.new", AnyPage, changes("project.list", "worktree.list"), "Start an empty project in ~/.code-foundry/projects/<name>: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.")
 	// ProjectOpen is project.open.
@@ -621,6 +623,12 @@ type ProjectDeleteArgs struct {
 type ProjectEditArgs struct {
 	Project        string `json:"project" doc:"Project id, name, or a path inside it"`
 	IncludeIgnored string `json:"includeIgnored" doc:"The patterns with commas between them, \"\" for none of its own"`
+}
+
+// ProjectLocateArgs are the arguments of project.locate.
+type ProjectLocateArgs struct {
+	Project string `json:"project" doc:"Project id, name, or a path inside it"`
+	Path    string `json:"path" doc:"The folder the project is in now (~ for home)"`
 }
 
 // ProjectNewArgs are the arguments of project.new.

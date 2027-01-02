@@ -39,6 +39,9 @@ type runner struct {
 	// Set by changeMembers under Manager.mu, so a set change whose note never reached the
 	// runner still restarts it at the next idle.
 	dirsStale atomic.Bool
+	// folderMoved: a folder this process runs in moved (folder_moved.go); respawn starts the
+	// next one there. Set with dirsStale, under Manager.mu.
+	folderMoved atomic.Pointer[folderMove]
 	// notes are timeline lines from outside the run goroutine that could not go through a
 	// command (members.go noteFailed), added by the next maybeRestart.
 	notesMu sync.Mutex
