@@ -8,6 +8,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { randomBytes } from "node:crypto";
 import { heldCall, legible, MockRequests } from "./requests";
 import { MockUndos } from "./undos";
+import { followUndoLines, seedChanges } from "./undoLines";
 import { undoPrincipal } from "./undoCaller";
 import { recordThemeUndo, showThemeCard } from "./themeUndo";
 import { threadNeeds } from "./needs";
@@ -1086,6 +1087,7 @@ export class World {
         this.publishThread(s);
       },
       themeCard: (id) => this.themes.cardOf(id),
+      seedChanges: (id, many, at) => seedChanges(this, id, many, at),
       themeUndo: (id, theme, previous) => {
         const c = this.themes.changeOf(theme, previous);
         return c ? recordThemeUndo(this, id, c) : "";
@@ -1672,6 +1674,7 @@ export class World {
   constructor() {
     // Like the daemon: the theme slots list the user's themes first (store/usertheme).
     this.settings.userThemes = () => this.themes.themeSet();
+    followUndoLines(this);
     this.reset();
   }
 

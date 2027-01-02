@@ -51,6 +51,7 @@ import {
   type ThreadItemSchema,
   type ThreadPendingRequestSchema,
   type ThemeItemSchema,
+  type ChangeSchema,
 } from "../src/gen/codefoundry/v1/thread_pb";
 import { scriptAgents, type AgentRunInit } from "./agents";
 import { scriptEmberChat, scriptEmberLive, type EmberChatScript } from "./emberChat";
@@ -77,6 +78,10 @@ type ItemInit = MessageInitShape<typeof ThreadItemSchema>;
 type PendingInit = MessageInitShape<typeof ThreadPendingRequestSchema>;
 export type ThemeItemInit = MessageInitShape<typeof ThemeItemSchema>;
 type HtmlItemInit = MessageInitShape<typeof HtmlItemSchema>;
+export type ChangeInit = MessageInitShape<typeof ChangeSchema>;
+
+/** thread.MaxChanges: the entries a changes item lists; older ones are counted as dropped. */
+const MAX_CHANGES = 50;
 /** One request a Needs-you thread asks (seedAsk): a command to run, or AskUserQuestion's questions. */
 export type MockAsk = { command: string; description: string } | { questions: unknown[] };
 
@@ -189,6 +194,8 @@ export interface ThreadWorld {
   themeCard(id: string): ThemeItemInit["theme"];
   /** The undo of thread id's save that moved theme's slot off previous (mock/themeUndo.ts): its id, "" for none. */
   themeUndo(id: string, theme: string, previous: string): string;
+  /** The undos of thread id's own changes in the scripted changes states (mock/undoLines.ts): their lines. */
+  seedChanges(id: string, many: boolean, at: number): ChangeInit[];
   /** Puts a scheme's slot on a theme (the settings), as theme save --apply does. */
   setThemeSlot(scheme: "dark" | "light", id: string): void;
 }
@@ -372,8 +379,8 @@ function isTimerWake(json: string): boolean {
   }
 }
 
-export type ThreadState = "permission" | "question" | "streaming" | "idle" | "multi" | "subagent" | "agents" | "waiting" | "servers" | "crashed" | "visual" | "html" | "html-idle" | "html-scroll" | "long" | "short-turns" | "html-repeat" | "theme" | "bridge" | "pagelib" | "replies";
-export const THREAD_STATES: readonly ThreadState[] = ["permission", "question", "streaming", "idle", "multi", "subagent", "agents", "waiting", "servers", "crashed", "visual", "html", "html-idle", "html-scroll", "long", "short-turns", "html-repeat", "theme", "bridge", "pagelib", "replies"];
+export type ThreadState = "permission" | "question" | "streaming" | "idle" | "multi" | "subagent" | "agents" | "waiting" | "servers" | "crashed" | "visual" | "html" | "html-idle" | "html-scroll" | "long" | "short-turns" | "html-repeat" | "theme" | "bridge" | "pagelib" | "replies" | "changes" | "changes-many";
+export const THREAD_STATES: readonly ThreadState[] = ["permission", "question", "streaming", "idle", "multi", "subagent", "agents", "waiting", "servers", "crashed", "visual", "html", "html-idle", "html-scroll", "long", "short-turns", "html-repeat", "theme", "bridge", "pagelib", "replies", "changes", "changes-many"];
 
 /** The stderr line of the "crashed" state's claude (Thread.last_error). */
 export const CRASH_STDERR = "error: unknown option '--bogus'";
@@ -1087,6 +1094,45 @@ export class MockThreadLogs {
     return true;
   }
 
+  /**
+   * thread.Manager.ShowChange (store/thread changes.go): the change of a thread's own call, or of
+   * a page's in its tab, in the turn's changes item, a new one after the latest user message;
+   * nothing for an undo that an item shows already.
+   */
+  showChange(id: string, c: ChangeInit): void {
+    if (!this.world.facts(id)) return;
+    const items = this.log(id).items;
+    if (items.some((it) => carries(it, c.undoId ?? ""))) return;
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      if (it?.payload?.case === "userMessage") break;
+      if (it?.payload?.case !== "changes") continue;
+      const entries = [...(it.payload.value.entries ?? []), c];
+      const over = Math.max(0, entries.length - MAX_CHANGES);
+      const value = { entries: entries.slice(over), dropped: (it.payload.value.dropped ?? 0) + over };
+      this.update(id, { ...it, $typeName: undefined, updatedAt: timestampFromDate(new Date()), payload: { case: "changes", value } });
+      return;
+    }
+    this.append(id, this.item(id, { case: "changes", value: { entries: [c], dropped: 0 } }));
+  }
+
+  /**
+   * thread.Manager.MarkUndo: every changes entry, in every thread (a fork's copy too), of the
+   * undo undoId says undone, or what its last run left; false for none.
+   */
+  markUndo(undoId: string, undone: boolean, note: string): boolean {
+    let any = false;
+    for (const [id, l] of this.logs) {
+      for (const it of l.items) {
+        if (it.payload?.case !== "changes" || !carries(it, undoId)) continue;
+        const entries = (it.payload.value.entries ?? []).map((e) => (e.undoId !== undoId ? e : undone ? { ...e, undone: true, note: "" } : { ...e, note }));
+        this.update(id, { ...it, $typeName: undefined, payload: { case: "changes", value: { ...it.payload.value, $typeName: undefined, entries } } });
+        any = true;
+      }
+    }
+    return any;
+  }
+
   /** A new streaming text item (e.g. a subagent's reply arriving while a prompt waits); /delta extends it. */
   stream(id: string, text: string): void {
     this.append(id, this.item(id, { case: "assistantText", value: { text } }, { streaming: true }));
@@ -1686,6 +1732,18 @@ export class MockThreadLogs {
       it({ case: "turnEnd", value: { subtype: "success", durationMs: 24_000n, numTurns: 4, costUsd: 0.04, turnCostUsd: 0.04, stopReason: "end_turn" } }, { at: ago(1, 40) });
       l.seq = l.items.length;
       this.world.setThemeSlot("dark", "ocean-dusk");
+      this.world.setStatus(id, ThreadStatus.IDLE, "at prompt");
+      return;
+    }
+    if (state === "changes" || state === "changes-many") {
+      // The thread tidied the user's projects on its own: its changes, each with the user's
+      // Undo, under the reply (mock/undoLines.ts), one from a page in its tab.
+      it({ case: "userMessage", value: { text: "Tidy up my projects: Web is called Storefront now, docs-old is dead, and drop the Scratch workspace.", attachments: [] } }, { at: ago(2) });
+      tool("Bash", { command: "code-foundry workspace list" }, { output: "Web\nScratch" }, { at: ago(1, 55) });
+      it({ case: "changes", value: { entries: this.world.seedChanges(id, state === "changes-many", ago(1, 50).getTime()), dropped: 0 } }, { at: ago(1, 50) });
+      it({ case: "assistantText", value: { text: "Done. The workspace is called Storefront, docs-old is out of it (its folder is untouched), and Scratch is gone." } }, { at: ago(1, 40) });
+      it({ case: "turnEnd", value: { subtype: "success", durationMs: 30_000n, numTurns: 3, costUsd: 0.03, turnCostUsd: 0.03, stopReason: "end_turn" } }, { at: ago(1, 40) });
+      l.seq = l.items.length;
       this.world.setStatus(id, ThreadStatus.IDLE, "at prompt");
       return;
     }
@@ -2750,4 +2808,13 @@ export class MockThreadLogs {
 
   /** Text for the streaming answer's remainder (finish). */
   static readonly answerRest = ANSWER_REST;
+}
+
+/** thread carries: whether it shows the change of undo, a card that carries it or a changes item that lists it. */
+function carries(it: ItemInit, undo: string): boolean {
+  if (!undo) return false;
+  const p = it.payload;
+  if (p?.case === "theme") return p.value.undoId === undo;
+  if (p?.case === "changes") return p.value.entries?.some((e) => e.undoId === undo) ?? false;
+  return false;
 }

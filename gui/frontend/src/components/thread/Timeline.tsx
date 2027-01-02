@@ -82,6 +82,9 @@ function estimate(r: { type: string; page?: string; lines?: readonly unknown[]; 
       return r.page ? 78 : 180;
     case "theme":
       return 132;
+    case "changes":
+      // Its margins and a line or two of 26px.
+      return 56;
     default:
       return 26;
   }

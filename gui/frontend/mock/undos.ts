@@ -34,6 +34,17 @@ interface MockUndo extends UndoHow {
   back: () => Promise<{ done: string[]; refused: { part: string; code: string; error: string }[] }>;
 }
 
+/** A record as the registry shows it in a thread: its expiry absent for a lasting one. */
+export interface RecordedUndo {
+  id: string;
+  command: string;
+  principal: string;
+  label: string;
+  loses?: string;
+  createdAt: number;
+  expiresAt?: number;
+}
+
 /** undo.Standing: where what a lasting undo took stands, and why ("" as left). */
 export interface Standing {
   stands: UndoStands;
@@ -49,6 +60,8 @@ export class MockUndos {
   /** Where each lasting undo stood at the last recheck, by id. */
   private seen = new Map<string, string>();
   readonly changes = new Hub<string>();
+  /** Registry.showChange: told of each record (mock/undoLines.ts). */
+  onRecord: (u: RecordedUndo) => void = () => {};
 
   /** publish: the events stream's undo source, which gets event() per change (api/undo_events.go). */
   constructor(private readonly publish: (e: MessageInitShape<typeof UndoEventSchema>) => void = () => {}, private readonly now: () => number = Date.now) {}
@@ -87,6 +100,7 @@ export class MockUndos {
     const u: MockUndo = { id, command, principal, label, createdAt: this.now(), back, ...how };
     this.live.unshift(u);
     this.changed(id);
+    this.onRecord({ id, command, principal, label, createdAt: u.createdAt, ...(u.loses && { loses: u.loses }), ...(!u.stands && { expiresAt: u.createdAt + FOR_MS }) });
     return JSON.stringify(this.envelope(u));
   }
 
