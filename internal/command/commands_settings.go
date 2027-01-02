@@ -276,6 +276,9 @@ func RegisterSettings(r *Registry, d SettingsDeps) error {
 					if err != nil {
 						return Result{}, InvalidArg("value", "%s: %v", key, err)
 					}
+					if err := viewChoiceRefusal(ctx, r, key, value); err != nil {
+						return Result{}, err
+					}
 					values[key], fields[key] = value, f
 					keys = append(keys, key)
 				}

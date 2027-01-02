@@ -51,8 +51,9 @@ func threadWorkspaceOf(ctx context.Context, b ThreadBackend, id string) string {
 }
 
 // threadProjectAdd is thread.project.add: a project joins a thread's set, with a
-// checkout placed as thread new places one.
-func threadProjectAdd(b ThreadBackend) Command {
+// checkout placed as thread new places one. Its message names the project as the user knows
+// it, also when the call gave its id.
+func threadProjectAdd(r *Registry, b ThreadBackend) Command {
 	return Command{
 		Name: "thread.project.add",
 		Page: &PageAction{
@@ -76,7 +77,7 @@ func threadProjectAdd(b ThreadBackend) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			msg := fmt.Sprintf("added %s to thread %s (%s)", a.String("project"), threadLabel(s), projectCount(len(s.GetProjectIds())))
+			msg := fmt.Sprintf("added %s to thread %s (%s)", r.projectNamer(ctx)(a.String("project")), threadLabel(s), projectCount(len(s.GetProjectIds())))
 			return Result{Message: msg + setChangeNote(before, s), JSON: publicrecord.Thread(s)}, nil
 		},
 	}
@@ -84,7 +85,7 @@ func threadProjectAdd(b ThreadBackend) Command {
 
 // threadProjectRemove is thread.project.remove: a member that is not the cwd's leaves
 // the set; its checkout stays on disk, uncommitted work and all.
-func threadProjectRemove(b ThreadBackend) Command {
+func threadProjectRemove(r *Registry, b ThreadBackend) Command {
 	return Command{
 		Name:        "thread.project.remove",
 		Page:        &PageAction{Changes: []string{"thread.list", "thread.read", "worktree.list"}},
@@ -106,7 +107,7 @@ func threadProjectRemove(b ThreadBackend) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			msg := fmt.Sprintf("removed %s from thread %s (%s); its checkout stays on disk", a.String("project"), threadLabel(s), projectCount(len(s.GetProjectIds())))
+			msg := fmt.Sprintf("removed %s from thread %s (%s); its checkout stays on disk", r.projectNamer(ctx)(a.String("project")), threadLabel(s), projectCount(len(s.GetProjectIds())))
 			return Result{Message: msg + setChangeNote(before, s), JSON: publicrecord.Thread(s)}, nil
 		},
 	}

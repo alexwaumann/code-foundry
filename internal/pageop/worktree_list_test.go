@@ -305,7 +305,7 @@ func TestWorktreeListFollowsARepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	until("without its folder", func(_ pageapi.WorktreeListResult, failed string) bool {
-		return strings.HasPrefix(failed, "unavailable: cannot read the project's checkouts: project directory: ")
+		return failed == "unavailable: cannot read the project's checkouts: its folder is not there: moved or deleted"
 	})
 	if err := os.Rename(repo+"-away", repo); err != nil {
 		t.Fatal(err)

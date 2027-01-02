@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -376,7 +375,7 @@ func TestGitStatusFailures(t *testing.T) {
 	if err := os.Rename(f.project, away); err != nil {
 		t.Fatal(err)
 	}
-	if s := refresh(); s.State != GitUnavailable || len(s.Checkouts) != 0 || !strings.Contains(s.Error, "no such file") {
+	if s := refresh(); s.State != GitUnavailable || len(s.Checkouts) != 0 || s.Error != errFolderGone.Error() {
 		t.Fatalf("without its folder = %+v", s)
 	}
 	if err := os.Rename(away, f.project); err != nil {

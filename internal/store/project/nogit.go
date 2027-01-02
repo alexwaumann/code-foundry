@@ -26,10 +26,17 @@ import (
 // from. Conventional-commits form; it is the user's repository, not Code Foundry's.
 const initialCommitMessage = "chore: initial commit"
 
+// errFolderGone is a project's error (Project.error, project list) when its folder is not there:
+// the user moved or deleted it, which is not a fault to report with stat's words.
+var errFolderGone = errors.New("its folder is not there: moved or deleted")
+
 // probeGit reports whether dir is a git project (has .git). It fails when dir does not
-// exist or is not a directory, like a reconcile of a moved repository.
+// exist (errFolderGone) or is not a directory, like a reconcile of a moved repository.
 func probeGit(dir string) (bool, error) {
 	fi, err := os.Stat(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, errFolderGone
+	}
 	if err != nil {
 		return false, fmt.Errorf("project directory: %w", err)
 	}

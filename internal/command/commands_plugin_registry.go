@@ -223,6 +223,12 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, dev PluginBack
 				name := a.String("plugin")
 				return uninstallConfirm(installedPlugin(ctx, r, name), name, a.Bool("purge"), pluginThreadCount(ctx, threads, name))
 			},
+			// A built-in cannot be uninstalled: it is refused at once, with what to do instead,
+			// rather than after a question whose yes would be refused.
+			ConfirmIf: func(ctx context.Context, _ Context, a Args) bool {
+				p := installedPlugin(ctx, r, a.String("plugin"))
+				return p == nil || !p.BuiltIn
+			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				name := a.String("plugin")

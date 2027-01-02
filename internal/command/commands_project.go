@@ -158,6 +158,26 @@ func unregisterConfirm(name string) string {
 const unregisterDetail = "Its actions and settings are deleted. Adding it again does not bring them back. " +
 	"The folder stays where it is. Threads in it lose their worktree."
 
+// unregisterDetailUnread is that text for a project whose folder cannot be read, such as one the
+// user moved: there is no folder to stay where it is.
+const unregisterDetailUnread = "Its actions and settings are deleted. Adding it again does not bring them back. " +
+	"Nothing on disk is touched. Threads in it lose their worktree."
+
+// unregisterDetailOf is project.remove's detail for project id: unregisterDetailUnread when
+// project.list says that its folder cannot be read.
+func unregisterDetailOf(ctx context.Context, r *Registry, id string) string {
+	list, err := readOperation[pageapi.ProjectListResult](ctx, r, "project.list", nil)
+	if err != nil {
+		return unregisterDetail
+	}
+	for _, p := range list.Items {
+		if p.ID == id && p.Error != "" {
+			return unregisterDetailUnread
+		}
+	}
+	return unregisterDetail
+}
+
 // RegisterProject registers project.list, project.remove, worktree.new, worktree.delete,
 // git.branch.delete, git.init, project.rename and project.edit. Adding a project is project.add
 // (commands_project_add.go), and git.fetch reads a project's status again (commands_gitops.go).
@@ -201,7 +221,11 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 				lines := make([]string, len(list.Items))
 				for i, p := range list.Items {
 					lines[i] = fmt.Sprintf("%s (%s) %s", p.Name, p.ID, p.Path)
-					if !p.Git {
+					// A folder that cannot be read says why, first: whether it has git is not known then.
+					switch {
+					case p.Error != "":
+						lines[i] += " (" + p.Error + ")"
+					case !p.Git:
 						lines[i] += " (no git)"
 					}
 				}
@@ -223,7 +247,8 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			ConfirmLabel:  "Remove project",
 			// The GUI passes the id: the question names the project.
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
-				return unregisterConfirm(legible(r.projectNamer(ctx)(a.String("project")))), unregisterDetail
+				id := a.String("project")
+				return unregisterConfirm(legible(r.projectNamer(ctx)(id))), unregisterDetailOf(ctx, r, id)
 			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {

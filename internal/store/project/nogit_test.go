@@ -68,6 +68,10 @@ func TestProbeGit(t *testing.T) {
 			if got != tt.want || (err != nil) != tt.wantErr {
 				t.Fatalf("probeGit = %v, %v; want %v, err %v", got, err, tt.want, tt.wantErr)
 			}
+			// A folder that is not there says so in the user's words, not stat's.
+			if gone := errors.Is(err, errFolderGone); gone != (tt.name == "missing") {
+				t.Errorf("probeGit err = %v, gone %v", err, gone)
+			}
 		})
 	}
 }

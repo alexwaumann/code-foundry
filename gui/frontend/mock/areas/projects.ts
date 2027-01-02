@@ -468,7 +468,8 @@ function projectCommands(world: World): CommandEntry[] {
         const one = a.project ?? "";
         const ps = one ? [projectOf(world, one)] : world.projectsInOrder();
         const json = JSON.stringify(await world.operationResult("project.list", one ? { project: one } : {}));
-        const lines = ps.map((p) => `${p.name} (${p.id}) ${p.path}${p.git === false ? " (no git)" : ""}`);
+        // A folder that cannot be read says why, first (commands_project.go).
+        const lines = ps.map((p) => `${p.name} (${p.id}) ${p.path}${p.error ? ` (${p.error})` : p.git === false ? " (no git)" : ""}`);
         return { message: lines.length === 0 ? "no projects" : lines.join("\n"), resultJson: json };
       },
     }),
@@ -486,7 +487,7 @@ function projectCommands(world: World): CommandEntry[] {
       when: hasProject,
       confirm: (_ctx, a) => [
         `Remove “${name(a.project ?? "")}” from Code Foundry?`,
-        "Its actions and settings are deleted. Adding it again does not bring them back. The folder stays where it is. Threads in it lose their worktree.",
+        `Its actions and settings are deleted. Adding it again does not bring them back. ${world.projects.get(a.project ?? "")?.error ? "Nothing on disk is touched." : "The folder stays where it is."} Threads in it lose their worktree.`,
       ],
       run: (_ctx, a) => {
         unregister(world, a.project ?? "");
