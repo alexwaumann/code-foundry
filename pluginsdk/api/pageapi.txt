@@ -4209,7 +4209,7 @@ WorkspaceEditArgs.Name string `json:"name,omitempty"`
 WorkspaceEditArgs.Primary string `json:"primary,omitempty"`
 WorkspaceEditArgs.RemoveProject []string `json:"removeProject,omitempty"`
 WorkspaceEditArgs.Root string `json:"root,omitempty"`
-WorkspaceEditArgs.Workspace string `"json:\"workspace\" doc:\"Workspace id or name (`active`: the active one)\""`
+WorkspaceEditArgs.Workspace string `"json:\"workspace,omitempty\" doc:\"Workspace id or name (default, or `active`: the active workspace)\""`
 type WorkspaceListArgs struct
 WorkspaceListArgs.Workspace string `json:"workspace,omitempty"`
 type WorkspaceListResult struct

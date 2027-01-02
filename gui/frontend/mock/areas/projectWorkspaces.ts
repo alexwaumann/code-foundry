@@ -135,6 +135,19 @@ export function workspaceCommands(world: World, addFolder: (root: string, name: 
       return params;
     },
   });
+  appDialog("workspace.edit", {
+    view: "workspace.edit",
+    name: "the Edit Workspace dialog",
+    shows: "workspace.list",
+    params: (_w, call, values) => {
+      const given = (n: string) => values[n] !== undefined && (call.given?.has(n) ?? true);
+      if (given("root")) throw new CommandError("invalid", 'argument "root": the Edit Workspace dialog does not ask for root: give it without ask');
+      // The window names workspaces by id; one that does not exist is refused here, not in the dialog.
+      const params: Record<string, string> = { workspace: findWorkspace(world, wsRef(call, values)).id };
+      for (const n of ["name", "add-project", "remove-project", "primary"]) if (given(n)) params[n] = values[n] ?? "";
+      return params;
+    },
+  });
   return [
     verb("workspace.new", {
       run: (_ctx, a) => {

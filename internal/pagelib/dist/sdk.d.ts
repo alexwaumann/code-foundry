@@ -4589,8 +4589,8 @@ declare module "@cf/view" {
       /** Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links. The result waits for the page's watches of undo.list, workspace.list. */
       "workspace.edit": [
           {
-              /** Workspace id or name (`active`: the active one) */
-              workspace: string;
+              /** Workspace id or name (default, or `active`: the active workspace) */
+              workspace?: string;
               /** A new name (names are unique, whatever their case) */
               name?: string;
               /** Projects to add (id, name, or absolute path), comma-separated or repeated */

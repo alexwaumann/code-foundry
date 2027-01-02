@@ -65,6 +65,7 @@ const COMMANDS: CommandView[] = [
   cmd("project.publish", "Publish to GitHub", "Project", [arg("project", { pick: "project" }), arg("owner")]),
   cmd("project.new", "New Project", "Project2", [arg("name", { required: true })]),
   cmd("workspace.rename", "Rename Workspace", "Workspace", [arg("workspace", { pick: "workspace" }), arg("name", { required: true, description: "New name" })]),
+  cmd("workspace.edit", "Edit Workspace", "Workspace", [arg("workspace", { pick: "workspace" }), arg("name"), arg("add-project"), arg("remove-project"), arg("primary"), arg("root")]),
   cmd("thread.project.add", "Add Project to Thread", "Thread", [arg("thread", { pick: "thread" }), arg("project", { required: true })]),
   cmd("thread.move", "Move Thread to a Project or Workspace…", "Thread", [arg("thread", { pick: "thread" })]),
   cmd("worktree.delete", "Remove Worktree", "Worktree", [arg("worktree", { pick: "worktree" })]),
@@ -246,6 +247,16 @@ describe("a command that picks what it acts on", () => {
     await settle();
     expect(screen.getByTestId("publish-dialog").dataset.project).toBe("repo-sk");
     expect(invocationsOf("project.publish")).toEqual([]);
+  });
+
+  it("opens Edit Workspace for the workspace picked, asking nothing in the palette", async () => {
+    await openPalette();
+    render(<AppDialogOutlet />);
+    fireEvent.click(row("workspace.edit …") as HTMLElement);
+    await settle();
+    await pickOn("login");
+    expect(screen.getByTestId<HTMLInputElement>("edit-workspace-name").value).toBe("login");
+    expect(invocationsOf("workspace.edit")).toEqual([]);
   });
 });
 

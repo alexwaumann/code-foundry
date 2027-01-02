@@ -295,7 +295,7 @@ export interface CommandArgNames {
   "view.back": never;
   "view.find": "in" | "to";
   "view.forward": never;
-  "workspace.edit": "add-project" | "name" | "primary" | "reason" | "remove-project" | "root" | "workspace";
+  "workspace.edit": "add-project" | "dialog" | "name" | "primary" | "reason" | "remove-project" | "root" | "window" | "workspace";
   "workspace.list": "select" | "watch" | "workspace";
   "workspace.new": "dialog" | "name" | "primary" | "projects" | "root" | "window";
   "workspace.open": "focus" | "pane" | "workspace";

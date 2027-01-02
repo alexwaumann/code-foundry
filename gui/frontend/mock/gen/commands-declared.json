@@ -3407,8 +3407,14 @@
         "add-project": {
           "id": "project"
         },
+        "dialog": {
+          "internal": "window"
+        },
+        "window": {
+          "internal": "window"
+        },
         "workspace": {
-          "required": true
+          "context": "workspace"
         }
       }
     },

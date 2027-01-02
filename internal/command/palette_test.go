@@ -49,7 +49,7 @@ var noPalette = []string{
 	"undo.list", "undo.run", // the palette's Undo… picks from undo.list
 	"usage.get",
 	"diff.open", "file.open", "url.open", "view.find",
-	"workspace.edit", "workspace.edit active", "workspace.list", "worktree.list",
+	"workspace.edit active", "workspace.list", "worktree.list",
 	"file.apps",
 	"layout.get", "layout.window", "pane.focus", "pane.move", "pane.resize", "space.move", "tab.focus", "tab.move", "help.open shortcuts", "thread.open",
 	"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.take", "composer.open",

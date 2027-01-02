@@ -7,6 +7,10 @@ const (
 	// ViewWorkspaceNew is workspace.new's: the New Workspace dialog, with the "name" and
 	// "projects" params that the call gives.
 	ViewWorkspaceNew = "workspace.new"
+	// ViewWorkspaceEdit is workspace.edit's: the Edit Workspace dialog for the "workspace"
+	// param's workspace, with the "name", "add-project", "remove-project" and "primary" params
+	// that the call gives.
+	ViewWorkspaceEdit = "workspace.edit"
 	// ViewActionAdd is action.add's: the action editor for a new action of the "project"
 	// param's project.
 	ViewActionAdd = "action.add"
