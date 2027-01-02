@@ -24,6 +24,7 @@ import { cleanedWorktrees } from "../publicRecords";
 import { renameProjectIn } from "../projectRename";
 import { setIncludeIgnoredIn } from "../includeIgnored";
 import { withProjectUndo } from "./projectUndo";
+import { undoPrincipal } from "../undoCaller";
 import { ConfirmNeeded, mergedClean, type MockProject, type MockWorktree, type World } from "../world";
 import type { AreaCommands } from "./area";
 import { fetchOp, gitOpResult, gitOpsCommands, notGit, whyNotGit } from "./projectGitOps";
@@ -160,7 +161,7 @@ function deleteBranch(
   if (remote) for (const w of project.worktrees) if (w.status.upstream === `origin/${b}`) world.setCheckoutStatus(w.path, () => ({ ahead: 0, behind: 0 }));
   if (!local && !remote) throw new CommandError("notfound", `not found: no branch ${b} in ${project.name} ${o.remote ? "locally or on origin" : "locally"}`);
   const based = remote && project.githubSlug ? world.gh.prDetails.branchDeleted(project.githubSlug, b, project.defaultBranch, o.force) : [];
-  // The commits it was at, for git.branch.restore.
+  // The commits it was at, at which its undo makes it again.
   const tips = { localCommit: local ? tipOf(b) : "", remoteCommit: remote ? tipOf(b) : "" };
   return {
     localDeleted: local,
@@ -175,6 +176,34 @@ function tipOf(branch: string): string {
   let h = 0;
   for (const c of branch) h = (h * 31 + (c.codePointAt(0) ?? 0)) >>> 0;
   return h.toString(16).padStart(8, "0").repeat(5);
+}
+
+/**
+ * out with git.branch.delete's undo (commands_project_branch_undo.go): a part for each place the
+ * branch went from, made again at the commit it was at, and left where one of that name is there
+ * again. What the delete did on GitHub stays.
+ */
+function withBranchUndo(world: World, ctx: UiContext | undefined, a: Record<string, string>, res: { localCommit: string; remoteCommit: string }, out: InvokeOut): InvokeOut {
+  const projectId = a.project ?? "", branch = a.branch ?? "";
+  const parts = [...(res.localCommit ? [{ id: branch, commit: res.localCommit, originCommit: "" }] : []), ...(res.remoteCommit ? [{ id: `origin/${branch}`, commit: "", originCommit: res.remoteCommit }] : [])];
+  if (parts.length === 0) return out;
+  const remote = a.remote === "true";
+  const label = `Deleted branch “${branch}”${remote ? " here and on origin" : ""}`;
+  const loses = !remote ? "" : a.force === "true" ? "Pull requests that GitHub closed with it stay closed" : "Pull requests moved off it stay where they went";
+  const undoJson = world.undos.record(undoPrincipal(ctx), "git.branch.delete", label, () => {
+    const done: string[] = [], refused: { part: string; code: string; error: string }[] = [];
+    for (const p of parts) {
+      try {
+        restoreBranch(world, { projectId, branch, commit: p.commit, originCommit: p.originCommit });
+        done.push(p.id);
+      } catch (err) {
+        const why = err instanceof Error ? err.message : String(err);
+        refused.push({ part: p.id, code: why.includes("exists again") ? "changed" : "failed", error: why });
+      }
+    }
+    return Promise.resolve({ done, refused });
+  }, { class: "compensating", loses });
+  return undoJson ? { ...out, undoJson } : out;
 }
 
 /** Store.RestoreBranch: the branch made again where a commit is given, unless one of that name is there again. */
@@ -530,7 +559,7 @@ function projectCommands(world: World): CommandEntry[] {
         a.remote === "true"
           ? [`Delete “${a.branch ?? ""}” here and on origin?`, "Its commits that are on no other branch are lost, and open pull requests based on it are closed."]
           : [`Delete “${a.branch ?? ""}”?`, "Its commits that are on no other branch are lost."],
-      run: (_ctx, a) => {
+      run: (ctx, a) => {
         const branch = a.branch ?? "";
         const res = deleteBranch(world, { projectId: a.project ?? "", branch, force: a.force === "true", remote: a.remote === "true" });
         const where = [...(res.localDeleted ? ["locally"] : []), ...(res.remoteDeleted ? ["on origin"] : [])];
@@ -539,14 +568,11 @@ function projectCommands(world: World): CommandEntry[] {
         const numbers = (ns: number[]) => ns.map((n) => `#${String(n)}`).join(", ");
         if (res.movedPullRequests.length > 0) message += `; moved ${numbers(res.movedPullRequests)} to ${res.movedTo}`;
         if (res.closedPullRequests.length > 0) message += `; GitHub closes ${numbers(res.closedPullRequests)}, based on it`;
-        if (res.localCommit || res.remoteCommit) {
-          const back = `git.branch.restore ${branch} --project ${a.project ?? ""}${res.localCommit ? ` --commit ${res.localCommit}` : ""}${res.remoteCommit ? ` --origin-commit ${res.remoteCommit}` : ""}`;
-          message += `; ${back} makes it again`;
-        }
-        return Promise.resolve({
+        const out = {
           message,
           resultJson: JSON.stringify({ branch, local: res.localDeleted, remote: res.remoteDeleted, ...(res.localCommit && { commit: res.localCommit }), ...(res.remoteCommit && { originCommit: res.remoteCommit }) }),
-        });
+        };
+        return Promise.resolve(withBranchUndo(world, ctx, a, res, out));
       },
     }),
     verb("git.branch.restore", {

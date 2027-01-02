@@ -12,6 +12,8 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // Emitter records intents and reports Delivered (receivers) for each, and OpenWindows
@@ -183,6 +185,9 @@ type Project struct {
 	DeletedBranch *command.DeleteBranchResult
 	// RestoreErr, when set, is RestoreBranch's error.
 	RestoreErr error
+	// BranchWhere is BranchStands' answer for a deleted branch, by its part's id ("work",
+	// "origin/work"); one not in it is gone, as the delete left it.
+	BranchWhere map[string]undo.Where
 	// Lost is LostCommits' answer for a branch; LostErr its error (also for one not in Lost,
 	// which without it is 0).
 	Lost    map[string]int
@@ -257,16 +262,29 @@ func (f *Project) RemoveWorktree(_ context.Context, p command.RemoveWorktreePara
 }
 
 // DeleteBranch records the request and answers that the local branch went, and
-// origin's when asked, or with DeletedBranch.
-func (f *Project) DeleteBranch(_ context.Context, p command.DeleteBranchParams) (*command.DeleteBranchResult, error) {
+// origin's when asked, or with DeletedBranch. It records the call's undo, as the project store
+// does, for the commits its answer names.
+func (f *Project) DeleteBranch(ctx context.Context, p command.DeleteBranchParams) (*command.DeleteBranchResult, error) {
 	f.record(p)
 	if f.Err != nil {
 		return nil, f.Err
 	}
+	res := &command.DeleteBranchResult{LocalDeleted: true, RemoteDeleted: p.Remote}
 	if f.DeletedBranch != nil {
-		return f.DeletedBranch, nil
+		res = f.DeletedBranch
 	}
-	return &command.DeleteBranchResult{LocalDeleted: true, RemoteDeleted: p.Remote}, nil
+	var parts []undo.Part
+	if res.LocalDeleted && res.LocalCommit != "" {
+		parts = append(parts, project.BranchGone{Project: p.ProjectID, Branch: p.Branch, Tip: res.LocalCommit}.Part())
+	}
+	if res.RemoteDeleted && res.RemoteCommit != "" {
+		parts = append(parts, project.BranchGone{Project: p.ProjectID, Branch: p.Branch, Origin: true, Tip: res.RemoteCommit}.Part())
+	}
+	if err := undo.RecordPending(ctx, parts...); err != nil {
+		return nil, err
+	}
+	undo.Happened(ctx, parts...)
+	return res, nil
 }
 
 // RestoreBranch records the request and answers that the branch came back where a commit was
@@ -277,6 +295,15 @@ func (f *Project) RestoreBranch(_ context.Context, p command.RestoreBranchParams
 		return nil, err
 	}
 	return &command.RestoreBranchResult{Local: p.Commit != "", Remote: p.OriginCommit != ""}, nil
+}
+
+// BranchStands answers what BranchWhere has for the deleted branch, by its part's id ("work",
+// "origin/work"); one not in it is gone, as the delete left it.
+func (f *Project) BranchStands(_ context.Context, b project.BranchGone) (undo.Where, string) {
+	if w, ok := f.BranchWhere[b.Part().ID]; ok {
+		return w, "changed in the test"
+	}
+	return undo.AsLeft, ""
 }
 
 // LostCommits answers what Lost has for the branch, after LostWait.

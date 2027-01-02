@@ -67,7 +67,7 @@ export interface DeclaredCommand {
    * Command.Internal: only the app's window runs it (window, and question for the answer to one),
    * only the agent search it belongs to, only the user, or only Ember and the user.
    */
-  internal?: "window" | "question" | "search" | "user" | "ember";
+  internal?: "window" | "question" | "search" | "user" | "ember" | "undo";
   noKeybinding?: boolean;
   keybindingsYield?: boolean;
   /** The funcs the Go Command sets, which follow state and so are the mock entry's to supply. */

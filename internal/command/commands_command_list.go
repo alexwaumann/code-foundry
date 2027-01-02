@@ -25,7 +25,7 @@ type CatalogQuery struct {
 }
 
 // owners are who alone may call a command that is internal, in the words of command.list.
-var owners = map[Internal]pageapi.CommandOwner{ForWindow: "window", ForUser: "user", ForEmber: "ember", ForSearch: "search"}
+var owners = map[Internal]pageapi.CommandOwner{ForWindow: "window", ForUser: "user", ForEmber: "ember", ForSearch: "search", ForUndo: "undo"}
 
 // Refusal is what a caller hears who may not call the command name, which command.list marks as
 // owner's alone; "" for one that anybody may call.
@@ -199,6 +199,7 @@ var ownerWords = map[pageapi.CommandOwner]string{
 	"user":   "only the user, in the window or a terminal of theirs",
 	"ember":  "only Ember and the user",
 	"search": "only the agent search it belongs to",
+	"undo":   "only undo run, as the way back of the change it recorded",
 }
 
 // formatCommand is command.list's text for one command in full.

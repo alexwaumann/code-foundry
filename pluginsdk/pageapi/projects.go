@@ -73,11 +73,12 @@ type DeletedBranch struct {
 	Branch       string `json:"branch"`
 	Local        bool   `json:"local" doc:"The branch was here, and is deleted."`
 	Remote       bool   `json:"remote" doc:"With remote: origin had it, and it is deleted there."`
-	Commit       string `json:"commit,omitempty" doc:"The commit the branch was at here, which git.branch.restore makes it again at."`
-	OriginCommit string `json:"originCommit,omitempty" doc:"The commit origin's branch was at, which git.branch.restore makes it again at there. Left out when force went on without reading it."`
+	Commit       string `json:"commit,omitempty" doc:"The commit the branch was at here, at which the delete's undo makes it again."`
+	OriginCommit string `json:"originCommit,omitempty" doc:"The commit origin's branch was at, at which the delete's undo makes it again there. Left out when force went on without reading it."`
 }
 
-// RestoredBranch is where git.branch.restore made a deleted branch again.
+// RestoredBranch is where git.branch.restore, the way back of git.branch.delete's undo, made a
+// deleted branch again.
 type RestoredBranch struct {
 	Branch string `json:"branch"`
 	Local  bool   `json:"local" doc:"The branch is here again."`

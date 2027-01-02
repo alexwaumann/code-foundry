@@ -180,9 +180,6 @@
     "git.branch.list": {
       "result": "ProjectRefs"
     },
-    "git.branch.restore": {
-      "result": "RestoredBranch"
-    },
     "git.fetch": {
       "result": "GitOp"
     },
@@ -1945,7 +1942,8 @@
         "window",
         "user",
         "ember",
-        "search"
+        "search",
+        "undo"
       ]
     },
     "Commands": {
@@ -7761,22 +7759,6 @@
           "name": "commit",
           "type": "string",
           "optional": true
-        }
-      ]
-    },
-    "RestoredBranch": {
-      "fields": [
-        {
-          "name": "branch",
-          "type": "string"
-        },
-        {
-          "name": "local",
-          "type": "boolean"
-        },
-        {
-          "name": "remote",
-          "type": "boolean"
         }
       ]
     },

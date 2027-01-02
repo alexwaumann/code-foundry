@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // Errors returned by the store's methods. They are wrapped with detail; test with errors.Is.
@@ -439,6 +441,9 @@ type GitReader interface {
 	CompareFile(ctx context.Context, req CompareFileRequest) (CompareSides, error)
 	// LostCommits counts the commits that deleting a branch would lose (branch_restore.go).
 	LostCommits(ctx context.Context, projectID, branch string, remote bool) (int, error)
+	// BranchStands is how a branch that a delete took stands now, beside that delete
+	// (branch_undo.go).
+	BranchStands(ctx context.Context, b BranchGone) (undo.Where, string)
 }
 
 // GitChanges changes a project's repository at a user's request. It knows what git refuses,

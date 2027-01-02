@@ -538,6 +538,7 @@ CommandOwner has "window"
 CommandOwner has "user"
 CommandOwner has "ember"
 CommandOwner has "search"
+CommandOwner has "undo"
 func (CommandOwner) Values() []string
 type Commands struct
 Commands.Items []Command `json:"items"`
@@ -1257,11 +1258,6 @@ GitBranchListArgs.Branch string `json:"branch,omitempty"`
 GitBranchListArgs.Limit int `json:"limit,omitempty"`
 GitBranchListArgs.Project string `json:"project"`
 GitBranchListArgs.Query string `json:"query,omitempty"`
-type GitBranchRestoreArgs struct
-GitBranchRestoreArgs.Branch string `json:"branch"`
-GitBranchRestoreArgs.Commit string `json:"commit,omitempty"`
-GitBranchRestoreArgs.OriginCommit string `json:"originCommit,omitempty"`
-GitBranchRestoreArgs.Project string `json:"project"`
 type GitFetchArgs struct
 GitFetchArgs.Project string `json:"project,omitempty"`
 GitFetchArgs.Worktree string `json:"worktree,omitempty"`
@@ -4419,7 +4415,6 @@ var FileViewable = read[FileViewableArgs, ViewableFiles]("file.viewable", AnyPag
 var FileWrite = carryingAction[FileWriteArgs, *FileWritten]("file.write", AnyPage)
 var GitBranchDelete = action[GitBranchDeleteArgs, *DeletedBranch]("git.branch.delete", AnyPage)
 var GitBranchList = watch[GitBranchListArgs, ProjectRefs]("git.branch.list", AnyPage)
-var GitBranchRestore = action[GitBranchRestoreArgs, *RestoredBranch]("git.branch.restore", AnyPage)
 var GitFetch = action[GitFetchArgs, *GitOp]("git.fetch", AnyPage)
 var GitInit = action[GitInitArgs, *ProjectSummary]("git.init", AnyPage)
 var GitLog = readFixed[GitLogArgs, GitHistory]("git.log", AnyPage)

@@ -10,6 +10,8 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -66,8 +68,8 @@ type DeleteBranchResult struct {
 	MovedPullRequests  []int32
 	MovedTo            string
 	ClosedPullRequests []int32
-	// The commits the branch was at where it went, at which git.branch.restore makes it again:
-	// origin's is "" only when force went on without reading it.
+	// The commits the branch was at where it went, at which its undo makes it again: origin's
+	// is "" only when force went on without reading it.
 	LocalCommit, RemoteCommit string
 }
 
@@ -105,8 +107,11 @@ type ProjectBackend interface {
 	CreateWorktree(context.Context, CreateWorktreeParams) (*v1.Worktree, error)
 	RemoveWorktree(context.Context, RemoveWorktreeParams) error
 	DeleteBranch(context.Context, DeleteBranchParams) (*DeleteBranchResult, error)
-	// RestoreBranch makes a deleted branch again (git.branch.restore).
+	// RestoreBranch makes a deleted branch again (git.branch.restore, the way back of
+	// git.branch.delete's undo).
 	RestoreBranch(context.Context, RestoreBranchParams) (*RestoreBranchResult, error)
+	// BranchStands is how a branch that git.branch.delete took stands now, beside that delete.
+	BranchStands(context.Context, project.BranchGone) (undo.Where, string)
 	// LostCommits counts the commits that deleting a branch would lose, from what is here
 	// (git.branch.delete's question).
 	LostCommits(ctx context.Context, projectID, branch string, remote bool) (int, error)

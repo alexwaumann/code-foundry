@@ -227,6 +227,8 @@ export function internalRefusal(command: string, declared: DeclaredCommand | und
       return `${command} is the user's alone: only they run it, in the app or in a terminal of theirs`;
     case "ember":
       return `${command} is Ember's own: only Ember and the user run it; send Ember a message instead`;
+    case "undo":
+      return `${command} is an undo's way back: only undo run runs it, with what the change recorded`;
     default:
       return `${command} is the app's own: only its window runs it`;
   }
@@ -248,6 +250,8 @@ export function mayRunInternal(declared: DeclaredCommand | undefined, ctx: UiCon
       return window || (cli && !caller);
     case "ember":
       return window || (cli && (!caller || caller === ember));
+    case "undo":
+      return false; // the mock's undos put a change back themselves (undos.ts)
     default:
       return window;
   }

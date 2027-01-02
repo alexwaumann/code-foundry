@@ -43,7 +43,7 @@ func (CommandKind) Values() []string { return []string{"action", "read"} }
 // CommandOwner is who alone may call a command that is the app's own part.
 type CommandOwner string
 
-func (CommandOwner) Values() []string { return []string{"window", "user", "ember", "search"} }
+func (CommandOwner) Values() []string { return []string{"window", "user", "ember", "search", "undo"} }
 
 // Commands is command.list's result.
 type Commands struct {
@@ -61,7 +61,7 @@ type Command struct {
 	Asks     bool         `json:"asks,omitempty" doc:"It can wait for the user's yes when a thread or a page calls it."`
 	Dialog   bool         `json:"dialog,omitempty" doc:"It has a dialog in the app, which a call with ask opens with what the call gives filled in, and whose answer is the call's."`
 	Pick     bool         `json:"pick,omitempty" doc:"It has a picker in the app, which a call with pick opens, and whose answer is what the user picked."`
-	Internal CommandOwner `json:"internal,omitempty" doc:"Who alone may call it: window, the app's window; user, the user, in the window or a terminal of theirs; ember, Ember and the user; search, an agent search's own run. Left out for what everybody may call. Given with all, or with command."`
+	Internal CommandOwner `json:"internal,omitempty" doc:"Who alone may call it: window, the app's window; user, the user, in the window or a terminal of theirs; ember, Ember and the user; search, an agent search's own run; undo, undo run alone, as the way back of a change. Left out for what everybody may call. Given with all, or with command."`
 	// With command.
 	Description string            `json:"description,omitempty" doc:"With command."`
 	Args        []CommandArgument `json:"args" doc:"With command: what it takes, in the order of the command line. Empty without."`

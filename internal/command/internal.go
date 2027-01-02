@@ -36,6 +36,10 @@ const (
 	// ForEmber: how Ember keeps its tasks, requests and memory. Ember's own thread runs it, and
 	// what ForUser lets in; everybody else sends Ember a message.
 	ForEmber
+	// ForUndo: a way back that only undo.run runs (Undo.Back), with what the change recorded
+	// (UndoingIn). Nobody calls it with arguments of their own: those could make anything again
+	// at any value, such as a branch at any commit.
+	ForUndo
 )
 
 // SetEmberThread is how the registry knows Ember's thread, whose agent runs what is ForEmber:
@@ -63,6 +67,8 @@ func (r *Registry) mayRunWith(i Internal, uctx Context, ember string) bool {
 		return uctx.byUser()
 	case ForEmber:
 		return uctx.byUser() || uctx.Agent && uctx.Thread != "" && uctx.Thread == ember
+	case ForUndo:
+		return false // undo.run's way back alone (Invoke), whoever runs undo.run
 	default:
 		return uctx.FromWindow()
 	}
@@ -96,6 +102,8 @@ func (i Internal) refusal(name string) string {
 		return name + " is the user's alone: only they run it, in the app or in a terminal of theirs"
 	case ForEmber:
 		return name + " is Ember's own: only Ember and the user run it; send Ember a message instead"
+	case ForUndo:
+		return name + " is an undo's way back: only undo run runs it, with what the change recorded"
 	default:
 		return name + " is the app's own: only its window runs it"
 	}
@@ -103,7 +111,7 @@ func (i Internal) refusal(name string) string {
 
 // validateInternal checks the marks of c and its arguments.
 func (c *Command) validateInternal() error {
-	if c.Internal < Public || c.Internal > ForEmber || c.Internal == ForQuestion {
+	if c.Internal < Public || c.Internal > ForUndo || c.Internal == ForQuestion {
 		return fmt.Errorf("a command cannot be internal %d", c.Internal)
 	}
 	for _, a := range c.Args {

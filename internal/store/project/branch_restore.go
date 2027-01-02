@@ -8,10 +8,12 @@ import (
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/refuse"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // RestoreBranch is the way back from DeleteBranch: a branch deleted by mistake is made again at
-// the commit it was on, which DeleteBranch gave (DeleteBranchResult.LocalTip, RemoteTip).
+// the commit it was on, which DeleteBranch gave (DeleteBranchResult.LocalTip, RemoteTip) and its
+// undo recorded (BranchGone).
 
 // RestoreBranchOptions configures GitChanges.RestoreBranch.
 type RestoreBranchOptions struct {
@@ -34,9 +36,10 @@ type RestoreBranchResult struct {
 const OriginRestoreTimeout = 2 * fetchTimeout
 
 // RestoreBranch implements GitChanges. A branch of that name that exists again, here or on
-// origin, is ErrFailedPrecondition before anything changes, and so is a commit that git does not
-// have any more. Origin goes first, since it is the side that may refuse; the push is leased on
-// the branch not being there, so one made there meanwhile is not overwritten.
+// origin, is ErrFailedPrecondition and undo.ErrMoved (the undo found it changed) before anything
+// changes; a commit that git does not have any more is ErrFailedPrecondition. Origin goes first,
+// since it is the side that may refuse; the push is leased on the branch not being there, so one
+// made there meanwhile is not overwritten.
 func (g *Git) RestoreBranch(ctx context.Context, o RestoreBranchOptions) (RestoreBranchResult, error) {
 	var res RestoreBranchResult
 	st := g.project(o.ProjectID)
@@ -73,7 +76,7 @@ func (g *Git) RestoreBranch(ctx context.Context, o RestoreBranchOptions) (Restor
 		}
 	}
 	if commit != "" && g.refExists(ctx, m.Path, "refs/heads/"+o.Branch) {
-		return res, fmt.Errorf("%w: %s exists again here; nothing changed", ErrFailedPrecondition, o.Branch)
+		return res, fmt.Errorf("%w: %w: %s exists again here; nothing changed", ErrFailedPrecondition, undo.ErrMoved, o.Branch)
 	}
 	if originCommit != "" {
 		if err := g.requireNoOriginBranch(ctx, m, o.Branch); err != nil {
@@ -109,7 +112,7 @@ func (g *Git) requireNoOriginBranch(ctx context.Context, m *projectMeta, branch 
 	case err != nil:
 		return refuse.Passing("%w: could not read origin's branches; nothing changed: %w", ErrFailedPrecondition, err)
 	case len(trimNL(out)) > 0:
-		return fmt.Errorf("%w: %s exists again on origin; nothing changed", ErrFailedPrecondition, branch)
+		return fmt.Errorf("%w: %w: %s exists again on origin; nothing changed", ErrFailedPrecondition, undo.ErrMoved, branch)
 	}
 	return nil
 }
@@ -126,7 +129,7 @@ func (g *Git) pushRestored(ctx context.Context, m *projectMeta, branch, commit s
 	case err == nil:
 		return nil
 	case errors.As(err, &ge) && (strings.Contains(ge.Stderr, "stale info") || strings.Contains(ge.Stderr, "already exists")):
-		return fmt.Errorf("%w: %s exists again on origin; nothing changed", ErrFailedPrecondition, branch)
+		return fmt.Errorf("%w: %w: %s exists again on origin; nothing changed", ErrFailedPrecondition, undo.ErrMoved, branch)
 	default:
 		return refuse.Passing("%w: could not push %s to origin; nothing changed: %w", ErrFailedPrecondition, branch, err)
 	}

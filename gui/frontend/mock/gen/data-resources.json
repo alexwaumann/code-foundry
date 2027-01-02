@@ -4346,7 +4346,6 @@
     "file.unsaved": "file.unsaved is only for a plugin's view of a File tab: it is about the file that the tab shows",
     "file.write": "file.write is not a resource: it does something and returns no data",
     "git.branch.delete": "git.branch.delete is not a resource: it does something and returns no data",
-    "git.branch.restore": "git.branch.restore is not a resource: it does something and returns no data",
     "git.fetch": "git.fetch is not a resource: it does something and returns no data",
     "git.init": "git.init is not a resource: it does something and returns no data",
     "git.pull": "git.pull is not a resource: it does something and returns no data",

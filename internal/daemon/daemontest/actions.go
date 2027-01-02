@@ -573,10 +573,11 @@ var projects = []Action{
 		Changes: "diff.get git.branch.list worktree.list"},
 	{Name: "worktree.delete", Args: Args{"worktree": "$side", "deleteBranch": true, "force": true},
 		Changes: "diff.get git.branch.list worktree.list"},
-	{Name: "git.branch.delete", Args: Args{"project": "$project", "branch": "by-hand", "force": true}, Makes: ids{"byHandTip": "commit"},
-		Changes: "diff.get git.branch.list"},
-	{Name: "git.branch.restore", Args: Args{"project": "$project", "branch": "by-hand", "commit": "$byHandTip"},
-		Changes: "diff.get git.branch.list"},
+	{Name: "git.branch.delete", User: true, Args: Args{"project": "$project", "branch": "by-hand", "force": true},
+		Changes: "diff.get git.branch.list undo.list"},
+	// The newest undo is the delete's: the branch comes back (git.branch.restore, its way back).
+	{Name: "undo.run", Args: Args{"undo": "$undo"}, Before: steps{read("undo", "undo.list", "items.undoId")},
+		Changes: "diff.get git.branch.list undo.list"},
 	{Name: "worktree.new", Args: Args{"project": "$project", "branch": "side"}, Makes: ids{"side": "path"},
 		Changes: "diff.get git.branch.list worktree.list"},
 	{Name: "worktree.cleanup", Args: Args{"project": "$project"}, Before: steps{

@@ -41,9 +41,7 @@ var (
 	// FileGoto is file.goto.
 	FileGoto = action[FileGotoArgs, *FileGotoResult]("file.goto", AnyPage, changes(), "Let the user find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead); with text, by what is in it, at the line. With pick, from a page or a view, it opens nothing: the user picks a file by name in the checkouts of its thread, and it answers with that file.")
 	// GitBranchDelete is git.branch.delete.
-	GitBranchDelete = action[GitBranchDeleteArgs, *DeletedBranch]("git.branch.delete", AnyPage, changes("diff.file", "diff.get", "git.branch.list"), "Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. Without force the branch, and origin's copy, must be merged into the default branch (or landed there squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits. Open pull requests based on origin's branch move to the default branch first; if one cannot, nothing is deleted. With force GitHub closes them.", takes(5*time.Minute))
-	// GitBranchRestore is git.branch.restore.
-	GitBranchRestore = action[GitBranchRestoreArgs, *RestoredBranch]("git.branch.restore", AnyPage, changes("diff.file", "diff.get", "git.branch.list"), "Make a deleted branch again at the commits git.branch.delete's result gives: commit for the branch here, origin-commit for origin's. When a branch of that name exists again, here or on origin, nothing changes and the error says so. The open pull requests that the delete moved to the default branch stay there.", takes(5*time.Minute))
+	GitBranchDelete = action[GitBranchDeleteArgs, *DeletedBranch]("git.branch.delete", AnyPage, changes("diff.file", "diff.get", "git.branch.list", "thread.read", "undo.list"), "Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. Without force the branch, and origin's copy, must be merged into the default branch (or landed there squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits. Open pull requests based on origin's branch move to the default branch first; if one cannot, nothing is deleted. With force GitHub closes them.", takes(5*time.Minute))
 	// GitFetch is git.fetch.
 	GitFetch = action[GitFetchArgs, *GitOp]("git.fetch", AnyPage, changes("diff.file", "diff.get", "git.branch.list", "worktree.list"), "Fetch from the remote and prune deleted branches (`git fetch --prune`). With project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).", takes(5*time.Minute))
 	// GitInit is git.init.
@@ -237,7 +235,7 @@ var (
 	// ThreadVisualAdd is thread.visual.add.
 	ThreadVisualAdd = action[ThreadVisualAddArgs, *VisualResult]("thread.visual.add", AnyPage, changes("thread.read"), "Append an immutable HTML visual to a reply. What it may hold: the code-foundry skill's reference/rendering.md.")
 	// UndoRun is undo.run.
-	UndoRun = action[UndoRunArgs, *UndoRan]("undo.run", AnyPage, changes("dictation.vocabulary.list", "layout.get", "project.list", "settings.get", "theme.list", "thread.list", "thread.read", "undo.list", "workspace.list", "worktree.list"), "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.")
+	UndoRun = action[UndoRunArgs, *UndoRan]("undo.run", AnyPage, changes("dictation.vocabulary.list", "diff.file", "diff.get", "git.branch.list", "layout.get", "project.list", "settings.get", "theme.list", "thread.list", "thread.read", "undo.list", "workspace.list", "worktree.list"), "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.", takes(4*time.Minute))
 	// UsageOpen is usage.open.
 	UsageOpen = action[UsageOpenArgs, *ShownInWindows]("usage.open", AnyPage, changes(), "Show the Usage page in every app window: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers.")
 	// WorkspaceEdit is workspace.edit.
@@ -369,14 +367,6 @@ type GitBranchDeleteArgs struct {
 	Project string `json:"project" doc:"Project id, name, or a path inside it"`
 	Force   *bool  `json:"force,omitempty" doc:"Delete it even when not merged (its commits are lost, on origin too with remote)"`
 	Remote  *bool  `json:"remote,omitempty" doc:"Also delete the branch on origin"`
-}
-
-// GitBranchRestoreArgs are the arguments of git.branch.restore.
-type GitBranchRestoreArgs struct {
-	Branch       string `json:"branch" doc:"Branch name"`
-	Project      string `json:"project" doc:"Project id, name, or a path inside it"`
-	Commit       string `json:"commit,omitempty" doc:"The commit to make the branch again at here (git.branch.delete's commit)"`
-	OriginCommit string `json:"originCommit,omitempty" doc:"The commit to make origin's branch again at (git.branch.delete's originCommit)"`
 }
 
 // GitFetchArgs are the arguments of git.fetch.
