@@ -104,7 +104,9 @@ export function EmberAgendaHost({ threadId, header, children }: { threadId: stri
         {board && <>
           {!pinned && <button type="button" aria-label="Dismiss follow-ups" tabIndex={-1}
             className="absolute inset-0 z-20 bg-cf-scrim" onClick={() => { close(); }} />}
-          <aside ref={panel} data-testid="ember-agenda" tabIndex={-1} aria-label="Follow-ups"
+          {/* Its Escape is its own (data-keys-local): the window's keys do not hold it for a command the
+              next list of commands might bind while that list is on its way (keys/bindings.ts chordFires). */}
+          <aside ref={panel} data-testid="ember-agenda" tabIndex={-1} aria-label="Follow-ups" data-keys-local=""
             onKeyDown={(e) => {
               if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
               e.stopPropagation();
