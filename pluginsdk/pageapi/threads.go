@@ -444,6 +444,7 @@ type ProjectSummary struct {
 	Git            bool      `json:"git,omitempty"`
 	RegisteredAt   time.Time `json:"registeredAt,omitzero" doc:"When it was added to the app."`
 	Error          string    `json:"error,omitempty" doc:"Why its folder cannot be read, such as that it was moved. The project stays, and worktree.list is unavailable for it until the folder is back."`
+	FolderGone     bool      `json:"folderGone,omitempty" doc:"Its folder is not there: the user moved or deleted it, and error says so too. project.locate points the project at where it went. Left out when the folder cannot be read for another reason, such as Git failing in it."`
 	OriginPath     string    `json:"originPath,omitempty" doc:"The path in its origin's address, such as owner/name.git, without the host and any credentials. An origin on this Mac has its whole path."`
 	IncludeIgnored []string  `json:"includeIgnored" doc:"Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top."`
 }

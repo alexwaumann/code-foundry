@@ -2,7 +2,7 @@
 import { expect, it, vi } from "vitest";
 import { FOLDER_GONE, World } from "./world";
 
-it("gives a project whose folder went the daemon's error and no checkouts, until a write under it brings it back", () => {
+it("gives a project whose folder went the daemon's error, folderGone and no checkouts, until a write under it brings it back", () => {
   const world = new World();
   const seen: string[] = [];
   vi.spyOn(world.projectEvents, "publish").mockImplementation((e) => { if (e.event?.case === "projectUpdated") seen.push(`${e.event.value.id ?? ""}:${e.event.value.error ?? ""}`); return 0; });
@@ -14,6 +14,7 @@ it("gives a project whose folder went the daemon's error and no checkouts, until
   world.folderChanged(parent, true);
   expect(project.error).toBe(FOLDER_GONE);
   expect(world.projectMsg(project).worktrees).toEqual([]);
+  expect(world.projectMsg(project).folderGone).toBe(true);
   expect(seen).toContain(`repo-gp:${FOLDER_GONE}`);
   expect(world.projects.get("repo-dot")?.error).toBeUndefined();
 
@@ -26,5 +27,6 @@ it("gives a project whose folder went the daemon's error and no checkouts, until
   world.folderChanged(`${project.path}/README.md`, false);
   expect(project.error).toBeUndefined();
   expect(world.projectMsg(project).worktrees?.length).toBeGreaterThan(0);
+  expect(world.projectMsg(project).folderGone).toBe(false);
   expect(seen.at(-1)).toBe("repo-gp:");
 });

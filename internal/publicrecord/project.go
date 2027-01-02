@@ -10,7 +10,7 @@ import (
 func Project(p *v1.Project) pageapi.ProjectSummary {
 	return pageapi.ProjectSummary{
 		ID: p.GetId(), Path: p.GetPath(), Name: p.GetName(), DefaultBranch: p.GetDefaultBranch(), Repo: p.GetGithubSlug(), Remotes: remotesOf(p), Git: p.GetGit(),
-		RegisteredAt: Time(p.GetRegisteredAt()), Error: p.GetError(), OriginPath: p.GetOriginPath(), IncludeIgnored: p.GetIncludeIgnored(),
+		RegisteredAt: Time(p.GetRegisteredAt()), Error: p.GetError(), FolderGone: p.GetFolderGone(), OriginPath: p.GetOriginPath(), IncludeIgnored: p.GetIncludeIgnored(),
 	}
 }
 

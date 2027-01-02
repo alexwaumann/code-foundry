@@ -74,6 +74,8 @@ export interface ProjectView {
   worktrees: WorktreeView[];
   /** The project's own include patterns (git-ignored files its file search lists too), in order; the setting's are not here. Absent: none. */
   includeIgnored?: string[];
+  /** Its folder is not there: moved or deleted, which project.locate repairs. Absent or false when it is there, or cannot be read for another reason. */
+  folderGone?: boolean;
 }
 
 export type ProjectEventView =
@@ -143,6 +145,7 @@ export function toProjectView(r: Project): ProjectView {
     git: r.git,
     worktrees: r.worktrees.map(toWorktreeView),
     includeIgnored: [...r.includeIgnored],
+    folderGone: r.folderGone,
   };
 }
 

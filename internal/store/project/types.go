@@ -47,6 +47,9 @@ type Project struct {
 	// the app, seen on the next refresh or poll).
 	Git   bool
 	Error string // last reconcile error, if any
+	// FolderGone: the last reconcile found no folder at Path (errFolderGone), which
+	// project.locate repairs. Error says so too; a git failure leaves this false.
+	FolderGone bool
 	// Cached: DefaultBranch, GitHubSlug, OriginPath, Remotes and the worktrees (their
 	// Branch, Head, Detached) are the last run's, hydrated from the snapshot cache at
 	// Start (cache.go), not yet read from disk this run. Cleared by the project's first
