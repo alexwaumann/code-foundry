@@ -38,6 +38,9 @@ type Placement struct {
 	Size  float64
 	// Focus takes the user's focus to the tab.
 	Focus bool
+	// Keyboard: with Focus, the windows move the keyboard there too (layout's
+	// ApplyOptions.Keyboard): a call that is not a window's own controls.
+	Keyboard bool
 	// By is the thread that asked (layout.OpenSurface.By).
 	By string
 	// Merge: the tab has only the params that were asked for, and an open one keeps its others
@@ -230,7 +233,7 @@ func (m *Manager) openSurfaceTab(ctx context.Context, uctx command.Context, a co
 		focus = a.Bool("focus")
 	}
 	tb := &layout.Tab{Kind: SurfaceKind(name, spec.ID), Thread: thread, Title: spec.Title}
-	at := Placement{Pane: a.String("pane"), Focus: focus, By: uctx.AskingThread()}
+	at := Placement{Pane: a.String("pane"), Focus: focus, Keyboard: focus && !uctx.FromWindow(), By: uctx.AskingThread()}
 	var out ShowResult
 	var err error
 	if spec.Scope == pluginsdk.ScopePR {

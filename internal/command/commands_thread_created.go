@@ -21,6 +21,10 @@ var createdFocusArg = ArgSpec{Name: "focus", Type: Bool, Default: "true",
 // elsewhere, would otherwise move every window. It is decided here on the created
 // thread's CreatedBy, which the daemon stamps, so every thread-starting verb is covered;
 // thread.open --focus (explicit) is the way to show one.
+//
+// This intent, not a commit's LayoutEvent.keyboard_tab, moves the keyboard to the new thread's
+// prompt: the daemon's own glue places its tab, with a commit that names no tab for the keyboard,
+// and the window may not have the thread yet, which the intent waits for.
 func focusCreated(e Emitter, a Args, th *v1.Thread) {
 	if !a.Bool("focus") || th.GetCreatedBy() != "" {
 		return

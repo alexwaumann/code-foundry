@@ -45,7 +45,7 @@ func (l layout) reopenCommand() Command {
 			if err != nil {
 				return Result{}, err
 			}
-			c, err := l.apply(ctx, &core.ReopenClosed{Space: sp.ID, Gone: gone}, !wantsFocus(uctx, a))
+			c, err := l.take(ctx, uctx, &core.ReopenClosed{Space: sp.ID, Gone: gone}, wantsFocus(uctx, a))
 			if err != nil {
 				return Result{}, err
 			}

@@ -30,7 +30,7 @@ import { SETTING_PAGES } from "../gen";
 import type { InvokeOut } from "../gitops";
 import { navigated } from "../navigated";
 import { goReadValue } from "../goJson";
-import { askingThread, blankArg, callerIsUser, callerThread, callerUnnamed, givenArg, goQuote } from "../invoke";
+import { askingThread, blankArg, callerIsUser, callerThread, callerUnnamed, givenArg, goQuote, takesKeyboard } from "../invoke";
 import { appDialog } from "../appDialogs";
 import { cleanAbs } from "../fsRules";
 import { PAGES_ROOT } from "../pages";
@@ -290,13 +290,18 @@ interface Commit {
   result: Result;
 }
 
-/** layout.apply: the op through the store; keep runs it without moving the user's focus. */
-function apply(world: World, op: Op, keep: boolean): Commit {
+/** layout.apply: the op through the store; keep runs it without moving the user's focus. `keyboard`: ApplyOptions.Keyboard. */
+function apply(world: World, op: Op, keep: boolean, keyboard = false): Commit {
   try {
-    return world.layout.apply(op, "", keep ? { keep_focus: true } : {});
+    return world.layout.apply(op, "", keep ? { keep_focus: true } : {}, keyboard);
   } catch (err) {
     throw layoutRpcError(err) as Error;
   }
+}
+
+/** layout.take: op takes the user's focus when focus, and then the keyboard too (takesKeyboard); else it keeps it. */
+function take(world: World, ctx: Ctx, op: Op, focus: boolean): Commit {
+  return apply(world, op, !focus, takesKeyboard(ctx, focus));
 }
 
 /** layoutResult: the commit's JSON, with msg for the CLI only. */
@@ -568,7 +573,8 @@ function spaceCommands(world: World): CommandEntry[] {
   return [
     verb("space.new", {
       run: (ctx, a) => {
-        const c = apply(world, { op: "new_space", ...(a.name ? { name: a.name } : {}), switch: wantsFocus(ctx, a) }, false);
+        const switchTo = wantsFocus(ctx, a);
+        const c = apply(world, { op: "new_space", ...(a.name ? { name: a.name } : {}), switch: switchTo }, false, takesKeyboard(ctx, switchTo));
         return layoutResult(ctx, c, `new space ${c.result.space ?? ""} ${goQuote(nameOf(c.result.space ?? ""))}`);
       },
     }),
@@ -627,7 +633,7 @@ function spaceCommands(world: World): CommandEntry[] {
         } else if (!id) {
           invalid("name a space, or its place with --index");
         }
-        const c = apply(world, { op: "switch_space", space: id }, false);
+        const c = take(world, ctx, { op: "switch_space", space: id }, true);
         return layoutResult(ctx, c, `switched to space ${id} ${goQuote(nameOf(id))}`);
       },
     }),
@@ -690,7 +696,7 @@ function paneCommands(world: World): CommandEntry[] {
           to = n.to;
         }
         if (!to) invalid("name a pane, or a direction to go from the focused one");
-        const c = apply(world, { op: "focus_pane", pane: to }, false);
+        const c = take(world, ctx, { op: "focus_pane", pane: to }, true);
         return layoutResult(ctx, c, `focused pane ${to}`);
       },
     }),
@@ -714,7 +720,7 @@ function paneCommands(world: World): CommandEntry[] {
         else if (a.into) op = { op: "merge_pane", pane, target: a.into, ...(a.index !== undefined ? { index: Number(a.index) } : {}) };
         else if (a.outer) op = { op: "move_pane", pane, edge: a.outer, ...(f ? { frac: f } : {}) };
         else op = { op: "move_pane", pane, space: a.space };
-        const c = apply(world, op, !wantsFocus(ctx, a));
+        const c = take(world, ctx, op, wantsFocus(ctx, a));
         return layoutResult(ctx, c, `moved pane ${pane} (now pane ${c.result.pane ?? ""} in space ${c.result.space ?? ""})`);
       },
     }),
@@ -866,7 +872,7 @@ function tabCommands(world: World): CommandEntry[] {
           const i = tabs.findIndex((t) => t.id === pane.active);
           tab = tabs[(i + (a.step === "previous" ? -1 : 1) + n) % n]?.id ?? "";
         }
-        const c = apply(world, { op: "focus_tab", tab }, !wantsFocus(ctx, a));
+        const c = take(world, ctx, { op: "focus_tab", tab }, wantsFocus(ctx, a));
         return layoutResult(ctx, c, `focused tab ${tab}`);
       },
     }),
@@ -877,7 +883,7 @@ function tabCommands(world: World): CommandEntry[] {
         const to = place(st, a, pane.id);
         if (!to.pane && !to.edge && !a.space) invalid("give one of --pane, --beside (with --edge), --outer or --space");
         if (to.pane === pane.id && to.edge && (pane.tabs ?? []).length < 2) precondition(`pane ${pane.id} has one tab: nothing to split off`);
-        const c = apply(world, { op: "move_tab", tab: tab.id, ...(a.space ? { space: a.space } : {}), ...to }, !wantsFocus(ctx, a));
+        const c = take(world, ctx, { op: "move_tab", tab: tab.id, ...(a.space ? { space: a.space } : {}), ...to }, wantsFocus(ctx, a));
         return layoutResult(ctx, c, `moved tab ${tab.id} to pane ${c.result.pane ?? ""} in space ${c.result.space ?? ""}`);
       },
     }),
@@ -931,7 +937,7 @@ function tabCommands(world: World): CommandEntry[] {
     verb("tab.reopen", {
       run: (ctx, a) => {
         const sp = spaceArg(L.state(), ctx, a, "space");
-        const c = apply(world, { op: "reopen_closed", space: sp.id, gone: goneTabs(world, sp) }, !wantsFocus(ctx, a));
+        const c = take(world, ctx, { op: "reopen_closed", space: sp.id, gone: goneTabs(world, sp) }, wantsFocus(ctx, a));
         const r = c.result;
         if (!r.tab) return cliOnly(ctx, `nothing to reopen in space ${sp.id} ${goQuote(sp.name)}`);
         if (r.existing) return layoutResult(ctx, c, `tab ${r.tab} is open again already: focused it in pane ${r.pane ?? ""}`);
@@ -1017,7 +1023,7 @@ function itemTab(kind: string, thread: string, params: Record<string, string>): 
 function openTab(world: World, ctx: Ctx, tab: Tab, a: Args, focus: boolean): Commit {
   const at = place(world.layout.state(), a, "");
   try {
-    return world.layout.apply({ op: "open_surface", tab, ...at, focus, user: callerIsUser(ctx), by: askingThread(ctx) }, "", focus ? {} : { keep_focus: true });
+    return world.layout.apply({ op: "open_surface", tab, ...at, focus, user: callerIsUser(ctx), by: askingThread(ctx) }, "", focus ? {} : { keep_focus: true }, takesKeyboard(ctx, focus));
   } catch (err) {
     const e = layoutRpcError(err);
     if (e instanceof ConnectError) throw new ConnectError(`could not open its tab: ${e.rawMessage}`, e.code);
@@ -1928,7 +1934,7 @@ function viewCommands(world: World): CommandEntry[] {
           const op: Op = { op: "open_thread", thread: g.thread, focus: true };
           if (t && t.archivedAt !== null) op.archived = true;
           if (t && (t.snoozedUntil !== null || t.savedAt !== null)) op.snoozed = true;
-          rev = apply(world, op, false).rev;
+          rev = take(world, ctx, op, true).rev;
           if (g.popupSeq) world.emitTo(showView("needs.popup", { thread: "", seq: String(g.popupSeq) }));
         });
         if (!g) precondition(`${NO_WINDOW}${a.window ? ": this window has not drawn it yet" : ""}: open the app first (code-foundry app open)`);
@@ -1958,7 +1964,7 @@ function viewCommands(world: World): CommandEntry[] {
         const thread = tab.thread ?? "";
         if (!thread) precondition(`tab ${tab.id} belongs to no thread`);
         if (tab.kind === "diff") {
-          const c = apply(world, { op: "open_thread", thread, focus: true }, false);
+          const c = take(world, ctx, { op: "open_thread", thread, focus: true }, true);
           return layoutResult(ctx, c, `back to thread ${thread} (tab ${c.result.tab ?? ""})`);
         }
         const t = world.thread(thread);
@@ -1969,7 +1975,7 @@ function viewCommands(world: World): CommandEntry[] {
         const sp = findSpace(st, st.threads?.[thread]?.space ?? st.default_space);
         const open = sp ? panes(sp.root).flatMap((p) => p.tabs ?? []).find((x) => x.key === key)?.id ?? "" : "";
         const op: Op = open ? { op: "focus_tab", tab: open } : { op: "open_surface", tab: want, focus: true, user: callerIsUser(ctx) };
-        const c = apply(world, op, false);
+        const c = take(world, ctx, op, true);
         return layoutResult(ctx, c, `thread ${thread}'s diff is tab ${open || c.result.tab || ""}`);
       },
     }),

@@ -65,11 +65,11 @@ func (o threadLifecycleOptions) sentFrom(ctx context.Context, uctx Context, comp
 	}
 	focus := uctx.FromUser()
 	l := layout{store: o.layout}
-	_, err := l.apply(ctx, &core.OpenThread{Thread: id, Compose: compose, Focus: focus}, !focus)
+	_, err := l.take(ctx, uctx, &core.OpenThread{Thread: id, Compose: compose, Focus: focus}, focus)
 	if err == nil {
 		return ""
 	}
-	if _, again := l.apply(ctx, &core.OpenThread{Thread: id, Focus: focus}, !focus); again == nil {
+	if _, again := l.take(ctx, uctx, &core.OpenThread{Thread: id, Focus: focus}, focus); again == nil {
 		return ""
 	}
 	return fmt.Sprintf("its tab could not take the composer's place: %v", err)

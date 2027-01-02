@@ -58,6 +58,10 @@ func (o uiOptions) openTerminalCommand(r *Registry, e Emitter) Command {
 				return Result{}, err
 			}
 			res := Result{Message: tab, JSON: pageapi.NavigationResult{Existing: existing, Focused: focus}}
+			// The keyboard goes by this intent, not by the commit (openTerminalTab applies no
+			// layoutstore.ApplyOptions.Keyboard): it takes a quick terminal's xterm rather than its
+			// thread's prompt, closes a sheet over the window, and waits for the terminal's tab.
+			// One message moves one focus.
 			if focus {
 				sent := EmitTo(e, &v1.UiIntent{Intent: &v1.UiIntent_FocusTerminal_{
 					FocusTerminal: &v1.UiIntent_FocusTerminal{TerminalId: id},

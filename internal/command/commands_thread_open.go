@@ -240,7 +240,7 @@ func (l layout) threadCommands() []Command {
 				// A thread the user has on screen keeps their place in it unless they are taken
 				// there: read before the open, which may put it on screen.
 				reading := !focus && l.onScreen(id)
-				c, err := l.apply(ctx, op, !focus)
+				c, err := l.take(ctx, uctx, op, focus)
 				if err != nil {
 					return Result{}, err
 				}

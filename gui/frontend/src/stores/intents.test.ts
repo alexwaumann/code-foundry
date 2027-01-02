@@ -112,11 +112,12 @@ describe("the focusThread intent (child threads)", () => {
     expect(useUiStore.getState().promptFocusSeq).toBe(switches ? 1 : 0);
   });
 
-  it("an explicit one (thread.open --focus) selects a hidden child created long ago", () => {
+  it("an explicit one (thread.open --focus) selects a hidden child created long ago, and leaves the keyboard to the layout's commit", () => {
     useThreadsStore.setState({ byId: { s1: thread("s1"), n: made("n", { createdBy: "s1", createdAtMs: now - 60_000 }) }, order: ["s1", "n"] });
     applyIntent({ kind: "focusThread", threadId: "n", explicit: true });
     expect(selected()).toEqual({ kind: "thread", id: "n" });
-    expect(useUiStore.getState().promptFocusSeq).toBe(1);
+    // Its commit names the thread's tab for the keyboard (shell/keyboardFollows.ts): one move, not two.
+    expect(useUiStore.getState().promptFocusSeq).toBe(0);
   });
 
   it("an explicit one (--focus: the user asked) selects even a new hidden child, when it arrives too", () => {

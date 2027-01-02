@@ -17,6 +17,7 @@
  *   where it was dragged from its spot. Back to the start whenever full screen ends.
  */
 import { create } from "zustand";
+import { keyboardPressedSince } from "@/lib/focusMoves";
 import type { Frame } from "@/shell/geometry/types";
 
 export type ShellMode = "waiting" | "shell";
@@ -25,8 +26,13 @@ interface ShellViewState {
   mode: ShellMode;
   /** The current space's frame as drawn; null before the grid has measured or with no pane. */
   frame: Frame | null;
-  /** The pane asked to take the keyboard, and a counter so the same pane can be asked again. */
-  focusRequest: { paneId: string; seq: number };
+  /**
+   * The pane asked to take the keyboard, and a counter so the same pane can be asked again.
+   * `outside`: a call from outside the window took the user's focus there (shell/keyboardFollows.ts),
+   * with the press count then (lib/focusMoves.ts keyboardMark): served only while the user has
+   * pressed nothing since.
+   */
+  focusRequest: { paneId: string; seq: number; outside?: number };
   /** The last request a rail or an open pane served, and the last an open pane served (takeFocusRequest). */
   servedSeq: number;
   servedOpenSeq: number;
@@ -68,6 +74,11 @@ export function requestPaneFocus(paneId: string): void {
   useShellViewStore.setState((s) => ({ focusRequest: { paneId, seq: s.focusRequest.seq + 1 } }));
 }
 
+/** Asks a pane to move the keyboard into its active tab for a call from outside the window (focusRequest.outside). */
+export function requestPaneFocusFromOutside(paneId: string, mark: number): void {
+  useShellViewStore.setState((s) => ({ focusRequest: { paneId, seq: s.focusRequest.seq + 1, outside: mark } }));
+}
+
 /**
  * Whether a pane should serve focus request `seq` now, marking it served: each request moves the
  * keyboard once. An open pane serves one a rail has served: a click on a rail's icon puts the
@@ -77,7 +88,15 @@ export function takeFocusRequest(seq: number, where: "rail" | "open"): boolean {
   const s = useShellViewStore.getState();
   if (seq === 0 || seq <= (where === "open" ? s.servedOpenSeq : s.servedSeq)) return false;
   useShellViewStore.setState(where === "open" ? { servedSeq: seq, servedOpenSeq: seq } : { servedSeq: seq });
-  return true;
+  // One from outside the window that the user overtook (a click, typing on where they were) is served as nothing.
+  const outside = s.focusRequest.seq === seq ? s.focusRequest.outside : undefined;
+  return outside === undefined || !keyboardPressedSince(outside);
+}
+
+/** The outside mark of focus request `seq` (focusRequest.outside), undefined for one of the window's own. */
+export function outsideMarkOf(seq: number): number | undefined {
+  const r = useShellViewStore.getState().focusRequest;
+  return r.seq === seq ? r.outside : undefined;
 }
 
 /**

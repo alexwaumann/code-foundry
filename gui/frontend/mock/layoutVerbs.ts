@@ -8,7 +8,7 @@
 import { CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
-import { byUser, callerIsUser, callerUnnamed, fromWindow, givenArg } from "./invoke";
+import { byUser, callerIsUser, callerUnnamed, fromWindow, givenArg, takesKeyboard } from "./invoke";
 import { findTab } from "./layoutcore/model";
 import { paneOf } from "./areas/layout";
 import type { UiIntentInit } from "./world";
@@ -140,10 +140,11 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
   const L = world.layout;
   // l.apply: the op through the store, keep running it without moving the user's focus
   // (ApplyOptions.KeepFocus); layoutResult's JSON.
-  const run = (op: Op, keep: boolean, msg: (r: ReturnType<MockLayout["apply"]>) => string): Out => {
+  // `keyboard`: ApplyOptions.Keyboard (l.take's takesKeyboard).
+  const run = (op: Op, keep: boolean, msg: (r: ReturnType<MockLayout["apply"]>) => string, keyboard = false): Out => {
     let out: ReturnType<MockLayout["apply"]>;
     try {
-      out = L.apply(op, "", keep ? { keep_focus: true } : {});
+      out = L.apply(op, "", keep ? { keep_focus: true } : {}, keyboard);
     } catch (err) {
       throw layoutRpcError(err) as Error;
     }
@@ -230,7 +231,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
           const n = (r.result.back ?? []).length + (r.result.placed ?? []).length;
           if (n > 0) msg += `; ${plural(n, "linked tab")} came back`;
           return msg;
-        });
+        }, takesKeyboard(c, focus));
         // For a thread or the CLI that gives --focus: every window shows the thread (FocusThread, explicit).
         if (givenArg(c, "focus") && focus && !fromWindow(c)) world.emit?.({ intent: { case: "focusThread", value: { threadId: id, explicit: true } } });
         let message = out.message;
@@ -365,7 +366,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
           if (op.focus === true && (c?.origin === CallOrigin.PAGE || c?.origin === CallOrigin.PLUGIN || byUser(c))) op.worktreeChosen = true;
         }
         const filled = text !== "" || files.length > 0;
-        const out = run(op, !op.focus, (r) => `composer ${placed(r)}${worktree ? `, in ${worktree}` : ""}${filled ? ", filled in" : ""}${r.result.collapsed ? " (folded: no room for another open pane)" : ""}`);
+        const out = run(op, !op.focus, (r) => `composer ${placed(r)}${worktree ? `, in ${worktree}` : ""}${filled ? ", filled in" : ""}${r.result.collapsed ? " (folded: no room for another open pane)" : ""}`, takesKeyboard(c, op.focus === true));
         // A page's navigation result (pageapi.NavigationResult); the window has the tab from layoutTab.
         const { existing = false } = JSON.parse(out.resultJson) as { existing?: boolean };
         return { ...said(c, out), resultJson: JSON.stringify({ existing, focused: op.focus === true }) };
@@ -395,7 +396,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
     },
     {
       name: "composer.draft.open",
-      run: (c, a) => said(c, run({ op: "open_draft", draft: a.draft ?? "", focus: wantsFocus(c, a) }, !wantsFocus(c, a), (r) => `draft ${r.result.draft ?? ""} is tab ${r.result.tab ?? ""} in pane ${r.result.pane ?? ""}`)),
+      run: (c, a) => said(c, run({ op: "open_draft", draft: a.draft ?? "", focus: wantsFocus(c, a) }, !wantsFocus(c, a), (r) => `draft ${r.result.draft ?? ""} is tab ${r.result.tab ?? ""} in pane ${r.result.pane ?? ""}`, takesKeyboard(c, wantsFocus(c, a)))),
     },
   ];
   return entries;

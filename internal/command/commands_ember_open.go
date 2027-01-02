@@ -56,7 +56,7 @@ func emberOpen(d EmberDeps) Command {
 				return Result{}, InvalidArg("size", "Ember's chat opens at the size a thread's tab has")
 			}
 			focus := wantsFocus(uctx, a)
-			c, err := l.apply(ctx, &core.OpenThread{Thread: thread, Pane: p.Pane, Index: p.Index, Edge: p.Edge, Focus: focus && task == ""}, !focus)
+			c, err := l.take(ctx, uctx, &core.OpenThread{Thread: thread, Pane: p.Pane, Index: p.Index, Edge: p.Edge, Focus: focus && task == ""}, focus)
 			if err != nil {
 				return Result{}, err
 			}
@@ -65,7 +65,7 @@ func emberOpen(d EmberDeps) Command {
 			msg := "Ember's chat is open"
 			if task != "" {
 				tb := &core.Tab{Kind: tabEmberBoard, Thread: thread, Params: map[string]string{emberBoardTask: task}}
-				b, err := l.apply(ctx, &core.OpenSurface{Tab: tb, Focus: focus, User: uctx.FromUser(), By: uctx.AskingThread()}, !focus)
+				b, err := l.take(ctx, uctx, &core.OpenSurface{Tab: tb, Focus: focus, User: uctx.FromUser(), By: uctx.AskingThread()}, focus)
 				if err != nil {
 					return Result{}, err
 				}

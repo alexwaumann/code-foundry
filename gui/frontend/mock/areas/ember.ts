@@ -16,7 +16,7 @@ import { recalledChat, type Evidence } from "../emberRecall";
 import { CommandError, wrapError } from "../errors";
 import { goJSON } from "../goJson";
 import { readFor, readSync } from "../readRegistry";
-import { askingThread, callerIsUser, answerIn, callerThread, givenArg, goQuote } from "../invoke";
+import { askingThread, callerIsUser, answerIn, callerThread, givenArg, goQuote, takesKeyboard } from "../invoke";
 import { table } from "../tabwriter";
 import type { World } from "../world";
 import type { EmberMemoryListResult, EmberMessage, EmberMessagePage, EmberRecallResult, EmberRecord, EmberRequest, EmberRequestListResult, EmberState, EmberVersionListResult } from "../../src/pagelib/operations";
@@ -641,9 +641,9 @@ export const commands: AreaCommands = (world) => {
         const focus = givenArg(c, "focus") ? a.focus === "true" : callerIsUser(c);
         const place = { ...(a.pane ? { pane: a.pane } : {}), ...(a.index ? { index: Number(a.index) } : {}), ...(a.beside ? { beside: a.beside } : {}), ...(a.outer || a.edge ? { edge: a.outer || a.edge } : {}) };
         // The chat takes the focus, or with a task the Board beside it: the result is about that one.
-        let { result, rev } = world.layout.apply({ op: "open_thread", thread, focus: focus && !task, ...place }, "", focus ? {} : { keep_focus: true });
+        let { result, rev } = world.layout.apply({ op: "open_thread", thread, focus: focus && !task, ...place }, "", focus ? {} : { keep_focus: true }, takesKeyboard(c, focus));
         if (task) {
-          ({ result, rev } = world.layout.apply({ op: "open_surface", tab: { id: "", kind: "ember.board", thread, params: { task } }, focus, user: callerIsUser(c), by: askingThread(c) }, "", focus ? {} : { keep_focus: true }));
+          ({ result, rev } = world.layout.apply({ op: "open_surface", tab: { id: "", kind: "ember.board", thread, params: { task } }, focus, user: callerIsUser(c), by: askingThread(c) }, "", focus ? {} : { keep_focus: true }, takesKeyboard(c, focus)));
         }
         const message = task ? `Ember's Board is open at task ${task}` : "Ember's chat is open";
         return Promise.resolve(navigated({ message, resultJson: JSON.stringify({ existing: result.existing ?? false, focused: focus }) }, focus, result.tab, rev));

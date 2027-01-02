@@ -133,7 +133,7 @@ func (l layout) composerCommands() []Command {
 				case len(params) == 0:
 					op.Params = nil // the composer starts from what it did
 				}
-				c, err := l.apply(ctx, op, !op.Focus)
+				c, err := l.take(ctx, uctx, op, op.Focus)
 				if err != nil {
 					return Result{}, err
 				}
@@ -203,7 +203,7 @@ func (l layout) composerCommands() []Command {
 			NoPalette:   true, NoKeybinding: true,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				focus := wantsFocus(uctx, a)
-				c, err := l.apply(ctx, &core.OpenDraft{Draft: a.String("draft"), Focus: focus}, !focus)
+				c, err := l.take(ctx, uctx, &core.OpenDraft{Draft: a.String("draft"), Focus: focus}, focus)
 				if err != nil {
 					return Result{}, err
 				}

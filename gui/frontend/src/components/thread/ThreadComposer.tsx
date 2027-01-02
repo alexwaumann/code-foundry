@@ -22,7 +22,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { choiceLabel, EFFORT_CHOICES } from "@/lib/compose";
 import { skillSources, skillSourcesKey, type TriggerChar } from "@/lib/completion";
 import { LISTENING_PLACEHOLDER } from "@/lib/dictation";
-import { focusRequestMark, keyboardMovedSince } from "@/lib/focusMoves";
+import { focusRequestMark, keyboardMovedSince, keyboardPressedSince, outsideRequestMark } from "@/lib/focusMoves";
 import { heldByModal } from "@/lib/modalFocus";
 import type { EmberFocusTarget } from "@/lib/threadDraft";
 import { setupUnfinished, setupWaitedFor } from "@/lib/threadSetup";
@@ -235,7 +235,7 @@ export function ThreadComposer({
   const seenContent = useRef(contentFocusSeq);
   // Where the keyboard was when this composer first saw the request, and the request's mark
   // (lib/focusMoves.ts), kept across StrictMode's effect replay.
-  const request = useRef<{ key: string; before: Element | null; mark: number } | null>(null);
+  const request = useRef<{ key: string; before: Element | null; mark: number; outside: number | null } | null>(null);
   // Settled a frame after mount: the editor (recreated by StrictMode's replay in dev) is
   // the one that stays, so a focus request can be served at once.
   const settled = useRef(false);
@@ -255,8 +255,8 @@ export function ThreadComposer({
     if (!focusRequests || !serves) return;
     if (handledPromptSeq === focusSeq && seenContent.current === contentFocusSeq) return;
     const key = `${String(focusSeq)}:${String(contentFocusSeq)}`;
-    if (request.current?.key !== key) request.current = { key, before: document.activeElement, mark: focusRequestMark() };
-    const { before, mark } = request.current;
+    if (request.current?.key !== key) request.current = { key, before: document.activeElement, mark: focusRequestMark(), outside: outsideRequestMark() };
+    const { before, mark, outside } = request.current;
     // At once when the composer has settled (a key pressed right after must reach the
     // prompt, not the palette input closing over it), else on the next frame (a composer
     // just mounted: its editor may still be replaced).
@@ -270,6 +270,9 @@ export function ThreadComposer({
       // composer keyed by thread mounts late), even back to where it was: leave it there. Not
       // when it is in what holds this composer (the pane's body), which hands it on to the prompt.
       if (elsewhere && !now.contains(rootRef.current) && keyboardMovedSince(mark)) return true;
+      // A request from outside the window (a call that took the user's focus) that the user
+      // overtook: a press since, even typing on where they were, keeps the keyboard there.
+      if (outside !== null && keyboardPressedSince(outside)) return true;
       // A sidebar rename keeps it, even one that began before this request (F2 on a closed row
       // opens the thread and renames it in one go): its field had the keyboard already.
       if (useUiStore.getState().renamingThreadId !== null) return true;

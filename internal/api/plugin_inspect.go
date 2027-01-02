@@ -22,7 +22,7 @@ func (h *Plugin) OpenPluginTab(ctx context.Context, ref *v1.SurfaceRef, at comma
 		return command.Result{}, err
 	}
 	result, err := h.surfaces.OpenPluginTab(ctx, surfaceRefFromProto(ref), plugin.Placement{
-		Pane: at.Pane, Index: at.Index, Edge: at.Edge, Size: at.Size, Focus: at.Focus, By: at.By,
+		Pane: at.Pane, Index: at.Index, Edge: at.Edge, Size: at.Size, Focus: at.Focus, Keyboard: at.Keyboard, By: at.By,
 	})
 	if err != nil {
 		return command.Result{}, pluginError(err)

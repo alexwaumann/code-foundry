@@ -20,9 +20,10 @@ func (layoutSource) kind() v1.EventSource { return v1.EventSource_EVENT_SOURCE_L
 
 func layoutWrap(ev layout.Event) *v1.Event {
 	return &v1.Event{Event: &v1.Event_Layout{Layout: &v1.LayoutEvent{
-		Rev:      ev.Rev,
-		Change:   &v1.LayoutEvent_Delta{Delta: layoutDeltaToProto(ev.Delta)},
-		ClientId: ev.ClientID,
+		Rev:         ev.Rev,
+		Change:      &v1.LayoutEvent_Delta{Delta: layoutDeltaToProto(ev.Delta)},
+		ClientId:    ev.ClientID,
+		KeyboardTab: ev.Keyboard,
 	}}}
 }
 

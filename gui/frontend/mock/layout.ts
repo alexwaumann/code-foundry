@@ -12,7 +12,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { LayoutDir, LayoutEdge, type LayoutEventSchema, type LayoutOp, type LayoutSchema, type LayoutSpaceSchema, type LayoutTab, type LayoutTabSchema, type LayoutNodeSchema, type ThreadLayoutSchema } from "../src/gen/codefoundry/v1/layout_pb";
-import { fail, identify, LayoutError, panes, type Edge, type ErrorCode, type Node, type Op, type Options, type Result, type Space, type State, type Tab, type ThreadState, type ThreadsOpenAs } from "./layoutcore/model";
+import { fail, focusedTabOf, identify, LayoutError, panes, type Edge, type ErrorCode, type Node, type Op, type Options, type Result, type Space, type State, type Tab, type ThreadState, type ThreadsOpenAs } from "./layoutcore/model";
 import { applyWith, holds, opNames, parseMode, withArea } from "./layoutcore/ops";
 import { randomIds, type IdSource } from "./layoutcore/tx";
 
@@ -612,15 +612,17 @@ export class MockLayout {
   /**
    * Runs an op (Manager.Apply): the pane area the windows reported when it names none
    * (WithArea), the settings read now; a change is one commit (the next rev, one delta event),
-   * no change no commit. keep_focus is a call from inside a thread (the commands').
+   * no change no commit. keep_focus is a call from inside a thread (the commands'). `keyboard`:
+   * a call that may take the user's focus and is no window's own (ApplyOptions.Keyboard); its
+   * commit names the focused tab, for the windows' keyboard (LayoutEvent.keyboard_tab).
    */
-  apply(op: Op, clientId = "", opts: Options = {}): { rev: number; result: Result; changed: boolean } {
+  apply(op: Op, clientId = "", opts: Options = {}, keyboard = false): { rev: number; result: Result; changed: boolean } {
     this.applied.push({ op, clientId });
     const vp = this.viewport;
     const measured = withArea(op, vp.width, vp.height);
     const prev = this.st;
     const { state, result } = applyWith(prev, measured, this.deps.ids ?? randomIds, this.options(opts));
-    const changed = this.commit(state, clientId);
+    const changed = this.commit(state, clientId, keyboard && !opts.keep_focus ? focusedTabOf(state) : "");
     const rev = this.revision;
     if (changed) this.deps.applied?.(measured, result);
     return { rev, result, changed };
@@ -705,12 +707,12 @@ export class MockLayout {
   }
 
   /** Publishes next as a commit; false when it changes nothing (layoutstore.Unchanged). */
-  private commit(next: State, clientId: string): boolean {
+  private commit(next: State, clientId: string, keyboardTab = ""): boolean {
     if (unchanged(this.st, next)) return false;
     const prev = this.st;
     this.st = next;
     this.revision++;
-    this.deps.publish({ rev: BigInt(this.revision), change: { case: "delta", value: deltaMsg(prev, next) }, clientId });
+    this.deps.publish({ rev: BigInt(this.revision), change: { case: "delta", value: deltaMsg(prev, next) }, clientId, keyboardTab });
     return true;
   }
 }

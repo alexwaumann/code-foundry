@@ -33,11 +33,12 @@ function layout(rev: number, spaces = [mainSpace(), review]): LayoutView {
 
 const snapshot = (l: LayoutView): LayoutEventView => ({ kind: "snapshot", rev: l.rev, layout: l, clientId: "" });
 
-function delta(rev: number, d: Partial<LayoutDeltaView>, clientId = ""): LayoutEventView {
+function delta(rev: number, d: Partial<LayoutDeltaView>, clientId = "", keyboardTab = ""): LayoutEventView {
   return {
     kind: "delta",
     rev,
     clientId,
+    keyboardTab,
     delta: { spaces: [], removedSpaceIds: [], spaceOrder: ["sp-a", "sp-b"], currentSpaceId: "sp-a", defaultSpaceId: "sp-a", threads: [], removedThreadIds: [], ...d },
   };
 }

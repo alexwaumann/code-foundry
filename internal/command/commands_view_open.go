@@ -51,7 +51,7 @@ func (o tabs) open(ctx context.Context, uctx Context, tb *core.Tab, a Args, focu
 	if err != nil {
 		return layoutstore.Commit{}, err
 	}
-	c, err := l.apply(ctx, &core.OpenSurface{Tab: tb, Pane: p.Pane, Index: p.Index, Edge: p.Edge, Frac: p.Size, Focus: focus, User: uctx.FromUser(), By: uctx.AskingThread(), Own: uctx.ViewTab}, !focus)
+	c, err := l.take(ctx, uctx, &core.OpenSurface{Tab: tb, Pane: p.Pane, Index: p.Index, Edge: p.Edge, Frac: p.Size, Focus: focus, User: uctx.FromUser(), By: uctx.AskingThread(), Own: uctx.ViewTab}, focus)
 	if err != nil {
 		return layoutstore.Commit{}, fmt.Errorf("could not open its tab: %w", err)
 	}
@@ -324,7 +324,7 @@ func (d ViewDeps) threadDiffCommand() Command {
 			case thread == "":
 				return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("tab %s belongs to no thread", tb.ID))
 			case tb.Kind == tabDiff:
-				c, err := l.apply(ctx, &core.OpenThread{Thread: thread, Focus: true}, false)
+				c, err := l.take(ctx, uctx, &core.OpenThread{Thread: thread, Focus: true}, true)
 				if err != nil {
 					return Result{}, err
 				}
@@ -341,7 +341,7 @@ func (d ViewDeps) threadDiffCommand() Command {
 				// Focus it as it is: the user's choices in it (a file, the sides) stay.
 				op = &core.FocusTab{Tab: open}
 			}
-			c, err := l.apply(ctx, op, false)
+			c, err := l.take(ctx, uctx, op, true)
 			if err != nil {
 				return Result{}, err
 			}

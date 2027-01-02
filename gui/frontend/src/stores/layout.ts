@@ -130,9 +130,10 @@ export function resetLayout(): void {
 /**
  * Applies one event of the layout source. A snapshot replaces the layout. A delta whose rev is
  * not above the slice's was in the snapshot it came after and is skipped; the next rev applies;
- * a later one means events were missed, and the slice reads the whole layout again.
+ * a later one means events were missed, and the slice reads the whole layout again. True for a
+ * delta applied as it arrived: not skipped, held for a resync or replayed after one.
  */
-export function applyLayoutEvent(ev: LayoutEventView): void {
+export function applyLayoutEvent(ev: LayoutEventView): boolean {
   if (ev.kind === "snapshot") {
     confirmed = ev.layout;
     held = [];
@@ -147,20 +148,21 @@ export function applyLayoutEvent(ev: LayoutEventView): void {
     publish();
     // A restarted daemon forgot the pane area's size.
     resendViewport();
-    return;
+    return false;
   }
   if (resyncing) {
     held.push(ev);
-    return;
+    return false;
   }
   if (!confirmed || ev.rev > confirmed.rev + 1) {
     held.push(ev);
     void resync();
-    return;
+    return false;
   }
-  if (ev.rev <= confirmed.rev) return;
+  if (ev.rev <= confirmed.rev) return false;
   confirmed = applyDelta(confirmed, ev.delta, ev.rev);
   publish();
+  return true;
 }
 
 /** Reads the whole layout after a gap, then applies the deltas that came after it. */

@@ -185,7 +185,7 @@ func (l layout) paneFocus(ctx context.Context, uctx Context, a Args) (Result, er
 	if to == "" {
 		return Result{}, InvalidArg("pane", "name a pane, or a direction to go from the focused one")
 	}
-	c, err := l.apply(ctx, &core.FocusPane{Pane: to}, false)
+	c, err := l.take(ctx, uctx, &core.FocusPane{Pane: to}, true)
 	if err != nil {
 		return Result{}, err
 	}
@@ -265,7 +265,7 @@ func (l layout) paneMove(ctx context.Context, uctx Context, a Args) (Result, err
 	default:
 		op = &core.MovePane{Pane: p.ID, Space: a.String("space")}
 	}
-	c, err := l.apply(ctx, op, !wantsFocus(uctx, a))
+	c, err := l.take(ctx, uctx, op, wantsFocus(uctx, a))
 	if err != nil {
 		return Result{}, err
 	}

@@ -112,6 +112,7 @@ describe("the newer build's layout line", () => {
         rev: 5,
         delta: { spaces: [], removedSpaceIds: [], spaceOrder: ["sp-a"], currentSpaceId: "sp-a", defaultSpaceId: "sp-a", threads: [], removedThreadIds: [] },
         clientId: "",
+        keyboardTab: "",
       });
     });
     expect(useLayoutStore.getState()).toMatchObject({ rev: 5, newerBuild: true });

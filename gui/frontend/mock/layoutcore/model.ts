@@ -769,6 +769,12 @@ export function clampIndex(i: number, n: number): number {
   return Math.max(0, Math.min(i, n));
 }
 
+/** focused.go FocusedTab's id: the focused tab of the current space, "" for none. */
+export function focusedTabOf(st: State): string {
+  const sp = findSpace(st, st.current_space);
+  return sp ? focusedTab(sp) : "";
+}
+
 /** focused.go FocusedThread: the thread whose own tab is the focused tab of the current space. */
 export function focusedThread(st: State): string {
   const sp = findSpace(st, st.current_space);

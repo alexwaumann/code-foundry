@@ -185,6 +185,11 @@ export function fromWindow(ctx: UiContext | undefined): boolean {
   return (ctx?.origin ?? CallOrigin.UNSPECIFIED) === CallOrigin.UNSPECIFIED && Boolean(ctx?.activeView);
 }
 
+/** takesKeyboard: a call that moves the user's focus asks the windows to move the keyboard there too, unless a window's own controls made it. */
+export function takesKeyboard(ctx: UiContext | undefined, focus: boolean): boolean {
+  return focus && !fromWindow(ctx);
+}
+
 /** Context.ViewOf: a plugin's view of the File tab of real asked, the file where its links lead. */
 export function viewOf(ctx: UiContext | undefined, real: string): boolean {
   const file = (ctx as Partial<CallContext> | undefined)?.viewFile ?? "";

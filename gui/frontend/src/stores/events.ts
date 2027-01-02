@@ -12,6 +12,7 @@ import { applyGitOpsEvent } from "./gitops";
 import { useHealthStore } from "./health";
 import { applyIntent } from "./intents";
 import { applyLayoutEvent } from "./layout";
+import { followKeyboard } from "@/shell/keyboardFollows";
 import { applyMemoryEvent } from "./memory";
 import { applyNotificationEvent } from "./notifications";
 import { applyPageEvent } from "./pageAnswers";
@@ -111,8 +112,10 @@ const handlers: Handlers = {
   search: applySearchActivity,
   // The user's own themes (stores/themes.ts; src/themes resolves them).
   theme: applyThemeEvent,
-  // The window's layout (stores/layout.ts).
-  layout: applyLayoutEvent,
+  // The window's layout (stores/layout.ts); the keyboard follows a focus a call from outside moved (shell/keyboardFollows.ts).
+  layout: (ev) => {
+    if (applyLayoutEvent(ev) && ev.kind === "delta") followKeyboard(ev);
+  },
   // The bell's notifications (stores/notifications.ts) and their arrival toasts.
   notification: (ev) => {
     applyNotificationEvent(ev);
