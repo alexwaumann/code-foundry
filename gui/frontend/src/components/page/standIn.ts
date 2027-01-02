@@ -11,11 +11,23 @@
  * Only in the same pane at the same place, and only while a page comes there: not for a tab the
  * app draws itself, a pane out of sight (another space), or a tab closed for good, whose page goes
  * as it always has.
+ *
+ * A move between the views of one family in the same tab (the Projects tab's overview and pages,
+ * drawn by two plugins) stands up to FAMILY_STAND_MS: the tab's name does not change, so the last
+ * view is right for longer, and a cold page of another plugin (about 200 ms) never shows the pane
+ * empty.
  */
 import { pagePort } from "./pagePort";
 import { findTab } from "@/shell/host";
+import { useLayoutStore } from "@/stores/layout";
 
 export const STAND_MS = 150;
+export const FAMILY_STAND_MS = 500;
+
+/** Whether tab tabId is still the one that pane paneId shows: a page of it left for another of the same tab. */
+export function stillShown(paneId: string, tabId: string): boolean {
+  return useLayoutStore.getState().panes[paneId]?.active === tabId;
+}
 
 export type Box = { x: number; y: number; w: number; h: number };
 
@@ -45,9 +57,10 @@ const same = (a: Box, b: Box) => Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) 
 
 /**
  * The page with document id, on screen at box in tab tabId of the pane, leaves the screen. It
- * stands in when it may, and says so; else the caller hides it as before.
+ * stands in when it may, and says so; else the caller hides it as before. `family`: it leaves for
+ * another view of its family, which stands longer if that comes to the same tab.
  */
-export function standIn(paneId: string, tabId: string, id: string, box: Box): boolean {
+export function standIn(paneId: string, tabId: string, id: string, box: Box, family = false): boolean {
   const pane = paneOf(paneId);
   const port = pagePort();
   if (!port || !pane || box.w <= 0 || box.h <= 0 || pane.getClientRects().length === 0 || !findTab("current", tabId)) return false;
@@ -55,7 +68,7 @@ export function standIn(paneId: string, tabId: string, id: string, box: Box): bo
   before?.end(true);
   // Tab after tab in quick succession: no page stands longer than the limit from the first change.
   const since = before?.since ?? performance.now();
-  const left = STAND_MS - (performance.now() - since);
+  const left = (family && stillShown(paneId, tabId) ? FAMILY_STAND_MS : STAND_MS) - (performance.now() - since);
   if (left <= 0) return false;
   port.postMessage({ type: "layout", id, ...box, blocked: true, exclude: [] });
   // The hole in the pane that the page shows through (nativePage.css), while no page of its own

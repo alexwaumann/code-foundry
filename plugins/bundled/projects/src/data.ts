@@ -59,7 +59,7 @@ export function useWorkspaces(): { list?: Workspace[]; byId: ReadonlyMap<string,
   }, [data]);
 }
 
-const WORKTREE_FIELDS = [
+export const WORKTREE_FIELDS = [
   "items.project", "items.path", "items.main", "items.managed", "items.branch", "items.state", "items.error", "items.readAt",
   "items.status", "items.cleanup", "items.operations.kind", "items.operations.state", "items.operations.endedAt",
 ] as const;
@@ -184,8 +184,10 @@ export interface Action {
   icon: string;
 }
 
+export const ACTION_FIELDS = ["items.id", "items.name", "items.icon", "items.position"] as const;
+
 export function useActions(project: string): Action[] | undefined {
-  const { data } = useResource("action.list", { project }, { select: ["items.id", "items.name", "items.icon", "items.position"] });
+  const { data } = useResource("action.list", { project }, { select: [...ACTION_FIELDS] });
   return useMemo(() => data && [...data.items].sort((a, b) => a.position - b.position).map((a) => ({ id: a.id, name: a.name, icon: a.icon })), [data]);
 }
 

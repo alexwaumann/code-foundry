@@ -1,11 +1,17 @@
 import { useEffect, useRef } from "react";
 import { view } from "@cf/view";
+import { ACTION_FIELDS, WORKTREE_FIELDS } from "./data.js";
 import { pointerMoved } from "./pointer.js";
 
-/** What a project's page reads that the index does not hold: asked ahead while its row is pointed at or has the cursor. */
+/**
+ * What a project's page reads that the index does not hold, watched while its row is pointed at or
+ * has the cursor: with the fields the page selects, so that the page's own watches are these, and
+ * it draws its rows at once when the row is opened (the app keeps a page's watches across the move
+ * to another view of the tab). A read ahead would only have the daemon ready for them.
+ */
 function readsOf(project: string): () => void {
-  const a = view.prefetch("worktree.list", { project });
-  const b = view.prefetch("action.list", { project });
+  const a = view.watch("worktree.list", { project }, () => {}, { select: [...WORKTREE_FIELDS] });
+  const b = view.watch("action.list", { project }, () => {}, { select: [...ACTION_FIELDS] });
   return () => {
     a();
     b();

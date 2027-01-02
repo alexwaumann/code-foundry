@@ -6,6 +6,7 @@
  * is given another target").
  */
 import { frameNonce } from "@/lib/bridge";
+import { useLayoutStore } from "@/stores/layout";
 import { pagePort } from "./pagePort";
 import { forget, stands, takenBack } from "./standIn";
 
@@ -29,9 +30,22 @@ export interface PageDocument {
 /** How long one waits. The next tab asks the daemon for its file and its values first. */
 const WAIT_MS = 2000;
 
+/**
+ * A document left by a move to another plugin's view of its family in the same tab (the Projects
+ * tab): it waits as long as the window's page cache keeps a hidden page, so that a move back is
+ * warm, but only one per tab and family once the next page is in (keepOne), and never past its
+ * tab. One plugin drawing every view of the tab has one document then, several at most two.
+ */
+export interface Keep {
+  tabId: string;
+  family: string;
+  ms: number;
+}
+
 interface Waiting {
   group: string;
   doc: PageDocument;
+  keep?: Keep | undefined;
   /** Ends the wait, with the document still there. */
   end: () => void;
 }
@@ -59,7 +73,7 @@ export function leavesFor(group: string | undefined, doc: PageDocument): group i
  * A tab is done with its document. No one can act in it from now, and it is out of sight at once,
  * unless it stands in for the page that takes its place (standIn.ts).
  */
-export function leaveDocument(group: string | undefined, doc: PageDocument) {
+export function leaveDocument(group: string | undefined, doc: PageDocument, keep?: Keep) {
   if (!leavesFor(group, doc)) {
     closeDocument(doc);
     return;
@@ -72,13 +86,15 @@ export function leaveDocument(group: string | undefined, doc: PageDocument) {
     entry.end();
     closeDocument(doc);
   };
-  const timer = setTimeout(close, WAIT_MS);
+  const timer = setTimeout(close, keep?.ms ?? WAIT_MS);
+  const untab = keep ? useLayoutStore.subscribe((s) => { if (!Object.hasOwn(s.tabs, keep.tabId)) close(); }) : undefined;
   window.addEventListener("cf-page-view", hear);
   window.addEventListener("pagehide", close);
   const entry: Waiting = {
-    group, doc,
+    group, doc, keep,
     end() {
       clearTimeout(timer);
+      untab?.();
       window.removeEventListener("cf-page-view", hear);
       window.removeEventListener("pagehide", close);
       waiting = waiting.filter((w) => w !== entry);
@@ -95,6 +111,19 @@ export function hideDocument(doc: PageDocument) {
 /** Whether the document waits for the next tab of its group, which no tab has taken yet. */
 export function waits(doc: PageDocument): boolean {
   return waiting.some((w) => w.doc === doc);
+}
+
+/**
+ * A page of the family has its document in tab tabId: of those that wait for the tab, the one left
+ * last stays (a move back to it is warm), and the others go. Not as one leaves: the page that comes
+ * may be the one whose document waits, and it opens only once its view is there.
+ */
+export function keepOne(tabId: string, family: string) {
+  const kept = waiting.filter((w) => w.keep?.tabId === tabId && w.keep.family === family);
+  for (const w of kept.slice(0, -1)) {
+    w.end();
+    closeDocument(w.doc);
+  }
 }
 
 /** The document that a tab of the group left last, if one waits. */

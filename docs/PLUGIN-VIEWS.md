@@ -81,7 +81,10 @@ plugin draws is a view of its own, with no kind.
 - A `file` view can say which files it is for, such as `*.md`. The built-in opens the others.
 - The Projects tab shows one of three kinds, as its params say (`ProjectsTab.tsx`), each with its own setting, so a
   plugin can draw one page and leave the rest to the built-in. A plugin that draws two of them goes from one to the other
-  in the same document, uncovered, as it would within one kind (`family` in `view_role.go`, `FamilyCarry.tsx`).
+  in the same document, uncovered, as it would within one kind (`family` in `view_role.go`, `FamilyCarry.tsx`), and its
+  watches give the new view what they had until the new answer comes. A kind drawn by another plugin opens in its own
+  document: the one before stands in, blocked, for up to 500 ms (`standIn.ts`), then waits in the tab for the page
+  cache's three minutes, one for each tab, so going back draws at once (`pageDocuments.ts`).
 
 **No contract (settled).** The action defines what can be asked. A view uses what it wants of it. The built-ins support
 everything, held by a test.

@@ -391,7 +391,10 @@ What the app promises, in this order:
    never seen under the new tab's name. What you draw later than that is seen to change: draw
    the new file's name and a loading state at once. A move between the Projects tab's views is
    not covered: it is the same tab, and the page draws the new target over the old one, as after
-   a change of `location`.
+   a change of `location`. A watch then gives the new view what it had said until its new answer
+   comes, so the view is drawn with data at once. A view of that family that another plugin draws
+   opens in its own document: yours stays on screen, blocked, for up to half a second while it
+   opens, and then waits in the tab for three minutes, so coming back is instant.
 
 A page that is too busy to hear of a new target within half a second is closed, and the file
 opens in a new document. So is one that fails on it, or that throws before it has drawn it: the
@@ -403,7 +406,9 @@ document gets no other target.
   `cancelled` does not say. The app tells the user how it ended, in a toast.
 - Watches, `subscribe` listeners, dialogs and the tab menu belong to the page and stay until you
   dispose of them. The app asks each watch that is left again, after the page has heard of the
-  new target. What a listener hears from then on is from after the change.
+  new target. What a listener hears from then on is from after the change. A document that comes
+  back to the tab it waited in keeps its target, and the same happens: open calls end with
+  `cancelled`, and each watch is asked again.
 - A value that you keep is kept for the target that it names. The setters of `usePreference`
   and `useDraft` stay with the target they were rendered for, so a view can save while it
   unmounts. In plain JavaScript `cfView.remember(change, instance)` and

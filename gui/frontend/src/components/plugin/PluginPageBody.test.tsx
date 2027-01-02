@@ -1314,6 +1314,7 @@ describe("a move to another view of the family", () => {
     drawn(INDEX);
     await tick();
     expect(layouts(mounts()[0] ?? "").at(-1)).toMatchObject({ blocked: false, w: 800 });
+    expect(posts("snapshot").at(-1)).not.toHaveProperty("taken");
     return tab;
   }
 
@@ -1327,7 +1328,8 @@ describe("a move to another view of the family", () => {
     expect(cover()).toBeNull();
     expect(layouts(doc).slice(before).some((m) => m.blocked)).toBe(false);
     expect(screen.getByTestId("plugin-document").dataset.nativePage).toBe("ready");
-    expect(posts("snapshot").at(-1)).toMatchObject({ instance: PROJECT, covered: true });
+    // What its watches had stays for the new view's first draw (pageClient.js, kept).
+    expect(posts("snapshot").at(-1)).toMatchObject({ instance: PROJECT, covered: true, kept: true });
     // One that never says so is as busy as any other, and opens again.
     drawn(PROJECT);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
@@ -1350,6 +1352,9 @@ describe("a move to another view of the family", () => {
     await tick();
     expect(mounts()).toHaveLength(1);
     expect(cover()).toBeTruthy();
+    // The body that took it has none of its watches: the page asks for them again (pageClient.js, retaken).
+    expect(posts("snapshot").at(-1)).toMatchObject({ taken: true });
+    expect(posts("snapshot").at(-1)).not.toHaveProperty("kept");
   });
 
   it("is a new document without a family", async () => {

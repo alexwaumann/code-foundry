@@ -226,6 +226,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const caller = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
   // The thread the page is of: a pull request's task goes there when it links the pull request.
   const handle = useRef<PageHandle | null>(null);
+  // A document this body took over, until its first snapshot says so (the page asks again for what it watched).
+  const took = useRef<PageHandle | null>(null);
   const [menu, setMenu] = useState<{ port: PageHandle; revision: number; items: PageMenuItem[] }>();
   const [saves, setSaves] = useState<{ port: PageHandle; revision: number }>();
   const [unheld, setUnheld] = useState<PageHandle>();
@@ -409,6 +411,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     if (handle.current && tabState(identity)?.other) handle.current.document.fit = false;
     if (handle.current) memoryOf(handle.current.document).port = undefined;
     handle.current = h;
+    took.current = h?.taken ? h : null;
     // A reconnect can deliver a new package with the same version number.
     if (h) {
       const memory = memoryOf(h.document);
@@ -517,6 +520,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
 
   // The page says when it has drawn a target it was given, also one it draws uncovered (stayed).
   const isCovered = useEffectEvent(() => stage !== "drawn");
+  const isKept = useEffectEvent(() => stayed);
   useEffect(() => {
     if (!loaded || !ready || ready !== handle.current) return;
     const { targets } = memoryOf(ready.document);
@@ -543,8 +547,11 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       scroll: tab?.scroll,
       writes,
       ...(isCovered() && { covered: true }),
+      ...(isKept() && { kept: true }),
+      ...(took.current === ready && { taken: true }),
       ...(primes.length && { primes: primes.map(({ command, argsJson }) => ({ name: command, args: JSON.parse(argsJson) as unknown })) }),
     }, "*");
+    took.current = null;
     primePage(ready, primes);
   }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, told, setLocation]);
 
@@ -1023,6 +1030,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       <NativePage
         key={String(fresh)}
         group={group}
+        family={group && family}
         fresh={fresh}
         srcDoc={srcDoc}
         assets={page.bundle?.assets}
