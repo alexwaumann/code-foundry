@@ -4613,7 +4613,7 @@ declare module "@cf/view" {
           },
           NavigationResult
       ];
-      /** Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay. The result waits for the page's watches of workspace.list. */
+      /** Forget a workspace. Its folder goes to the Trash with its instructions and skills once its undo has run out; for a workspace with a root, only the links go (the root is yours). Projects, worktrees and threads stay. The result waits for the page's watches of thread.read, undo.list, workspace.list. */
       "workspace.remove": [
           {
               /** Workspace id or name (default: the active workspace) */

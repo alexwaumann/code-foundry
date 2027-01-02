@@ -177,10 +177,20 @@ type Store interface {
 	// of, the default primary moving as a removal in Edit moves it. The daemon calls it on
 	// the project store's ProjectRemoved event (and at start for members already gone).
 	ProjectRemoved(ctx context.Context, projectID string) error
-	// Remove forgets a workspace: a synthetic one's managed dir goes with it, a rooted
-	// one's symlinks only. A synthetic one is refused while Options.InUse says a thread
-	// runs in its managed dir.
+	// Remove forgets a workspace: a synthetic one's managed dir is put aside until its undo ends
+	// and then goes to the Trash (FinishGone), a rooted one's symlinks go. A synthetic one is
+	// refused while Options.InUse says a thread runs in its managed dir. Its undo records the
+	// workspace as it was (Gone).
 	Remove(ctx context.Context, workspace string) error
+	// GoneStands is how the workspace that a Remove forgot (g) stands now: as the remove left
+	// it, back, or in the way of coming back.
+	GoneStands(g Gone) (undo.Where, string)
+	// Restore puts back the workspace that a Remove forgot, with its folder, while it stands as
+	// the remove left it; refused with undo.ErrMoved otherwise.
+	Restore(ctx context.Context, g Gone) (Workspace, error)
+	// FinishGone does what the Remove of g held back, once its undo ended unused: its folder
+	// goes on to the Trash.
+	FinishGone(g Gone)
 	// EnsureDirs makes the managed dir of workspace id (every workspace when id is "")
 	// and, for a rooted one, re-checks its symlinks: missing ones added, dangling ones
 	// removed. The thread store calls it at every spawn of a thread that references the

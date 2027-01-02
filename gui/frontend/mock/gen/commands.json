@@ -11176,7 +11176,7 @@
     {
       "name": "workspace.remove",
       "title": "Remove Workspace",
-      "description": "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay.",
+      "description": "Forget a workspace. Its folder goes to the Trash with its instructions and skills once its undo has run out; for a workspace with a root, only the links go (the root is yours). Projects, worktrees and threads stay.",
       "category": "Workspace",
       "args": [
         {
@@ -11217,6 +11217,24 @@
           "positional": true
         }
       ]
+    },
+    {
+      "name": "workspace.restore",
+      "title": "Restore Workspace",
+      "description": "Put back a workspace that workspace.remove forgot, as its undo recorded it: its name, root, projects and default, and its folder from where the app kept it. Nothing changes where a workspace of its name was made since, or its folder is gone from there.",
+      "category": "Workspace",
+      "args": [
+        {
+          "name": "workspace",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The id of the workspace that was removed",
+          "positional": true
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "file.viewable",

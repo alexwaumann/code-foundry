@@ -247,7 +247,7 @@ var (
 	// WorkspaceOpen is workspace.open.
 	WorkspaceOpen = navigation[WorkspaceOpenArgs, NavigationResult]("workspace.open", AnyPage, changes("layout.get"), "Show a workspace's page in the Projects tab of the current space: its projects, with their worktrees and threads, and its instructions. project.open shows the list of all of them.")
 	// WorkspaceRemove is workspace.remove.
-	WorkspaceRemove = action[WorkspaceRemoveArgs, None]("workspace.remove", AnyPage, changes("workspace.list"), "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay.")
+	WorkspaceRemove = action[WorkspaceRemoveArgs, None]("workspace.remove", AnyPage, changes("thread.read", "undo.list", "workspace.list"), "Forget a workspace. Its folder goes to the Trash with its instructions and skills once its undo has run out; for a workspace with a root, only the links go (the root is yours). Projects, worktrees and threads stay.")
 	// WorkspaceRename is workspace.rename.
 	WorkspaceRename = action[WorkspaceRenameArgs, *WorkspaceSummary]("workspace.rename", AnyPage, changes("thread.read", "undo.list", "workspace.list"), "Rename a workspace (names are unique, whatever their case).")
 	// WorktreeCleanupOp is worktree.cleanup.

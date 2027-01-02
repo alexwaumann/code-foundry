@@ -217,16 +217,38 @@ export function workspaceCommands(world: World, addFolder: (root: string, name: 
       },
     }),
     verb("workspace.remove", {
+      // Its undo puts it all back, the folder too: not where the toast offers it
+      // (Undo.AskedUnlessToast).
+      confirmIf: (ctx) => !(showsToast(ctx) && undoPrincipal(ctx) !== ""),
       confirm: (_ctx, a) => {
         const w = [...world.workspaces.values()].find((x) => x.id === a.workspace || x.name.toLowerCase() === (a.workspace ?? "").toLowerCase());
         if (!w) return "";
         const question = `Remove the workspace “${w.name}”?`;
         if (w.rootPath) return [question, `Its root folder ${tildePath(w.rootPath)} stays with everything in it. The projects stay.`];
-        return [question, "Its instructions and skills are deleted. This cannot be undone. The projects stay."];
+        return [question, "Its folder goes to the Trash with its instructions and skills. The projects stay."];
       },
-      run: (_ctx, a) => {
-        world.removeWorkspace(a.workspace ?? "");
-        return `removed workspace ${a.workspace ?? ""}`;
+      run: (ctx, a) => {
+        const gone = world.removeWorkspace(a.workspace ?? "");
+        const out = { message: `removed workspace ${a.workspace ?? ""}`, resultJson: "" };
+        const undoJson = world.undos.record(undoPrincipal(ctx), "workspace.remove", `Removed workspace “${gone.name}”`, () => {
+          const done: string[] = [], refused: { part: string; code: string; error: string }[] = [];
+          if (world.workspaces.has(gone.id)) done.push(gone.id);
+          else if ([...world.workspaces.values()].some((x) => x.name.toLowerCase() === gone.name.toLowerCase())) {
+            refused.push({ part: gone.id, code: "changed", error: `a workspace named “${gone.name}” was made since` });
+          } else {
+            world.restoreWorkspace(gone);
+            done.push(gone.id);
+          }
+          return Promise.resolve({ done, refused });
+        });
+        return undoJson ? Promise.resolve({ ...out, undoJson }) : out.message;
+      },
+    }),
+    // workspace.remove's way back: the mock's undo restores the workspace itself, and the
+    // internal check refuses every other caller before this runs.
+    verb("workspace.restore", {
+      run: () => {
+        throw new CommandError("refused", "workspace.restore runs only as an undo's way back");
       },
     }),
     // commands_workspace_instructions.go: composer.open in the workspace's folder, with the draft.

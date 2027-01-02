@@ -53,14 +53,21 @@ type WorkspaceBackend interface {
 	Remove(ctx context.Context, ref string) error
 	// Stands is how the part c of an earlier edit stands now (workspace.Manager.Stands).
 	Stands(c workspace.Change) (undo.Where, string)
+	// GoneStands is how the workspace that a remove forgot stands now (workspace.Manager.GoneStands).
+	GoneStands(g workspace.Gone) (undo.Where, string)
+	// Restore puts back the workspace that a remove forgot (workspace.Manager.Restore).
+	Restore(ctx context.Context, g workspace.Gone) (*v1.Workspace, error)
+	// FinishGone moves the folder that a remove kept aside on to the Trash, once its undo ended
+	// (workspace.Manager.FinishGone).
+	FinishGone(g workspace.Gone)
 }
 
 // RegisterWorkspace registers workspace.new, workspace.list, workspace.edit, workspace.rename,
-// workspace.remove and workspace.instructions.edit. Messages name projects (the registry's project
-// names), not ids. A workspace is a saved set of projects with a managed dir for the
-// instructions and skills that span them; it has no branch and no worktrees (a thread's
-// project set and branch decide those). folders adds the repositories of a root folder
-// as projects (workspace.new with only a root).
+// workspace.remove, workspace.instructions.edit and workspace.restore (the undo's alone).
+// Messages name projects (the registry's project names), not ids. A workspace is a saved set
+// of projects with a managed dir for the instructions and skills that span them; it has no
+// branch and no worktrees (a thread's project set and branch decide those). folders adds the
+// repositories of a root folder as projects (workspace.new with only a root).
 func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) error {
 	// A workspace is named by id or name, activeWord for the active one (a row's), else the
 	// active one (the GUI's, or --context-workspace) where the arg is optional.
@@ -282,23 +289,27 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 		},
 		Command{
 			Name:  "workspace.remove",
-			Page:  &PageAction{Changes: []string{"workspace.list"}},
+			Page:  &PageAction{Changes: []string{"undo.list", "workspace.list"}},
 			JSON:  NoJSON,
 			Title: "Remove Workspace",
-			Description: "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links " +
-				"(the root is yours). Projects, worktrees and threads stay.",
+			Description: "Forget a workspace. Its folder goes to the Trash with its instructions and skills once its undo has run out; " +
+				"for a workspace with a root, only the links go (the root is yours). Projects, worktrees and threads stay.",
 			Category: "Workspace",
 			Args: []ArgSpec{
 				{Name: "workspace", Type: String, Required: true, Positional: true, Context: ContextWorkspace, Pick: PickWorkspace,
 					Description: "Workspace id or name (default: the active workspace)"},
 			},
 			Confirm:       "Remove the workspace “{workspace}”?",
-			ConfirmDetail: "Its instructions and skills are deleted, unless it has a root folder: that stays with everything in it. The projects stay.",
+			ConfirmDetail: "Its folder goes to the Trash with its instructions and skills, unless it has a root folder: that stays with everything in it. The projects stay.",
 			ConfirmLabel:  "Remove workspace",
-			// Says which: a synthetic workspace's files go, a rooted one's root stays.
+			// Says which: a synthetic workspace's files go to the Trash (once the undo has run out), a
+			// rooted one's root stays.
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
 				return removeWorkspaceConfirm(ctx, b, a.String("workspace"))
 			},
+			// Its undo puts everything back, the folder too, from where the app kept it: where the
+			// toast shows it, nothing asks first.
+			Undo:          workspaceRemoveUndo(b, ws),
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				w := a.String("workspace")
@@ -309,6 +320,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 			},
 		},
 		workspaceInstructionsEdit(r, b),
+		workspaceRestoreCommand(b),
 	)...)
 }
 

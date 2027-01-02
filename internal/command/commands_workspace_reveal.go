@@ -45,7 +45,7 @@ func removeWorkspaceConfirm(ctx context.Context, b WorkspaceBackend, ref string)
 	if r := w.GetRootPath(); r != "" {
 		return question, "Its root folder " + legible(tildePath(r)) + " stays with everything in it. The projects stay."
 	}
-	return question, "Its instructions and skills are deleted. This cannot be undone. The projects stay."
+	return question, "Its folder goes to the Trash with its instructions and skills. The projects stay."
 }
 
 // removeProjectConfirm is workspace.edit --remove-project's prompt: the projects (by their names)

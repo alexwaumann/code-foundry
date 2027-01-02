@@ -253,6 +253,11 @@ func (p Paths) Themes() string { return filepath.Join(p.home, "themes") }
 // instructions and skills, or links to a rooted workspace's.
 func (p Paths) Workspaces() string { return filepath.Join(p.home, "workspaces") }
 
+// Held is where a change puts aside a folder that it took away until its undo ends (internal/held):
+// <home>/held/<random>/<the folder's name>. The undo puts it back from there, and its end moves it
+// on to the Trash.
+func (p Paths) Held() string { return filepath.Join(p.home, "held") }
+
 // DictationModels holds the dictation model (internal/store/dictation): downloaded once
 // on request, kept until the user removes it.
 func (p Paths) DictationModels() string { return filepath.Join(p.home, "dictation", "models") }
@@ -313,7 +318,7 @@ func (p Paths) ThreadKept() []string {
 		p.Children(), p.DB() + "*", p.Logs(), p.Attachments(), p.Backdrops(), p.Claude(), p.Tmp(),
 		p.Output(), p.Search(), p.ArtifactVersions(), p.PageStorage(), p.PageFileStorage(),
 		p.Residents(), p.Plugins(), p.PluginData(), filepath.Dir(p.DisabledSkills()), p.Memory(),
-		p.Themes(), p.Workspaces(), filepath.Dir(p.DictationModels()), p.WindowBackground(),
+		p.Themes(), p.Workspaces(), p.Held(), filepath.Dir(p.DictationModels()), p.WindowBackground(),
 		p.WindowZoom(), p.WindowFrame(), p.LoweredAudio(), p.InputNames(), p.PluginSkills(),
 		p.SandboxSaid(), p.Upgrades(),
 		// The settings and their last good copy (internal/store/settings FileName).

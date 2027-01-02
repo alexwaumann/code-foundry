@@ -5,6 +5,8 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +15,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
+	"github.com/alexwaumann/code-foundry/internal/held"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
@@ -28,6 +31,10 @@ type undoEnv struct {
 	undos *undo.Manager
 	ws    *workspace.Manager
 	queue *userQueue
+	held  string // where the workspace store puts a removed workspace's folder aside
+	trash string // the Trash the end of its undo moves the folder on to
+	// later moves the undo store's clock on from time.Now.
+	later time.Duration
 }
 
 var (
@@ -45,14 +52,23 @@ func newUndoEnv(t *testing.T) *undoEnv {
 	pf.Put(project.Project{ID: "r-web", Name: "web", Path: "/src/web", Git: true})
 	pf.Put(project.Project{ID: "r-api", Name: "api", Path: "/src/api", Git: true})
 	pf.Put(project.Project{ID: "r-docs", Name: "docs", Path: "/src/docs"})
-	ws, err := workspace.New(ctx, workspace.Options{DB: d, Projects: pf, Dir: t.TempDir(), Home: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	trash := t.TempDir()
+	toTrash := func(path string) (string, error) {
+		to := filepath.Join(trash, filepath.Base(path))
+		return to, os.Rename(path, to)
+	}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	aside := filepath.Join(t.TempDir(), "held")
+	ws, err := workspace.New(ctx, workspace.Options{DB: d, Projects: pf, Dir: t.TempDir(), Home: t.TempDir(),
+		Held: held.Place{Dir: aside, Trash: toTrash, Log: log}, Log: log})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ws.Create(ctx, workspace.CreateOptions{Name: "Shop", Members: []string{"web", "api"}, DefaultPrimary: "web"}); err != nil {
 		t.Fatal(err)
 	}
-	e := &undoEnv{reg: newRegistry(), undos: undo.New(undo.Options{DB: d}), ws: ws, queue: &userQueue{}}
+	e := &undoEnv{reg: newRegistry(), ws: ws, queue: &userQueue{}, held: aside, trash: trash}
+	e.undos = undo.New(undo.Options{DB: d, Now: func() time.Time { return time.Now().Add(e.later) }})
 	e.reg.SetUserQueue(e.queue)
 	if err := errors.Join(command.RegisterUndo(e.reg, e.undos, plugin.CommandErrorCode), command.RegisterWorkspace(e.reg, api.NewWorkspace(ws), nil)); err != nil {
 		t.Fatal(err)

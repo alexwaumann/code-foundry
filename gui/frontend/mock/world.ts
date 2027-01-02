@@ -3412,11 +3412,11 @@ export class World {
   }
 
   /**
-   * workspace.remove: the workspace (a synthetic one's managed
-   * dir with it); threads keep their projects. A synthetic one a thread that is not
-   * archived runs in is refused (the daemon's workspaceInUse).
+   * workspace.remove: the workspace (the daemon keeps a synthetic one's managed dir for the undo, then trashes it);
+   * threads keep their projects. A synthetic one a thread that is not archived runs in is
+   * refused (the daemon's workspaceInUse). It answers the workspace as it was, for its undo.
    */
-  removeWorkspace(workspace: string): void {
+  removeWorkspace(workspace: string): MockWorkspace {
     const ws = this.workspaceRef(workspace);
     if (!ws.rootPath) {
       const dir = this.managedDirOf(ws);
@@ -3427,6 +3427,20 @@ export class World {
     this.workspaces.delete(ws.id);
     this.workspaceEvents.publish({ event: { case: "removedId", value: ws.id } });
     this.clearPlace("workspace", ws.id);
+    return { ...ws, members: [...ws.members], skills: [...ws.skills] };
+  }
+
+  /**
+   * workspace.remove's undo (the store's Restore): the workspace as it was, with its id, less the
+   * projects that are not registered since. The caller has checked that its name is free.
+   */
+  restoreWorkspace(gone: MockWorkspace): MockWorkspace {
+    const members = gone.members.filter((id) => this.projects.has(id));
+    const w: MockWorkspace = { ...gone, members, skills: [...gone.skills] };
+    if (w.defaultPrimary !== "workspace" && !members.includes(w.defaultPrimary)) w.defaultPrimary = w.rootPath || !members[0] ? "workspace" : members[0];
+    this.workspaces.set(w.id, w);
+    this.publishWorkspace(w);
+    return w;
   }
 
   // ---- Threads -----------------------------------------------------------------

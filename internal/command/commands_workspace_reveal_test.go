@@ -10,13 +10,13 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
-// workspace.remove's confirm says what goes: a synthetic workspace's instructions and
-// skills, a rooted one's links only.
+// workspace.remove's confirm says what goes: a synthetic workspace's folder to the Trash, with
+// its instructions and skills; a rooted one's links only.
 func TestWorkspaceRemoveConfirm(t *testing.T) {
 	tests := []struct {
 		ref, question, detail string
 	}{
-		{ref: "shop", question: "Remove the workspace “shop”?", detail: "Its instructions and skills are deleted. This cannot be undone. The projects stay."},
+		{ref: "shop", question: "Remove the workspace “shop”?", detail: "Its folder goes to the Trash with its instructions and skills. The projects stay."},
 		{ref: "mono", question: "Remove the workspace “mono”?", detail: "Its root folder /Users/me/mono stays with everything in it. The projects stay."},
 	}
 	for _, tt := range tests {

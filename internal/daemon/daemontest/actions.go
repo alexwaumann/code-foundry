@@ -632,7 +632,17 @@ var projects = []Action{
 	{Name: "undo.run", Args: Args{"undo": "$undo"}, Before: steps{read("undo", "undo.list", "items.undoId")},
 		Changes: "undo.list workspace.list"},
 	{Name: "workspace.remove", User: true, Args: Args{"workspace": "$workspace"},
+		Changes: "undo.list workspace.list"},
+	// A workspace without a root: its folder goes to the Trash, and the remove's undo brings it
+	// back from there (workspace.restore, its way back).
+	{Name: "workspace.new", Args: Args{"name": "Solo", "projects": []string{"$project"}}, Makes: ids{"solo": "id"},
 		Changes: "workspace.list"},
+	{Name: "workspace.remove", User: true, Args: Args{"workspace": "$solo"},
+		Changes: "undo.list workspace.list"},
+	{Name: "undo.run", Args: Args{"undo": "$undo"}, Before: steps{read("undo", "undo.list", "items.undoId")},
+		Changes: "undo.list workspace.list"},
+	{Name: "workspace.remove", User: true, Args: Args{"workspace": "$solo"},
+		Changes: "undo.list workspace.list"},
 	{Name: "workspace.new", Args: Args{"root": "$many"}, Before: steps{git("many/x", "init", "-q"), git("many/x", "commit", "-q", "--allow-empty", "-m", "one")},
 		Changes: "project.list workspace.list worktree.list"},
 	{Name: "project.publish", Args: Args{"project": "$plain", "owner": "o", "name": "plain", "visibility": "private"},

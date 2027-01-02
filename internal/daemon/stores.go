@@ -16,6 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/childproc"
 	"github.com/alexwaumann/code-foundry/internal/db"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/held"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/presence"
 	"github.com/alexwaumann/code-foundry/internal/repolock"
@@ -46,6 +47,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 	"github.com/alexwaumann/code-foundry/internal/termsave"
+	trashpkg "github.com/alexwaumann/code-foundry/internal/trash"
 	"github.com/alexwaumann/code-foundry/internal/upgrade"
 	"github.com/alexwaumann/code-foundry/internal/version"
 	"github.com/alexwaumann/code-foundry/internal/workflow/pr"
@@ -119,6 +121,8 @@ type stores struct {
 	// workspace holds saved project sets and their managed dirs; opened before thread,
 	// whose spawns read the workspace a thread references.
 	workspace *workspace.Manager
+	// held keeps a folder that a change took away until its undo ends (internal/held).
+	held held.Place
 	// undo keeps what changes took, so that they can be taken back (undo.run).
 	undo *undo.Manager
 	// action holds each project's actions and runs them (in a terminal, or in the
@@ -332,8 +336,13 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 	})
 	// Workspaces open before threads: a spawn of a thread that references one reads it
 	// (and re-checks its managed dir). New makes every managed dir.
+	// Folders that a change took away wait in the home for the undo, then go to the Trash.
+	s.held = held.Place{Dir: p.Held(), Trash: trash, Log: log.With("store", "held")}
+	if s.held.Trash == nil {
+		s.held.Trash = trashpkg.Move
+	}
 	if s.workspace, err = workspace.New(ctx, workspace.Options{
-		DB: s.db, Projects: s.project, Dir: p.Workspaces(), Home: s.home, Bus: s.bus, Log: log.With("store", "workspace"),
+		DB: s.db, Projects: s.project, Dir: p.Workspaces(), Home: s.home, Held: s.held, Bus: s.bus, Log: log.With("store", "workspace"),
 		// Removing a synthetic workspace deletes its managed dir: not while a thread runs
 		// there (the thread store opens after this one; workspace_projects.go).
 		InUse: func(w workspace.Workspace) error {

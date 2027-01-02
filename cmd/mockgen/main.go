@@ -392,9 +392,11 @@ func declared(reg *command.Registry, listed []command.Listed) (Declared, error) 
 			Confirm: c.Confirm, ConfirmDetail: c.ConfirmDetail, ConfirmLabel: c.ConfirmLabel, ConfirmTone: c.ConfirmTone, BindConfirm: c.BindConfirm, Consent: c.Consent,
 			SpeaksForUser: c.SpeaksForUser, NoKeybinding: c.NoKeybinding, KeybindingsYield: c.KeybindingsYield, Internal: internalNames[c.Internal],
 		}
+		// An undo that lets the question go where the toast shows makes whether it asks follow the caller.
+		asksIf := c.ConfirmIf != nil || (c.Undo != nil && c.Undo.AskedUnlessToast)
 		for name, set := range map[string]bool{
 			"when": c.When != nil, "whyUnavailable": c.WhyUnavailable != nil, "whenUnknown": c.WhenUnknown != nil, "title": c.DynamicTitle != nil,
-			"confirm": c.DynamicConfirm != nil, "consentParts": c.ConsentParts != nil, "confirmLabel": c.DynamicConfirmLabel != nil, "confirmIf": c.ConfirmIf != nil,
+			"confirm": c.DynamicConfirm != nil, "consentParts": c.ConsentParts != nil, "confirmLabel": c.DynamicConfirmLabel != nil, "confirmIf": asksIf,
 			"confirmBind": c.ConfirmBind != nil, "callDetail": c.CallDetail != nil, "callersOwn": c.CallersOwn != nil,
 			"cardQuestion": c.CardQuestion != nil,
 		} {

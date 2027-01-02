@@ -248,8 +248,9 @@ func editCall(ref string, e workspace.Edit) string {
 	return strings.Join(parts, " ")
 }
 
-// Remove implements workspace.Store.
-func (f *Fake) Remove(_ context.Context, ref string) error {
+// Remove implements workspace.Store, recording its undo as the real store does: a synthetic
+// workspace's folder is held at <Dir>/.held/<id>/<id>, on disk only with MakeDirs.
+func (f *Fake) Remove(ctx context.Context, ref string) error {
 	f.mu.Lock()
 	if err := f.record("Remove " + ref); err != nil {
 		f.mu.Unlock()
@@ -260,11 +261,85 @@ func (f *Fake) Remove(_ context.Context, ref string) error {
 		f.mu.Unlock()
 		return err
 	}
+	g := workspace.Gone{ID: w.ID, Name: w.Name, RootPath: w.RootPath, Members: slices.Clone(w.Members), DefaultPrimary: w.DefaultPrimary,
+		CreatedAt: w.CreatedAt.UnixMilli()}
+	if w.RootPath == "" {
+		g.Held = filepath.Join(f.Dir, ".held", w.ID, w.ID)
+	}
+	if err := undo.RecordPending(ctx, g.Part()); err != nil {
+		f.mu.Unlock()
+		return err
+	}
+	if f.MakeDirs && g.Held != "" {
+		if err := os.MkdirAll(filepath.Dir(g.Held), 0o755); err == nil {
+			_ = os.Rename(w.ManagedDir, g.Held)
+		}
+	}
 	delete(f.byID, w.ID)
 	f.rebuild()
 	f.mu.Unlock()
+	undo.Happened(ctx, g.Part())
 	bus.Publish[workspace.Event](f.bus, workspace.Removed{ID: w.ID})
 	return nil
+}
+
+// GoneStands implements workspace.Store: as the real store, but for the folder, which it takes
+// for where the remove left it.
+func (f *Fake) GoneStands(g workspace.Gone) (undo.Where, string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.goneStands(g)
+}
+
+func (f *Fake) goneStands(g workspace.Gone) (undo.Where, string) {
+	if _, ok := f.byID[g.ID]; ok {
+		return undo.AsBefore, ""
+	}
+	if w, ok := f.snap.Named(g.Name); ok {
+		return undo.Moved, "a workspace named “" + w.Name + "” was made since"
+	}
+	return undo.AsLeft, ""
+}
+
+// Restore implements workspace.Store: the workspace of g comes back as it was.
+func (f *Fake) Restore(_ context.Context, g workspace.Gone) (workspace.Workspace, error) {
+	f.mu.Lock()
+	if err := f.record("Restore " + g.ID); err != nil {
+		f.mu.Unlock()
+		return workspace.Workspace{}, err
+	}
+	switch where, why := f.goneStands(g); where {
+	case undo.AsBefore:
+		w := f.byID[g.ID]
+		f.mu.Unlock()
+		return w, nil
+	case undo.AsLeft:
+	default:
+		f.mu.Unlock()
+		return workspace.Workspace{}, fmt.Errorf("%w: %w: workspace %s: %s", workspace.ErrFailedPrecondition, undo.ErrMoved, g.Name, why)
+	}
+	w := workspace.Workspace{ID: g.ID, Name: g.Name, RootPath: g.RootPath, Members: slices.Clone(g.Members), DefaultPrimary: g.DefaultPrimary,
+		CreatedAt: time.UnixMilli(g.CreatedAt)}
+	w = f.normalize(w)
+	if f.MakeDirs && g.Held != "" {
+		_ = os.Rename(g.Held, w.ManagedDir)
+	}
+	f.mu.Unlock()
+	return f.Put(w), nil
+}
+
+// FinishGone implements workspace.Store: it records the call, and with MakeDirs the held folder
+// goes to <Dir>/.Trash/<id>.
+func (f *Fake) FinishGone(g workspace.Gone) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "FinishGone "+g.ID)
+	if f.MakeDirs && g.Held != "" {
+		to := filepath.Join(f.Dir, ".Trash", g.ID)
+		if err := os.MkdirAll(filepath.Dir(to), 0o755); err == nil {
+			_ = os.Rename(g.Held, to)
+		}
+	}
 }
 
 // ProjectRemoved implements workspace.Store: the project leaves every workspace, a

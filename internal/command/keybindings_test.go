@@ -40,8 +40,8 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"layout.get", "layout.window", "pane.focus", "pane.move", "pane.resize", "space.move", "space.rename", "space.focus", "tab.focus", "tab.move", "thread.open", "thread.space.move",
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.take",
 		"backdrop.import", "backdrop.remove",
-		// An undo's way back, which only undo.run runs.
-		"git.branch.restore",
+		// The ways back of undos, which only undo.run runs.
+		"git.branch.restore", "workspace.restore",
 		// The window's answers to the save dialog of file.write --save-as and the Add Project dialog
 		// of a page's project.add.
 		"file.picked", "dialog.answered",

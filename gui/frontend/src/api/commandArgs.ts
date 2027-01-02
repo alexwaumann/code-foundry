@@ -301,6 +301,7 @@ export interface CommandArgNames {
   "workspace.open": "focus" | "pane" | "workspace";
   "workspace.remove": "reason" | "workspace";
   "workspace.rename": "name" | "workspace";
+  "workspace.restore": "workspace";
   "worktree.cleanable": "project" | "select";
   "worktree.cleanup": "dialog" | "project" | "window" | "worktree";
   "worktree.delete": "delete-branch" | "dialog" | "force" | "window" | "worktree";
