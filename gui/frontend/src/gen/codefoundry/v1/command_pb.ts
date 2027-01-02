@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/command.proto.
  */
 export const file_codefoundry_v1_command: GenFile = /*@__PURE__*/
-  fileDesc("Chxjb2RlZm91bmRyeS92MS9jb21tYW5kLnByb3RvEg5jb2RlZm91bmRyeS52MSKlAgoJVWlDb250ZXh0EhoKEmFjdGl2ZV90ZXJtaW5hbF9pZBgBIAEoCRIYChBhY3RpdmVfdGhyZWFkX2lkGAIgASgJEhkKEWFjdGl2ZV9wcm9qZWN0X2lkGAMgASgJEhwKFGFjdGl2ZV93b3JrdHJlZV9wYXRoGAQgASgJEhMKC2FjdGl2ZV92aWV3GAUgASgJEhsKE2FjdGl2ZV93b3Jrc3BhY2VfaWQYBiABKAkSKgoGb3JpZ2luGAggASgOMhouY29kZWZvdW5kcnkudjEuQ2FsbE9yaWdpbhIbChNhY3RpdmVfcHVsbF9yZXF1ZXN0GAogASgJSgQIBxAISgQICRAKUhdhY3RpdmVfc2Vzc2lvbl9yZW5kZXJlZFIJcGFnZV9wYXRoIuUCCgdBcmdTcGVjEgwKBG5hbWUYASABKAkSJQoEdHlwZRgCIAEoDjIXLmNvZGVmb3VuZHJ5LnYxLkFyZ1R5cGUSEAoIcmVxdWlyZWQYAyABKAgSEwoLZGVzY3JpcHRpb24YBCABKAkSEwoLZW51bV92YWx1ZXMYBSADKAkSFQoNZGVmYXVsdF92YWx1ZRgGIAEoCRISCgpwb3NpdGlvbmFsGAcgASgIEhYKDmRlZmF1bHRfdG9fY3dkGAggASgIEh0KFWRlZmF1bHRfdG9fdGhyZWFkX2VudhgJIAEoCBIVCg1maWxlX29yX3N0ZGluGAogASgIEhIKCnJlcGVhdGFibGUYCyABKAgSCgoCaWQYDCABKAgSFQoNY29udGV4dF9ib3VuZBgNIAEoCBIMCgRyZXN0GA4gASgIEhAKCGludGVybmFsGA8gASgIEhkKEXRocmVhZF9lbnZfdW5sZXNzGBAgAygJIvoBCgpDb21tYW5kUm93EgwKBGNhbGwYASABKAkSMgoEYXJncxgCIAMoCzIkLmNvZGVmb3VuZHJ5LnYxLkNvbW1hbmRSb3cuQXJnc0VudHJ5Eg0KBXRpdGxlGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEhAKCGNhdGVnb3J5GAUgASgJEhMKC2tleWJpbmRpbmdzGAYgAygJEhEKCWF2YWlsYWJsZRgHIAEoCBISCgpub19wYWxldHRlGAggASgIEgsKA2FzaxgJIAMoCRorCglBcmdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKEAwoHQ29tbWFuZBIMCgRuYW1lGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhAKCGNhdGVnb3J5GAQgASgJEiUKBGFyZ3MYBSADKAsyFy5jb2RlZm91bmRyeS52MS5BcmdTcGVjEhMKC2tleWJpbmRpbmdzGAYgAygJEhEKCWF2YWlsYWJsZRgHIAEoCBIdChVyZXF1aXJlc19jb25maXJtYXRpb24YCCABKAgSEQoJcmVhZF9vbmx5GAkgASgIEhIKCm5vX3BhbGV0dGUYCiABKAgSEAoIbm9faW5kZXgYCyABKAgSEAoIaW50ZXJuYWwYDCABKAgSKAoEcm93cxgNIAMoCzIaLmNvZGVmb3VuZHJ5LnYxLkNvbW1hbmRSb3cSCwoDYXNrGA4gAygJEg0KBXdhdGNoGA8gASgIEhgKEGFuc3dlcnNfZm9yX3VzZXIYECABKAgSDgoGZGlhbG9nGBEgASgIEgwKBHBpY2sYEiABKAgiXgoTTGlzdENvbW1hbmRzUmVxdWVzdBIqCgdjb250ZXh0GAEgASgLMhkuY29kZWZvdW5kcnkudjEuVWlDb250ZXh0EhsKE2luY2x1ZGVfdW5hdmFpbGFibGUYAiABKAgiQQoUTGlzdENvbW1hbmRzUmVzcG9uc2USKQoIY29tbWFuZHMYASADKAsyFy5jb2RlZm91bmRyeS52MS5Db21tYW5kIrcDChRJbnZva2VDb21tYW5kUmVxdWVzdBIMCgRuYW1lGAEgASgJEioKB2NvbnRleHQYAiABKAsyGS5jb2RlZm91bmRyeS52MS5VaUNvbnRleHQSPAoEYXJncxgDIAMoCzIuLmNvZGVmb3VuZHJ5LnYxLkludm9rZUNvbW1hbmRSZXF1ZXN0LkFyZ3NFbnRyeRIRCgljb25maXJtZWQYBCABKAgSCwoDeWVzGAUgASgIEiUKBHBhZ2UYBiABKAsyFy5jb2RlZm91bmRyeS52MS5QYWdlUmVmEhEKCWFyZ3NfanNvbhgHIAEoCRIOCgZzZWxlY3QYCCADKAkSDwoHZ2VzdHVyZRgJIAEoCBIqCgZhbnN3ZXIYCiABKAsyGi5jb2RlZm91bmRyeS52MS5QYWdlQW5zd2VyEg4KBnNldHRsZRgLIAEoCRILCgNhc2sYDCABKAgSDAoEcGljaxgNIAEoCBIOCgZ3aW5kb3cYDiABKAkSGAoQb3Zlcl9wYWdlX2RpYWxvZxgPIAEoCBorCglBcmdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIvCgpQYWdlQW5zd2VyEhIKCnJlcXVlc3RfaWQYASABKAkSDQoFYWxsb3cYAiABKAgiuQEKE1dhdGNoQ29tbWFuZFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIqCgdjb250ZXh0GAIgASgLMhkuY29kZWZvdW5kcnkudjEuVWlDb250ZXh0EjsKBGFyZ3MYAyADKAsyLS5jb2RlZm91bmRyeS52MS5XYXRjaENvbW1hbmRSZXF1ZXN0LkFyZ3NFbnRyeRorCglBcmdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKLAQoUV2F0Y2hDb21tYW5kUmVzcG9uc2USEQoJZGF0YV9qc29uGAEgASgJEg0KBWVycm9yGAIgASgJEgwKBGNvZGUYAyABKAkSMgoJaGVhcnRiZWF0GAQgASgLMh8uY29kZWZvdW5kcnkudjEuU3RyZWFtSGVhcnRiZWF0Eg8KB2NsZWFyZWQYBSABKAgi8QEKFUludm9rZUNvbW1hbmRSZXNwb25zZRIPCgdtZXNzYWdlGAEgASgJEhMKC3Jlc3VsdF9qc29uGAIgASgJEhEKCWV4aXRfY29kZRgDIAEoBRIQCgh3YXJuaW5ncxgEIAMoCRIXCg9sYXlvdXRfcmV2aXNpb24YBSABKAMSEgoKbGF5b3V0X3RhYhgGIAEoCRIrCgVhc2tlZBgHIAEoCzIcLmNvZGVmb3VuZHJ5LnYxLlBhZ2VRdWVzdGlvbhIUCgdzZXR0bGVkGAggASgESACIAQESEQoJdW5kb19qc29uGAkgASgJQgoKCF9zZXR0bGVkIrsDChRDb25maXJtYXRpb25SZXF1aXJlZBIPCgdjb21tYW5kGAEgASgJEg8KB21lc3NhZ2UYAiABKAkSDQoFdGl0bGUYAyABKAkSPAoEYXJncxgEIAMoCzIuLmNvZGVmb3VuZHJ5LnYxLkNvbmZpcm1hdGlvblJlcXVpcmVkLkFyZ3NFbnRyeRI3CghkZWNsaW5lZBgFIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLkludm9rZUNvbW1hbmRSZXNwb25zZRI8CgRiaW5kGAYgAygLMi4uY29kZWZvdW5kcnkudjEuQ29uZmlybWF0aW9uUmVxdWlyZWQuQmluZEVudHJ5EhUKDWNvbmZpcm1fbGFiZWwYByABKAkSDAoEdG9uZRgIIAEoCRIOCgZkZXRhaWwYCSABKAkSLgoHY29uc2VudBgKIAEoCzIdLmNvZGVmb3VuZHJ5LnYxLlBsdWdpbkNvbnNlbnQaKwoJQXJnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaKwoJQmluZEVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEicQoNUGx1Z2luQ29uc2VudBIMCgRuYW1lGAEgASgJEg8KB3ZlcnNpb24YAiABKAkSDgoGc291cmNlGAMgASgJEg8KB3Byb2dyYW0YBCADKAkSDgoGc2tpbGxzGAUgASgFEhAKCHRha2VvdmVyGAYgASgJIi4KDUNvbW1hbmRGYWlsZWQSDwoHY29tbWFuZBgBIAEoCRIMCgRjb2RlGAIgASgJKmwKCkNhbGxPcmlnaW4SGwoXQ0FMTF9PUklHSU5fVU5TUEVDSUZJRUQQABIUChBDQUxMX09SSUdJTl9QQUdFEAESFgoSQ0FMTF9PUklHSU5fUExVR0lOEAISEwoPQ0FMTF9PUklHSU5fQ0xJEAMqgwEKB0FyZ1R5cGUSGAoUQVJHX1RZUEVfVU5TUEVDSUZJRUQQABITCg9BUkdfVFlQRV9TVFJJTkcQARIRCg1BUkdfVFlQRV9CT09MEAISEAoMQVJHX1RZUEVfSU5UEAMSEQoNQVJHX1RZUEVfRU5VTRAEEhEKDUFSR19UWVBFX1BBVEgQBTKWAgoOQ29tbWFuZFNlcnZpY2USUwoETGlzdBIjLmNvZGVmb3VuZHJ5LnYxLkxpc3RDb21tYW5kc1JlcXVlc3QaJC5jb2RlZm91bmRyeS52MS5MaXN0Q29tbWFuZHNSZXNwb25zZSIAElcKBkludm9rZRIkLmNvZGVmb3VuZHJ5LnYxLkludm9rZUNvbW1hbmRSZXF1ZXN0GiUuY29kZWZvdW5kcnkudjEuSW52b2tlQ29tbWFuZFJlc3BvbnNlIgASVgoFV2F0Y2gSIy5jb2RlZm91bmRyeS52MS5XYXRjaENvbW1hbmRSZXF1ZXN0GiQuY29kZWZvdW5kcnkudjEuV2F0Y2hDb21tYW5kUmVzcG9uc2UiADABQsQBChJjb20uY29kZWZvdW5kcnkudjFCDENvbW1hbmRQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_codefoundry_v1_data, file_codefoundry_v1_heartbeat]);
+  fileDesc("Chxjb2RlZm91bmRyeS92MS9jb21tYW5kLnByb3RvEg5jb2RlZm91bmRyeS52MSKlAgoJVWlDb250ZXh0EhoKEmFjdGl2ZV90ZXJtaW5hbF9pZBgBIAEoCRIYChBhY3RpdmVfdGhyZWFkX2lkGAIgASgJEhkKEWFjdGl2ZV9wcm9qZWN0X2lkGAMgASgJEhwKFGFjdGl2ZV93b3JrdHJlZV9wYXRoGAQgASgJEhMKC2FjdGl2ZV92aWV3GAUgASgJEhsKE2FjdGl2ZV93b3Jrc3BhY2VfaWQYBiABKAkSKgoGb3JpZ2luGAggASgOMhouY29kZWZvdW5kcnkudjEuQ2FsbE9yaWdpbhIbChNhY3RpdmVfcHVsbF9yZXF1ZXN0GAogASgJSgQIBxAISgQICRAKUhdhY3RpdmVfc2Vzc2lvbl9yZW5kZXJlZFIJcGFnZV9wYXRoIvMCCgdBcmdTcGVjEgwKBG5hbWUYASABKAkSJQoEdHlwZRgCIAEoDjIXLmNvZGVmb3VuZHJ5LnYxLkFyZ1R5cGUSEAoIcmVxdWlyZWQYAyABKAgSEwoLZGVzY3JpcHRpb24YBCABKAkSEwoLZW51bV92YWx1ZXMYBSADKAkSFQoNZGVmYXVsdF92YWx1ZRgGIAEoCRISCgpwb3NpdGlvbmFsGAcgASgIEhYKDmRlZmF1bHRfdG9fY3dkGAggASgIEh0KFWRlZmF1bHRfdG9fdGhyZWFkX2VudhgJIAEoCBIVCg1maWxlX29yX3N0ZGluGAogASgIEhIKCnJlcGVhdGFibGUYCyABKAgSCgoCaWQYDCABKAgSFQoNY29udGV4dF9ib3VuZBgNIAEoCBIMCgRyZXN0GA4gASgIEhAKCGludGVybmFsGA8gASgIEhkKEXRocmVhZF9lbnZfdW5sZXNzGBAgAygJEgwKBHBpY2sYESABKAki+gEKCkNvbW1hbmRSb3cSDAoEY2FsbBgBIAEoCRIyCgRhcmdzGAIgAygLMiQuY29kZWZvdW5kcnkudjEuQ29tbWFuZFJvdy5BcmdzRW50cnkSDQoFdGl0bGUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSEAoIY2F0ZWdvcnkYBSABKAkSEwoLa2V5YmluZGluZ3MYBiADKAkSEQoJYXZhaWxhYmxlGAcgASgIEhIKCm5vX3BhbGV0dGUYCCABKAgSCwoDYXNrGAkgAygJGisKCUFyZ3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIoQDCgdDb21tYW5kEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEAoIY2F0ZWdvcnkYBCABKAkSJQoEYXJncxgFIAMoCzIXLmNvZGVmb3VuZHJ5LnYxLkFyZ1NwZWMSEwoLa2V5YmluZGluZ3MYBiADKAkSEQoJYXZhaWxhYmxlGAcgASgIEh0KFXJlcXVpcmVzX2NvbmZpcm1hdGlvbhgIIAEoCBIRCglyZWFkX29ubHkYCSABKAgSEgoKbm9fcGFsZXR0ZRgKIAEoCBIQCghub19pbmRleBgLIAEoCBIQCghpbnRlcm5hbBgMIAEoCBIoCgRyb3dzGA0gAygLMhouY29kZWZvdW5kcnkudjEuQ29tbWFuZFJvdxILCgNhc2sYDiADKAkSDQoFd2F0Y2gYDyABKAgSGAoQYW5zd2Vyc19mb3JfdXNlchgQIAEoCBIOCgZkaWFsb2cYESABKAgSDAoEcGljaxgSIAEoCCJeChNMaXN0Q29tbWFuZHNSZXF1ZXN0EioKB2NvbnRleHQYASABKAsyGS5jb2RlZm91bmRyeS52MS5VaUNvbnRleHQSGwoTaW5jbHVkZV91bmF2YWlsYWJsZRgCIAEoCCJBChRMaXN0Q29tbWFuZHNSZXNwb25zZRIpCghjb21tYW5kcxgBIAMoCzIXLmNvZGVmb3VuZHJ5LnYxLkNvbW1hbmQiUAoQQXZhaWxhYmxlUmVxdWVzdBIPCgdjb21tYW5kGAEgASgJEisKCGNvbnRleHRzGAIgAygLMhkuY29kZWZvdW5kcnkudjEuVWlDb250ZXh0IkcKEUF2YWlsYWJsZVJlc3BvbnNlEjIKDGF2YWlsYWJpbGl0eRgBIAMoCzIcLmNvZGVmb3VuZHJ5LnYxLkF2YWlsYWJpbGl0eSIxCgxBdmFpbGFiaWxpdHkSEQoJYXZhaWxhYmxlGAEgASgIEg4KBnJlYXNvbhgCIAEoCSK3AwoUSW52b2tlQ29tbWFuZFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIqCgdjb250ZXh0GAIgASgLMhkuY29kZWZvdW5kcnkudjEuVWlDb250ZXh0EjwKBGFyZ3MYAyADKAsyLi5jb2RlZm91bmRyeS52MS5JbnZva2VDb21tYW5kUmVxdWVzdC5BcmdzRW50cnkSEQoJY29uZmlybWVkGAQgASgIEgsKA3llcxgFIAEoCBIlCgRwYWdlGAYgASgLMhcuY29kZWZvdW5kcnkudjEuUGFnZVJlZhIRCglhcmdzX2pzb24YByABKAkSDgoGc2VsZWN0GAggAygJEg8KB2dlc3R1cmUYCSABKAgSKgoGYW5zd2VyGAogASgLMhouY29kZWZvdW5kcnkudjEuUGFnZUFuc3dlchIOCgZzZXR0bGUYCyABKAkSCwoDYXNrGAwgASgIEgwKBHBpY2sYDSABKAgSDgoGd2luZG93GA4gASgJEhgKEG92ZXJfcGFnZV9kaWFsb2cYDyABKAgaKwoJQXJnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiLwoKUGFnZUFuc3dlchISCgpyZXF1ZXN0X2lkGAEgASgJEg0KBWFsbG93GAIgASgIIrkBChNXYXRjaENvbW1hbmRSZXF1ZXN0EgwKBG5hbWUYASABKAkSKgoHY29udGV4dBgCIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLlVpQ29udGV4dBI7CgRhcmdzGAMgAygLMi0uY29kZWZvdW5kcnkudjEuV2F0Y2hDb21tYW5kUmVxdWVzdC5BcmdzRW50cnkaKwoJQXJnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiiwEKFFdhdGNoQ29tbWFuZFJlc3BvbnNlEhEKCWRhdGFfanNvbhgBIAEoCRINCgVlcnJvchgCIAEoCRIMCgRjb2RlGAMgASgJEjIKCWhlYXJ0YmVhdBgEIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdBIPCgdjbGVhcmVkGAUgASgIIvEBChVJbnZva2VDb21tYW5kUmVzcG9uc2USDwoHbWVzc2FnZRgBIAEoCRITCgtyZXN1bHRfanNvbhgCIAEoCRIRCglleGl0X2NvZGUYAyABKAUSEAoId2FybmluZ3MYBCADKAkSFwoPbGF5b3V0X3JldmlzaW9uGAUgASgDEhIKCmxheW91dF90YWIYBiABKAkSKwoFYXNrZWQYByABKAsyHC5jb2RlZm91bmRyeS52MS5QYWdlUXVlc3Rpb24SFAoHc2V0dGxlZBgIIAEoBEgAiAEBEhEKCXVuZG9fanNvbhgJIAEoCUIKCghfc2V0dGxlZCK7AwoUQ29uZmlybWF0aW9uUmVxdWlyZWQSDwoHY29tbWFuZBgBIAEoCRIPCgdtZXNzYWdlGAIgASgJEg0KBXRpdGxlGAMgASgJEjwKBGFyZ3MYBCADKAsyLi5jb2RlZm91bmRyeS52MS5Db25maXJtYXRpb25SZXF1aXJlZC5BcmdzRW50cnkSNwoIZGVjbGluZWQYBSABKAsyJS5jb2RlZm91bmRyeS52MS5JbnZva2VDb21tYW5kUmVzcG9uc2USPAoEYmluZBgGIAMoCzIuLmNvZGVmb3VuZHJ5LnYxLkNvbmZpcm1hdGlvblJlcXVpcmVkLkJpbmRFbnRyeRIVCg1jb25maXJtX2xhYmVsGAcgASgJEgwKBHRvbmUYCCABKAkSDgoGZGV0YWlsGAkgASgJEi4KB2NvbnNlbnQYCiABKAsyHS5jb2RlZm91bmRyeS52MS5QbHVnaW5Db25zZW50GisKCUFyZ3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBGisKCUJpbmRFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBInEKDVBsdWdpbkNvbnNlbnQSDAoEbmFtZRgBIAEoCRIPCgd2ZXJzaW9uGAIgASgJEg4KBnNvdXJjZRgDIAEoCRIPCgdwcm9ncmFtGAQgAygJEg4KBnNraWxscxgFIAEoBRIQCgh0YWtlb3ZlchgGIAEoCSIuCg1Db21tYW5kRmFpbGVkEg8KB2NvbW1hbmQYASABKAkSDAoEY29kZRgCIAEoCSpsCgpDYWxsT3JpZ2luEhsKF0NBTExfT1JJR0lOX1VOU1BFQ0lGSUVEEAASFAoQQ0FMTF9PUklHSU5fUEFHRRABEhYKEkNBTExfT1JJR0lOX1BMVUdJThACEhMKD0NBTExfT1JJR0lOX0NMSRADKoMBCgdBcmdUeXBlEhgKFEFSR19UWVBFX1VOU1BFQ0lGSUVEEAASEwoPQVJHX1RZUEVfU1RSSU5HEAESEQoNQVJHX1RZUEVfQk9PTBACEhAKDEFSR19UWVBFX0lOVBADEhEKDUFSR19UWVBFX0VOVU0QBBIRCg1BUkdfVFlQRV9QQVRIEAUy6gIKDkNvbW1hbmRTZXJ2aWNlElMKBExpc3QSIy5jb2RlZm91bmRyeS52MS5MaXN0Q29tbWFuZHNSZXF1ZXN0GiQuY29kZWZvdW5kcnkudjEuTGlzdENvbW1hbmRzUmVzcG9uc2UiABJXCgZJbnZva2USJC5jb2RlZm91bmRyeS52MS5JbnZva2VDb21tYW5kUmVxdWVzdBolLmNvZGVmb3VuZHJ5LnYxLkludm9rZUNvbW1hbmRSZXNwb25zZSIAElYKBVdhdGNoEiMuY29kZWZvdW5kcnkudjEuV2F0Y2hDb21tYW5kUmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLldhdGNoQ29tbWFuZFJlc3BvbnNlIgAwARJSCglBdmFpbGFibGUSIC5jb2RlZm91bmRyeS52MS5BdmFpbGFibGVSZXF1ZXN0GiEuY29kZWZvdW5kcnkudjEuQXZhaWxhYmxlUmVzcG9uc2UiAELEAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgxDb21tYW5kUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_codefoundry_v1_data, file_codefoundry_v1_heartbeat]);
 
 /**
  * UiContext describes what the caller is looking at. The daemon never guesses it.
@@ -196,6 +196,16 @@ export type ArgSpec = Message<"codefoundry.v1.ArgSpec"> & {
    * @generated from field: repeated string thread_env_unless = 16;
    */
   threadEnvUnless: string[];
+
+  /**
+   * What the arg names, when the palette can pick it where nothing in front names it: "project",
+   * "workspace". The arg is context-bound, and the window offers the command as "Title…", picks
+   * one of its own, and runs the command with that one in its context. Empty: no pick. The kinds
+   * are open: a new one is a name here and the window's pick of it.
+   *
+   * @generated from field: string pick = 17;
+   */
+  pick: string;
 };
 
 /**
@@ -464,6 +474,76 @@ export const ListCommandsResponseSchema: GenMessage<ListCommandsResponse> = /*@_
   messageDesc(file_codefoundry_v1_command, 5);
 
 /**
+ * @generated from message codefoundry.v1.AvailableRequest
+ */
+export type AvailableRequest = Message<"codefoundry.v1.AvailableRequest"> & {
+  /**
+   * The command's name.
+   *
+   * @generated from field: string command = 1;
+   */
+  command: string;
+
+  /**
+   * The contexts to check it in, such as who asks with one project in place of what is in front.
+   *
+   * @generated from field: repeated codefoundry.v1.UiContext contexts = 2;
+   */
+  contexts: UiContext[];
+};
+
+/**
+ * Describes the message codefoundry.v1.AvailableRequest.
+ * Use `create(AvailableRequestSchema)` to create a new message.
+ */
+export const AvailableRequestSchema: GenMessage<AvailableRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_command, 6);
+
+/**
+ * @generated from message codefoundry.v1.AvailableResponse
+ */
+export type AvailableResponse = Message<"codefoundry.v1.AvailableResponse"> & {
+  /**
+   * One for each context, in the order given.
+   *
+   * @generated from field: repeated codefoundry.v1.Availability availability = 1;
+   */
+  availability: Availability[];
+};
+
+/**
+ * Describes the message codefoundry.v1.AvailableResponse.
+ * Use `create(AvailableResponseSchema)` to create a new message.
+ */
+export const AvailableResponseSchema: GenMessage<AvailableResponse> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_command, 7);
+
+/**
+ * @generated from message codefoundry.v1.Availability
+ */
+export type Availability = Message<"codefoundry.v1.Availability"> & {
+  /**
+   * @generated from field: bool available = 1;
+   */
+  available: boolean;
+
+  /**
+   * Why it is not available, in the words of Invoke's refusal; "" when it is, or when the command
+   * gives no reason.
+   *
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message codefoundry.v1.Availability.
+ * Use `create(AvailabilitySchema)` to create a new message.
+ */
+export const AvailabilitySchema: GenMessage<Availability> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_command, 8);
+
+/**
  * @generated from message codefoundry.v1.InvokeCommandRequest
  */
 export type InvokeCommandRequest = Message<"codefoundry.v1.InvokeCommandRequest"> & {
@@ -599,7 +679,7 @@ export type InvokeCommandRequest = Message<"codefoundry.v1.InvokeCommandRequest"
  * Use `create(InvokeCommandRequestSchema)` to create a new message.
  */
 export const InvokeCommandRequestSchema: GenMessage<InvokeCommandRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 6);
+  messageDesc(file_codefoundry_v1_command, 9);
 
 /**
  * PageAnswer is the user's answer to a page's question.
@@ -623,7 +703,7 @@ export type PageAnswer = Message<"codefoundry.v1.PageAnswer"> & {
  * Use `create(PageAnswerSchema)` to create a new message.
  */
 export const PageAnswerSchema: GenMessage<PageAnswer> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 7);
+  messageDesc(file_codefoundry_v1_command, 10);
 
 /**
  * A command's --watch: its name, its arguments and who asks, as for Invoke.
@@ -652,7 +732,7 @@ export type WatchCommandRequest = Message<"codefoundry.v1.WatchCommandRequest"> 
  * Use `create(WatchCommandRequestSchema)` to create a new message.
  */
 export const WatchCommandRequestSchema: GenMessage<WatchCommandRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 8);
+  messageDesc(file_codefoundry_v1_command, 11);
 
 /**
  * What a command's --watch sends.
@@ -701,7 +781,7 @@ export type WatchCommandResponse = Message<"codefoundry.v1.WatchCommandResponse"
  * Use `create(WatchCommandResponseSchema)` to create a new message.
  */
 export const WatchCommandResponseSchema: GenMessage<WatchCommandResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 9);
+  messageDesc(file_codefoundry_v1_command, 12);
 
 /**
  * @generated from message codefoundry.v1.InvokeCommandResponse
@@ -791,7 +871,7 @@ export type InvokeCommandResponse = Message<"codefoundry.v1.InvokeCommandRespons
  * Use `create(InvokeCommandResponseSchema)` to create a new message.
  */
 export const InvokeCommandResponseSchema: GenMessage<InvokeCommandResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 10);
+  messageDesc(file_codefoundry_v1_command, 13);
 
 /**
  * ConfirmationRequired is the error detail of an Invoke that needs confirmation.
@@ -895,7 +975,7 @@ export type ConfirmationRequired = Message<"codefoundry.v1.ConfirmationRequired"
  * Use `create(ConfirmationRequiredSchema)` to create a new message.
  */
 export const ConfirmationRequiredSchema: GenMessage<ConfirmationRequired> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 11);
+  messageDesc(file_codefoundry_v1_command, 14);
 
 /**
  * PluginConsent is the question a plugin is added with, in parts. The consent text words
@@ -953,7 +1033,7 @@ export type PluginConsent = Message<"codefoundry.v1.PluginConsent"> & {
  * Use `create(PluginConsentSchema)` to create a new message.
  */
 export const PluginConsentSchema: GenMessage<PluginConsent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 12);
+  messageDesc(file_codefoundry_v1_command, 15);
 
 /**
  * CommandFailed is the error detail of an Invoke whose command could not do what it was
@@ -985,7 +1065,7 @@ export type CommandFailed = Message<"codefoundry.v1.CommandFailed"> & {
  * Use `create(CommandFailedSchema)` to create a new message.
  */
 export const CommandFailedSchema: GenMessage<CommandFailed> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 13);
+  messageDesc(file_codefoundry_v1_command, 16);
 
 /**
  * CallOrigin says what asked for a command when it is not what the context looks like. A
@@ -1119,6 +1199,18 @@ export const CommandService: GenService<{
     methodKind: "server_streaming";
     input: typeof WatchCommandRequestSchema;
     output: typeof WatchCommandResponseSchema;
+  },
+  /**
+   * Available says whether a command is available in each of the contexts given, and why not, as
+   * List's available and Invoke's refusal would: the window asks it when its palette picks what a
+   * command acts on (ArgSpec.pick), with a context for each thing it offers.
+   *
+   * @generated from rpc codefoundry.v1.CommandService.Available
+   */
+  available: {
+    methodKind: "unary";
+    input: typeof AvailableRequestSchema;
+    output: typeof AvailableResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_codefoundry_v1_command, 0);

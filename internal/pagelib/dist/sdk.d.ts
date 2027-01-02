@@ -4621,7 +4621,7 @@ declare module "@cf/view" {
       /** Show a workspace's page in the Projects tab of the current space: its projects, with their worktrees and threads, and its instructions. project.open shows the list of all of them. The result waits for the page's watches of layout.get. */
       "workspace.open": [
           {
-              /** The workspace: its id or its name */
+              /** The workspace: its id or its name (default: the active workspace) */
               workspace: string;
           },
           NavigationResult
@@ -4629,7 +4629,7 @@ declare module "@cf/view" {
       /** Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay. The result waits for the page's watches of workspace.list. */
       "workspace.remove": [
           {
-              /** Workspace id or name */
+              /** Workspace id or name (default: the active workspace) */
               workspace: string;
           },
           null

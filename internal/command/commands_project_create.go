@@ -124,7 +124,7 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 				// From the CLI the working directory's project: the thread prompt points an agent
 				// at this verb from its worktree. Only this project verb defaults so; the others
 				// change or remove what they name, and stay explicit.
-				{Name: "project", Type: String, Required: true, Context: ContextProject, ID: ProjectID, DefaultToCwd: true,
+				{Name: "project", Type: String, Required: true, Context: ContextProject, ID: ProjectID, DefaultToCwd: true, Pick: PickProject,
 					Description: ProjectRefHelp + " (CLI default: the working directory's project)"},
 				{Name: "owner", Type: String, Description: "GitHub user or organization"},
 				{Name: "name", Type: String, Description: "Repository name on GitHub (default: the project's name)"},
@@ -176,7 +176,7 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 				"Its worktrees stay where they are, and a repository on GitHub is not touched.",
 			Category: "Project",
 			Args: []ArgSpec{
-				{Name: "project", Type: String, Required: true, Positional: true, Context: ContextProject, ID: ProjectID, Description: ProjectRefHelp},
+				{Name: "project", Type: String, Required: true, Positional: true, Context: ContextProject, ID: ProjectID, Pick: PickProject, Description: ProjectRefHelp},
 				// The Add Project dialog's: it deletes a project whose publish was refused without a question.
 				{Name: "untouched", Type: Bool, Internal: ForWindow,
 					Description: "Only while the folder holds nothing but what project.new made; otherwise it stays and the call is refused"},

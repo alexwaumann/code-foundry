@@ -4,7 +4,6 @@
  * CLI reach the same code; opening the instructions file is a File tab (GUI state, like a path chip).
  */
 import { FINDER_BUNDLE_ID } from "@/api/gitops";
-import type { UiContextView } from "@/api/command";
 import type { WorkspaceView } from "@/api/workspace";
 import { createdThreadId } from "@/lib/compose";
 import { WORKSPACE_PRIMARY } from "@/lib/projectSet";
@@ -13,17 +12,12 @@ import { projectRef } from "@/lib/projects";
 import { newTerminalWith } from "@/shell/terminalActions";
 import { commandRun, type AskedRun } from "./askedOpenDialog";
 import { runCommand, runCommandForResult, type CommandResult, type CommandSource } from "./commands";
-import { emptyContext } from "./context";
+import { emptyContext, workspaceContext } from "./context";
 import { openFileInPanel } from "./filePanel";
 import { useProjectsStore, type ProjectsData } from "./projects";
 import { useThreadsStore } from "./threads";
 import { useUiStore } from "./ui";
 import { useWorkspacesStore } from "./workspaces";
-
-/** The context of an action on one workspace from the Projects page: no selection involved. */
-export function workspaceContext(workspaceId: string): UiContextView {
-  return { ...emptyContext, activeView: "projects", activeWorkspaceId: workspaceId };
-}
 
 function ref(projectId: string): string {
   return projectRef(useProjectsStore.getState(), projectId);

@@ -291,8 +291,13 @@ type ArgSpec struct {
 	// them is given, the CLI (and a page's bridge) sends no thread (worktree.list's thread
 	// gives way to project and worktree); an explicit value still goes with them.
 	ThreadEnvUnless []string `protobuf:"bytes,16,rep,name=thread_env_unless,json=threadEnvUnless,proto3" json:"thread_env_unless,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// What the arg names, when the palette can pick it where nothing in front names it: "project",
+	// "workspace". The arg is context-bound, and the window offers the command as "Title…", picks
+	// one of its own, and runs the command with that one in its context. Empty: no pick. The kinds
+	// are open: a new one is a name here and the window's pick of it.
+	Pick          string `protobuf:"bytes,17,opt,name=pick,proto3" json:"pick,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ArgSpec) Reset() {
@@ -435,6 +440,13 @@ func (x *ArgSpec) GetThreadEnvUnless() []string {
 		return x.ThreadEnvUnless
 	}
 	return nil
+}
+
+func (x *ArgSpec) GetPick() string {
+	if x != nil {
+		return x.Pick
+	}
+	return ""
 }
 
 // CommandRow is one more call of a command that a key, a palette row or a menu makes: the
@@ -861,6 +873,159 @@ func (x *ListCommandsResponse) GetCommands() []*Command {
 	return nil
 }
 
+type AvailableRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The command's name.
+	Command string `protobuf:"bytes,1,opt,name=command,proto3" json:"command,omitempty"`
+	// The contexts to check it in, such as who asks with one project in place of what is in front.
+	Contexts      []*UiContext `protobuf:"bytes,2,rep,name=contexts,proto3" json:"contexts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AvailableRequest) Reset() {
+	*x = AvailableRequest{}
+	mi := &file_codefoundry_v1_command_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AvailableRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AvailableRequest) ProtoMessage() {}
+
+func (x *AvailableRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_command_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AvailableRequest.ProtoReflect.Descriptor instead.
+func (*AvailableRequest) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *AvailableRequest) GetCommand() string {
+	if x != nil {
+		return x.Command
+	}
+	return ""
+}
+
+func (x *AvailableRequest) GetContexts() []*UiContext {
+	if x != nil {
+		return x.Contexts
+	}
+	return nil
+}
+
+type AvailableResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One for each context, in the order given.
+	Availability  []*Availability `protobuf:"bytes,1,rep,name=availability,proto3" json:"availability,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AvailableResponse) Reset() {
+	*x = AvailableResponse{}
+	mi := &file_codefoundry_v1_command_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AvailableResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AvailableResponse) ProtoMessage() {}
+
+func (x *AvailableResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_command_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AvailableResponse.ProtoReflect.Descriptor instead.
+func (*AvailableResponse) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AvailableResponse) GetAvailability() []*Availability {
+	if x != nil {
+		return x.Availability
+	}
+	return nil
+}
+
+type Availability struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Available bool                   `protobuf:"varint,1,opt,name=available,proto3" json:"available,omitempty"`
+	// Why it is not available, in the words of Invoke's refusal; "" when it is, or when the command
+	// gives no reason.
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Availability) Reset() {
+	*x = Availability{}
+	mi := &file_codefoundry_v1_command_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Availability) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Availability) ProtoMessage() {}
+
+func (x *Availability) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_command_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Availability.ProtoReflect.Descriptor instead.
+func (*Availability) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *Availability) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *Availability) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 type InvokeCommandRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Name    string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -923,7 +1088,7 @@ type InvokeCommandRequest struct {
 
 func (x *InvokeCommandRequest) Reset() {
 	*x = InvokeCommandRequest{}
-	mi := &file_codefoundry_v1_command_proto_msgTypes[6]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -935,7 +1100,7 @@ func (x *InvokeCommandRequest) String() string {
 func (*InvokeCommandRequest) ProtoMessage() {}
 
 func (x *InvokeCommandRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_command_proto_msgTypes[6]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -948,7 +1113,7 @@ func (x *InvokeCommandRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvokeCommandRequest.ProtoReflect.Descriptor instead.
 func (*InvokeCommandRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{6}
+	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *InvokeCommandRequest) GetName() string {
@@ -1067,7 +1232,7 @@ type PageAnswer struct {
 
 func (x *PageAnswer) Reset() {
 	*x = PageAnswer{}
-	mi := &file_codefoundry_v1_command_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1079,7 +1244,7 @@ func (x *PageAnswer) String() string {
 func (*PageAnswer) ProtoMessage() {}
 
 func (x *PageAnswer) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_command_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1092,7 +1257,7 @@ func (x *PageAnswer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageAnswer.ProtoReflect.Descriptor instead.
 func (*PageAnswer) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{7}
+	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PageAnswer) GetRequestId() string {
@@ -1121,7 +1286,7 @@ type WatchCommandRequest struct {
 
 func (x *WatchCommandRequest) Reset() {
 	*x = WatchCommandRequest{}
-	mi := &file_codefoundry_v1_command_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1133,7 +1298,7 @@ func (x *WatchCommandRequest) String() string {
 func (*WatchCommandRequest) ProtoMessage() {}
 
 func (x *WatchCommandRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_command_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1146,7 +1311,7 @@ func (x *WatchCommandRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchCommandRequest.ProtoReflect.Descriptor instead.
 func (*WatchCommandRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{8}
+	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *WatchCommandRequest) GetName() string {
@@ -1190,7 +1355,7 @@ type WatchCommandResponse struct {
 
 func (x *WatchCommandResponse) Reset() {
 	*x = WatchCommandResponse{}
-	mi := &file_codefoundry_v1_command_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1202,7 +1367,7 @@ func (x *WatchCommandResponse) String() string {
 func (*WatchCommandResponse) ProtoMessage() {}
 
 func (x *WatchCommandResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_command_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1215,7 +1380,7 @@ func (x *WatchCommandResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchCommandResponse.ProtoReflect.Descriptor instead.
 func (*WatchCommandResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{9}
+	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *WatchCommandResponse) GetDataJson() string {
@@ -1294,7 +1459,7 @@ type InvokeCommandResponse struct {
 
 func (x *InvokeCommandResponse) Reset() {
 	*x = InvokeCommandResponse{}
-	mi := &file_codefoundry_v1_command_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1306,7 +1471,7 @@ func (x *InvokeCommandResponse) String() string {
 func (*InvokeCommandResponse) ProtoMessage() {}
 
 func (x *InvokeCommandResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_command_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1319,7 +1484,7 @@ func (x *InvokeCommandResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvokeCommandResponse.ProtoReflect.Descriptor instead.
 func (*InvokeCommandResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{10}
+	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *InvokeCommandResponse) GetMessage() string {
@@ -1435,7 +1600,7 @@ type ConfirmationRequired struct {
 
 func (x *ConfirmationRequired) Reset() {
 	*x = ConfirmationRequired{}
-	mi := &file_codefoundry_v1_command_proto_msgTypes[11]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1447,7 +1612,7 @@ func (x *ConfirmationRequired) String() string {
 func (*ConfirmationRequired) ProtoMessage() {}
 
 func (x *ConfirmationRequired) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_command_proto_msgTypes[11]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1460,7 +1625,7 @@ func (x *ConfirmationRequired) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmationRequired.ProtoReflect.Descriptor instead.
 func (*ConfirmationRequired) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{11}
+	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ConfirmationRequired) GetCommand() string {
@@ -1557,7 +1722,7 @@ type PluginConsent struct {
 
 func (x *PluginConsent) Reset() {
 	*x = PluginConsent{}
-	mi := &file_codefoundry_v1_command_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1569,7 +1734,7 @@ func (x *PluginConsent) String() string {
 func (*PluginConsent) ProtoMessage() {}
 
 func (x *PluginConsent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_command_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1582,7 +1747,7 @@ func (x *PluginConsent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginConsent.ProtoReflect.Descriptor instead.
 func (*PluginConsent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{12}
+	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PluginConsent) GetName() string {
@@ -1645,7 +1810,7 @@ type CommandFailed struct {
 
 func (x *CommandFailed) Reset() {
 	*x = CommandFailed{}
-	mi := &file_codefoundry_v1_command_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1657,7 +1822,7 @@ func (x *CommandFailed) String() string {
 func (*CommandFailed) ProtoMessage() {}
 
 func (x *CommandFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_command_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_command_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1670,7 +1835,7 @@ func (x *CommandFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandFailed.ProtoReflect.Descriptor instead.
 func (*CommandFailed) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{13}
+	return file_codefoundry_v1_command_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CommandFailed) GetCommand() string {
@@ -1703,7 +1868,7 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x06origin\x18\b \x01(\x0e2\x1a.codefoundry.v1.CallOriginR\x06origin\x12.\n" +
 	"\x13active_pull_request\x18\n" +
 	" \x01(\tR\x11activePullRequestJ\x04\b\a\x10\bJ\x04\b\t\x10\n" +
-	"R\x17active_session_renderedR\tpage_path\"\x9c\x04\n" +
+	"R\x17active_session_renderedR\tpage_path\"\xb0\x04\n" +
 	"\aArgSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x17.codefoundry.v1.ArgTypeR\x04type\x12\x1a\n" +
@@ -1726,7 +1891,8 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\rcontext_bound\x18\r \x01(\bR\fcontextBound\x12\x12\n" +
 	"\x04rest\x18\x0e \x01(\bR\x04rest\x12\x1a\n" +
 	"\binternal\x18\x0f \x01(\bR\binternal\x12*\n" +
-	"\x11thread_env_unless\x18\x10 \x03(\tR\x0fthreadEnvUnless\"\xd8\x02\n" +
+	"\x11thread_env_unless\x18\x10 \x03(\tR\x0fthreadEnvUnless\x12\x12\n" +
+	"\x04pick\x18\x11 \x01(\tR\x04pick\"\xd8\x02\n" +
 	"\n" +
 	"CommandRow\x12\x12\n" +
 	"\x04call\x18\x01 \x01(\tR\x04call\x128\n" +
@@ -1767,7 +1933,15 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\acontext\x18\x01 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12/\n" +
 	"\x13include_unavailable\x18\x02 \x01(\bR\x12includeUnavailable\"K\n" +
 	"\x14ListCommandsResponse\x123\n" +
-	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\xbc\x04\n" +
+	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"c\n" +
+	"\x10AvailableRequest\x12\x18\n" +
+	"\acommand\x18\x01 \x01(\tR\acommand\x125\n" +
+	"\bcontexts\x18\x02 \x03(\v2\x19.codefoundry.v1.UiContextR\bcontexts\"U\n" +
+	"\x11AvailableResponse\x12@\n" +
+	"\favailability\x18\x01 \x03(\v2\x1c.codefoundry.v1.AvailabilityR\favailability\"D\n" +
+	"\fAvailability\x12\x1c\n" +
+	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xbc\x04\n" +
 	"\x14InvokeCommandRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x123\n" +
 	"\acontext\x18\x02 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12B\n" +
@@ -1860,11 +2034,12 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\rARG_TYPE_BOOL\x10\x02\x12\x10\n" +
 	"\fARG_TYPE_INT\x10\x03\x12\x11\n" +
 	"\rARG_TYPE_ENUM\x10\x04\x12\x11\n" +
-	"\rARG_TYPE_PATH\x10\x052\x96\x02\n" +
+	"\rARG_TYPE_PATH\x10\x052\xea\x02\n" +
 	"\x0eCommandService\x12S\n" +
 	"\x04List\x12#.codefoundry.v1.ListCommandsRequest\x1a$.codefoundry.v1.ListCommandsResponse\"\x00\x12W\n" +
 	"\x06Invoke\x12$.codefoundry.v1.InvokeCommandRequest\x1a%.codefoundry.v1.InvokeCommandResponse\"\x00\x12V\n" +
-	"\x05Watch\x12#.codefoundry.v1.WatchCommandRequest\x1a$.codefoundry.v1.WatchCommandResponse\"\x000\x01B\xc4\x01\n" +
+	"\x05Watch\x12#.codefoundry.v1.WatchCommandRequest\x1a$.codefoundry.v1.WatchCommandResponse\"\x000\x01\x12R\n" +
+	"\tAvailable\x12 .codefoundry.v1.AvailableRequest\x1a!.codefoundry.v1.AvailableResponse\"\x00B\xc4\x01\n" +
 	"\x12com.codefoundry.v1B\fCommandProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
 var (
@@ -1880,7 +2055,7 @@ func file_codefoundry_v1_command_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_command_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_codefoundry_v1_command_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_codefoundry_v1_command_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_codefoundry_v1_command_proto_goTypes = []any{
 	(CallOrigin)(0),               // 0: codefoundry.v1.CallOrigin
 	(ArgType)(0),                  // 1: codefoundry.v1.ArgType
@@ -1890,54 +2065,61 @@ var file_codefoundry_v1_command_proto_goTypes = []any{
 	(*Command)(nil),               // 5: codefoundry.v1.Command
 	(*ListCommandsRequest)(nil),   // 6: codefoundry.v1.ListCommandsRequest
 	(*ListCommandsResponse)(nil),  // 7: codefoundry.v1.ListCommandsResponse
-	(*InvokeCommandRequest)(nil),  // 8: codefoundry.v1.InvokeCommandRequest
-	(*PageAnswer)(nil),            // 9: codefoundry.v1.PageAnswer
-	(*WatchCommandRequest)(nil),   // 10: codefoundry.v1.WatchCommandRequest
-	(*WatchCommandResponse)(nil),  // 11: codefoundry.v1.WatchCommandResponse
-	(*InvokeCommandResponse)(nil), // 12: codefoundry.v1.InvokeCommandResponse
-	(*ConfirmationRequired)(nil),  // 13: codefoundry.v1.ConfirmationRequired
-	(*PluginConsent)(nil),         // 14: codefoundry.v1.PluginConsent
-	(*CommandFailed)(nil),         // 15: codefoundry.v1.CommandFailed
-	nil,                           // 16: codefoundry.v1.CommandRow.ArgsEntry
-	nil,                           // 17: codefoundry.v1.InvokeCommandRequest.ArgsEntry
-	nil,                           // 18: codefoundry.v1.WatchCommandRequest.ArgsEntry
-	nil,                           // 19: codefoundry.v1.ConfirmationRequired.ArgsEntry
-	nil,                           // 20: codefoundry.v1.ConfirmationRequired.BindEntry
-	(*PageRef)(nil),               // 21: codefoundry.v1.PageRef
-	(*StreamHeartbeat)(nil),       // 22: codefoundry.v1.StreamHeartbeat
-	(*PageQuestion)(nil),          // 23: codefoundry.v1.PageQuestion
+	(*AvailableRequest)(nil),      // 8: codefoundry.v1.AvailableRequest
+	(*AvailableResponse)(nil),     // 9: codefoundry.v1.AvailableResponse
+	(*Availability)(nil),          // 10: codefoundry.v1.Availability
+	(*InvokeCommandRequest)(nil),  // 11: codefoundry.v1.InvokeCommandRequest
+	(*PageAnswer)(nil),            // 12: codefoundry.v1.PageAnswer
+	(*WatchCommandRequest)(nil),   // 13: codefoundry.v1.WatchCommandRequest
+	(*WatchCommandResponse)(nil),  // 14: codefoundry.v1.WatchCommandResponse
+	(*InvokeCommandResponse)(nil), // 15: codefoundry.v1.InvokeCommandResponse
+	(*ConfirmationRequired)(nil),  // 16: codefoundry.v1.ConfirmationRequired
+	(*PluginConsent)(nil),         // 17: codefoundry.v1.PluginConsent
+	(*CommandFailed)(nil),         // 18: codefoundry.v1.CommandFailed
+	nil,                           // 19: codefoundry.v1.CommandRow.ArgsEntry
+	nil,                           // 20: codefoundry.v1.InvokeCommandRequest.ArgsEntry
+	nil,                           // 21: codefoundry.v1.WatchCommandRequest.ArgsEntry
+	nil,                           // 22: codefoundry.v1.ConfirmationRequired.ArgsEntry
+	nil,                           // 23: codefoundry.v1.ConfirmationRequired.BindEntry
+	(*PageRef)(nil),               // 24: codefoundry.v1.PageRef
+	(*StreamHeartbeat)(nil),       // 25: codefoundry.v1.StreamHeartbeat
+	(*PageQuestion)(nil),          // 26: codefoundry.v1.PageQuestion
 }
 var file_codefoundry_v1_command_proto_depIdxs = []int32{
 	0,  // 0: codefoundry.v1.UiContext.origin:type_name -> codefoundry.v1.CallOrigin
 	1,  // 1: codefoundry.v1.ArgSpec.type:type_name -> codefoundry.v1.ArgType
-	16, // 2: codefoundry.v1.CommandRow.args:type_name -> codefoundry.v1.CommandRow.ArgsEntry
+	19, // 2: codefoundry.v1.CommandRow.args:type_name -> codefoundry.v1.CommandRow.ArgsEntry
 	3,  // 3: codefoundry.v1.Command.args:type_name -> codefoundry.v1.ArgSpec
 	4,  // 4: codefoundry.v1.Command.rows:type_name -> codefoundry.v1.CommandRow
 	2,  // 5: codefoundry.v1.ListCommandsRequest.context:type_name -> codefoundry.v1.UiContext
 	5,  // 6: codefoundry.v1.ListCommandsResponse.commands:type_name -> codefoundry.v1.Command
-	2,  // 7: codefoundry.v1.InvokeCommandRequest.context:type_name -> codefoundry.v1.UiContext
-	17, // 8: codefoundry.v1.InvokeCommandRequest.args:type_name -> codefoundry.v1.InvokeCommandRequest.ArgsEntry
-	21, // 9: codefoundry.v1.InvokeCommandRequest.page:type_name -> codefoundry.v1.PageRef
-	9,  // 10: codefoundry.v1.InvokeCommandRequest.answer:type_name -> codefoundry.v1.PageAnswer
-	2,  // 11: codefoundry.v1.WatchCommandRequest.context:type_name -> codefoundry.v1.UiContext
-	18, // 12: codefoundry.v1.WatchCommandRequest.args:type_name -> codefoundry.v1.WatchCommandRequest.ArgsEntry
-	22, // 13: codefoundry.v1.WatchCommandResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	23, // 14: codefoundry.v1.InvokeCommandResponse.asked:type_name -> codefoundry.v1.PageQuestion
-	19, // 15: codefoundry.v1.ConfirmationRequired.args:type_name -> codefoundry.v1.ConfirmationRequired.ArgsEntry
-	12, // 16: codefoundry.v1.ConfirmationRequired.declined:type_name -> codefoundry.v1.InvokeCommandResponse
-	20, // 17: codefoundry.v1.ConfirmationRequired.bind:type_name -> codefoundry.v1.ConfirmationRequired.BindEntry
-	14, // 18: codefoundry.v1.ConfirmationRequired.consent:type_name -> codefoundry.v1.PluginConsent
-	6,  // 19: codefoundry.v1.CommandService.List:input_type -> codefoundry.v1.ListCommandsRequest
-	8,  // 20: codefoundry.v1.CommandService.Invoke:input_type -> codefoundry.v1.InvokeCommandRequest
-	10, // 21: codefoundry.v1.CommandService.Watch:input_type -> codefoundry.v1.WatchCommandRequest
-	7,  // 22: codefoundry.v1.CommandService.List:output_type -> codefoundry.v1.ListCommandsResponse
-	12, // 23: codefoundry.v1.CommandService.Invoke:output_type -> codefoundry.v1.InvokeCommandResponse
-	11, // 24: codefoundry.v1.CommandService.Watch:output_type -> codefoundry.v1.WatchCommandResponse
-	22, // [22:25] is the sub-list for method output_type
-	19, // [19:22] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	2,  // 7: codefoundry.v1.AvailableRequest.contexts:type_name -> codefoundry.v1.UiContext
+	10, // 8: codefoundry.v1.AvailableResponse.availability:type_name -> codefoundry.v1.Availability
+	2,  // 9: codefoundry.v1.InvokeCommandRequest.context:type_name -> codefoundry.v1.UiContext
+	20, // 10: codefoundry.v1.InvokeCommandRequest.args:type_name -> codefoundry.v1.InvokeCommandRequest.ArgsEntry
+	24, // 11: codefoundry.v1.InvokeCommandRequest.page:type_name -> codefoundry.v1.PageRef
+	12, // 12: codefoundry.v1.InvokeCommandRequest.answer:type_name -> codefoundry.v1.PageAnswer
+	2,  // 13: codefoundry.v1.WatchCommandRequest.context:type_name -> codefoundry.v1.UiContext
+	21, // 14: codefoundry.v1.WatchCommandRequest.args:type_name -> codefoundry.v1.WatchCommandRequest.ArgsEntry
+	25, // 15: codefoundry.v1.WatchCommandResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	26, // 16: codefoundry.v1.InvokeCommandResponse.asked:type_name -> codefoundry.v1.PageQuestion
+	22, // 17: codefoundry.v1.ConfirmationRequired.args:type_name -> codefoundry.v1.ConfirmationRequired.ArgsEntry
+	15, // 18: codefoundry.v1.ConfirmationRequired.declined:type_name -> codefoundry.v1.InvokeCommandResponse
+	23, // 19: codefoundry.v1.ConfirmationRequired.bind:type_name -> codefoundry.v1.ConfirmationRequired.BindEntry
+	17, // 20: codefoundry.v1.ConfirmationRequired.consent:type_name -> codefoundry.v1.PluginConsent
+	6,  // 21: codefoundry.v1.CommandService.List:input_type -> codefoundry.v1.ListCommandsRequest
+	11, // 22: codefoundry.v1.CommandService.Invoke:input_type -> codefoundry.v1.InvokeCommandRequest
+	13, // 23: codefoundry.v1.CommandService.Watch:input_type -> codefoundry.v1.WatchCommandRequest
+	8,  // 24: codefoundry.v1.CommandService.Available:input_type -> codefoundry.v1.AvailableRequest
+	7,  // 25: codefoundry.v1.CommandService.List:output_type -> codefoundry.v1.ListCommandsResponse
+	15, // 26: codefoundry.v1.CommandService.Invoke:output_type -> codefoundry.v1.InvokeCommandResponse
+	14, // 27: codefoundry.v1.CommandService.Watch:output_type -> codefoundry.v1.WatchCommandResponse
+	9,  // 28: codefoundry.v1.CommandService.Available:output_type -> codefoundry.v1.AvailableResponse
+	25, // [25:29] is the sub-list for method output_type
+	21, // [21:25] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_command_proto_init() }
@@ -1947,14 +2129,14 @@ func file_codefoundry_v1_command_proto_init() {
 	}
 	file_codefoundry_v1_data_proto_init()
 	file_codefoundry_v1_heartbeat_proto_init()
-	file_codefoundry_v1_command_proto_msgTypes[10].OneofWrappers = []any{}
+	file_codefoundry_v1_command_proto_msgTypes[13].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_command_proto_rawDesc), len(file_codefoundry_v1_command_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   19,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

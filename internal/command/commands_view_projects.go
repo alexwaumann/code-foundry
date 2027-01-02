@@ -81,7 +81,8 @@ func (d ViewDeps) workspaceOpenCommand() Command {
 		Category: "View",
 		Args: []ArgSpec{
 			notForPages(pageFocusArg),
-			{Name: ViewProjectsWorkspaceParam, Type: String, Required: true, Positional: true, Description: "The workspace: its id or its name"},
+			{Name: ViewProjectsWorkspaceParam, Type: String, Required: true, Positional: true, Context: ContextWorkspace, Pick: PickWorkspace,
+				Description: "The workspace: its id or its name (default: the active workspace)"},
 			notForPages(openPaneArg),
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {

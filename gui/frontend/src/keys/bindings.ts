@@ -521,17 +521,19 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   },
   // The Remove Space dialog, as the space tab's menu opens it; it invokes space.remove.
   "space.remove": (args) => presentRemoveSpace(args),
-  // The publish dialog (owner and visibility pickers) for the active project; it
-  // invokes project.publish.
-  "project.publish": () => openPublishDialog(getUiContext().activeProjectId),
+  // The publish dialog (owner and visibility pickers) for the project picked (palette/subjectPicks),
+  // else the active one; it invokes project.publish.
+  "project.publish": (args) => openPublishDialog(args?.project || getUiContext().activeProjectId),
   // The New workspace dialog (a name and its projects); it invokes workspace.new.
   "workspace.new": () => openNewWorkspaceDialog(),
-  // The action editor for a new action of the active project; it invokes action.add. Given a name
-  // or a command (a chord of the user's), the command runs as it is.
+  // The action editor for a new action of the project picked (palette/subjectPicks), else the
+  // active one; it invokes action.add. Given a name or a command (a chord of the user's), the
+  // command runs as it is.
   "action.add": (args) => {
     const ctx = getUiContext();
-    if (args?.name || args?.command || !ctx.activeProjectId) return false;
-    openActionEditor({ mode: "new", projectId: ctx.activeProjectId, from: ctx.activeThreadId ? "thread" : "projects" });
+    const projectId = args?.project || ctx.activeProjectId;
+    if (args?.name || args?.command || !projectId) return false;
+    openActionEditor({ mode: "new", projectId, from: !args?.project && ctx.activeThreadId ? "thread" : "projects" });
     return true;
   },
   // Window-local: only this window opens, without a round trip (the CLI and palette
@@ -697,9 +699,9 @@ export function presentCommand(name: string, args?: Readonly<Record<string, stri
   return commandPresenters[name]?.(args) ?? presentPluginShow(name);
 }
 
-/** Picked in the palette: runs its presenter instead of the arg prompts, if it has that kind. */
-export function presentInPalette(name: string): boolean {
-  return paletteSupplied.has(name) && presentCommand(name);
+/** Picked in the palette: runs its presenter instead of the arg prompts, if it has that kind. `args`: what a pick gave (palette/subjectPicks). */
+export function presentInPalette(name: string, args?: Readonly<Record<string, string>>): boolean {
+  return paletteSupplied.has(name) && presentCommand(name, args);
 }
 
 /**

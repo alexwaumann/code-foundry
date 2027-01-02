@@ -35,6 +35,8 @@ export interface ArgDef {
   rest?: boolean;
   id?: boolean;
   contextBound?: boolean;
+  /** ArgSpec.pick: what the palette picks for it where nothing in front names it. */
+  pick?: string;
 }
 
 /** command.Row: one more call of a command, with a title, chords and a palette row of its own. */
@@ -173,6 +175,7 @@ export function asDaemonDeclares(cmd: CmdDef): CmdDef {
       rest: a.rest,
       id: a.id,
       contextBound: a.contextBound,
+      ...(a.pick && { pick: a.pick }),
     })),
   };
 }

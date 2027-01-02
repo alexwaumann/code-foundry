@@ -450,6 +450,7 @@ var private = map[reason]map[string]string{
 		"verb thread.snooze-options": "the window's Until menu, summed up from pr.list (the open pull requests' events) and plugin.list (the plugins' wake sources) for thread.snooze",
 	},
 	plumbing: {
+		"rpc Command.Available":       "whether one command would run on each subject a palette pick offers, as Command.List says it for what is in front",
 		"rpc Command.List":            "what a client can invoke. `code-foundry help` prints it",
 		"rpc Command.Watch":           "how the command line follows a read: its command's --watch",
 		"rpc Data.Change":             "starts and ends those watches",

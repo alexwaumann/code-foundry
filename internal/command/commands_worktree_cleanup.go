@@ -81,7 +81,7 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 		// Under Project in the palette, where it was before 1.0.0.
 		Category: "Project",
 		Args: []ArgSpec{
-			{Name: "project", Type: String, Required: true, Context: ContextProject, ID: ProjectID, Positional: true, Description: ProjectRefHelp},
+			{Name: "project", Type: String, Required: true, Context: ContextProject, ID: ProjectID, Positional: true, Pick: PickProject, Description: ProjectRefHelp},
 			{Name: "worktree", Type: Path, Repeatable: true, Description: "Only these of the worktrees that would go (repeat the flag for more); the others stay"},
 		},
 		When:           func(c Context) bool { return hasProject(c) && !notGit(c) },

@@ -20,6 +20,7 @@ import { formatChord } from "@/keys/chord";
 import { argChoices, groupByCategory, previousArg, promptedArgs, startPrompt, submitArg, UNSET_CHOICE, type ArgPrompt } from "@/palette/args";
 import { liveChoices, pathPlaceholder } from "@/palette/liveArgs";
 import { rankCommands } from "@/palette/rank";
+import { awaitsPick, startSubjectPick, subjectRows } from "@/palette/subjectPicks";
 import { refreshCommands, useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
 import { jumpsToPullRequests } from "@/stores/gotoPullRequest";
@@ -31,6 +32,8 @@ import { cn } from "@/lib/utils";
 
 function CommandRow({ c, onPick }: { c: CommandView; onPick: (c: CommandView) => void }) {
   const call = callOf(c);
+  // A "…" row asks first what the command acts on, and its caption is the command's name.
+  const asks = c.picks !== undefined || promptedArgs(c).length > 0;
   return (
     <CommandItem
       value={call}
@@ -41,8 +44,8 @@ function CommandRow({ c, onPick }: { c: CommandView; onPick: (c: CommandView) =>
       data-command={call}
     >
       <span className="truncate">{c.title}</span>
-      {promptedArgs(c).length > 0 && <ChevronRight className="size-3.5 text-cf-text-muted" aria-label="asks for input" />}
-      <span className="truncate text-caption">{call}</span>
+      {asks && <ChevronRight className="size-3.5 text-cf-text-muted" aria-label="asks for input" />}
+      <span className="truncate text-caption">{c.picks ? c.name : call}</span>
       {c.keybindings[0] && <CommandShortcut>{formatChord(c.keybindings[0])}</CommandShortcut>}
     </CommandItem>
   );
@@ -91,11 +94,13 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
     void refreshCommands(context);
   }, [context]);
 
-  const available = useMemo(() => commands.filter(inPalette), [commands]);
-  const groups = useMemo(() => groupByCategory(available), [available]);
+  const available = useMemo(() => commands.filter((c) => inPalette(c) && !awaitsPick(c, context)), [commands, context]);
   // A query lists one flat group ranked by rankCommands; categories only for an empty one.
   const searching = !prompt && query.trim() !== "";
-  const ranked = useMemo(() => (searching ? rankCommands(available, query) : []), [searching, available, query]);
+  // The "…" rows that pick what a command acts on: with something in front, a query's only.
+  const listed = useMemo(() => [...available, ...subjectRows(commands, context, searching)], [available, commands, context, searching]);
+  const groups = useMemo(() => groupByCategory(listed), [listed]);
+  const ranked = useMemo(() => (searching ? rankCommands(listed, query) : []), [searching, listed, query]);
 
   const invoke = (c: CommandView, values: Record<string, string>) => {
     close();
@@ -112,6 +117,11 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
   const pick = (c: CommandView) => {
     // Closed already (a second Enter or click while it animates out): this opening has acted.
     if (!useUiStore.getState().palette.open) return;
+    // A "…" row: the pick of what it acts on first (palette/subjectPicks).
+    if (c.picks) {
+      startSubjectPick(c);
+      return;
+    }
     // thread.new: the project picker replaces the model/effort prompts.
     if (presentInPalette(callOf(c))) {
       close();
@@ -158,7 +168,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
         if (name) submit(name === "__submit" ? query : name);
         return;
       }
-      const c = available.find((x) => callOf(x) === name);
+      const c = listed.find((x) => callOf(x) === name);
       if (!c) return;
       pendingEnter.current = false;
       pick(c);
@@ -167,7 +177,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
       cancelAnimationFrame(raf);
     };
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [fresh, available, prompt]);
+  }, [fresh, listed, prompt]);
 
   const submit = (raw: string) => {
     if (!prompt || !useUiStore.getState().palette.open) return;

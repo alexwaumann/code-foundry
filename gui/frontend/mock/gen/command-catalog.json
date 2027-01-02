@@ -18276,7 +18276,7 @@
         {
           "name": "workspace",
           "type": "string",
-          "description": "The workspace: its id or its name",
+          "description": "The workspace: its id or its name (default: the active workspace)",
           "required": true,
           "positional": true,
           "values": []
@@ -18313,7 +18313,7 @@
         {
           "name": "workspace",
           "type": "string",
-          "description": "Workspace id or name",
+          "description": "Workspace id or name (default: the active workspace)",
           "required": true,
           "positional": true,
           "values": []
