@@ -557,13 +557,14 @@ test("Esc on an empty composer shows its project's page in the Projects tab", as
 // (builtin.go builtInPackages). What stands in is the app's card, never an empty tab, and the tab
 // is still the app's: the palette and the CLI move it as before (PluginSurface.test.tsx has the card).
 test("a Projects built-in the daemon left out: the app's card with Retry; the palette and the CLI still move the tab", async ({ page }) => {
-  await mockPost("built-ins?left-out=projects");
+  // The three views' package: an entry of it that is not valid leaves out all three.
+  await mockPost("built-ins?left-out=projects,project,workspace");
   const shop = (await mockPost("workspace?name=shop&projects=repo-gp,repo-cf")) as { id: string };
   await nativePages(page);
   await openLayout(page, paneNode("p-1", [projectsTab({ project: "repo-cf" })]), "p-1");
   const pane = paneOf(page, "p-1");
   const card = pane.getByTestId("builtin-left-out");
-  await expect(card.getByTestId("builtin-failed")).toContainText("Projects could not load");
+  await expect(card.getByTestId("builtin-failed")).toContainText("Project page could not load");
   await expect(card.getByTestId("builtin-reason")).toHaveText("Code Foundry left this view out as it started. Retry restarts Code Foundry.");
   await expect(card.getByTestId("builtin-elsewhere")).toHaveText("Open in Finder");
   expect(await page.locator(SHOWN_PAGE).count()).toBe(0);
@@ -585,11 +586,14 @@ test("a Projects built-in the daemon left out: the app's card with Retry; the pa
   await page.keyboard.press("Escape");
   await paletteRun(page, "Show Projects", "project.open");
   await expect.poll(params).toEqual({});
+  await expect(card.getByTestId("builtin-failed")).toContainText("Projects could not load");
+  await expect(card.getByTestId("builtin-elsewhere")).toHaveCount(0);
   expect((await invokeAs("", "workspace.open", { workspace: shop.id })).ok).toBe(true);
   await expect.poll(params).toEqual({ workspace: shop.id });
+  await expect(card.getByTestId("builtin-failed")).toContainText("Workspace page could not load");
   expect((await invokeAs("", "project.open", { project: "repo-dot" })).ok).toBe(true);
   await expect.poll(params).toEqual({ project: "repo-dot" });
-  await expect(card).toBeVisible();
+  await expect(card.getByTestId("builtin-failed")).toContainText("Project page could not load");
   await card.getByTestId("builtin-retry").click();
   await invoked("app.restart");
 });

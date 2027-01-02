@@ -212,22 +212,31 @@ patch of this pull request, so offer the way to GitHub and not a retry.
 ## The Projects pages
 
 ```json
-{ "id": "projects", "title": "Projects", "icon": "folders", "entry": "ui/projects.html", "scope": "global", "provides": "projects" }
+{ "id": "projects", "title": "Projects", "icon": "folders", "entry": "ui/index.html", "scope": "global", "provides": "projects" },
+{ "id": "project", "title": "Project", "icon": "folder", "entry": "ui/index.html", "scope": "project", "provides": "project" },
+{ "id": "workspace", "title": "Workspace", "icon": "layers", "entry": "ui/index.html", "scope": "workspace", "provides": "workspace" }
 ```
 
-One tab in each space shows the index of projects and workspaces, or one of their pages. It
-moves between them by `snapshot.location`, while the page and its `instance` stay:
+One tab in each space shows the overview of projects and workspaces (`projects`), a project's page
+(`project`) or a workspace's (`workspace`). Each is a view of its own, with its own setting, so a
+plugin can draw one of them and leave the others to the built-in. A project's page has the
+project's id in `snapshot.model.projectId`, a workspace's page the workspace's in
+`snapshot.model.workspaceId`; the overview has neither.
+
+Go to another page as any page does, with the app's commands:
+`cfView.invoke("project.open", { project: id })` or `cfView.invoke("workspace.open", { workspace: id })`,
+and back to the overview with "project.open" and no arguments. The app decides what draws the page
+you go to, which may be another plugin. When your plugin draws both, the page goes on in the same
+document with the new target, as a tab of one surface does (below), and is not covered while it
+draws it: write the overview and the pages so that one document shows each in turn.
+
+On a project's page, `snapshot.location` says which row to put your cursor on:
 
 | `snapshot.location` | |
 | --- | --- |
-| `project` | The project whose page it is, by the `id` of "project.list". |
-| `workspace` | The workspace whose page it is, by the `id` of "workspace.list". |
-| `worktree` | With `project`: the checkout, a `path` of "worktree.list", whose row takes your cursor once you list it ("project.open" with `worktree`). Then set it to null. |
+| `worktree` | The checkout, a `path` of "worktree.list", whose row takes your cursor once you list it ("project.open" with `worktree`). Then set it to null. |
 
-It is `null` on the index. Go to a page as any page does, with the app's commands:
-`cfView.invoke("project.open", { project: id })` or `cfView.invoke("workspace.open", { workspace: id })`,
-and back to the index with "project.open" and no arguments. The app decides what draws the page
-you go to, which may be another plugin. Once your cursor is on the row asked for:
+It is `null` when no row is asked for. Once your cursor is on the row asked for:
 
 ```js
 cfView.setLocation({ worktree: null })
@@ -238,9 +247,9 @@ does still gets no row back: the app takes `worktree` out once the tab leaves th
 every Projects tab off screen when the app starts, so that an ask lasts only while the user sees it. "project.open" without
 `worktree` takes it out too.
 
-The location says only which page. Read the rest yourself: "project.list", "workspace.list",
-"worktree.list" with the `project`, "thread.list" with `project` or `workspace`. A project or
-a workspace that is gone stays in the location until you leave it: go back to the index.
+The model says only which page. Read the rest yourself: "project.list", "workspace.list",
+"worktree.list" with the `project`, "thread.list" with `project` or `workspace`. A project or a
+workspace that goes while its page shows takes the tab to the overview, whoever draws it.
 
 ## Plugin actions in your menu
 
@@ -360,7 +369,8 @@ when they are full, those of the files saved longest ago go. Shared values never
 ## When the page is given another target
 
 In a pane, the tabs that one surface draws as `file`, `diff` or `pr` share their documents, so a
-diff page may go from a checkout to a pull request. The one in view has one, and the one before it keeps its own for a while, so going
+diff page may go from a checkout to a pull request. So do the Projects tab's three views when one
+plugin draws them, whichever of its surfaces draws each. The one in view has one, and the one before it keeps its own for a while, so going
 back to that is instant. The next tab gets the document of the one before those. Write the page
 for that: one document shows many files, or many checkouts. This section says "file" for each.
 `snapshot.instance` names the plugin, the surface and the target. Another `instance` is another
@@ -372,14 +382,16 @@ What the app promises, in this order:
    `code: "cancelled"`. Only the calls that keep a value go on. The page hears this while `cfView.getSnapshot()`
    still has the old target. What it calls in answer is not sent and ends the same way.
 2. One snapshot then changes everything: `instance`, `model`, `location`, `state`, `draft`,
-   `reads`, `commands`, `actions` and `requests` are all of the new target. `shared` stays. A
-   target in between can be skipped.
+   `reads`, `commands`, `actions` and `requests` are all of the new target. `shared` stays, or is
+   the new surface's when the target is of another one. A target in between can be skipped.
 3. The document scrolls to where the reader left the new target, or to the top. If the page
    scrolls it to a line of its own, that stays. While images are still to come, the place is kept
    for up to 5 seconds, until the reader scrolls.
 4. The page is covered until the frame after it heard of the new target, so the old one is
    never seen under the new tab's name. What you draw later than that is seen to change: draw
-   the new file's name and a loading state at once.
+   the new file's name and a loading state at once. A move between the Projects tab's views is
+   not covered: it is the same tab, and the page draws the new target over the old one, as after
+   a change of `location`.
 
 A page that is too busy to hear of a new target within half a second is closed, and the file
 opens in a new document. So is one that fails on it, or that throws before it has drawn it: the

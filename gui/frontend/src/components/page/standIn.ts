@@ -21,6 +21,7 @@ export type Box = { x: number; y: number; w: number; h: number };
 
 interface Standing {
   id: string;
+  tabId: string;
   box: Box;
   /** A tab of the pane took its document back (pageDocuments): it is that tab's to show then. */
   taken: boolean;
@@ -65,7 +66,7 @@ export function standIn(paneId: string, tabId: string, id: string, box: Box): bo
   pane.style.setProperty("--page-standing-bottom", String(top + box.h) + "px");
   pane.setAttribute("data-page-standing", "");
   const entry: Standing = {
-    id, box, taken: false, since,
+    id, tabId, box, taken: false, since,
     end(hide) {
       if (standing.get(paneId) !== entry) return;
       clearTimeout(timer);
@@ -115,6 +116,12 @@ export function drawnIn(paneId: string, id: string): void {
 /** A tab took the document that stands in (pageDocuments.takeDocument): it is that tab's to show. */
 export function takenBack(id: string): void {
   for (const s of standing.values()) if (s.id === id) s.taken = true;
+}
+
+/** Whether the document stands in for the page that comes to tab tabId of the pane, where it was. */
+export function standsIn(id: string, paneId: string, tabId: string): boolean {
+  const s = standing.get(paneId);
+  return s?.id === id && s.tabId === tabId;
 }
 
 /** Whether the document stands in: then it stays where it is until that ends. */

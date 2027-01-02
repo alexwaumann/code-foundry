@@ -51,7 +51,7 @@ import { copyViewPreferences } from "./viewCopies";
 import { documentSource } from "./documentSource";
 import { changeShared, surfaceOf, useSharedPreferences, type SharedValues } from "./sharedPreferences";
 import type { PageResult } from "@/pagelib/result";
-import type { DiffLocation, GalleryLocation, ProjectsLocation, PullRequestDiffLocation, ViewLocation } from "@/pagelib/view";
+import type { DiffLocation, GalleryLocation, ProjectLocation, PullRequestDiffLocation, ViewLocation } from "@/pagelib/view";
 import type { LocationWrite } from "./locationWrites";
 import { retitleTab } from "@/shell/host";
 import { tabTitleOf } from "./tabTitle";
@@ -213,7 +213,7 @@ const keptOnly = () => {};
 
 /** A page for one target. Another target, or the same one in another tab, is another body, also
  * when it goes on with the same document. So nothing that is known here of one is left for the next. */
-function DocumentBody({ page, version, opened = version, identity, tabId, provider, location, setLocation, reusable, onFail, onErrors }: DocumentProps) {
+function DocumentBody({ page, version, opened = version, identity, tabId, provider, location, setLocation, reusable, family, onFail, onErrors }: DocumentProps) {
   const { instance, watchKey } = useViewCtx();
   const inHostTab = !!provider;
   const pane = useShellPane();
@@ -241,7 +241,11 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   // A document from another tab still shows what that one had. It is covered until it has drawn
   // this target, so that is never seen here.
   const [stage, setStage] = useState<"given" | "entered" | "drawn">("drawn");
-  const covered = stage !== "drawn";
+  // Except in the tab where it was on screen, moved to another view of its family: that is a move
+  // like one within a target, and it draws over its own last page as it would then. The snapshot
+  // still changes in one go, so no page is drawn with one target's data and another's name.
+  const [stayed, setStayed] = useState(false);
+  const covered = stage !== "drawn" && !stayed;
   const [fresh, setFresh] = useState(false);
   // Why this target did not stay with the document of another, for whoever develops the plugin.
   const replaced = useRef("");
@@ -317,8 +321,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const [fetches] = useState(() => new PageFetches());
   const cacheable = loaded && !capture && id && page.bundle && !page.packaged;
   const session = page.bundle?.packageSession;
-  // The same package, running, in the same pane.
-  const group = reusable && id && session && paneId && !capture && !page.packaged ? JSON.stringify([paneId, surfaceOf(instance), page.key, session]) : undefined;
+  // The same package, running, in the same pane: of the same surface, or of the same family.
+  const group = reusable && id && session && paneId && !capture && !page.packaged ? JSON.stringify([paneId, family ? `${instance.slice(0, instance.indexOf("/"))}//${family}` : surfaceOf(instance), page.key, session]) : undefined;
   // The file that the user typed into here, as the hand-in that came with a key press in the page
   // says. While Code Foundry holds that text unsaved, the document stays loaded behind other tabs.
   // Once it holds it no more (saved, dropped) it takes another key press.
@@ -413,6 +417,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       for (const data of memory.untold.splice(0)) h.post(data, "*");
       setReady(h.taken ? h : null);
       setStage(h.taken ? "given" : "drawn");
+      setStayed(h.stayed && !!family);
       setMenu(menu && { port: h, ...menu });
       setSaves(saves ? { port: h, revision: saves } : undefined);
       setUnheld(unheld ? h : undefined);
@@ -420,7 +425,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       setSharedSeq(sharedSeq);
       onErrors(() => replaced.current ? [{ call: "Page opened again", code: "failed", message: replaced.current, atMs: Date.now(), count: 1 }] : []);
     }
-  }, [capture, endCalls, feeds, identity, onErrors]);
+  }, [capture, endCalls, feeds, identity, onErrors, family]);
   const lastChord = useRef(-Infinity);
   const assetEntry = page.bundle?.entry;
   const srcDoc = useMemo(() => documentSource(page.html, { entry: assetEntry }), [page.html, assetEntry]);
@@ -510,7 +515,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     }
   });
 
-  const isCovered = useEffectEvent(() => covered);
+  // The page says when it has drawn a target it was given, also one it draws uncovered (stayed).
+  const isCovered = useEffectEvent(() => stage !== "drawn");
   useEffect(() => {
     if (!loaded || !ready || ready !== handle.current) return;
     const { targets } = memoryOf(ready.document);
@@ -1077,7 +1083,7 @@ function PageDetails({ page, version }: { page: PluginPage; version: number }) {
 }
 
 /** What a role's page is told of the part its tab shows (Snapshot.location). */
-export type PageLocation = ViewLocation | GalleryLocation | DiffLocation | PullRequestDiffLocation | ProjectsLocation | null;
+export type PageLocation = ViewLocation | GalleryLocation | DiffLocation | PullRequestDiffLocation | ProjectLocation | null;
 
 export interface PageBodyProps {
   tabId: string;
@@ -1092,6 +1098,9 @@ export interface PageBodyProps {
   setLocation?: LocationWrite | undefined;
   /** The page's document can be given another target, so the next tab of the surface can have it. */
   reusable?: boolean | undefined;
+  /** With `reusable`: the next tab of another surface of the plugin with the same family can have
+   * it too, the Projects tab's three views (hostkit.ViewRole.Family). */
+  family?: string | undefined;
 }
 
 /** What a page body that is a view's built-in has in place of a fallback. */
@@ -1104,7 +1113,7 @@ export interface BuiltInPage {
  * to switch to, and says what failed in the app's card.
  * The switch and fallback live in the shell, so even a stuck document can
  * be dismissed. A screenshot must never pass off a fallback as the page. */
-export function PluginPageBody({ page, version, opened = version, away = false, identity, tabId, location, setLocation, reusable, above, children, provider, builtIn }: PageBodyProps & { above?: ReactNode; children?: ReactNode; provider?: string; builtIn?: BuiltInPage | undefined }) {
+export function PluginPageBody({ page, version, opened = version, away = false, identity, tabId, location, setLocation, reusable, family, above, children, provider, builtIn }: PageBodyProps & { above?: ReactNode; children?: ReactNode; provider?: string; builtIn?: BuiltInPage | undefined }) {
   const available = usePagePortAvailable();
   const hidden = useShellPane()?.background;
   const capture = useContext(PageCaptureContext);
@@ -1194,7 +1203,7 @@ export function PluginPageBody({ page, version, opened = version, away = false, 
       </div>}
       {custom && above}
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
-      {custom ? <DocumentBody key={documentKey} page={page} version={version} opened={opened} identity={identity} tabId={tabId} provider={provider} location={location} setLocation={setLocation} reusable={reusable} onFail={fail} onErrors={setErrors} /> : fallback}
+      {custom ? <DocumentBody key={documentKey} page={page} version={version} opened={opened} identity={identity} tabId={tabId} provider={provider} location={location} setLocation={setLocation} reusable={reusable} family={family} onFail={fail} onErrors={setErrors} /> : fallback}
     </>
   );
 }

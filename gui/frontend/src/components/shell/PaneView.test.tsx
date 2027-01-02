@@ -73,7 +73,7 @@ describe("PaneView", () => {
     ["t-th", "thread:s-1"],
     ["t-d", "diff:t-d:/w/pj"],
     ["t-prs", "prs"],
-    ["t-pj", "projects"],
+    ["t-pj", "project"],
     ["t-c", "compose:home"],
   ])("mounts only the active tab's body (%s)", async (active, body) => {
     await showing(active);

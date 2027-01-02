@@ -972,7 +972,27 @@
     {
       "key": "plugins.projects_view",
       "title": "Projects",
-      "description": "The projects and workspaces, and each one's page.",
+      "description": "Every project and workspace, with what needs a look.",
+      "group": "plugins",
+      "type": "SETTING_TYPE_STRING",
+      "page": "plugins",
+      "section": "views",
+      "userOnly": true
+    },
+    {
+      "key": "plugins.project_view",
+      "title": "Project page",
+      "description": "A project's page: its checkouts, worktrees and details.",
+      "group": "plugins",
+      "type": "SETTING_TYPE_STRING",
+      "page": "plugins",
+      "section": "views",
+      "userOnly": true
+    },
+    {
+      "key": "plugins.workspace_view",
+      "title": "Workspace page",
+      "description": "A workspace's page: its projects, threads and instructions.",
       "group": "plugins",
       "type": "SETTING_TYPE_STRING",
       "page": "plugins",

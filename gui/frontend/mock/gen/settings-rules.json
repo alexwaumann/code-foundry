@@ -88,10 +88,12 @@
     "plugins.diff_view": "pluginView",
     "plugins.file_view": "pluginView",
     "plugins.paused_background": "pausedBackground",
+    "plugins.project_view": "pluginView",
     "plugins.projects_view": "pluginView",
     "plugins.pull_request_view": "pluginView",
     "plugins.pull_requests_view": "pluginView",
     "plugins.registries": "registries",
+    "plugins.workspace_view": "pluginView",
     "projects.branch_prefix": "branchPrefix",
     "threads.snooze_events": "snoozeEvents"
   },

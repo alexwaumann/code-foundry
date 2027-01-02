@@ -143,6 +143,10 @@ func (e *env) doors(name string, surface pluginsdk.SurfaceSpec) (plugin.Frontend
 		ref.Target = "file:" + filepath.Join(e.t.TempDir(), "a.txt")
 	case pluginsdk.ScopeWorktree:
 		ref.Target = "worktree:/wt/one"
+	case pluginsdk.ScopeProject:
+		ref.Target = "project:p-1"
+	case pluginsdk.ScopeWorkspace:
+		ref.Target = "workspace:w-1"
 	}
 	key, ch, err := e.m.WatchSurface(ctx, ref)
 	if err != nil {

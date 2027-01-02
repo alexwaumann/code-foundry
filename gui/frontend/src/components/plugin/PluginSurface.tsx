@@ -1,4 +1,4 @@
-import { createElement, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createElement, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Puzzle } from "lucide-react";
 import type { PluginStateView } from "@/api/plugin";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { runPluginAction, updatePlugin, usePluginRegistryStore } from "@/stores/
 import { contextKey, emptyContext, getUiContext } from "@/stores/context";
 import { targetOf, type Tab } from "@/shell/host";
 import { surfaceManifestOf, usePluginsStore } from "@/stores/plugins";
+import { HeldContext } from "./heldContext";
 import { setActContext, startSurfaceWatch, useSurfaceEntry, watchKeyOf } from "@/stores/pluginSurfaces";
 import { useUiStore, type Selection } from "@/stores/ui";
 import { useShellPane } from "@/shell/paneContext";
@@ -254,6 +255,8 @@ export interface PluginSurfaceBodyProps {
   setLocation?: LocationWrite | undefined;
   /** The provider's page can go on with another target (hostkit.ViewRole.Reuse). */
   reusable?: boolean;
+  /** Its page can go on with a target of another view of the family too (hostkit.ViewRole.Family). */
+  family?: string | undefined;
   /** The watch the page comes from (stores/pluginSurfaces): the caller starts and stops it. */
   watchKey: string;
   plugin: string;
@@ -289,8 +292,9 @@ function SurfaceHeader({ name, icon, loading }: { name: string; icon: string; lo
  * tab (PluginSurface), a tab whose view the plugin provides (DefaultView) and the shot page
  * (src/shot) draw it.
  */
-export function PluginSurfaceBody({ watchKey, tabId = watchKey, ownView, builtIn, notShownView, neverShownView, above, location, setLocation, reusable, plugin, surface, unavailable = false, broken = false, off = false, incompatible = false }: PluginSurfaceBodyProps) {
+export function PluginSurfaceBody({ watchKey, tabId = watchKey, ownView, builtIn, notShownView, neverShownView, above, location, setLocation, reusable, family, plugin, surface, unavailable = false, broken = false, off = false, incompatible = false }: PluginSurfaceBodyProps) {
   const kind = `plugin.${plugin}.${surface}`;
+  const held = useContext(HeldContext);
   const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
   const icon = usePluginsStore((s) => surfaceManifestOf(kind, s)?.icon ?? "");
   const pluginName = usePluginsStore((s) => s.byName[plugin]?.displayName ?? plugin);
@@ -367,6 +371,8 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, ownView, builtIn
   // Never start a fallback behind another tab when the retained document loses its binding.
   const hidden = useShellPane()?.background;
   if (hidden && !pageDocument) return null;
+  // The page before goes on showing until this one can take its document (FamilyCarry).
+  if (held) return null;
 
   // A failed provider must not strand a host tab. Keep its watch while
   // showing the built-in so recovery does not require changing settings.
@@ -378,7 +384,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, ownView, builtIn
     if (!pageDocument) return <>{above}<Opening late /></>;
     return (
       <ViewContext.Provider value={ctx}>
-        <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} above={above} location={location} setLocation={setLocation} reusable={reusable}>{ownView}</PluginPageBody>
+        <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} above={above} location={location} setLocation={setLocation} reusable={reusable} family={family}>{ownView}</PluginPageBody>
       </ViewContext.Provider>
     );
   }
@@ -399,7 +405,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, ownView, builtIn
       <ViewContext.Provider value={ctx}>
         <div className="@container flex min-h-0 min-w-0 flex-1 flex-col" data-testid="plugin-surface" data-kind={kind} data-phase={phase} data-version={version || undefined} data-built-in="">
           {pageDocument && !failure
-            ? <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} builtIn={builtIn} above={above} location={location} setLocation={setLocation} reusable={reusable} />
+            ? <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} builtIn={builtIn} above={above} location={location} setLocation={setLocation} reusable={reusable} family={family} />
             : (
               <>
                 {above}
