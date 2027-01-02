@@ -56,7 +56,7 @@ export function result(message: string, json?: unknown, warnings?: string[]): In
  * are Connect errors, "<code>: <message>".
  */
 export function connectErrorText(err: unknown): string {
-  if (err instanceof CommandError) return `${{ unavailable: "failed_precondition", invalid: "invalid_argument", notfound: "not_found" }[err.kind]}: ${err.message}`;
+  if (err instanceof CommandError) return `${{ refused: "failed_precondition", invalid: "invalid_argument", notfound: "not_found" }[err.kind]}: ${err.message}`;
   if (err instanceof ConnectError) return `${Code[err.code].replace(/[A-Z]/g, (c, i: number) => (i > 0 ? "_" : "") + c.toLowerCase())}: ${err.rawMessage}`;
   return err instanceof Error ? err.message : String(err);
 }

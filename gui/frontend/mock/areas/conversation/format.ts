@@ -139,12 +139,12 @@ export function respondedBefore(items: readonly ItemInit[], pending: readonly Pe
   const r = itemRequest(it);
   const what = requestWhat(it);
   const id = r?.requestId ?? "";
-  const cannot = (was: string) => new CommandError("unavailable", `request ${id} (${what}) was already ${was}; it cannot be changed`, true);
+  const cannot = (was: string) => new CommandError("refused", `request ${id} (${what}) was already ${was}; it cannot be changed`, true);
   const done = (line: string) => ({ message: `${line}; ${stillPending(pending, id)}`, item: it });
   const deny = decision === "deny";
   switch (r?.state) {
     case ThreadRequestState.CANCELLED:
-      throw new CommandError("unavailable", `request ${id} (${what}) was cancelled${r.message ? ` (${r.message})` : ""}; it can no longer be answered`, true);
+      throw new CommandError("refused", `request ${id} (${what}) was cancelled${r.message ? ` (${r.message})` : ""}; it can no longer be answered`, true);
     case ThreadRequestState.DENIED: {
       const was = `denied${r.message ? `: ${r.message}` : ""}`;
       if (!deny) throw cannot(was);

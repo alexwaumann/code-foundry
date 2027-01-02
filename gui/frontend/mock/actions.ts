@@ -512,7 +512,7 @@ export class MockActions {
   private checkUnique(projectId: string, name: string, self = ""): void {
     const lower = name.toLowerCase();
     const dup = [...this.actions.values()].find((a) => a.projectId === projectId && a.id !== self && a.name.toLowerCase() === lower);
-    if (dup) throw new CommandError("unavailable", `failed precondition: this project already has an action named "${dup.name}"`);
+    if (dup) throw new CommandError("refused", `failed precondition: this project already has an action named "${dup.name}"`);
   }
 
   create(req: { projectId: string; name: string; command: string; icon: ActionIcon; inTerminal: boolean; onWorktreeCreate: boolean }): ActionInit {
@@ -635,11 +635,11 @@ export class MockActions {
     const members: Record<string, string> = { ...s.checkouts };
     if (s.projectId) members[s.projectId] = s.worktreePath;
     const ids = Object.keys(members).sort();
-    if (ids.length === 0) throw new CommandError("unavailable", `failed precondition: thread ${threadId} has no project; actions belong to a project`);
+    if (ids.length === 0) throw new CommandError("refused", `failed precondition: thread ${threadId} has no project; actions belong to a project`);
     if (projectId && !ids.includes(projectId)) throw new CommandError("invalid", `invalid argument: project ${projectId} is not one of thread ${threadId}'s projects (${ids.join(", ")})`);
     const a = projectId ? this.resolve(projectId, ref) : this.resolveForThread(s.projectId, ids, threadId, ref);
     const path = members[a.projectId] ?? "";
-    if (!path) throw new CommandError("unavailable", `failed precondition: thread ${threadId} has no checkout of project ${a.projectId} yet (it is made at the thread's next start)`);
+    if (!path) throw new CommandError("refused", `failed precondition: thread ${threadId} has no checkout of project ${a.projectId} yet (it is made at the thread's next start)`);
     return { a, owner: { threadId, projectId: a.projectId, worktree: path } };
   }
 
@@ -649,7 +649,7 @@ export class MockActions {
     if (!ref) throw new CommandError("invalid", "an action id or name is required");
     const byId = this.actions.get(ref);
     if (byId) {
-      if (projectId && byId.projectId !== projectId) throw new CommandError("unavailable", `action ${byId.name} (${byId.id}) belongs to another project`);
+      if (projectId && byId.projectId !== projectId) throw new CommandError("refused", `action ${byId.name} (${byId.id}) belongs to another project`);
       return byId;
     }
     if (!projectId) throw new CommandError("invalid", `action ${ref}: name a project to find it by name`);
@@ -664,7 +664,7 @@ export class MockActions {
     const name = (id: string) => this.host.projects().find((r) => r.id === id)?.name || id;
     const byId = this.actions.get(ref);
     if (byId) {
-      if (!members.includes(byId.projectId)) throw new CommandError("unavailable", `action ${byId.name} (${byId.id}) belongs to project ${name(byId.projectId)}, which is not one of thread ${threadId}'s projects`);
+      if (!members.includes(byId.projectId)) throw new CommandError("refused", `action ${byId.name} (${byId.id}) belongs to project ${name(byId.projectId)}, which is not one of thread ${threadId}'s projects`);
       return byId;
     }
     if (cwdProject) {
@@ -684,7 +684,7 @@ export class MockActions {
     if (threadId) {
       const s = this.host.thread(threadId);
       if (!s) throw new CommandError("notfound", `not found: thread ${threadId}`);
-      if (!s.projectId) throw new CommandError("unavailable", `failed precondition: thread ${threadId} has no project; actions belong to a project`);
+      if (!s.projectId) throw new CommandError("refused", `failed precondition: thread ${threadId} has no project; actions belong to a project`);
       if (projectId && projectId !== s.projectId) throw new CommandError("invalid", `invalid argument: thread ${threadId} is in project ${s.projectId}, not ${projectId}`);
       return { threadId, projectId: s.projectId, worktree: s.worktreePath };
     }
@@ -844,7 +844,7 @@ export class MockActions {
   finishNow(ref: { run?: string; terminal?: string }, code: number): RunInit {
     const r = this.runs.find((x) => (ref.run ? x.id === ref.run : x.terminalId === ref.terminal));
     if (!r) throw new CommandError("notfound", `no run ${ref.run ?? `in terminal ${ref.terminal ?? ""}`}`);
-    if (r.state !== ActionRunState.RUNNING) throw new CommandError("unavailable", `run ${r.id} has already finished`);
+    if (r.state !== ActionRunState.RUNNING) throw new CommandError("refused", `run ${r.id} has already finished`);
     this.exitProcess(r, code);
     return this.runMsg(r, true);
   }
@@ -883,7 +883,7 @@ export class MockActions {
   setPorts(ref: { run?: string; terminal?: string }, ports: number[]): RunInit {
     const r = this.runs.find((x) => (ref.run ? x.id === ref.run : x.terminalId === ref.terminal));
     if (!r) throw new CommandError("notfound", `no run ${ref.run ?? `in terminal ${ref.terminal ?? ""}`}`);
-    if (r.state !== ActionRunState.RUNNING) throw new CommandError("unavailable", `run ${r.id} has already finished`);
+    if (r.state !== ActionRunState.RUNNING) throw new CommandError("refused", `run ${r.id} has already finished`);
     this.listen(r, ports);
     return this.runMsg(r, true);
   }
@@ -1165,7 +1165,7 @@ export class MockActions {
         callDetail: (_ctx, args) => {
           const ref = args.action ?? "";
           const lines = [...new Set([...this.actions.values()].filter((x) => x.id === ref || x.name.toLowerCase() === ref.toLowerCase()).map((x) => `Its command line: ${goQuote(x.command)}`))];
-          if (lines.length === 0) throw new CommandError("unavailable", `no action ${goQuote(ref)}`, true);
+          if (lines.length === 0) throw new CommandError("refused", `no action ${goQuote(ref)}`, true);
           return lines.join("\n");
         },
         run: async (ctx, args) => {

@@ -70,7 +70,7 @@ function rpc<T>(fn: () => T): T {
   try {
     return fn();
   } catch (err) {
-    if (err instanceof CommandError) throw new ConnectError(err.message, { unavailable: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind]);
+    if (err instanceof CommandError) throw new ConnectError(err.message, { refused: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind]);
     throw err;
   }
 }

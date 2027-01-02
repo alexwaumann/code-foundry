@@ -9,13 +9,13 @@ import type { PageErrorCode } from "../src/pagelib/operations";
  */
 export class CommandError extends Error {
   constructor(
-    readonly kind: "unavailable" | "invalid" | "notfound",
+    readonly kind: "refused" | "invalid" | "notfound",
     message: string,
     /**
      * command.Failed: the command ran and failed on its own terms, not on how it was called.
      * The error carries a CommandFailed detail (a CLI prints the words and exits 1 with no
      * help pointer; a page's bridge says "failed", not "unavailable", unless detail.why says
-     * closer). Only with kind unavailable or invalid, as the daemon maps it.
+     * closer). Only with kind refused or invalid, as the daemon maps it.
      */
     readonly failed = false,
     /** What the daemon's error carries besides: a removed thread's RemovedThread (thread_removed.go), and why a command's own failure was one (CommandFailed.code). */

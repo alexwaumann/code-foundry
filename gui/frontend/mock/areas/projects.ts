@@ -72,7 +72,7 @@ const mergeBase = (p: MockProject, w?: MockWorktree) => w?.status.baseRef || (p.
 /** UncommittedError: a removal git refused only for uncommitted work. */
 class UncommittedError extends CommandError {
   constructor(readonly worktrees: { projectId: string; w: MockWorktree }[]) {
-    super("unavailable", `uncommitted changes in ${worktrees.map((x) => x.w.path).join(", ")}; commit them or remove with --force`);
+    super("refused", `uncommitted changes in ${worktrees.map((x) => x.w.path).join(", ")}; commit them or remove with --force`);
   }
 }
 
@@ -83,12 +83,12 @@ function createWorktree(world: World, o: { projectId: string; branch: string; ba
   if (o.branch === "") throw new CommandError("invalid", "invalid argument: branch is required");
   if (!validBranchName(o.branch)) throw new CommandError("invalid", `invalid argument: invalid branch name "${o.branch}"`);
   const path = world.worktreePathFor(project, o.branch);
-  if (project.worktrees.some((w) => w.path === path)) throw new CommandError("unavailable", `failed precondition: ${path} already exists`);
+  if (project.worktrees.some((w) => w.path === path)) throw new CommandError("refused", `failed precondition: ${path} already exists`);
   // requireFree's Lstat: a folder name past the file system's 255 bytes.
-  if (new TextEncoder().encode(path.slice(path.lastIndexOf("/") + 1)).length > 255) throw new CommandError("unavailable", `failed precondition: check ${path}: lstat ${path}: file name too long`);
+  if (new TextEncoder().encode(path.slice(path.lastIndexOf("/") + 1)).length > 255) throw new CommandError("refused", `failed precondition: check ${path}: lstat ${path}: file name too long`);
   const on = project.worktrees.find((w) => w.branch === o.branch && !w.detached);
   if (on) {
-    throw new CommandError("unavailable", `failed precondition: git worktree add ${path} ${o.branch} (in ${project.path}): exit 128: Preparing worktree (checking out '${o.branch}')\nfatal: '${o.branch}' is already used by worktree at '${on.path}'`);
+    throw new CommandError("refused", `failed precondition: git worktree add ${path} ${o.branch} (in ${project.path}): exit 128: Preparing worktree (checking out '${o.branch}')\nfatal: '${o.branch}' is already used by worktree at '${on.path}'`);
   }
   // A new branch starts at the base's start point, which a ref must name (git worktree add -b fails otherwise).
   const refs = world.listRefs(project.id).refs;
@@ -96,7 +96,7 @@ function createWorktree(world: World, o: { projectId: string; branch: string; ba
     const at = world.startPoint(project, o.base, world.baseFromOrigin(o.fromOrigin));
     const ref = at.start.startsWith("origin/") ? at.start.slice("origin/".length) : at.start;
     const known = project.worktrees.some((w) => w.branch === ref || (at.start.length >= 4 && w.head.startsWith(at.start.toLowerCase()))) || (project.branches ?? []).includes(at.start) || refs.includes(at.start);
-    if (!known) throw new CommandError("unavailable", `failed precondition: git worktree add --no-track -b ${o.branch} ${path} ${at.start} (in ${project.path}): exit 128: fatal: invalid reference: ${at.start}`);
+    if (!known) throw new CommandError("refused", `failed precondition: git worktree add --no-track -b ${o.branch} ${path} ${at.start} (in ${project.path}): exit 128: fatal: invalid reference: ${at.start}`);
   }
   // Its status compares with origin's default branch; a repository without origin has none.
   const w = world.addWorktree(project, o.branch, project.remotes.includes("origin") ? `origin/${project.defaultBranch}` : "");
@@ -114,7 +114,7 @@ function removeWorktree(world: World, o: { projectId: string; path: string; dele
   if (w.isMain) throw new CommandError("invalid", "invalid argument: cannot remove the main worktree");
   if (!o.force) {
     const held = world.cleanupHold(path);
-    if (held) throw new CommandError("unavailable", `failed precondition: worktree ${path} is in use: ${held}; --force removes it anyway${uncommitted(w) ? ", deleting its uncommitted changes" : ""}`);
+    if (held) throw new CommandError("refused", `failed precondition: worktree ${path} is in use: ${held}; --force removes it anyway${uncommitted(w) ? ", deleting its uncommitted changes" : ""}`);
     if (uncommitted(w)) throw new UncommittedError([{ projectId: project.id, w }]);
   }
   world.dropWorktree(path);
@@ -125,7 +125,7 @@ function removeWorktree(world: World, o: { projectId: string; path: string; dele
   // The branch stays a local branch (ListRefs lists it).
   project.branches = [...new Set([...(project.branches ?? []), branch])];
   if (o.deleteBranch) {
-    throw new CommandError("unavailable", `failed precondition: worktree removed, but kept branch ${branch}: it has ${commits(n)} not in ${mergeBase(project, w)} (code-foundry git branch delete ${branch} --project ${project.id} --force deletes it)`);
+    throw new CommandError("refused", `failed precondition: worktree removed, but kept branch ${branch}: it has ${commits(n)} not in ${mergeBase(project, w)} (code-foundry git branch delete ${branch} --project ${project.id} --force deletes it)`);
   }
 }
 
@@ -143,15 +143,15 @@ function deleteBranch(
   const local = wt !== undefined || (project.branches ?? []).includes(b);
   let remote = false;
   if (o.remote) {
-    if (!project.remotes.includes("origin")) throw new CommandError("unavailable", `failed precondition: ${project.name} has no origin remote`);
+    if (!project.remotes.includes("origin")) throw new CommandError("refused", `failed precondition: ${project.name} has no origin remote`);
     remote = world.listRefs(project.id).refs.includes(`origin/${b}`);
   }
   if (!o.force && wt) {
     const n = unmerged(wt);
-    if (n > 0) throw new CommandError("unavailable", `failed precondition: branch ${b} has ${commits(n)} not in ${mergeBase(project, wt)}; --force deletes it anyway`);
+    if (n > 0) throw new CommandError("refused", `failed precondition: branch ${b} has ${commits(n)} not in ${mergeBase(project, wt)}; --force deletes it anyway`);
   }
   if (local) {
-    if (wt) throw new CommandError("unavailable", `failed precondition: git branch -D ${b} (in ${project.path}): exit 1: error: cannot delete branch '${b}' used by worktree at '${wt.path}'`);
+    if (wt) throw new CommandError("refused", `failed precondition: git branch -D ${b} (in ${project.path}): exit 1: error: cannot delete branch '${b}' used by worktree at '${wt.path}'`);
     project.branches = (project.branches ?? []).filter((x) => x !== b);
   }
   if (remote) project.goneRemote = [...(project.goneRemote ?? []), `origin/${b}`];
@@ -184,11 +184,11 @@ function restoreBranch(world: World, o: { projectId: string; branch: string; com
   const b = o.branch;
   if (b === "" || b.startsWith("-") || !validBranchName(b)) throw new CommandError("invalid", `invalid argument: invalid branch name "${b}"`);
   if (o.commit && (project.branches?.includes(b) || project.worktrees.some((w) => w.branch === b && !w.detached))) {
-    throw new CommandError("unavailable", `failed precondition: ${b} exists again here; nothing changed`);
+    throw new CommandError("refused", `failed precondition: ${b} exists again here; nothing changed`);
   }
   if (o.originCommit) {
-    if (!project.remotes.includes("origin")) throw new CommandError("unavailable", `failed precondition: could not read origin's branches; nothing changed`);
-    if (world.listRefs(project.id).refs.includes(`origin/${b}`)) throw new CommandError("unavailable", `failed precondition: ${b} exists again on origin; nothing changed`);
+    if (!project.remotes.includes("origin")) throw new CommandError("refused", `failed precondition: could not read origin's branches; nothing changed`);
+    if (world.listRefs(project.id).refs.includes(`origin/${b}`)) throw new CommandError("refused", `failed precondition: ${b} exists again on origin; nothing changed`);
     project.goneRemote = (project.goneRemote ?? []).filter((r) => r !== `origin/${b}`);
   }
   if (o.commit) project.branches = [...(project.branches ?? []), b];
@@ -338,15 +338,15 @@ function freeWorkspaceName(raw: string, taken: (n: string) => boolean): string {
 function addFolderAsWorkspace(world: World, folder: string, given = "", primary = ""): Promise<InvokeOut> {
   const ins = world.inspectFolder(folder);
   const dir = ins.path;
-  if (ins.isRepo) throw new CommandError("unavailable", `${dir} is a git repository: add it as a project (\`code-foundry project add ${dir}\`)`);
+  if (ins.isRepo) throw new CommandError("refused", `${dir} is a git repository: add it as a project (\`code-foundry project add ${dir}\`)`);
   const known = new Map<string, MockProject>();
   for (const p of world.projectsInOrder()) {
     known.set(p.path, p);
-    if (p.path && within(p.path, dir)) throw new CommandError("unavailable", `${dir} is inside project ${p.name} (${p.path}), so it cannot be a workspace's root`);
+    if (p.path && within(p.path, dir)) throw new CommandError("refused", `${dir} is inside project ${p.name} (${p.path}), so it cannot be a workspace's root`);
   }
   const children = ins.childRepos;
-  if (children.length === 0 && dir === HOME) throw new CommandError("unavailable", "your home directory cannot be a workspace's root (its .claude is your own Claude config); pick a folder inside it");
-  if (children.length === 0) throw new CommandError("unavailable", `no git repositories directly inside ${dir}: add it as a project (\`code-foundry project add ${dir}\`)`);
+  if (children.length === 0 && dir === HOME) throw new CommandError("refused", "your home directory cannot be a workspace's root (its .claude is your own Claude config); pick a folder inside it");
+  if (children.length === 0) throw new CommandError("refused", `no git repositories directly inside ${dir}: add it as a project (\`code-foundry project add ${dir}\`)`);
   const knownIds = new Set([...known.values()].map((p) => p.id));
   const ids: string[] = [];
   const added: string[] = [];
@@ -368,7 +368,7 @@ function addFolderAsWorkspace(world: World, folder: string, given = "", primary 
   if (failed.length > 0) {
     let msg = `could not add ${String(failed.length)} of ${String(children.length)} repositories in ${dir} (${failed.join("; ")}); no workspace was made`;
     if (added.length > 0) msg += `; added and kept as projects: ${added.join(", ")}`;
-    throw new CommandError("unavailable", msg);
+    throw new CommandError("refused", msg);
   }
   const name = projectNamer(world);
   const rooted = world.workspaceList().find((w) => w.rootPath === dir);

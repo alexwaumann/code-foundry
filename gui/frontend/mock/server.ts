@@ -533,7 +533,7 @@ function rpcError(err: unknown, command = ""): ConnectError {
     return new ConnectError(err.message, Code.InvalidArgument, undefined, [{ desc: SettingsValidationErrorsSchema, value: { errors: err.issues } }]);
   }
   if (err instanceof CommandError) {
-    const code = { unavailable: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind];
+    const code = { refused: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind];
     // command.Failed: the command's own failure carries a CommandFailed detail naming it.
     const failed = err.failed && command && err.kind !== "notfound";
     if (err.detail?.removed) return new ConnectError(err.message, code, undefined, [{ desc: RemovedThreadSchema, value: err.detail.removed }]);

@@ -1139,8 +1139,8 @@ function refuseMove(s: MockThread): void {
 
 /** World.moveThread's refusals with the store's prefix. */
 function storeWords(err: unknown): unknown {
-  if (err instanceof CommandError && err.kind === "unavailable" && !err.message.startsWith("failed precondition: ") && !/^Claude did not move/.test(err.message)) {
-    return new CommandError("unavailable", `failed precondition: ${err.message}`);
+  if (err instanceof CommandError && err.kind === "refused" && !err.message.startsWith("failed precondition: ") && !/^Claude did not move/.test(err.message)) {
+    return new CommandError("refused", `failed precondition: ${err.message}`);
   }
   return err;
 }

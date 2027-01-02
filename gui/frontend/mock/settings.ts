@@ -292,7 +292,7 @@ export class MockSettings {
    * stay in it. While the file does not parse nothing is written.
    */
   update(partial: Record<string, string>): SettingsSnapshotInit {
-    if (this.loadError) throw new CommandError("unavailable", `settings file has a syntax error: ${this.loadError}; fix ${PATH} by hand first`);
+    if (this.loadError) throw new CommandError("refused", `settings file has a syntax error: ${this.loadError}; fix ${PATH} by hand first`);
     const known = new Set(this.fields().map((f) => f.key));
     const bad: Issue[] = [];
     partial = this.sameKeys(partial);

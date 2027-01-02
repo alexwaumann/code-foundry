@@ -91,7 +91,7 @@ const filePicker: MockAppDialog = {
     pickByName(filePicker, c);
     // The thread of the page or the view that picks; the user's terminal names none.
     const thread = c.activeThreadId;
-    if (!thread) throw new CommandError("unavailable", `no thread's checkouts to pick a file from: ${filePicker.name} picks in the thread of the page or the view that asks`, true, { why: "invalid" });
+    if (!thread) throw new CommandError("refused", `no thread's checkouts to pick a file from: ${filePicker.name} picks in the thread of the page or the view that asks`, true, { why: "invalid" });
     return { ...pickParams(a), thread };
   },
   resolve: (world: World, path: string, params: Record<string, string>) => {

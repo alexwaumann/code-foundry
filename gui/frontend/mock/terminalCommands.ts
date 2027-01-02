@@ -71,7 +71,7 @@ function invalidArg(message: string): never {
 }
 
 function failedPrecondition(message: string): never {
-  throw new CommandError("unavailable", message);
+  throw new CommandError("refused", message);
 }
 
 /** SplitWords: s split into words like a POSIX shell would, without expansion. */
@@ -147,7 +147,7 @@ async function typeRun(world: World, id: string, text: string): Promise<void> {
   try {
     world.write(id, runKeys(text));
   } catch (err) {
-    throw new CommandError("unavailable", `created terminal ${id}, but could not run the command: ${(err as Error).message}`);
+    throw new CommandError("refused", `created terminal ${id}, but could not run the command: ${(err as Error).message}`);
   }
 }
 
@@ -275,7 +275,7 @@ export function openTerminalTab(world: World, ctx: UiContext | undefined, thread
   try {
     c = apply(world, { op: "open_surface", ...(pane ? { pane } : {}), tab: { id: "", kind: "terminal", ...(thread ? { thread } : {}), params: { terminal: id } }, focus, user: focus, by: askingThread(ctx) }, !focus);
   } catch (err) {
-    throw new CommandError("unavailable", `created terminal ${id}, but could not open its tab: ${(err as Error).message}`);
+    throw new CommandError("refused", `created terminal ${id}, but could not open its tab: ${(err as Error).message}`);
   }
   if (!c.result.pane) return `; tab ${c.result.tab ?? ""} beside thread ${thread}`;
   return `; tab ${c.result.tab ?? ""} in pane ${c.result.pane ?? ""}`;
@@ -510,7 +510,7 @@ async function replaceShell(world: World, a: Record<string, string>, argv: strin
   try {
     await world.close(old.id);
   } catch (err) {
-    if (!(err instanceof CommandError && err.kind === "notfound")) throw new CommandError("unavailable", `started terminal ${t.id} in ${cwd}, but could not close ${old.id}: ${(err as Error).message}`);
+    if (!(err instanceof CommandError && err.kind === "notfound")) throw new CommandError("refused", `started terminal ${t.id} in ${cwd}, but could not close ${old.id}: ${(err as Error).message}`);
   }
   let msg = `replaced terminal ${old.id}: ${t.id} starts in ${cwd}`;
   if (run) {
@@ -564,7 +564,7 @@ export function terminalCommands(world: World): CommandEntry[] {
         const fail = world.terminalNewFail;
         world.terminalNewFail = null;
         if (world.terminalNewDelayMs > 0) await new Promise((r) => setTimeout(r, world.terminalNewDelayMs));
-        if (fail !== null) throw new CommandError("unavailable", fail);
+        if (fail !== null) throw new CommandError("refused", fail);
         let argv = words(a, "argv");
         const run = runInput(a.run ?? "");
         if (a.replace) return replaceShell(world, a, argv, run);

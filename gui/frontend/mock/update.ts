@@ -273,7 +273,7 @@ export class MockUpdater {
   }
 
   private disabled(): CommandError {
-    return new CommandError("unavailable", `updates are disabled: ${this.status.disabledReason}`);
+    return new CommandError("refused", `updates are disabled: ${this.status.disabledReason}`);
   }
 
   /** moveTo: state and target, with the per-state fields kept consistent. */
@@ -352,9 +352,9 @@ export class MockUpdater {
     }
     const s = this.status;
     if ((s.state !== UpdateState.AVAILABLE && s.state !== UpdateState.FAILED) || s.targetVersion === "") {
-      if (s.state === UpdateState.DOWNLOADING) throw new CommandError("unavailable", `no update available: already downloading ${s.targetVersion}`);
-      if (s.state === UpdateState.DOWNLOADED) throw new CommandError("unavailable", `no update available: ${s.targetVersion} is already downloaded; restart Code Foundry to install it`);
-      throw new CommandError("unavailable", "no update available");
+      if (s.state === UpdateState.DOWNLOADING) throw new CommandError("refused", `no update available: already downloading ${s.targetVersion}`);
+      if (s.state === UpdateState.DOWNLOADED) throw new CommandError("refused", `no update available: ${s.targetVersion} is already downloaded; restart Code Foundry to install it`);
+      throw new CommandError("refused", "no update available");
     }
     this.startDownload(s.targetVersion, false);
     return s;
@@ -443,7 +443,7 @@ export class MockUpdater {
   install(): MockStatus {
     const s = this.status;
     if (!s.enabled) throw this.disabled();
-    if (s.state !== UpdateState.DOWNLOADED) throw new CommandError("unavailable", "no update available: nothing downloaded to install");
+    if (s.state !== UpdateState.DOWNLOADED) throw new CommandError("refused", "no update available: nothing downloaded to install");
     // Restart Now does not wait for a newer download: install the one staged.
     this.cancelReplace();
     const target = newer(this.staged, s.targetVersion) ? this.staged : s.targetVersion;

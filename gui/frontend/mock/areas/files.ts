@@ -134,7 +134,7 @@ function parseGoDuration(s: string): number | undefined {
 }
 
 /** command.Failed: the command ran and failed on its own terms. */
-const failed = (err: ConnectError) => new CommandError("unavailable", err.rawMessage, true);
+const failed = (err: ConnectError) => new CommandError("refused", err.rawMessage, true);
 
 function pageCommands(world: World): CommandEntry[] {
   return [
@@ -245,7 +245,7 @@ function saveUnsaved(world: World, ctx: UiContext | undefined, a: Record<string,
   const tell = (a.tell ?? "").trim();
   if (a.saved === "true") return Promise.resolve(tellSaved(world, files, path, real, tell));
   const t = files.unsaved.get(real);
-  if (!t) throw new CommandError("unavailable", `${path} has no unsaved text: it was saved or dropped since, or Code Foundry restarted. Nothing was written`, true, { why: "changed" });
+  if (!t) throw new CommandError("refused", `${path} has no unsaved text: it was saved or dropped since, or Code Foundry restarted. Nothing was written`, true, { why: "changed" });
   let etag = (a.etag ?? "").trim(), create = a.create === "true";
   if (etag && create) throw new CommandError("invalid", "an etag names the file that is there, and create says that none is: pass one of the two");
   if (!etag && !create) [etag, create] = [t.base, t.base === ""];
@@ -258,7 +258,7 @@ function saveUnsaved(world: World, ctx: UiContext | undefined, a: Record<string,
     throw exportError(err);
   }
   const at = out.resolvedPath ?? path;
-  if (out.conflict) throw new CommandError("unavailable", saveConflict(create, at, out), true, { why: "changed" });
+  if (out.conflict) throw new CommandError("refused", saveConflict(create, at, out), true, { why: "changed" });
   const size = Number(out.size ?? 0n);
   const held = files.unsaved.saved(real, t.etag, out.etag ?? "");
   const res = {
@@ -280,7 +280,7 @@ function tellSaved(world: World, files: MockFiles, path: string, real: string, t
     throw exportError(err);
   }
   const etag = now.notFound ? "" : (files.readFile("", path, 0n).etag ?? "");
-  if (!saved || !etag || etag !== saved) throw new CommandError("unavailable", `${path} is not as the user's save left it, so nothing was told`, true, { why: "changed" });
+  if (!saved || !etag || etag !== saved) throw new CommandError("refused", `${path} is not as the user's save left it, so nothing was told`, true, { why: "changed" });
   const res = { message: `${now.path} is saved (${byteSize(now.size)})`, resultJson: JSON.stringify({ path: now.path, etag, size: now.size, created: false, unsaved: false }) };
   return answerAsks(world, res, asks, tell, etag);
 }
@@ -299,7 +299,7 @@ async function saveAs(world: World, ctx: UiContext | undefined, a: Record<string
   const suggested = a.path ?? "";
   const cut = suggested.lastIndexOf("/");
   const params = { folder: cut > 0 ? suggested.slice(0, cut) : "/", name: suggested.slice(cut + 1) };
-  const notShown = (why: string) => new CommandError("unavailable", why, true, { why: "unavailable" });
+  const notShown = (why: string) => new CommandError("refused", why, true, { why: "unavailable" });
   let ans: SaveDialogAnswer;
   // The Mac's save dialog keeps its limit (commands_file_save_as.go): past it the sheet stays, and its answer writes nothing.
   const late = new AbortController();
@@ -311,16 +311,16 @@ async function saveAs(world: World, ctx: UiContext | undefined, a: Record<string
     }, caller ? AbortSignal.any([caller, late.signal]) : late.signal);
   } catch (err) {
     if (!(err instanceof WindowDialogEnded)) throw err;
-    if (err.why === "cancelled" && late.signal.aborted && !caller?.aborted) throw new CommandError("unavailable", "no place was picked in time (10m0s): nothing was written", true, { why: "timeout" });
+    if (err.why === "cancelled" && late.signal.aborted && !caller?.aborted) throw new CommandError("refused", "no place was picked in time (10m0s): nothing was written", true, { why: "timeout" });
     switch (err.why) {
       case "no-window":
         throw notShown("no app window is open to show the save dialog, so nothing was written: open the app (code-foundry app open), or write to a path that you name");
       case "busy":
-        throw new CommandError("unavailable", "the window in front shows a save dialog already, which the user answers first: nothing was written", true, { why: "too-many" });
+        throw new CommandError("refused", "the window in front shows a save dialog already, which the user answers first: nothing was written", true, { why: "too-many" });
       case "gone":
         throw notShown("the window closed before a place was picked: nothing was written");
       case "running":
-        throw new CommandError("unavailable", "no place was picked in time (10m0s): nothing was written", true, { why: "timeout" });
+        throw new CommandError("refused", "no place was picked in time (10m0s): nothing was written", true, { why: "timeout" });
       case "cancelled":
         throw new ConnectError("context canceled", Code.Canceled);
     }
@@ -328,8 +328,8 @@ async function saveAs(world: World, ctx: UiContext | undefined, a: Record<string
     clearTimeout(limit);
   }
   if ("noDialog" in ans) throw notShown("the window in front is a browser, which has no save dialog of the Mac's, so nothing was written: open the app (code-foundry app open), or write to a path that you name");
-  if ("failed" in ans) throw new CommandError("unavailable", "the app's window could not show the save dialog, so nothing was written", true);
-  if ("cancelled" in ans) throw new CommandError("unavailable", "the user closed the save dialog: nothing was written", true, { why: "declined" });
+  if ("failed" in ans) throw new CommandError("refused", "the app's window could not show the save dialog, so nothing was written", true);
+  if ("cancelled" in ans) throw new CommandError("refused", "the user closed the save dialog: nothing was written", true, { why: "declined" });
   const files = disk(world);
   const created = files.kindAt(ans.path) !== "file";
   let out: ReturnType<MockFiles["writeFile"]>;
@@ -340,7 +340,7 @@ async function saveAs(world: World, ctx: UiContext | undefined, a: Record<string
     throw exportError(err);
   }
   const at = out.resolvedPath ?? ans.path;
-  if (out.conflict) throw new CommandError("unavailable", `${at} changed while it was written, so nothing was written`, true, { why: "changed" });
+  if (out.conflict) throw new CommandError("refused", `${at} changed while it was written, so nothing was written`, true, { why: "changed" });
   const size = Number(out.size ?? 0n);
   const held = files.unsaved.has(files.realOf(at));
   return {
@@ -369,7 +369,7 @@ function pickedCommand(world: World): CommandEntry {
           ans = { failed: true };
       }
       if (!world.saveDialogs.answered(a.dialog ?? "", a.window ?? "", ans)) {
-        throw new CommandError("unavailable", "no save dialog waits for that answer: it ended, so nothing is written there");
+        throw new CommandError("refused", "no save dialog waits for that answer: it ended, so nothing is written there");
       }
       return Promise.resolve({ message: "", resultJson: "{}" });
     },
@@ -403,7 +403,7 @@ function writeCommand(world: World): CommandEntry {
         throw exportError(err);
       }
       const at = out.resolvedPath ?? path;
-      if (out.conflict) throw new CommandError("unavailable", writeConflict(etag, create, at, out), true, { why: "changed" });
+      if (out.conflict) throw new CommandError("refused", writeConflict(etag, create, at, out), true, { why: "changed" });
       const size = Number(out.size ?? 0n);
       const held = disk(world).unsaved.has(disk(world).realOf(path));
       return Promise.resolve({
@@ -440,7 +440,7 @@ function unsavedCommands(world: World): CommandEntry[] {
         const files = disk(world);
         const path = a.path ?? "", text = a.text ?? "", real = files.realOf(path);
         if (!mayHoldText(ctx, real)) throw notTheirs(ctx, "file.edit holds", path);
-        const etag = (a.etag ?? "").trim(), behind = () => new CommandError("unavailable", `newer unsaved text of ${path} is held, from another tab or window: this text was not taken`, true, { why: "changed" });
+        const etag = (a.etag ?? "").trim(), behind = () => new CommandError("refused", `newer unsaved text of ${path} is held, from another tab or window: this text was not taken`, true, { why: "changed" });
         // The text of the version it was typed over, which the file still is, holds nothing (sameText).
         const over = files.unsaved.over(real, etag);
         if (over !== "behind" && over.base !== "" && sameText(files, real, over.base, text)) {
@@ -460,7 +460,7 @@ function unsavedCommands(world: World): CommandEntry[] {
         const path = a.path ?? "", real = files.realOf(path);
         if (!mayHoldText(ctx, real)) throw notTheirs(ctx, "file.discard drops", path);
         const ok = files.unsaved.discard(real, (a.etag ?? "").trim());
-        if (ok === "behind") throw new CommandError("unavailable", `newer unsaved text of ${path} was handed in since, from another tab or window: nothing was dropped`, true, { why: "changed" });
+        if (ok === "behind") throw new CommandError("refused", `newer unsaved text of ${path} was handed in since, from another tab or window: nothing was dropped`, true, { why: "changed" });
         return Promise.resolve({ message: ok ? `dropped the unsaved text of ${path}` : `${path} has no unsaved text`, resultJson: JSON.stringify({ path: real, discarded: ok }) });
       },
     }),

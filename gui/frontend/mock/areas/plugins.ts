@@ -233,7 +233,7 @@ const actAsked = (...parts: unknown[]) => confirmDigest(JSON.stringify(parts));
 function agreedTo(ctx: UiContext | undefined, a: Record<string, string>, asked: string): boolean {
   if (!callerUnnamed(ctx)) return true;
   if (!answerIn(ctx) || !a.asked) return false;
-  if (a.asked !== asked) throw new CommandError("unavailable", "plugin.act: this is not what the user agreed to; nothing ran", true);
+  if (a.asked !== asked) throw new CommandError("refused", "plugin.act: this is not what the user agreed to; nothing ran", true);
   return true;
 }
 
@@ -254,17 +254,17 @@ function surfaceRef(ctx: UiContext | undefined, a: Record<string, string>) {
 
 /** RunPluginPage: what the page is given and may call, the result of one of those calls, or its backend's reply. */
 async function pluginPage(world: World, ctx: UiContext | undefined, a: Record<string, string>): Promise<InvokeOut> {
-  if (ctx?.origin !== CallOrigin.CLI) throw new CommandError("unavailable", "headless page operations require the CLI", true);
+  if (ctx?.origin !== CallOrigin.CLI) throw new CommandError("refused", "headless page operations require the CLI", true);
   if ([yes(a, "model") || undefined, a.read, a.invoke, a.request].filter((v) => v !== undefined).length !== 1) {
     throw new CommandError("invalid", "choose one operation (--model or --read on plugin check, --invoke or --request on plugin act)");
   }
   if (a.select !== undefined && a.read === undefined) throw new CommandError("invalid", "requires --read");
   const ref = surfaceRef(ctx, a);
   const { view, state } = await world.plugins.getSurface({ ref, waitMs: 0, settleMs: settleOf(a) });
-  if (!view || state?.phase !== SurfacePhase.LIVE) throw new CommandError("unavailable", state?.message || "the plugin has no live page", true);
+  if (!view || state?.phase !== SurfacePhase.LIVE) throw new CommandError("refused", state?.message || "the plugin has no live page", true);
   const { instance = "", version = 0n, preferencesId: binding = "", frontend, pageAssets, pageJson = "{}" } = view;
   const asked = int(a, "version");
-  if (asked && BigInt(asked) !== version) throw new CommandError("unavailable", `page version ${String(asked)} is stale (current version ${String(version)})`, true);
+  if (asked && BigInt(asked) !== version) throw new CommandError("refused", `page version ${String(asked)} is stale (current version ${String(version)})`, true);
   const said = { ...surfaceStateOf(state), instance, version: Number(version) };
   const done = (json: Record<string, unknown>) => {
     const message = JSON.stringify(json);

@@ -281,7 +281,7 @@ const noHeadRefusal = (n: number): ConnectError => new ConnectError(`#${String(n
  * its whole id, and no focus: the page stays and says where the task went. It clones nothing.
  */
 function pageCall(ctx: UiContext | undefined, args: Record<string, string>): Record<string, string> {
-  if (!afterClick(ctx)) throw new CommandError("unavailable", "pr.task from a page takes the user's click: a plugin's backend does not call it", true, { why: "gesture" });
+  if (!afterClick(ctx)) throw new CommandError("refused", "pr.task from a page takes the user's click: a plugin's backend does not call it", true, { why: "gesture" });
   const id = args.thread ?? "";
   if (given(ctx, "thread", args) && (id.length < 3 || !id.startsWith("s-") || /[ ,\t\r\n]/.test(id))) throw new CommandError("invalid", `argument "thread": expected a thread's whole id`);
   return { ...args, focus: "false" };
@@ -442,7 +442,7 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
       let clonedAt = "";
       if (clones.length === 0 && fromPage && push) {
         // pagePRTaskNoClone: a task that pushes needs a checkout that only the user's Add Project makes.
-        throw new CommandError("unavailable", `no project is a clone of ${canon}, and a page clones nothing: add it as a project first (project.add with ask, from github, repo ${canon}), then hand #${String(n)} over again`, true);
+        throw new CommandError("refused", `no project is a clone of ${canon}, and a page clones nothing: add it as a project first (project.add with ask, from github, repo ${canon}), then hand #${String(n)} over again`, true);
       }
       if (clones.length === 0 && (args.clone === "false" || fromPage)) {
         // startPRTaskNoProject: no clone, no project; read through gh.
@@ -504,7 +504,7 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
           createdWorktree = true;
         }
       }
-      if (!target) throw new CommandError("unavailable", `no registered project is a clone of ${slug}`);
+      if (!target) throw new CommandError("refused", `no registered project is a clone of ${slug}`);
       const t = d.startThread(target.projectId, target.path, args.model ?? defaults.model, args.effort ?? defaults.effort, taskPrompt(detail, { checkout: checkoutOf(target.wt), offHead: target.offHead ?? false }));
       if (args.focus !== "false" && !t.createdBy) d.focusThread(t.id);
       const result: PrTaskResult = { threadId: t.id, sent: false, projectId: target.projectId, worktreePath: target.path, ...(createdWorktree ? { createdWorktree } : {}), ...(cloned ? { cloned } : {}) };

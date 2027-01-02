@@ -119,7 +119,7 @@ export function dialogOf(name: string): MockAppDialog | undefined {
   return dialogs.get(name);
 }
 
-const failed = (why: "unavailable" | "not-applicable" | "declined" | "cancelled" | "too-many" | "running" | "gesture", message: string) => new CommandError("unavailable", message, true, { why });
+const failed = (why: "unavailable" | "not-applicable" | "declined" | "cancelled" | "too-many" | "running" | "gesture", message: string) => new CommandError("refused", message, true, { why });
 
 /** mayAsk: refuses a call with ask that the command or the caller does not take. */
 export function mayAsk(name: string, call: CallContext, yes: boolean): void {

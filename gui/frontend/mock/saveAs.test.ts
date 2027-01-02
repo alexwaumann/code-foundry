@@ -83,19 +83,19 @@ it("says that the user closed it: declined", async () => {
   const call = saveAs({ text: "x" });
   const ask = await asked();
   await answer({ dialog: ask.id ?? "", window: "w1", answer: "cancelled" });
-  expect(await failure(call)).toMatchObject({ kind: "unavailable", why: "declined", message: "the user closed the save dialog: nothing was written" });
+  expect(await failure(call)).toMatchObject({ kind: "refused", why: "declined", message: "the user closed the save dialog: nothing was written" });
   expect(files.kindAt(suggested)).toBeUndefined();
   stop();
 });
 
 it("refuses a browser, no window, a thread, and what the dialog decides", async () => {
   const { world, files, saveAs, answer, asked, stop } = fixture();
-  expect(await failure(saveAs({ text: "x" }))).toMatchObject({ kind: "unavailable", why: "unavailable", message: expect.stringContaining("no app window is open") as string });
+  expect(await failure(saveAs({ text: "x" }))).toMatchObject({ kind: "refused", why: "unavailable", message: expect.stringContaining("no app window is open") as string });
   world.clients.join("w1", { visible: true, focused: true });
   const call = saveAs({ text: "x" });
   const ask = await asked();
   await answer({ dialog: ask.id ?? "", window: "w1", answer: "no-dialog" });
-  expect(await failure(call)).toMatchObject({ kind: "unavailable", why: "unavailable", message: expect.stringContaining("a browser, which has no save dialog") as string });
+  expect(await failure(call)).toMatchObject({ kind: "refused", why: "unavailable", message: expect.stringContaining("a browser, which has no save dialog") as string });
   const thread = create(UiContextSchema, { origin: CallOrigin.CLI, activeThreadId: "s-1" });
   expect(await failure(saveAs({ text: "x" }, thread))).toMatchObject({ code: Code.PermissionDenied });
   expect(await failure(saveAs({ text: "x", etag: "e1" }))).toMatchObject({ kind: "invalid" });
@@ -112,7 +112,7 @@ it("keeps the window busy while it shows a dialog whose caller left", async () =
   const ask = await asked();
   caller.abort();
   expect(await failure(call)).toMatchObject({ code: Code.Canceled });
-  expect(await failure(saveAs({ text: "y" }))).toMatchObject({ kind: "unavailable", why: "too-many" });
+  expect(await failure(saveAs({ text: "y" }))).toMatchObject({ kind: "refused", why: "too-many" });
   // The user picks a place after all: nothing is written there, and the window is free again.
   expect((await failure(answer({ dialog: ask.id ?? "", window: "w1", answer: "picked", path: picked }))).message).toContain("it ended");
   expect(files.kindAt(picked)).toBeUndefined();
@@ -140,6 +140,6 @@ it("ends the dialog when its window goes, and when no place is picked in time", 
   });
   const ended = failure(late);
   await vi.advanceTimersByTimeAsync(600_000);
-  expect(await ended).toMatchObject({ kind: "unavailable", why: "timeout", message: expect.stringContaining("no place was picked in time (10m0s)") as string });
+  expect(await ended).toMatchObject({ kind: "refused", why: "timeout", message: expect.stringContaining("no place was picked in time (10m0s)") as string });
   stop();
 });

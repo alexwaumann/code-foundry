@@ -78,7 +78,7 @@ function notMoved(what: string): string {
   return `; ${what} not shown: the user has the thread on screen and this call does not take them there, so their place in it stays (--focus takes them there: give it when they asked for that)`;
 }
 
-function refuse(message: string, kind: "invalid" | "unavailable" | "notfound" = "invalid"): never {
+function refuse(message: string, kind: "invalid" | "refused" | "notfound" = "invalid"): never {
   throw new CommandError(kind, message);
 }
 
@@ -99,7 +99,7 @@ function resolvePane(st: State, given: string | undefined): { sp: Space; pane: N
   }
   const sp = currentSpace(st);
   const pane = panes(sp.root).find((p) => p.id === sp.focus);
-  if (!pane) refuse("failed precondition: the space has no pane", "unavailable");
+  if (!pane) refuse("failed precondition: the space has no pane", "refused");
   return { sp, pane };
 }
 
@@ -169,7 +169,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
   // usersDraftOp: a thread does not end the user's draft.
   const usersDraft = (c: UiContext | undefined, name: string, id: string) => {
     const origin = c?.origin ?? CallOrigin.UNSPECIFIED;
-    if ((origin === CallOrigin.UNSPECIFIED || origin === CallOrigin.CLI) && !callerUnnamed(c) && !fromUser(c)) refuse(`${name}: draft ${id} is the user's: a thread does not end it (the user can, from its row in the sidebar)`, "unavailable");
+    if ((origin === CallOrigin.UNSPECIFIED || origin === CallOrigin.CLI) && !callerUnnamed(c) && !fromUser(c)) refuse(`${name}: draft ${id} is the user's: a thread does not end it (the user can, from its row in the sidebar)`, "refused");
   };
   const entries: Entry[] = [
     {
@@ -264,7 +264,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
           // focused: the current space's focused pane, its active tab's thread.
           if (!fromUser(ctx)) refuse(IMPLICIT);
           const sp = st.spaces.find((x) => x.id === st.current_space);
-          if (!sp?.focus) refuse("the current space has no pane", "unavailable");
+          if (!sp?.focus) refuse("the current space has no pane", "refused");
           const p = panes(sp.root).find((x) => x.id === sp.focus);
           id = p?.tabs?.find((t) => t.id === p.active)?.thread ?? "";
           if (!id) refuse("the focused tab belongs to no thread: name one");

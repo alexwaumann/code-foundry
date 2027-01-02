@@ -184,7 +184,7 @@ async function editThread(world: World, a: Record<string, string>): Promise<{ me
     try {
       await e.apply();
     } catch (err) {
-      const why = err instanceof CommandError ? err : new CommandError("unavailable", String(err));
+      const why = err instanceof CommandError ? err : new CommandError("refused", String(err));
       throw await undoEdits(done, new CommandError(why.kind, `${e.field}: ${why.message}`, why.failed, why.detail));
     }
     done.push(e);

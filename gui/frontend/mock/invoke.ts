@@ -595,7 +595,7 @@ const UNNAMED_ASK_MAX = 800;
 function unnamedAskFits(command: string, msg: string): void {
   // utf8.RuneCountInString: code points.
   const n = Array.from(msg).length;
-  if (n > UNNAMED_ASK_MAX) throw new CommandError("unavailable", `${command}: this call is too long to show the user (${String(n)} characters, at most ${String(UNNAMED_ASK_MAX)})`, true);
+  if (n > UNNAMED_ASK_MAX) throw new CommandError("refused", `${command}: this call is too long to show the user (${String(n)} characters, at most ${String(UNNAMED_ASK_MAX)})`, true);
 }
 
 /** unnamedQuestion: the call as it will run, every value quoted, and what the call alone does not show. */

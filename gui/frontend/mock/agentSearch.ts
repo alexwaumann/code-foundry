@@ -720,8 +720,8 @@ export class MockSearches {
   promote(id: string): string {
     const e = this.get(id);
     const promoted = e.promotedThreadId !== "" && this.deps.thread(e.promotedThreadId) !== undefined;
-    if (!promoted && e.mode !== SearchMode.AGENT) throw new CommandError("unavailable", `failed precondition: search ${id} is a Find entry; only an agent search can be promoted`);
-    if (!promoted && e.status === SearchStatus.RUNNING) throw new CommandError("unavailable", `failed precondition: search ${id} is still running`);
+    if (!promoted && e.mode !== SearchMode.AGENT) throw new CommandError("refused", `failed precondition: search ${id} is a Find entry; only an agent search can be promoted`);
+    if (!promoted && e.status === SearchStatus.RUNNING) throw new CommandError("refused", `failed precondition: search ${id} is still running`);
     this.calls.push(`promote ${id}`);
     if (promoted) return e.promotedThreadId;
     // Get's liveHits: each hit's thread name as it is now; a hit whose thread is gone is left out.
@@ -742,7 +742,7 @@ export class MockSearches {
     why = clip(why, MAX_WHY_RUNES);
     const e = this.entries.get(searchId);
     if (!e || e.mode !== SearchMode.AGENT) throw new CommandError("notfound", `search not found: no agent search ${goQuote(searchId)}`);
-    if (e.status !== SearchStatus.RUNNING) throw new CommandError("unavailable", `failed precondition: search ${searchId} has ended`);
+    if (e.status !== SearchStatus.RUNNING) throw new CommandError("refused", `failed precondition: search ${searchId} has ended`);
     if (e.hits.length >= MAX_HITS) throw new CommandError("invalid", `invalid argument: ${String(MAX_HITS)} hits reported, the most a search keeps: write your answer now`);
     const q = this.verifyQuote(threadId, item, quote);
     const dup = e.hits.find((h) => h.itemId === q.itemId);

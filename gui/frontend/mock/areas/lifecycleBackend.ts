@@ -39,7 +39,7 @@ type MockSnoozeEvent = NonNullable<MockThread["snoozeEvent"]>;
 
 /** ErrFailedPrecondition: Connect FailedPrecondition, the message prefixed as the store's sentinel. */
 export function precondition(msg: string): CommandError {
-  return new CommandError("unavailable", `failed precondition: ${msg}`);
+  return new CommandError("refused", `failed precondition: ${msg}`);
 }
 
 /** ErrInvalidArgument. */
@@ -859,7 +859,7 @@ export function addProject(w: World, id: string, ref: string): MockThread {
   try {
     return w.addThreadProject(s, pid);
   } catch (err) {
-    if (err instanceof CommandError && err.kind === "unavailable" && !err.message.startsWith("failed precondition: ")) throw precondition(err.message);
+    if (err instanceof CommandError && err.kind === "refused" && !err.message.startsWith("failed precondition: ")) throw precondition(err.message);
     throw err;
   }
 }
@@ -891,7 +891,7 @@ export function setWorkspace(w: World, id: string, ref: string): MockThread {
   const s = w.thread(id);
   const r = setupRefusal(s, "given another workspace");
   if (r) throw r;
-  if (!s.projectId && s.workspaceId && wsId !== s.workspaceId) throw new CommandError("unavailable", `thread ${s.id}: failed precondition: it runs in workspace ${s.workspaceId}'s folder; move it to one of its projects first (thread move)`);
+  if (!s.projectId && s.workspaceId && wsId !== s.workspaceId) throw new CommandError("refused", `thread ${s.id}: failed precondition: it runs in workspace ${s.workspaceId}'s folder; move it to one of its projects first (thread move)`);
   if (s.workspaceId === wsId) return s;
   s.workspaceId = wsId;
   w.publishThread(s);

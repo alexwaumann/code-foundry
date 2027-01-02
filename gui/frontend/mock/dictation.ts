@@ -279,7 +279,7 @@ export class MockDictation {
   // ---- downloads ----
 
   startDownload(): SnapshotInit {
-    if (this.downloaded) throw new CommandError("unavailable", "the dictation model is already downloaded");
+    if (this.downloaded) throw new CommandError("refused", "the dictation model is already downloaded");
     this.calls.push("download");
     if (this.download) return this.snapshot();
     const d: { received: number; total: number; bps: number; timer: ReturnType<typeof setInterval> | null } = { received: 0, total: MODEL_SIZE, bps: 0, timer: null };
@@ -328,9 +328,9 @@ export class MockDictation {
     // The API's check, before the store's.
     if (!clientId) throw new ConnectError("client_id is required", Code.InvalidArgument);
     this.calls.push(`start ${clientId}`);
-    if (!this.deps.enabled()) throw new CommandError("unavailable", "dictation is off (settings: dictation.enabled)");
-    if (!this.downloaded || this.download) throw new CommandError("unavailable", "the dictation model is not downloaded");
-    if (this.error) throw new CommandError("unavailable", `the dictation engine failed: ${this.error}`);
+    if (!this.deps.enabled()) throw new CommandError("refused", "dictation is off (settings: dictation.enabled)");
+    if (!this.downloaded || this.download) throw new CommandError("refused", "the dictation model is not downloaded");
+    if (this.error) throw new CommandError("refused", `the dictation engine failed: ${this.error}`);
     if (this.session && !this.session.ended) {
       if (this.session.clientId === clientId && !this.session.stopping) return this.session.id;
       throw new ConnectError("another composer is dictating; stop it first", Code.Aborted);
@@ -564,9 +564,9 @@ export class MockDictation {
           const paused = a.paused !== "false";
           if (!(this.deps.enabled() && this.access?.granted === true && (this.access.paused ?? false) === !paused)) {
             // The app not open yet passes; the rest stay until the user changes them.
-            if (this.deps.enabled() && this.access === null) throw new CommandError("unavailable", "the app is not open", true, { why: "unavailable" });
+            if (this.deps.enabled() && this.access === null) throw new CommandError("refused", "the app is not open", true, { why: "unavailable" });
             throw new CommandError(
-              "unavailable",
+              "refused",
               !this.deps.enabled()
                 ? off
                 : !this.access?.granted

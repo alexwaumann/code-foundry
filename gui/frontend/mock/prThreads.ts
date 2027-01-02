@@ -72,7 +72,7 @@ async function start(d: PrTaskDeps, ctx: UiContext | undefined, a: Record<string
       target = { projectId: owner?.id ?? "", path: a.worktree, wt: owner?.worktrees.find((w) => w.path === a.worktree) };
     } else {
       const first = clones[0];
-      if (!first) throw new CommandError("unavailable", `no registered project is a clone of ${slug}: add one with \`code-foundry project add <folder>\`, or pass --worktree`);
+      if (!first) throw new CommandError("refused", `no registered project is a clone of ${slug}: add one with \`code-foundry project add <folder>\`, or pass --worktree`);
       const active = ctx?.activeWorktreePath;
       if (kind !== "fix" && active) target = find((w) => w.path === active);
       if (!target) target = find(onHead);
@@ -81,8 +81,8 @@ async function start(d: PrTaskDeps, ctx: UiContext | undefined, a: Record<string
         target = { projectId: first.id, path: main?.path ?? first.path, wt: main };
       }
       if (!target) {
-        if (!head) throw new CommandError("unavailable", `#${String(n)} has no head branch to check out: pass --worktree`);
-        if (cross) throw new CommandError("unavailable", `#${String(n)} comes from a fork and no worktree of ${slug} has its head checked out: check it out (for example \`gh pr checkout ${String(n)}\` in a worktree) and pass --worktree`);
+        if (!head) throw new CommandError("refused", `#${String(n)} has no head branch to check out: pass --worktree`);
+        if (cross) throw new CommandError("refused", `#${String(n)} comes from a fork and no worktree of ${slug} has its head checked out: check it out (for example \`gh pr checkout ${String(n)}\` in a worktree) and pass --worktree`);
         // createPRWorktree: fetch origin/<head>, then the branch tracking it.
         const w = await createPrWorktree(d, first, head, headSha);
         target = { projectId: first.id, path: w.path, wt: w };

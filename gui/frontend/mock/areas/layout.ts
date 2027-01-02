@@ -77,7 +77,7 @@ function invalid(msg: string): never {
 }
 
 function precondition(msg: string): never {
-  throw new CommandError("unavailable", msg);
+  throw new CommandError("refused", msg);
 }
 
 function notFound(msg: string): never {
