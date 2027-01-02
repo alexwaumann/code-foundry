@@ -11,7 +11,7 @@ import { threadNeeds } from "./needs";
 import { operationResult } from "./pageResources";
 import { workOf } from "./prGet";
 import { detectContentType } from "./sniff";
-import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import { ArgType, CallOrigin, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { titleFor } from "./call";
 import { DATA, daemonCommand, declaredCommand, RENAMED, type DeclaredCommand } from "./gen";
 import { afterClick, dialogCaller, checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, fromWindow, viewFile, internalRefusal, mayRunInternal, ownArgs, sealed, type Answer, type CallContext, type IdKind } from "./invoke";
@@ -4311,6 +4311,20 @@ export class World {
   focusThread(id: string, explicit = false): number {
     this.thread(id);
     return this.emit({ intent: { case: "focusThread", value: explicit ? { threadId: id, explicit } : { threadId: id } } });
+  }
+
+  /**
+   * `code-foundry thread.open <id> --focus` from the CLI: the layout commit that names the tab
+   * for the keyboard, then the FocusThread intent. Returns the receivers as focusThread does;
+   * with none it does nothing, so that a caller can retry until a window is watching (a
+   * snapshot sent to a window that subscribes later carries no keyboard).
+   */
+  async openFocused(id: string): Promise<number> {
+    this.thread(id);
+    const receivers = this.intents.size + (this.uiEventWatchers > 0 ? 1 : 0);
+    if (receivers === 0) return 0;
+    await this.invoke("thread.open", create(UiContextSchema, { origin: CallOrigin.CLI }), { thread: id, focus: "true" }, false, true);
+    return receivers;
   }
 
   /**

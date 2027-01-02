@@ -57,7 +57,8 @@
  *   POST /__mock/live-count                       (the sidebar's live count: a working thread with background
  *        subagents, a lead "waiting on 2 child threads and 1 subagent" with a nested lead,
  *        one waiting on a shell alone; World.addLiveCount)
- *   POST /__mock/thread/focus?id=s-3     (FocusThread intent, explicit as thread.open --focus)
+ *   POST /__mock/thread/focus?id=s-3     (thread.open --focus from the CLI: the commit that moves the keyboard, then
+ *     FocusThread; does nothing and answers delivered 0 while no window watches)
  *   GET  /__mock/layout                           ({rev, state, viewport, applied, seeds}: the layout as internal/layout's
  *        JSON, the last viewport reported, every Apply as an op and client id; mock/layout.ts)
  *   POST /__mock/layout?seed=empty|one-thread|thread-and-diff|grid|spaces   (that layout as one commit; or
@@ -1025,7 +1026,14 @@ function threadControl(res: ServerResponse, action: string, q: URLSearchParams):
         for (const each of q.getAll("id")) world.holdThread(each, true);
         break;
       case "focus":
-        json(res, 200, { delivered: world.focusThread(id, true) });
+        world.openFocused(id).then(
+          (delivered) => {
+            json(res, 200, { delivered });
+          },
+          (err: unknown) => {
+            json(res, 400, { error: err instanceof Error ? err.message : String(err) });
+          },
+        );
         return;
       case "archive":
         world.archiveThread(id, q.get("archived") !== "false");
