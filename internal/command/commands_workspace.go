@@ -10,6 +10,8 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
+	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -37,6 +39,9 @@ type EditWorkspaceParams struct {
 	DefaultPrimary string
 	// The folder a rooted workspace's root moved to, under home.
 	RootPath string
+	// Undoing is the part of an earlier edit that this one puts back (undo.run), nil for any
+	// other call: it is done only while the workspace still stands as that edit left it.
+	Undoing *workspace.Change
 }
 
 // WorkspaceBackend is what the workspace.* commands need of internal/api's Workspace.
@@ -46,6 +51,8 @@ type WorkspaceBackend interface {
 	// Edit checks every part of p, then saves all of them or none.
 	Edit(ctx context.Context, ref string, p EditWorkspaceParams) (*v1.Workspace, error)
 	Remove(ctx context.Context, ref string) error
+	// Stands is how the part c of an earlier edit stands now (workspace.Manager.Stands).
+	Stands(c workspace.Change) (undo.Where, string)
 }
 
 // RegisterWorkspace registers workspace.new, workspace.list, workspace.edit,
@@ -157,7 +164,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 		},
 		Command{
 			Name:      "workspace.edit",
-			Page:      &PageAction{Changes: []string{"workspace.list"}},
+			Page:      &PageAction{Changes: []string{"undo.list", "workspace.list"}},
 			JSON:      workspaceJSON,
 			NoPalette: true, NoKeybinding: true,
 			Title: "Edit Workspace",
@@ -207,13 +214,20 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 				return q, ""
 			},
 			SpeaksForUser: true,
+			// Taking a project out is asked only where its undo, with every part of the call, is
+			// shown: the window's own controls, and the user's click in a page.
+			Undo: workspaceUndo(b, editLabel(r, b, ws), true),
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				w, err := ws(c, a)
 				if err != nil {
 					return Result{}, err
 				}
+				undoing, err := undoingChange(ctx)
+				if err != nil {
+					return Result{}, err
+				}
 				p := EditWorkspaceParams{Name: strings.TrimSpace(a.String("name")), Remove: splitList(a.String("remove-project")),
-					Add: splitList(a.String("add-project")), DefaultPrimary: a.String("primary"), RootPath: a.Path("root")}
+					Add: splitList(a.String("add-project")), DefaultPrimary: a.String("primary"), RootPath: a.Path("root"), Undoing: undoing}
 				if p.Name == "" && len(p.Remove) == 0 && len(p.Add) == 0 && p.DefaultPrimary == "" && p.RootPath == "" {
 					return Result{}, InvalidArg("workspace", "say what to change: --name, --add-project, --remove-project, --primary or --root")
 				}
@@ -238,7 +252,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 		},
 		Command{
 			Name:        "workspace.rename",
-			Page:        &PageAction{Changes: []string{"workspace.list"}},
+			Page:        &PageAction{Changes: []string{"undo.list", "workspace.list"}},
 			JSON:        workspaceJSON,
 			Title:       "Rename Workspace",
 			Description: "Rename a workspace (names are unique, whatever their case).",
@@ -247,6 +261,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 				positional(wsArg),
 				{Name: "name", Type: String, Required: true, Positional: true, Description: "New name"},
 			},
+			Undo: workspaceUndo(b, renameLabel(b, ws), false),
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				w, err := ws(c, a)
 				if err != nil {

@@ -276,7 +276,7 @@ func (h *Page) pluginStep(ctx context.Context, call plugin.FrontendCall) (pageSt
 	}
 	q := res.Confirmation
 	if q == nil {
-		return pageStep{result: plugin.ActionResult{Message: res.Message, Data: res.JSON, ExitCode: res.ExitCode, LayoutRevision: res.LayoutRevision, LayoutTab: res.LayoutTab}, ran: &actRun{name: call.Command, began: began}}, nil
+		return pageStep{result: plugin.ActionResult{Message: res.Message, Data: res.JSON, ExitCode: res.ExitCode, LayoutRevision: res.LayoutRevision, LayoutTab: res.LayoutTab, Undo: res.Undo}, ran: &actRun{name: call.Command, began: began}}, nil
 	}
 	answer := call
 	answer.ConfirmationID = q.ID
@@ -304,7 +304,7 @@ func (h *Page) settle(ctx context.Context, session string, from askFrom, step pa
 		r := step.result
 		// The tab is the window's, which gives the page its data alone.
 		return &v1.InvokeCommandResponse{Message: r.Message, ResultJson: string(r.Data), ExitCode: int32(r.ExitCode), Settled: h.actSettled(ctx, session, from.by.who, step.ran),
-			LayoutRevision: r.LayoutRevision, LayoutTab: r.LayoutTab}, nil
+			LayoutRevision: r.LayoutRevision, LayoutTab: r.LayoutTab, UndoJson: undoJSON(r.Undo)}, nil
 	}
 	id, err := h.asks.open(from, afterYes, step, end)
 	if err != nil {

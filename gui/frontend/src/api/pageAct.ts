@@ -2,6 +2,8 @@ import { CommandService, type InvokeCommandResponse } from "@/gen/codefoundry/v1
 import { daemon } from "./endpoint";
 import { currentClientId } from "./events";
 import type { PageRefInit } from "./pageRef";
+import { withUndo } from "./command";
+import type { UndoView } from "./undo";
 
 /** A question that a page's act waits on, until the user answers it. Only the window gets it, and
  * answers it with answerPage. The daemon ends it unanswered when its page goes, and says so to the
@@ -29,9 +31,10 @@ export interface OpenedTab { tabId: string; revision: number }
  * What a page's act answered: a question for the user, nothing run yet, or what it did. `settled`
  * is how far the stream of the watches that the act named (`settle`) must be before the page hears
  * of it, as DataService.Settle answers; without it the window asks Settle. `opened` is the tab of a
- * navigation that took the user's focus, for the window alone: the page gets the data.
+ * navigation that took the user's focus, for the window alone: the page gets the data. `undo` is
+ * how the act's change can be taken back, which the window offers: the act was the user's click.
  */
-export type PageActView = { asked: PageAskView } | { asked: null; message: string; resultJson: string; exitCode: number; settled?: number; opened?: OpenedTab };
+export type PageActView = { asked: PageAskView } | { asked: null; message: string; resultJson: string; exitCode: number; settled?: number; opened?: OpenedTab; undo?: UndoView };
 
 /**
  * The number that a page's act brought for the stream of `session`, which PageWatches.settled waits
@@ -51,7 +54,7 @@ function actView(res: InvokeCommandResponse): PageActView {
   const q = res.asked;
   if (!q) {
     return { asked: null, message: res.message, resultJson: res.resultJson, exitCode: res.exitCode, ...(res.settled !== undefined && { settled: Number(res.settled) }),
-      ...(res.layoutTab && { opened: { tabId: res.layoutTab, revision: Number(res.layoutRevision) } }) };
+      ...(res.layoutTab && { opened: { tabId: res.layoutTab, revision: Number(res.layoutRevision) } }), ...withUndo(res.undoJson) };
   }
   return { asked: {
     id: q.id, caller: q.caller, title: q.title, message: q.message, detail: q.detail, label: q.label, tone: q.tone,

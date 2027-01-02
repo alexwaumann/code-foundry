@@ -35,7 +35,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"terminal.detach-companion", "terminal.list", "terminal.open", "theme.list", "theme.report", "theme.restore", "theme.save",
 		"thread.agents", "thread.ask", "thread.pass-up", "thread.list", "thread.message.cancel", "thread.message.resend", "thread.search", "thread.read", "thread.report", "thread.respond", "thread.setup.discard", "thread.shell.stop", "thread.snooze-options", "thread.subscribe", "thread.subscriptions", "thread.unsubscribe", "thread.wait", "thread.edit", "thread.visual.add",
 		"thread.new --like active", "thread.snooze --snoozed=false", "thread.unsubscribe --all --shells",
-		"usage.get", "diff.open", "file.open", "url.open", "view.find",
+		"undo.list", "undo.run", "usage.get", "diff.open", "file.open", "url.open", "view.find",
 		"workspace.edit", "workspace.list", "worktree.list", "file.apps",
 		"layout.get", "layout.window", "pane.focus", "pane.move", "pane.resize", "space.move", "space.rename", "space.focus", "tab.focus", "tab.move", "thread.open", "thread.space.move",
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.take",

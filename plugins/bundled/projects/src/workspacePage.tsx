@@ -111,7 +111,7 @@ function MemberRow({ ws, id, p, first }: { ws: Workspace; id: string; p: Project
         {p ? <span className="min-w-0 truncate text-caption text-cf-text-muted">{memberCaption(p)}</span> : <span className="shrink-0 text-caption text-cf-warning-text">not registered</span>}
         <RowActions>
           {!isDefault && <HoverAction label="Start here" icon={<MapPin />} onClick={() => setPrimary(ws.id, id)} />}
-          <HoverAction label="Remove" icon={<Unlink />} destructive onClick={() => void removeMember(ws, id, p?.name ?? id)} />
+          <HoverAction label="Remove" icon={<Unlink />} destructive onClick={() => void removeMember(ws.id, id)} />
         </RowActions>
       </span>
     </NavRow>

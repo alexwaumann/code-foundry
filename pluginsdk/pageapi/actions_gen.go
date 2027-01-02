@@ -236,10 +236,12 @@ var (
 	ThreadUnsubscribe = action[ThreadUnsubscribeArgs, *UnsubscribeResult]("thread.unsubscribe", AnyPage, changes("thread.subscriptions"), "Remove wake subscriptions by id (several separated by spaces or commas: every one must exist, or none is removed; exit 1 if a removal fails), or every subscription of a thread (default: the thread this runs in) to a target, or with all everything that would wake it; all with shells also stops its background shells. Child threads keep working, subagents run to their end.")
 	// ThreadVisualAdd is thread.visual.add.
 	ThreadVisualAdd = action[ThreadVisualAddArgs, *VisualResult]("thread.visual.add", AnyPage, changes("thread.read"), "Append an immutable HTML visual to a reply. What it may hold: the code-foundry skill's reference/rendering.md.")
+	// UndoRun is undo.run.
+	UndoRun = action[UndoRunArgs, *UndoRan]("undo.run", AnyPage, changes("undo.list", "workspace.list"), "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.")
 	// UsageOpen is usage.open.
 	UsageOpen = action[UsageOpenArgs, *ShownInWindows]("usage.open", AnyPage, changes(), "Show the Usage page in every app window: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers.")
 	// WorkspaceEdit is workspace.edit.
-	WorkspaceEdit = action[WorkspaceEditArgs, *WorkspaceSummary]("workspace.edit", AnyPage, changes("workspace.list"), "Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links.")
+	WorkspaceEdit = action[WorkspaceEditArgs, *WorkspaceSummary]("workspace.edit", AnyPage, changes("undo.list", "workspace.list"), "Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links.")
 	// WorkspaceNew is workspace.new.
 	WorkspaceNew = action[WorkspaceNewArgs, *WorkspaceSummary]("workspace.new", AnyPage, changes("project.list", "workspace.list", "worktree.list"), "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). With ask the app's New Workspace dialog asks the user, with the name and projects that the call gives filled in, and the call answers with the workspace once it is saved.")
 	// WorkspaceOpen is workspace.open.
@@ -247,7 +249,7 @@ var (
 	// WorkspaceRemove is workspace.remove.
 	WorkspaceRemove = action[WorkspaceRemoveArgs, None]("workspace.remove", AnyPage, changes("workspace.list"), "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay.")
 	// WorkspaceRename is workspace.rename.
-	WorkspaceRename = action[WorkspaceRenameArgs, *WorkspaceSummary]("workspace.rename", AnyPage, changes("workspace.list"), "Rename a workspace (names are unique, whatever their case).")
+	WorkspaceRename = action[WorkspaceRenameArgs, *WorkspaceSummary]("workspace.rename", AnyPage, changes("undo.list", "workspace.list"), "Rename a workspace (names are unique, whatever their case).")
 	// WorktreeCleanupOp is worktree.cleanup.
 	WorktreeCleanupOp = action[WorktreeCleanupArgs, *CleanedWorktrees]("worktree.cleanup", AnyPage, changes("worktree.list"), "Fetch, then remove the project's worktrees whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without yes: lists what goes. With worktree, only those of them go. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete.", takes(10*time.Minute))
 	// WorktreeDelete is worktree.delete.
@@ -1143,6 +1145,11 @@ type ThreadVisualAddArgs struct {
 	Html   string `json:"html" doc:"HTML fragment, up to 256 KiB"`
 	Title  string `json:"title,omitempty" doc:"Accessible label"`
 	Thread string `json:"thread,omitempty" doc:"Default: yours"`
+}
+
+// UndoRunArgs are the arguments of undo.run.
+type UndoRunArgs struct {
+	Undo string `json:"undo" doc:"The undo's id (u-...), as the change's answer gave it, or undo list"`
 }
 
 // UsageOpenArgs are the arguments of usage.open.

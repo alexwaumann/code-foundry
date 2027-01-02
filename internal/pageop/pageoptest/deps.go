@@ -26,6 +26,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/search"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/internal/store/unsaved"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 	"github.com/alexwaumann/code-foundry/internal/textsearch"
@@ -54,7 +55,7 @@ func Deps() pageop.Deps {
 		Artifacts:            noArtifacts{},
 		Finder:               noFinder{}, AppSkills: "/no/app/skills", Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
 		Desktop: desktoptest.New(journal), Operations: journal,
-		Actions: actiontest.New(b), Terminals: terminaltest.New(b), Requests: &request.Store{},
+		Actions: actiontest.New(b), Terminals: terminaltest.New(b), Requests: &request.Store{}, Undos: noUndos{},
 		CleanupHolds: func() func(string) (string, string) { return func(string) (string, string) { return "", "" } },
 		Settings:     noSettings{}, Update: noUpdate{},
 		Notification: noNotifications{}, Skill: noSkills{},
@@ -244,3 +245,8 @@ func (noThreads) ListItems(context.Context, *connect.Request[v1.ListThreadItemsR
 func (noThreads) ListPrompts(context.Context, *connect.Request[v1.ListPromptsRequest]) (*connect.Response[v1.ListPromptsResponse], error) {
 	return nil, errNone
 }
+
+// noUndos has no change to take back.
+type noUndos struct{}
+
+func (noUndos) List(context.Context, string) ([]undo.Undo, error) { return nil, nil }

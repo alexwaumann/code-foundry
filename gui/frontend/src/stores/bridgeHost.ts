@@ -139,6 +139,7 @@ import { emptyContext } from "./context";
 import { tellEnd } from "./leftAction";
 import { noticePageResult } from "./pageSaved";
 import { useThreadsStore } from "./threads";
+import { offerUndo } from "./undos";
 
 declare global {
   interface Window {
@@ -661,6 +662,8 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
         act.agreed();
         res = await answerPage(ref, asked.id, true, { signal: abort.signal, settle });
       }
+      // The act was the user's click: the window offers its undo, also once the page is gone.
+      if (res.undo) offerUndo(res.undo);
       // What the page watches shows it what the command did before it hears that it is done.
       if (!call.left) await resources?.settled(began, undefined, settledReply(settle, res));
       const result = runResult(res);

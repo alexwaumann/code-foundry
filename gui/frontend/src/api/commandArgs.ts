@@ -287,6 +287,8 @@ export interface CommandArgNames {
   "thread.unsubscribe": "all" | "number" | "plugin" | "repo" | "run" | "shells" | "shown-digest" | "subscription" | "target" | "thread" | "timers";
   "thread.visual.add": "html" | "thread" | "title";
   "thread.wait": "after" | "for" | "thread" | "until";
+  "undo.list": "select" | "watch";
+  "undo.run": "reason" | "undo";
   "url.open": "url";
   "usage.get": "agent" | "all" | "from" | "select" | "thread" | "to" | "watch";
   "usage.open": "focus";

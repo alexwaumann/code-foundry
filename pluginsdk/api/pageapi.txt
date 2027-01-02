@@ -81,6 +81,9 @@ const ToneWarning Tone = "warning"
 const TooLarge ErrorCode = "too-large"
 const TooMany ErrorCode = "too-many"
 const Unavailable ErrorCode = "unavailable"
+const UndoCompensating UndoClass = "compensating"
+const UndoExact UndoClass = "exact"
+const UndoRetry UndoClass = "retry"
 const Untrusted ErrorCode = "untrusted"
 const WaitAsked WaitEnd = "asked"
 const WaitReached WaitEnd = "reached"
@@ -1095,6 +1098,7 @@ func (*Error) Error() string
 func (*Error) Unwrap() error
 type ErrorCode string
 func (ErrorCode) KeepsValue() bool
+func (ErrorCode) Values() []string
 type FileAppsArgs struct
 FileAppsArgs.Refresh bool `json:"refresh,omitempty"`
 type FileAppsResult struct
@@ -4029,6 +4033,40 @@ TranscriptVisual.Markup string `json:"markup,omitempty"`
 TranscriptVisual.Title string `json:"title,omitempty"`
 type URLOpenArgs struct
 URLOpenArgs.URL string `json:"url"`
+type Undo struct
+Undo.Action string `json:"action"`
+Undo.Class UndoClass `json:"class"`
+Undo.ExpiresAt time.Time `json:"expiresAt,omitzero"`
+Undo.Label string `json:"label"`
+Undo.Loses string `json:"loses,omitempty"`
+Undo.UndoID string `json:"undoId"`
+type UndoClass string
+UndoClass has "exact"
+UndoClass has "compensating"
+UndoClass has "retry"
+func (UndoClass) Values() []string
+type UndoItem struct
+UndoItem.Action string `json:"action"`
+UndoItem.Class UndoClass `json:"class"`
+UndoItem.Command string `json:"command"`
+UndoItem.CreatedAt time.Time `json:"createdAt,omitzero"`
+UndoItem.ExpiresAt time.Time `json:"expiresAt,omitzero"`
+UndoItem.Label string `json:"label"`
+UndoItem.Loses string `json:"loses,omitempty"`
+UndoItem.UndoID string `json:"undoId"`
+type UndoListArgs struct
+type UndoListResult struct
+UndoListResult.Items []UndoItem `json:"items"`
+type UndoRan struct
+UndoRan.Done []string `json:"done"`
+UndoRan.Refused []UndoRefusal `json:"refused"`
+UndoRan.UndoID string `json:"undoId"`
+type UndoRefusal struct
+UndoRefusal.Code ErrorCode `json:"code"`
+UndoRefusal.Error string `json:"error"`
+UndoRefusal.Part string `json:"part"`
+type UndoRunArgs struct
+UndoRunArgs.Undo string `json:"undo"`
 type UnsavedText struct
 UnsavedText.Base string `json:"base,omitempty"`
 UnsavedText.Etag string `json:"etag"`
@@ -4498,6 +4536,8 @@ var ThreadUnread = action[ThreadUnreadArgs, *ThreadBatch]("thread.unread", AnyPa
 var ThreadUnsubscribe = action[ThreadUnsubscribeArgs, *UnsubscribeResult]("thread.unsubscribe", AnyPage)
 var ThreadVisualAdd = action[ThreadVisualAddArgs, *VisualResult]("thread.visual.add", AnyPage)
 var URLOpen = action[URLOpenArgs, None]("url.open", AnyPage)
+var UndoList = watch[UndoListArgs, UndoListResult]("undo.list", AnyPage)
+var UndoRun = action[UndoRunArgs, *UndoRan]("undo.run", AnyPage)
 var UsageGet = watch[UsageGetArgs, UsageReport]("usage.get", AnyPage)
 var UsageOpen = action[UsageOpenArgs, *ShownInWindows]("usage.open", AnyPage)
 var WorkspaceEdit = action[WorkspaceEditArgs, *WorkspaceSummary]("workspace.edit", AnyPage)

@@ -1,0 +1,42 @@
+/**
+ * The undo commands (internal/command/commands_undo.go): undo.list, the changes that the caller may
+ * still take back, and undo.run, which takes one back. The records are mock/undos.ts.
+ */
+import { type CommandEntry, verb } from "../command";
+import { CommandError } from "../errors";
+import { undoPrincipal } from "../undoCaller";
+import type { World } from "../world";
+
+/** formatUndos. */
+function formatUndos(items: readonly { undoId: string; label: string; expiresAt?: string }[]): string {
+  if (items.length === 0) return "nothing to undo";
+  return items.map((u) => `${u.undoId}  ${u.label}${u.expiresAt ? ` (until ${new Date(u.expiresAt).toTimeString().slice(0, 5)})` : ""}`).join("\n");
+}
+
+export function commands(world: World): CommandEntry[] {
+  return [
+    verb("undo.list", {
+      run: async (ctx) => {
+        const principal = undoPrincipal(ctx);
+        const list = { items: principal ? world.undos.items(principal) : [] };
+        return Promise.resolve({ message: formatUndos(list.items), resultJson: JSON.stringify(list) });
+      },
+    }),
+    verb("undo.run", {
+      // It asks where a way back would: a workspace's never does here, where the daemon's asks
+      // the window nothing either (a way back, and Undo.AskedUnlessToast).
+      confirmIf: () => false,
+      run: async (ctx, a) => {
+        const id = (a.undo ?? "").trim();
+        const u = world.undos.take(id, undoPrincipal(ctx));
+        if (!u) throw new CommandError("notfound", `no undo ${id} that you may use (undo list has yours)`);
+        const ran = await u.back();
+        const result = { undoId: u.id, ...ran };
+        const message = ran.refused.length === 0 ? `undid: ${u.label}`
+          : ran.done.length === 0 ? `nothing put back of ${u.label}: ${ran.refused.map((f) => `${f.part}: ${f.error}`).join("; ")}`
+          : `put back ${String(ran.done.length)} of ${String(ran.done.length + ran.refused.length)} of ${u.label}; left as it is: ${ran.refused.map((f) => `${f.part}: ${f.error}`).join("; ")}`;
+        return { message, resultJson: JSON.stringify(result), ...(ran.refused.length > 0 && { exitCode: 1 }) };
+      },
+    }),
+  ];
+}

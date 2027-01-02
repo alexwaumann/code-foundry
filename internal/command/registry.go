@@ -37,6 +37,8 @@ type Registry struct {
 	sealKey []byte
 	// emberThread is Ember's thread, whose agent runs what is ForEmber (internal.go).
 	emberThread func() string
+	// undos record what a change took, for undo.run (undo.go).
+	undos UndoStore
 	// dialogs show the app's dialogs that a call with ask opens (dialog.go).
 	dialogs AppDialogs
 	// guards are the checks of the pages that wait for a Guarded dialog, by its id (dialog.go).
@@ -278,6 +280,10 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	if err != nil {
 		return Result{}, err
 	}
+	// The undo is prepared before anybody is asked: whether there is one decides the question
+	// (confirmIf). A way back carries its part; any other call hides an outer call's.
+	ctx = context.WithValue(ctx, wayBackKey{}, o.wayBack)
+	ctx, rec := r.prepareUndo(ctx, c, eff, args, o)
 	answer, asked, passed, err := r.ask(ctx, c, eff, args, o)
 	if asked {
 		return answer, err
@@ -289,7 +295,7 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	if c.Consent || eff.Unnamed() {
 		o.yes = ""
 	}
-	asks := c.Confirm != "" && !o.confirmed && (c.ConfirmIf == nil || c.ConfirmIf(ctx, eff, args))
+	asks := c.Confirm != "" && !o.confirmed && c.confirmIf(ctx, eff, args)
 	if asks && o.yes == "" {
 		if o.inDialog && c.Dialog != nil && !c.Dialog.Pick {
 			return r.openDialog(ctx, c, eff, args)
@@ -319,13 +325,17 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	if c.AskedAgain != nil && c.AskedAgain(args) {
 		return Result{}, r.askAgain(ctx, c, eff, args, o)
 	}
-	if fromDialog {
-		res, err := r.runFromDialog(ctx, c, eff, args, dialog, window)
-		return res, shortIDHint(c.Args, args, err)
+	if o.dry {
+		return Result{}, errDry
 	}
-	res, err := c.Run(ctx, eff, args)
-	if err == nil {
+	var res Result
+	if fromDialog {
+		res, err = r.runFromDialog(ctx, c, eff, args, dialog, window)
+	} else if res, err = c.Run(ctx, eff, args); err == nil {
 		err = r.checkJSON(c, res)
+	}
+	if err == nil {
+		res = withUndo(ctx, rec, res)
 	}
 	return res, shortIDHint(c.Args, args, err)
 }

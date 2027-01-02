@@ -527,7 +527,7 @@ The app itself.
 
 ## What asks first
 
-Settled. 24 actions wait for the user when a thread, or an HTML page, calls them. The user's own clicks and terminal
+Settled. 25 actions wait for the user when a thread, or an HTML page, calls them. The user's own clicks and terminal
 do not ask, beyond the usual question before something is deleted. An installed plugin does not ask either: installing it
 was the question, and its backend can run programs anyway. What a thread can do anyway with `gh`, `git` or its own tools
 asks nothing here: Claude's permission mode has judged it. What runs a command or reads a
@@ -550,7 +550,7 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 | --- | --- |
 | Runs or installs something outside the sandbox | `terminal.new` (with `run` or `argv`, or `replace` of a shell that runs another program), `terminal.quick` (with `run`), `terminal.send` (`text` and `keys` too, except into a terminal that runs the thread's own command, whose card said that the thread can type into it), `action.add`, `action.edit` (its command), `plugin.install`, `plugin.enable`, `plugin.update` (a plugin that is on), `skill.install`, `skill.enable`, `skill.setup`, `skill.update`, `thread.new` (with a looser permission mode than its own), `thread.edit` (to a looser permission mode than its own), `settings.set` (a program to run or a plugin registry) |
 | Reads what the user typed or saw | `terminal.text` (a terminal that was not started for its own command) |
-| Speaks for the user | `project.delete`, `project.remove`, `workspace.remove`, `workspace.edit` (taking a project out), `thread.remove` (unless it started it), `plugin.uninstall`, `app.restart`, `daemon.stop` |
+| Speaks for the user | `project.delete`, `project.remove`, `workspace.remove`, `workspace.edit` (taking a project out), `thread.remove` (unless it started it), `plugin.uninstall`, `app.restart`, `daemon.stop`, `undo.run` (where a call that puts the change back would ask, with that call's question) |
 
 ## Internal
 

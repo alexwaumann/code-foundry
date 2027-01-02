@@ -103,7 +103,9 @@ type Deps struct {
 	// id of a thread on it, else of a terminal open in it, or neither. One look serves a list.
 	CleanupHolds func() func(path string) (thread, terminal string)
 	// Requests is what threads asked for and the user has to allow.
-	Requests   Requests
+	Requests Requests
+	// Undos are the changes that can still be taken back.
+	Undos      Undos
 	Operations *operation.Journal
 
 	Settings Settings

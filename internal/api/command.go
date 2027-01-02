@@ -14,8 +14,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/detached"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Command implements codefoundryv1connect.CommandServiceHandler over a command.Registry.
@@ -101,7 +103,20 @@ func (h *Command) Invoke(ctx context.Context, req *connect.Request[v1.InvokeComm
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.InvokeCommandResponse{Message: res.Message, ResultJson: js, ExitCode: int32(res.ExitCode), Warnings: res.Warnings, LayoutRevision: res.LayoutRevision, LayoutTab: res.LayoutTab}), nil
+	return connect.NewResponse(&v1.InvokeCommandResponse{Message: res.Message, ResultJson: js, ExitCode: int32(res.ExitCode), Warnings: res.Warnings, LayoutRevision: res.LayoutRevision, LayoutTab: res.LayoutTab,
+		UndoJson: undoJSON(res.Undo)}), nil
+}
+
+// undoJSON is u as InvokeCommandResponse.undo_json carries it, "" for none.
+func undoJSON(u *pageapi.Undo) string {
+	if u == nil {
+		return ""
+	}
+	b, err := publicrecord.Encode(u, "undo")
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }
 
 // invokePage is a call for a page, which only the window makes: the page's one-shot read by its

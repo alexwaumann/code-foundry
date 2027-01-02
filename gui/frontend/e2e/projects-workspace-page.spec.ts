@@ -37,7 +37,7 @@ test("a rooted workspace: View opens the root's instructions as a File tab in th
   await expect(tab).toHaveAttribute("data-active", "true");
 });
 
-test("a member's Remove asks nothing: its row goes, and the toast's Undo brings it back", async ({ page }) => {
+test("a member's Remove asks nothing: its row goes, and the window's Undo toast brings it back", async ({ page }) => {
   const { shop } = await twoWorkspaces();
   const frame = await openWorkspace(page, shop);
   const cf = navRow(frame, `wm:${shop}:repo-cf`);
@@ -45,7 +45,7 @@ test("a member's Remove asks nothing: its row goes, and the toast's Undo brings 
   await cf.getByRole("button", { name: "Remove" }).click();
   await expect(cf).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const toast = page.locator("[data-sonner-toast]").filter({ hasText: "code-foundry is out of “shop”" });
+  const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Removed code-foundry from “shop”" });
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(cf).toBeVisible();
 });

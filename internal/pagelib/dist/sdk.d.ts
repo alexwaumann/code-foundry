@@ -1979,9 +1979,9 @@ declare module "@cf/view" {
   /** Why a call of a page failed, the same list for every call. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "not-applicable" | "timeout" | "running" | "too-large" | "too-many" | "cancelled" | "declined" | "confirmation-required" | "gesture" | "untrusted" | "failed";
   /** The reads a page can also watch. */
-  export type WatchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "command.list" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "layout.get" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "usage.get" | "workspace.list" | "worktree.list";
+  export type WatchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "command.list" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "layout.get" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "undo.list" | "usage.get" | "workspace.list" | "worktree.list";
   /** What a page may ask for ahead of the read or watch that needs it. */
-  export type PrefetchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "backdrop.read" | "command.list" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "git.log" | "layout.get" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "usage.get" | "workspace.list" | "worktree.list";
+  export type PrefetchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "backdrop.read" | "command.list" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "git.log" | "layout.get" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "undo.list" | "usage.get" | "workspace.list" | "worktree.list";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
       /** The actions of one project or of all, each with the last time it ran, or with action the one. The runs of now are in action.runs. */
@@ -2729,6 +2729,8 @@ declare module "@cf/view" {
           },
           ThreadSubscriptionList
       ];
+      /** The changes that the caller may still take back with undo.run, the newest first. A page has the user's: its act after the user's click is the user's change. A thread has its own. */
+      "undo.list": [Record<string, never>, UndoListResult];
       /** The tokens used and what they cost, by model and day: those of one thread, of one of its subagents, or of all the threads there ever were. A watch has at most one value a second. */
       "usage.get": [
           {
@@ -4560,6 +4562,14 @@ declare module "@cf/view" {
           },
           VisualResult | null
       ];
+      /** Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you. The result waits for the page's watches of undo.list, workspace.list. */
+      "undo.run": [
+          {
+              /** The undo's id (u-...), as the change's answer gave it, or undo list */
+              undo: string;
+          },
+          UndoRan | null
+      ];
       /** Opens a web address in the user's browser, as a link in a thread does. Changes no watch: the result does not wait. */
       "url.open": [
           {
@@ -4576,7 +4586,7 @@ declare module "@cf/view" {
           },
           ShownInWindows | null
       ];
-      /** Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links. The result waits for the page's watches of workspace.list. */
+      /** Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links. The result waits for the page's watches of undo.list, workspace.list. */
       "workspace.edit": [
           {
               /** Workspace id or name (`active`: the active one) */
@@ -4624,7 +4634,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Rename a workspace (names are unique, whatever their case). The result waits for the page's watches of workspace.list. */
+      /** Rename a workspace (names are unique, whatever their case). The result waits for the page's watches of undo.list, workspace.list. */
       "workspace.rename": [
           {
               /** Workspace id or name (default: the active workspace) */
@@ -9412,6 +9422,52 @@ declare module "@cf/view" {
       /** The visual's item in the thread's conversation. */
       itemId: string;
   }
+  /** UndoListResult is undo.list's result. */
+  export interface UndoListResult {
+      items: UndoItem[];
+  }
+  /** UndoItem is one change that can still be taken back. */
+  export interface UndoItem {
+      undoId: string;
+      class: UndoClass;
+      action: string;
+      label: string;
+      loses?: string;
+      expiresAt?: string;
+      /** The verb that made the change. */
+      command: string;
+      createdAt?: string;
+  }
+  /** UndoClass says how much of a change its undo puts back. */
+  export type UndoClass = "exact" | "compensating" | "retry";
+  /**
+   * UndoRan is undo.run's result: what it put back, part by part. A part is one thing that the
+   * change touched, named by its id (a project's for a workspace's member).
+   */
+  export interface UndoRan {
+      undoId: string;
+      /** The parts that are as they were before the change, also those that were so already. */
+      done: string[];
+      /** The parts left as they are, and why. */
+      refused: UndoRefusal[];
+  }
+  /** UndoRefusal is a part of a change that undo.run left as it is. */
+  export interface UndoRefusal {
+      part: string;
+      /** changed: something else changed it since, and it stays as it is now; not-found: it is not there any more; another code: the call that puts it back failed so. */
+      code: ErrorCode;
+      error: string;
+  }
+  /**
+   * ErrorCode says why a call of a page failed, whichever call it was: a read, a watch, an action,
+   * a command or a request of a page's own. It is for a page that has to decide what to do next,
+   * and comes beside the message, which is for people and may change. Pages are told to treat a
+   * code they do not know as Failed, so one can be added. A failed call of the command line with
+   * --json has the same codes.
+   *
+   * A code also decides what becomes of the value that a watch had before (KeepsValue).
+   */
+  export type ErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "not-applicable" | "timeout" | "running" | "too-large" | "too-many" | "cancelled" | "declined" | "confirmation-required" | "gesture" | "untrusted" | "failed";
   /** UsageReport is usage.get's result. */
   export interface UsageReport {
       /** By day, then by model. */

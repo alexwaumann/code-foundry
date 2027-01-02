@@ -250,7 +250,7 @@ func namedCommandStep(m *Manager, c namedCommand, args map[string]string, agreed
 			m.invokeFailed(by, c.name, err)
 			return stepResult{}, &pageapi.Error{Code: CommandErrorCode(err), Err: invokeError(err)}
 		}
-		out := ActionResult{Message: res.Message, ExitCode: res.ExitCode}
+		out := ActionResult{Message: res.Message, ExitCode: res.ExitCode, Undo: res.Undo}
 		switch {
 		case res.JSON == nil:
 		case c.raw: // as CommandService.Invoke gives it, whatever the exit code
@@ -469,6 +469,9 @@ type ActionResult struct {
 	// layout's revision with it there, for the app's window alone (command.Result.LayoutTab).
 	LayoutRevision int64
 	LayoutTab      string
+	// Undo is how the command's change can be taken back (command.Result.Undo), for the app's
+	// window, which relays the act and draws its toast; nil for none.
+	Undo *pageapi.Undo
 }
 
 // FrontendConfirmation is a question that only the app's window gets. The page hears how its

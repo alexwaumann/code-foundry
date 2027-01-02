@@ -314,6 +314,10 @@ message InvokeCommandResponse {
   // first. Unset for an act that failed or asked, a no, or no session of the page's: the
   // window then asks Settle. It is in no public answer.
   optional uint64 settled = 8;
+  // How the change can be taken back, pageapi.Undo as JSON ({"undoId", "class", "action",
+  // "label", "loses", "expiresAt"}), "" for a command that made none: undo.run takes its
+  // undoId. The window draws its toast from it, a page's act's too; the CLI prints it on stderr.
+  string undo_json = 9;
 }
 
 // ConfirmationRequired is the error detail of an Invoke that needs confirmation.

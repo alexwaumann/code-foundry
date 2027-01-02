@@ -9727,6 +9727,50 @@
       "noPalette": true
     },
     {
+      "name": "undo.list",
+      "title": "List Undos",
+      "description": "List the changes that you may still take back with undo run, the newest first: your own, and for the user every one.",
+      "category": "Undo",
+      "args": [
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "watch": true
+    },
+    {
+      "name": "undo.run",
+      "title": "Undo",
+      "description": "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.",
+      "category": "Undo",
+      "args": [
+        {
+          "name": "undo",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The undo's id (u-...), as the change's answer gave it, or undo list",
+          "positional": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
+        }
+      ],
+      "requiresConfirmation": true,
+      "noPalette": true
+    },
+    {
       "name": "file.picked",
       "title": "Answer the Save Dialog",
       "description": "The window's answer to the save dialog that file.write --save-as had it show: the place the user picked, that they cancelled, that the window has no such dialog, as a browser has not, or that it could not show it.",

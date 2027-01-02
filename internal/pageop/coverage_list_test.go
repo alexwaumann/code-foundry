@@ -86,6 +86,7 @@ var covered = map[string][]string{
 	"topic plugin.Event":                {"plugin.list", "plugin.search"},
 	"topic plugin.Logged":               {"plugin.logs"},
 	"topic request.Changed":             {"request.list"},
+	"topic undo.Changed":                {"undo.list"},
 	"topic settings.Changed":            {"settings.get"},
 	"topic skill.Event":                 {"skill.list", "skill.search"},
 	"topic update.Event":                {"app.status"},
@@ -93,6 +94,7 @@ var covered = map[string][]string{
 	"topic layout.Event":                {"layout.get"},
 
 	"verb request.list":              {"request.list"},
+	"verb undo.list":                 {"undo.list"},
 	"verb command.list":              {"command.list"},
 	"verb ember.memory.list":         {"ember.memory.list"},
 	"verb ember.recall":              {"ember.recall"},

@@ -122,7 +122,7 @@ func (f askingFixture) ran() int {
 var (
 	asksInSandbox = []string{"action.add", "action.edit", "plugin.enable", "plugin.install", "plugin.update", "pr.task", "settings.reset", "settings.set",
 		"skill.enable", "skill.install", "skill.setup", "skill.update", "terminal.new", "terminal.quick", "terminal.send", "terminal.text", "thread.edit", "thread.new"}
-	asksAnyThread = []string{"app.restart", "daemon.stop", "plugin.uninstall", "project.delete", "project.remove", "thread.remove", "workspace.edit", "workspace.remove"}
+	asksAnyThread = []string{"app.restart", "daemon.stop", "plugin.uninstall", "project.delete", "project.remove", "thread.remove", "undo.run", "workspace.edit", "workspace.remove"}
 )
 
 func TestCommandsThatAskTheUser(t *testing.T) {

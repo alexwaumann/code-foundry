@@ -9,7 +9,6 @@ import type { WorkspaceView } from "@/api/workspace";
 import { createdThreadId } from "@/lib/compose";
 import { WORKSPACE_PRIMARY } from "@/lib/projectSet";
 import { editInstructionsPrompt, instructionsStep, workspaceFolder } from "@/lib/workspaceCard";
-import { notify } from "@/lib/notify";
 import { projectRef } from "@/lib/projects";
 import { newTerminalWith } from "@/shell/terminalActions";
 import { commandRun, type AskedRun } from "./askedOpenDialog";
@@ -52,31 +51,13 @@ export function addWorkspaceProject(workspaceId: string, projectId: string): Pro
 
 /**
  * workspace.edit --remove-project, by the project's id (an unregistered member too): nothing on disk
- * changes; threads keep their projects. The user's Remove is their yes, so it asks nothing (a thread's
- * or a page's call still asks: the daemon's question). The row goes, and a toast says so with Undo,
- * which adds the project back, where new threads start too when they started in it. Its row comes
- * back in its place by itself: the list is by name.
+ * changes; threads keep their projects. It asks nothing in the window, where the daemon's undo puts it
+ * all back (stores/undos.ts offers it in a toast); a thread's or a page's call still asks. Its row
+ * comes back in its place by itself: the list is by name.
  */
 export async function removeWorkspaceProject(workspaceId: string, projectId: string): Promise<boolean> {
-  const project = useProjectsStore.getState().byId[projectId]?.name ?? projectId;
-  const was = useWorkspacesStore.getState().byId[workspaceId];
-  const workspace = was?.name ?? workspaceId;
-  const undo: Record<string, string> = { "add-project": projectId, workspace: workspaceId };
-  if (was?.defaultPrimary === projectId) undo.primary = projectId;
-  const ctx = workspaceContext(workspaceId);
-  const res = await runCommandForResult("workspace.edit", { "remove-project": projectId, workspace: workspaceId }, { ctx, inView: true, asked: true });
-  if (res === null) return false;
-  notify({
-    level: "success",
-    title: `${project} is out of “${workspace}”`,
-    action: {
-      label: "Undo",
-      onClick: () => {
-        void runCommand("workspace.edit", undo, ctx, { inView: true });
-      },
-    },
-  });
-  return true;
+  const res = await runCommandForResult("workspace.edit", { "remove-project": projectId, workspace: workspaceId }, { ctx: workspaceContext(workspaceId), inView: true });
+  return res !== null;
 }
 
 /** workspace.remove (the daemon confirms: a synthetic workspace's instructions and skills go too). Named by name, which reads better in the prompt. */

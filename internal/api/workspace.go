@@ -9,6 +9,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
@@ -41,12 +42,15 @@ func (h *Workspace) Create(ctx context.Context, p command.CreateWorkspaceParams)
 
 // Edit changes a workspace in one step: every part or none.
 func (h *Workspace) Edit(ctx context.Context, ref string, p command.EditWorkspaceParams) (*v1.Workspace, error) {
-	w, err := h.store.Edit(ctx, ref, workspace.Edit{Name: p.Name, Remove: p.Remove, Add: p.Add, DefaultPrimary: p.DefaultPrimary, RootPath: p.RootPath})
+	w, err := h.store.Edit(ctx, ref, workspace.Edit{Name: p.Name, Remove: p.Remove, Add: p.Add, DefaultPrimary: p.DefaultPrimary, RootPath: p.RootPath, Undoing: p.Undoing})
 	if err != nil {
 		return nil, workspaceError(err)
 	}
 	return workspaceToProto(w), nil
 }
+
+// Stands is how the part c of an earlier edit stands now.
+func (h *Workspace) Stands(c workspace.Change) (undo.Where, string) { return h.store.Stands(c) }
 
 // Remove forgets a workspace.
 func (h *Workspace) Remove(ctx context.Context, ref string) error {

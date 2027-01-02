@@ -91,7 +91,7 @@ func (r *Registry) ask(ctx context.Context, c Command, uctx Context, args Args, 
 	if err != nil || a == nil {
 		return Result{}, err != nil, err == nil, err
 	}
-	if page {
+	if page || o.dry { // a dry call (wouldAsk) says what would be asked, and queues nothing
 		if c.SpeaksForUser {
 			return Result{}, true, false, c.question(ctx, uctx, args) // the user's own question
 		}

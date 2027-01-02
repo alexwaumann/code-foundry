@@ -13,6 +13,7 @@ import {
 import type { PageFailure } from "@/pagelib/result";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { pageFailure } from "./pageFailure";
+import { undoOf, type UndoView } from "./undo";
 
 export type ArgTypeView = "string" | "bool" | "int" | "enum" | "path";
 
@@ -144,6 +145,8 @@ export interface InvokeResultView {
   layoutRevision?: number;
   /** The tab of that change (the one it opened, moved or focused), for a command whose JSON is not the layout's; absent for none. */
   layoutTab?: string;
+  /** How the change can be taken back (undo.run), which the window that made the call offers; absent for none. */
+  undo?: UndoView;
 }
 
 const argTypeMap: Record<ArgType, ArgTypeView> = {
@@ -300,5 +303,11 @@ export async function invokeCommand(
 ): Promise<InvokeResultView> {
   const c = await conn.client(CommandService);
   const res = await c.invoke({ name, context: toUiContext(ctx), args, confirmed: opts.confirmed ?? false, yes: opts.yes ?? false }, { signal: opts.signal });
-  return { message: res.message, resultJson: res.resultJson, ...(res.exitCode !== 0 ? { exitCode: res.exitCode } : {}), ...(res.warnings.length > 0 ? { warnings: [...res.warnings] } : {}), ...(res.layoutRevision > 0n ? { layoutRevision: Number(res.layoutRevision) } : {}), ...(res.layoutTab ? { layoutTab: res.layoutTab } : {}) };
+  return { message: res.message, resultJson: res.resultJson, ...(res.exitCode !== 0 ? { exitCode: res.exitCode } : {}), ...(res.warnings.length > 0 ? { warnings: [...res.warnings] } : {}), ...(res.layoutRevision > 0n ? { layoutRevision: Number(res.layoutRevision) } : {}), ...(res.layoutTab ? { layoutTab: res.layoutTab } : {}), ...withUndo(res.undoJson) };
+}
+
+/** An answer's undo as the field of a view, or nothing. */
+export function withUndo(json: string): { undo?: UndoView } {
+  const undo = undoOf(json);
+  return undo ? { undo } : {};
 }

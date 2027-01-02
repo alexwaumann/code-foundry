@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -18,7 +19,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/internal/store/unsaved"
+	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"google.golang.org/protobuf/proto"
 )
@@ -248,6 +251,7 @@ func pageCallRegistry(t *testing.T, q *userQueue, mode v1.PermissionMode, op str
 		NewProjects: command.NewProjectDeps{Backend: &commandtest.NewProjects{},
 			Deletable: func(c command.Context) bool { return c.ActiveProjectID == "r2" }},
 		Workspace:  &pageWorkspaces{},
+		Undos:      pageUndos{},
 		Files:      &commandtest.Files{Files: []string{actFeat + "/a.txt", page}},
 		FileWrites: pageWrites{},
 		Unsaved:    heldText(t),
@@ -295,6 +299,32 @@ func (w pageWorkspaces) Edit(context.Context, string, command.EditWorkspaceParam
 }
 
 func (pageWorkspaces) Remove(context.Context, string) error { return nil }
+
+func (pageWorkspaces) Stands(workspace.Change) (undo.Where, string) { return undo.AsLeft, "" }
+
+// pageUndos has s-1's undo u-000000000001 of taking r1 out of w-1, which it may use as often as
+// it likes, and records nothing.
+type pageUndos struct{}
+
+func (pageUndos) rec() undo.Undo {
+	data, _ := json.Marshal(workspace.Change{Workspace: "w-1", Field: workspace.FieldMember, Project: "r1", Before: workspace.In, After: workspace.Out})
+	return undo.Undo{ID: "u-000000000001", Command: "workspace.edit", Principal: undo.ThreadPrincipal("s-1"), Class: undo.Exact, Label: "Removed app from “Both”",
+		Parts: []undo.Part{{ID: "r1", Data: data}}, State: undo.Live}
+}
+
+func (u pageUndos) Get(_ context.Context, id, by string) (undo.Undo, error) {
+	if r := u.rec(); id == r.ID && undo.May(by, r.Principal) {
+		return r, nil
+	}
+	return undo.Undo{}, undo.ErrNotFound
+}
+
+func (u pageUndos) Take(ctx context.Context, id, by string) (undo.Undo, error) {
+	return u.Get(ctx, id, by)
+}
+func (pageUndos) List(context.Context, string) ([]undo.Undo, error) { return nil, nil }
+func (pageUndos) End(context.Context, string, bool) error           { return nil }
+func (pageUndos) Recorder(undo.Plan) *undo.Recorder                 { return nil }
 
 // pageThreads is commandtest.Thread with the rest of a conversation: s-2 waits for its
 // permission request r-1, and every call does what it is asked.
@@ -479,6 +509,7 @@ var pageCalls = map[string]map[string]string{
 	"thread.visual.add":           {"thread": "s-2", "html": "<b>hi</b>"},
 	"url.open":                    {"url": "https://example.com"},
 	"workspace.edit":              {"workspace": "w-1", "remove-project": "r1"},
+	"undo.run":                    {"undo": "u-000000000001"},
 	"workspace.new":               {"name": "Both", "projects": "r1\nr2"},
 	"workspace.open":              {"workspace": "w-1"},
 	"workspace.remove":            {"workspace": "w-1"},

@@ -80,9 +80,9 @@ export function pageActs(world: World) {
     const q = out.question;
     if (!q) {
       end();
-      const { message = "", dataJson = "", exitCode = 0, layoutRevision, layoutTab } = out.result ?? {};
-      // The tab is the window's, which gives the page its data alone.
-      return { message, resultJson: dataJson, exitCode, ...(layoutTab && layoutRevision !== undefined && { layoutRevision, layoutTab }) };
+      const { message = "", dataJson = "", exitCode = 0, layoutRevision, layoutTab, undoJson } = out.result ?? {};
+      // The tab and the undo are the window's, which gives the page its data alone.
+      return { message, resultJson: dataJson, exitCode, ...(layoutTab && layoutRevision !== undefined && { layoutRevision, layoutTab }), ...(undoJson && { undoJson }) };
     }
     const c = count(page), now = Date.now();
     if (!shown(a.window)) {

@@ -7,11 +7,12 @@ import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import type { InvokeOut } from "../gitops";
-import type { MockWorkspace, World } from "../world";
+import type { MockWorkspace, WorkspaceEdit, World } from "../world";
 import { andList } from "../asksThread";
 import { legible, tildePath } from "../requests";
 import { describeWorkspace } from "./projectRules";
 import { appDialog } from "../appDialogs";
+import { showsToast, undoPrincipal } from "../undoCaller";
 
 /** Registry.projectNamer: a project id's name, else the ref as given. */
 export function projectNamer(world: World): (id: string) => string {
@@ -43,6 +44,71 @@ function wsRef(ctx: UiContext | undefined, args: Record<string, string>): string
   const ref = (named === "active" ? "" : named) || (ctx?.activeWorkspaceId ?? "");
   if (!ref) throw new CommandError("invalid", "name the workspace (an id or a name)");
   return ref;
+}
+
+/** One thing that an edit changed, in the order an undo puts it back (internal/store/workspace undo.go Changes). */
+interface Part { id: string; field: "member" | "primary" | "name" | "root"; before: string; after: string }
+
+function changes(before: MockWorkspace, after: MockWorkspace): Part[] {
+  const parts: Part[] = [];
+  for (const id of before.members) if (!after.members.includes(id)) parts.push({ id, field: "member", before: "in", after: "out" });
+  if (before.defaultPrimary !== after.defaultPrimary) parts.push({ id: "primary", field: "primary", before: before.defaultPrimary, after: after.defaultPrimary });
+  for (const id of after.members) if (!before.members.includes(id)) parts.push({ id, field: "member", before: "out", after: "in" });
+  if (before.name !== after.name) parts.push({ id: "name", field: "name", before: before.name, after: after.name });
+  if (before.rootPath !== after.rootPath) parts.push({ id: "root", field: "root", before: before.rootPath, after: after.rootPath });
+  return parts;
+}
+
+function current(w: MockWorkspace, p: Part): string {
+  switch (p.field) {
+    case "member": return w.members.includes(p.id) ? "in" : "out";
+    case "primary": return w.defaultPrimary;
+    case "name": return w.name;
+    case "root": return w.rootPath;
+  }
+}
+
+/**
+ * out with the undo of the edit from before to after, recorded for the caller (Command.Undo): each
+ * part is put back where it stands as the edit left it, and left as it is where it changed since.
+ */
+function withUndo(world: World, ctx: UiContext | undefined, command: string, label: string, before: MockWorkspace, after: MockWorkspace, out: InvokeOut): InvokeOut {
+  const parts = changes(before, after);
+  if (parts.length === 0) return out;
+  const undoJson = world.undos.record(undoPrincipal(ctx), command, label, () => {
+    const done: string[] = [], refused: { part: string; code: string; error: string }[] = [];
+    for (const p of parts) {
+      const w = world.workspaces.get(after.id);
+      const now = w && current(w, p);
+      if (!w) refused.push({ part: p.id, code: "not-found", error: `workspace ${after.name} is gone` });
+      else if (now === p.before) done.push(p.id);
+      else if (now !== p.after) refused.push({ part: p.id, code: "changed", error: `it is ${now ?? ""} since` });
+      else {
+        const e: WorkspaceEdit = p.field === "member" ? (p.before === "in" ? { add: [p.id], remove: [] } : { add: [], remove: [p.id] })
+          : { add: [], remove: [], [p.field]: p.before };
+        try {
+          world.editWorkspace(w.id, e);
+          done.push(p.id);
+        } catch (err) {
+          refused.push({ part: p.id, code: "failed", error: err instanceof Error ? err.message : String(err) });
+        }
+      }
+    }
+    return Promise.resolve({ done, refused });
+  });
+  return undoJson ? { ...out, undoJson } : out;
+}
+
+/** editLabel: what workspace.edit's call does, as its undo's toast says it. */
+function editLabel(w: MockWorkspace, a: Record<string, string>, name: (id: string) => string): string {
+  const of = `“${w.name}”`;
+  const removed = splitList(a["remove-project"] ?? "").map(name), added = splitList(a["add-project"] ?? "").map(name);
+  const renamed = (a.name ?? "").trim() !== "", primary = (a.primary ?? "") !== "", root = (a.root ?? "") !== "";
+  if (added.length === 0 && !renamed && !primary && !root && removed.length > 0) return `Removed ${andList(removed)} from ${of}`;
+  if (removed.length === 0 && !renamed && !primary && !root && added.length > 0) return `Added ${andList(added)} to ${of}`;
+  if (removed.length === 0 && added.length === 0 && !primary && !root && renamed) return `Renamed ${of} to “${(a.name ?? "").trim()}”`;
+  if (removed.length === 0 && added.length === 0 && !renamed && !root && primary) return `Changed where new threads start in ${of}`;
+  return `Edited ${of}`;
 }
 
 const splitList = (s: string) =>
@@ -90,8 +156,9 @@ export function workspaceCommands(world: World, addFolder: (root: string, name: 
       },
     }),
     verb("workspace.edit", {
-      // Only taking a project out asks: nothing else here loses anything.
-      confirmIf: (_ctx, a) => (a["remove-project"] ?? "") !== "",
+      // Only taking a project out asks: nothing else here loses anything. Not where the toast
+      // offers the undo that puts it back (Undo.AskedUnlessToast).
+      confirmIf: (ctx, a) => (a["remove-project"] ?? "") !== "" && !(showsToast(ctx) && undoPrincipal(ctx) !== ""),
       confirm: (ctx, a) => {
         const removed = splitList(a["remove-project"] ?? "");
         if (removed.length === 0) return "";
@@ -113,23 +180,27 @@ export function workspaceCommands(world: World, addFolder: (root: string, name: 
         ];
         return also.length > 0 ? `${q} The same call also ${andList(also)}.` : q;
       },
-      run: (ctx, a) => {
+      run: async (ctx, a) => {
         const ref = wsRef(ctx, a);
         const e = { name: (a.name ?? "").trim(), remove: splitList(a["remove-project"] ?? ""), add: splitList(a["add-project"] ?? ""), primary: a.primary ?? "", root: a.root ?? "" };
         if (!e.name && e.remove.length === 0 && e.add.length === 0 && !e.primary && !e.root) {
           throw new CommandError("invalid", "invalid argument: workspace: say what to change: --name, --add-project, --remove-project, --primary or --root");
         }
+        const was = findWorkspace(world, ref);
+        const before = { ...was, members: [...was.members] }, label = editLabel(was, a, name);
         // Every part checked, then all of them or none.
         const w = world.editWorkspace(ref, e);
         const did = [...(e.remove.length > 0 ? [`removed ${e.remove.map(name).join(", ")}`] : []), ...(e.add.length > 0 ? [`added ${e.add.map(name).join(", ")}`] : [])];
         const msg = `workspace ${describe(world, w)}`;
-        return workspaceOut(world, did.length > 0 ? `${did.join(", ")}; ${msg}` : msg, w);
+        return withUndo(world, ctx, "workspace.edit", label, before, w, await workspaceOut(world, did.length > 0 ? `${did.join(", ")}; ${msg}` : msg, w));
       },
     }),
     verb("workspace.rename", {
-      run: (ctx, a) => {
-        const w = world.editWorkspace(wsRef(ctx, a), { name: a.name ?? "", remove: [], add: [] });
-        return workspaceOut(world, `renamed workspace ${describe(world, w)}`, w);
+      run: async (ctx, a) => {
+        const was = findWorkspace(world, wsRef(ctx, a));
+        const before = { ...was, members: [...was.members] };
+        const w = world.editWorkspace(was.id, { name: a.name ?? "", remove: [], add: [] });
+        return withUndo(world, ctx, "workspace.rename", `Renamed “${before.name}” to “${(a.name ?? "").trim()}”`, before, w, await workspaceOut(world, `renamed workspace ${describe(world, w)}`, w));
       },
     }),
     verb("workspace.remove", {

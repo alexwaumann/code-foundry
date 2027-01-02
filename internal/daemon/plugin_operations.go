@@ -38,6 +38,7 @@ type ownData struct {
 	operations *operation.Journal
 	requests   pageop.Requests
 	unsaved    *unsaved.Store
+	undos      pageop.Undos
 }
 
 // appServices tell about the app itself: what it is set to, what is installed and what it can do.
@@ -67,6 +68,6 @@ func pageProviders(events *bus.Bus, github *api.Gh, git project.CheckoutReader, 
 		Actions:              own.actions, Terminals: own.terminals, CleanupHolds: own.holds, Operations: own.operations, Requests: own.requests,
 		Settings: app.settings, Update: app.update, Notification: app.notification, Skill: app.skill, Health: app.health, App: app.process,
 		Themes: app.themes, ThemeReports: app.reports, Plugins: app.plugins, Commands: app.commands,
-		Finder: finder, AppSkills: app.appSkills, Artifacts: own.artifacts, Ember: own.ember, Memory: own.memory, Searches: own.search, Dictation: own.dictation,
+		Finder: finder, AppSkills: app.appSkills, Artifacts: own.artifacts, Ember: own.ember, Memory: own.memory, Searches: own.search, Dictation: own.dictation, Undos: own.undos,
 	})
 }

@@ -374,7 +374,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		},
 		plugins:  func() pageop.Plugins { return pluginReads },
 		commands: commands,
-	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, artifacts: artifacts, workspaces: st.workspace, actions: st.action, terminals: st.terminal, holds: cleanupHolders(st.thread, st.terminal), operations: st.operations, requests: requests, unsaved: st.unsaved})
+	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, artifacts: artifacts, workspaces: st.workspace, actions: st.action, terminals: st.terminal, holds: cleanupHolders(st.thread, st.terminal), operations: st.operations, requests: requests, unsaved: st.unsaved, undos: st.undo})
 	if err != nil {
 		return fmt.Errorf("plugins: %w", err)
 	}
@@ -506,6 +506,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Backdrops:          settingsAPI,
 		Update:             updateAPI,
 		Requests:           requests,
+		Undos:              st.undo,
 		Workspace:          workspaceAPI,
 		Action:             actionAPI,
 		Plugin:             pluginAPI,
@@ -575,6 +576,10 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		return fmt.Errorf("register commands: %w", err)
 	}
 	applySettings(st.settings, commands, logLevel, opts.Dev)
+	// What a crash left half done is settled before anybody can take an undo (undo.go).
+	st.undo.SetRules(commands.UndoRules())
+	st.undo.Settle(ctx)
+	defer startUndoSweep(ctx, st.undo)()
 	if err := plugins.Start(ctx); err != nil {
 		log.Error("plugins did not start", "err", err)
 	}
