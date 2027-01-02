@@ -1231,7 +1231,7 @@ export class World {
   /** What threads asked the app to do and the user has to allow first (mock/requests.ts). */
   readonly requests: MockRequests = new MockRequests(this);
   /** What changes took, for undo.run (internal/store/undo). */
-  readonly undos: MockUndos = new MockUndos();
+  readonly undos: MockUndos = new MockUndos((v) => this.events.publish({ source: EventSource.UNDO, event: { event: { case: "undo", value: v } } }));
   /** Actions and their runs (mock/actions.ts); terminal runs are kind=action terminals here. */
   readonly actions = new MockActions({
     printed: () => { this.textChanged(); },

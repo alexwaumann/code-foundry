@@ -16,6 +16,7 @@ import { followKeyboard, keyboardInTabKey } from "@/shell/keyboardFollows";
 import { applyMemoryEvent } from "./memory";
 import { applyNotificationEvent } from "./notifications";
 import { applyPageEvent } from "./pageAnswers";
+import { applyUndoEvent } from "./undos";
 import { applyPageStorageEvent } from "./bridgeHost";
 import { noteNotificationArrivals } from "./arrivals";
 import { raiseArrivalToasts } from "./notificationToasts";
@@ -130,6 +131,8 @@ const handlers: Handlers = {
     applyPageEvent(ev);
     applyPageStorageEvent(ev);
   },
+  // The changes the user may still take back: the Undo toast goes when its undo leaves (stores/undos.ts).
+  undo: applyUndoEvent,
 };
 
 /** Applies the event to its slice, whose throw reaches the caller. */

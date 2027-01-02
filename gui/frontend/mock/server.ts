@@ -827,6 +827,7 @@ function routes(base: ConnectRouter): void {
         ...(world.layout.held ? [] : [{ source: EventSource.LAYOUT, event: { event: { case: "layout" as const, value: world.layout.snapshotEvent() } } }]),
         { source: EventSource.NOTIFICATION, event: { event: { case: "notification", value: world.notifications.event() } } },
         { source: EventSource.PAGE, event: { event: { case: "page", value: { all: true } } } },
+        { source: EventSource.UNDO, event: { event: { case: "undo", value: world.undos.event() } } },
         ...eventSnapshots.ui(world),
       ];
       return tracked("EventService/Watch", watchEvents(world, req, initial, ctx.signal));

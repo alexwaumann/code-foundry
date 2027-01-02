@@ -3,14 +3,11 @@
  * its answer's undo in the Undo toast (stores/undoToast.ts), with cmd+z while it shows: a command
  * this window ran for the user (stores/commands.ts watchCommands) and a page's act after the user's
  * click in it, which the window relays (stores/bridgeHost.ts, components/plugin/frontendAction.ts).
- * Every window follows undo.list once, and the toast goes when its undo leaves the list: it was
- * taken back elsewhere, or ran out.
+ * Every window has the list on its one events stream (the undo source, stores/events.ts), and the
+ * toast goes when its undo leaves the list: it was taken back elsewhere, or ran out.
  */
 import { create } from "zustand";
-import { invalidateOnTransportError } from "@/api/endpoint";
-import { runStream } from "@/api/stream";
 import type { UndoView } from "@/api/undo";
-import { watchUndos } from "@/api/undoList";
 import { notify } from "@/lib/notify";
 import { commandSuccessNotice, runCommandForResult, watchCommands } from "./commands";
 import { showUndoToast } from "./undoToast";
@@ -51,8 +48,8 @@ async function takeBack(u: UndoView): Promise<void> {
   if (res?.exitCode) notify({ level: "warning", ...commandSuccessNotice(u.label, res.message) });
 }
 
-/** A new value of undo.list: the toast goes once its undo, which the list had, is out of it. */
-function heard(list: UndoView[]): void {
+/** The events stream's undo source: the toast goes once its undo, which the list had, is out of it. */
+export function applyUndoEvent(list: UndoView[]): void {
   useUndosStore.setState({ list });
   if (!offered) return;
   // The answer may come before the list has the undo: only one that was listed has left it.
@@ -63,21 +60,11 @@ function heard(list: UndoView[]): void {
   }
 }
 
-/** Starts following undo.list and offering the undos of the commands this window runs; returns the stop. */
+/** Starts offering the undos of the commands this window runs; returns the stop. */
 export function startUndos(): () => void {
-  const stopWatch = runStream<UndoView[]>({
-    open: (signal) => watchUndos(signal),
-    onEvent: heard,
-    onError: invalidateOnTransportError,
-  });
-  const stopOffers = watchCommands(() => (res) => {
+  return watchCommands(() => (res) => {
     if (!res.undo) return false;
     offerUndo(res.undo);
     return true; // the toast says what the command did
   });
-  return () => {
-    stopWatch();
-    stopOffers();
-    useUndosStore.setState({ list: null });
-  };
 }

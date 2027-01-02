@@ -1,8 +1,10 @@
 /**
  * What a change took, as the daemon offers to take it back (internal/store/undo): the undo in a
- * command's answer (InvokeCommandResponse.undo_json) and the items of undo.list (api/undoList.ts).
- * undo.run takes one back.
+ * command's answer (InvokeCommandResponse.undo_json) and the undos of the events stream's undo
+ * source (UndoEvent). undo.run takes one back.
  */
+import { timestampMs } from "@bufbuild/protobuf/wkt";
+import type { UndoEvent } from "@/gen/codefoundry/v1/undo_pb";
 import type { UndoItem } from "@/pagelib/operations";
 
 export interface UndoView {
@@ -35,4 +37,9 @@ export function undoOf(json: string): UndoView | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The undo source's event: every undo the user may still take back, the newest first. */
+export function toUndoEventView(e: UndoEvent): UndoView[] {
+  return e.undos.map((u) => ({ id: u.id, label: u.label, action: u.action || "Undo", ...(u.loses && { loses: u.loses }), ...(u.expiresAt && { expiresAtMs: timestampMs(u.expiresAt) }) }));
 }

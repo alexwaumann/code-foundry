@@ -4,6 +4,9 @@
  * verbs that put each back (Command.Undo). Who may use one as internal/store/undo has it; whose a
  * call's is in mock/undoCaller.ts.
  */
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import type { UndoEventSchema } from "../src/gen/codefoundry/v1/undo_pb";
 import type { UndoItem } from "../src/pagelib/operations";
 import { Hub } from "./hub";
 
@@ -31,11 +34,24 @@ export class MockUndos {
   private n = 0;
   readonly changes = new Hub<string>();
 
-  constructor(private readonly now: () => number = Date.now) {}
+  /** publish: the events stream's undo source, which gets event() per change (api/undo_events.go). */
+  constructor(private readonly publish: (e: MessageInitShape<typeof UndoEventSchema>) => void = () => {}, private readonly now: () => number = Date.now) {}
 
   reset(): void {
     this.live = [];
-    this.changes.publish("");
+    this.changed("");
+  }
+
+  /** The undo source's event: every undo the user may use, the newest first (UndoToProto). */
+  event(): MessageInitShape<typeof UndoEventSchema> {
+    return {
+      undos: this.usable().map((u) => ({ id: u.id, label: u.label, action: "Undo", command: u.command, class: "exact", expiresAt: timestampFromMs(u.createdAt + FOR_MS), createdAt: timestampFromMs(u.createdAt) })),
+    };
+  }
+
+  private changed(id: string): void {
+    this.changes.publish(id);
+    this.publish(this.event());
   }
 
   /** Records a change of command for principal, and returns its undo as the answer carries it (pageapi.Undo); undefined for a caller that gets none. */
@@ -44,7 +60,7 @@ export class MockUndos {
     const id = "u-" + (++this.n).toString(16).padStart(12, "0");
     const u: MockUndo = { id, command, principal, label, createdAt: this.now(), back };
     this.live.unshift(u);
-    this.changes.publish(id);
+    this.changed(id);
     return JSON.stringify(this.envelope(u));
   }
 
@@ -58,7 +74,7 @@ export class MockUndos {
     const u = this.usable().find((x) => x.id === id && may(by, x.principal));
     if (!u) return undefined;
     this.live = this.live.filter((x) => x !== u);
-    this.changes.publish(id);
+    this.changed(id);
     return u;
   }
 

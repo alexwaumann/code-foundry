@@ -20,6 +20,7 @@ import "codefoundry/v1/terminal.proto";
 import "codefoundry/v1/thread.proto";
 import "codefoundry/v1/thread_lifecycle.proto";
 import "codefoundry/v1/ui.proto";
+import "codefoundry/v1/undo.proto";
 import "codefoundry/v1/update.proto";
 import "codefoundry/v1/workspace.proto";
 
@@ -153,6 +154,9 @@ enum EventSource {
   // with `all` (after notification), then one per change. It names the pages to read again,
   // never their answer.
   EVENT_SOURCE_PAGE = 21;
+  // The changes the user may still take back (undo.proto): an UndoEvent with all of them
+  // (after page), then all of them again per change.
+  EVENT_SOURCE_UNDO = 22;
 }
 
 message Event {
@@ -192,6 +196,8 @@ message Event {
     NotificationEvent notification = 23;
     // Pages whose owner or answer changed: read them again (PageEvent).
     PageEvent page = 24;
+    // The changes the user may still take back: all of them, on connect and per change.
+    UndoEvent undo = 25;
   }
   // Position of a live event in the daemon's one event sequence: 1, 2, 3, ... per
   // daemon lifetime, shared by every client and source (the same event has the same
