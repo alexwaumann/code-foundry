@@ -23,11 +23,10 @@ var notePath = regexp.MustCompile("(?:^|[\\s(\\[<`*:;,])(?:\\.{1,2}/)*docs/notes
 
 // madeUp are the files whose made-up repository has such a path in its text as well.
 var madeUp = map[string]string{
-	"gui/frontend/mock/patches.ts":                              "a sample patch renames a file there",
-	"gui/frontend/mock/prDiff.ts":                               "a sample diff renames a file there",
-	"gui/frontend/src/components/diff/PrDiffView.test.tsx":      "a sample diff renames a file there",
-	"gui/frontend/src/components/projects/ProjectPage.test.tsx": "a sample sentence lists a file there",
-	"gui/frontend/src/components/thread/rows.test.tsx":          "a sample answer names a file there",
+	"gui/frontend/mock/patches.ts":                         "a sample patch renames a file there",
+	"gui/frontend/mock/prDiff.ts":                          "a sample diff renames a file there",
+	"gui/frontend/src/components/diff/PrDiffView.test.tsx": "a sample diff renames a file there",
+	"gui/frontend/src/components/thread/rows.test.tsx":     "a sample answer names a file there",
 }
 
 const noteText = "docs/notes is gone, because its notes were read as if they still held; say the reason in a short comment beside the code, or in the pull request if only the change needs it"

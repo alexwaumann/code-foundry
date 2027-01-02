@@ -390,7 +390,7 @@ describe("custom plugin pages", () => {
   }
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  it("keeps the PR tab and offers the original on request, page failure, lost permission or removal", async () => {
+  it("keeps the PR tab and offers the app's own body on request, page failure, lost permission or removal: with no built-in here, its card", async () => {
     enable();
     const panel = { id: "detail", title: "Review", kind: "plugin.hello.detail", provides: "pr", scope: "pr", when: "", icon: "", showCommand: "plugin.hello.show.detail" };
     const installed: PluginView = { ...hello, enabled: true, state: "running", needsConsent: false, surfaces: [panel] };
@@ -402,9 +402,10 @@ describe("custom plugin pages", () => {
     };
     setPlugins([installed]);
     choose("");
-    const original = "Original contents";
-    const { unmount } = render(<DefaultView view="pr" target="pr:owner/repo#42" tabId="host-pr">{original}</DefaultView>);
-    expect(screen.getByText(original)).toBeTruthy();
+    const own = () => screen.getByTestId("builtin-left-out");
+    const noOwn = () => screen.queryByTestId("builtin-left-out");
+    const { unmount } = render(<DefaultView view="pr" target="pr:owner/repo#42" tabId="host-pr" />);
+    expect(own()).toBeTruthy();
     expect(surfaces.streams).toHaveLength(0);
     choose(panel.kind);
     await tick();
@@ -412,36 +413,36 @@ describe("custom plugin pages", () => {
     expect(surfaces.streams[0]?.ref).toMatchObject({ plugin: "hello", surface: "detail", target: "pr:owner/repo#42", context: { activeThreadId: "", activeProjectId: "" } });
     const live: SurfaceUpdateView = { kind: "state", instance: "hello/detail/pr:owner/repo#42", phase: "live", message: "", pluginState: "running" };
     await send(live, { ...update(1), instance: live.instance });
-    expect(screen.queryByText(original)).toBeNull();
+    expect(noOwn()).toBeNull();
     expect(screen.queryByTestId("plugin-top")).toBeNull();
     const first = mount();
-    expect(screen.queryByRole("button", { name: "Original" })).toBeNull();
-    chooseTabItem("host-pr", "Switch to Original");
+    expect(screen.queryByRole("button", { name: "Built-in" })).toBeNull();
+    chooseTabItem("host-pr", "Switch to Built-in");
     expect(messages).toContainEqual({ type: "close", id: first });
-    expect(screen.getByText(original)).toBeTruthy();
+    expect(own()).toBeTruthy();
     chooseTabItem("host-pr", "Show Hello");
     receive(mount(), { type: "cf:view:failed" });
-    expect(screen.getByText(original)).toBeTruthy();
+    expect(own()).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry Hello" }));
     await send({ ...live, phase: "failed" });
-    expect(screen.getByText(original)).toBeTruthy();
+    expect(own()).toBeTruthy();
     await send(live);
-    expect(screen.queryByText(original)).toBeNull();
+    expect(noOwn()).toBeNull();
     setPlugins([{ ...installed, needsConsent: true }]);
     await tick();
-    expect(screen.getByText(original)).toBeTruthy();
+    expect(own()).toBeTruthy();
     expect(surfaces.streams).toHaveLength(0);
     setPlugins([]);
-    expect(screen.getByText(original)).toBeTruthy();
+    expect(own()).toBeTruthy();
     setPlugins([{ ...installed, surfaces: [{ ...panel, provides: "prs" }] }]);
-    expect(screen.getByText(original)).toBeTruthy();
+    expect(own()).toBeTruthy();
     setPlugins([installed]);
     await tick();
     expect(surfaces.streams).toHaveLength(1);
     unmount();
     await tick();
     expect(surfaces.streams).toHaveLength(0);
-    const linked = render(<PanelKeyContext value="thread:s-7"><DefaultView view="pr" target="pr:owner/repo#42" tabId="host-pr">{original}</DefaultView></PanelKeyContext>);
+    const linked = render(<PanelKeyContext value="thread:s-7"><DefaultView view="pr" target="pr:owner/repo#42" tabId="host-pr" /></PanelKeyContext>);
     await tick();
     expect(surfaces.streams[0]?.ref).toMatchObject({ surface: "detail", target: "pr:owner/repo#42", context: { activeThreadId: "s-7", activeProjectId: "" } });
     linked.unmount();
@@ -455,17 +456,17 @@ describe("custom plugin pages", () => {
     usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "snapshot", plugins: [installed] }));
     useSettingsStore.setState({ snapshot: { values: { "plugins.pull_requests_view": queue.kind, "plugins.pull_request_view": queue.kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
     const { unmount } = render(<PanelKeyContext value="thread:s-7">
-      <DefaultView view="prs" tabId="host-queue"><div>Original list</div></DefaultView>
-      <DefaultView view="pr" target="pr:owner/repo#1" tabId="host-pr"><div>Original detail</div></DefaultView>
+      <DefaultView view="prs" tabId="host-queue" />
+      <DefaultView view="pr" target="pr:owner/repo#1" tabId="host-pr" />
     </PanelKeyContext>);
     await tick();
-    expect(screen.getByText("Original detail")).toBeTruthy();
+    expect(document.querySelector('[data-testid="builtin-left-out"][data-view="pr"]')).not.toBeNull();
     expect(surfaces.streams).toHaveLength(1);
     expect(surfaces.streams[0]?.ref).toMatchObject({ plugin: "hello", surface: "queue", context: { activeThreadId: "" } });
     expect(surfaces.streams[0]?.ref.target).toBeUndefined();
     act(() => { usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "updated", plugin: { ...installed, enabled: false } })); });
     await tick();
-    expect(screen.getByText("Original list")).toBeTruthy();
+    expect(document.querySelector('[data-testid="builtin-left-out"][data-view="prs"]')).not.toBeNull();
     expect(surfaces.streams).toHaveLength(0);
     unmount();
     useSettingsStore.setState({ snapshot: null });
@@ -503,14 +504,13 @@ describe("custom plugin pages", () => {
     const replacement: PluginView = { ...hello, enabled: true, state: "running", needsConsent: false, lastError: "", surfaces: [review] };
     const builtInLive: SurfaceUpdateView = { kind: "state", instance: "views/detail/pr:owner/repo#42", phase: "live", message: "", pluginState: "running" };
     const replacementLive: SurfaceUpdateView = { kind: "state", instance: "hello/review/pr:owner/repo#42", phase: "live", message: "", pluginState: "running" };
-    const original = "Original contents";
     function setPlugins(plugins: PluginView[]) {
       act(() => { usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "snapshot", plugins })); });
     }
     function choose(kind: string) {
       act(() => { useSettingsStore.setState({ snapshot: { values: { "plugins.pull_request_view": kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } }); });
     }
-    const open = () => render(<DefaultView view="pr" target="pr:owner/repo#42" tabId="host-pr">{original}</DefaultView>);
+    const open = () => render(<DefaultView view="pr" target="pr:owner/repo#42" tabId="host-pr" />);
     const watching = () => surfaces.streams.map((st) => st.ref.surface).sort();
     afterEach(() => { choose(""); });
 
@@ -520,7 +520,7 @@ describe("custom plugin pages", () => {
       choose("");
       const view = open();
       await tick();
-      expect(screen.queryByText(original)).toBeNull();
+      expect(screen.queryByTestId("builtin-left-out")).toBeNull();
       expect(watching()).toEqual(["detail"]);
       await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
       expect(surface().dataset.builtIn).toBe("");
@@ -548,7 +548,6 @@ describe("custom plugin pages", () => {
         await tick();
         expect(watching()).toEqual(["detail"]);
         expect(screen.getByTestId(notice)).toBeTruthy();
-        expect(screen.queryByText(original)).toBeNull();
       }
       setPlugins([views, replacement]);
       await tick();
@@ -579,58 +578,46 @@ describe("custom plugin pages", () => {
       view.unmount();
     });
 
-    it("keeps the original it replaced one switch away in the tab menu, while the app has it", async () => {
+    it("has nothing to switch to in the tab menu", async () => {
       enable();
       setPlugins([views, replacement]);
       choose("");
       const view = open();
       await tick();
       await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
-      const first = mount();
-      expect(screen.queryByText(original)).toBeNull();
-      chooseTabItem("host-pr", "Switch to Original");
-      expect(messages).toContainEqual({ type: "close", id: first });
-      expect(screen.getByText(original)).toBeTruthy();
-      chooseTabItem("host-pr", "Switch to Built-in");
-      expect(screen.queryByText(original)).toBeNull();
-      expect(mount()).not.toBe(first);
-      view.unmount();
-      // Without it, or behind a chosen plugin, there is nothing to switch to.
-      const bare = render(<DefaultView view="pr" target="pr:owner/repo#42" tabId="host-bare">{null}</DefaultView>);
-      await tick();
-      await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
-      expect(() => { chooseTabItem("host-bare", "Switch to Original"); }).toThrow();
-      expect(() => { chooseTabItem("host-bare", "Switch to Built-in"); }).toThrow();
-      bare.unmount();
-    });
-
-    it("has the page hand in what was typed a moment ago before it switches to the original", async () => {
-      enable();
-      setPlugins([views, replacement]);
-      choose("");
-      const view = open();
-      await tick();
-      await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
-      const first = mount();
-      receive(first, { type: "cf:view:ready" });
-      receive(first, { type: "cf:view:unheld", on: true });
-      expect(isUnheld("host-pr")).toBe(true);
-      const asked = () => messages.flatMap(m => m.type === "post" && (m.data as { type?: string } | undefined)?.type === "cf:view:handIn" ? [m.data as { id: number }] : []);
-      chooseTabItem("host-pr", "Switch to Original");
-      await waitFor(() => { expect(asked()).toHaveLength(1); });
-      // The page stays until it answers.
-      expect(screen.queryByText(original)).toBeNull();
-      receive(first, { type: "cf:view:handedIn", id: asked()[0]?.id, held: true });
-      await waitFor(() => { expect(screen.getByText(original)).toBeTruthy(); });
-      expect(messages).toContainEqual({ type: "close", id: first });
-      expect(useConfirmStore.getState().pending).toBeNull();
+      mount();
+      expect(() => { chooseTabItem("host-pr", "Switch to Original"); }).toThrow();
+      expect(() => { chooseTabItem("host-pr", "Switch to Built-in"); }).toThrow();
       view.unmount();
     });
 
-    it("draws nothing before the plugins are known, rather than the original the built-in will replace", () => {
+    it("draws nothing before the plugins are known, rather than the card of a built-in left out", () => {
       usePluginsStore.setState({ byName: {}, order: [], loaded: false });
       const view = open();
-      expect(screen.queryByText(original)).toBeNull();
+      expect(screen.queryByTestId("builtin-left-out")).toBeNull();
+      expect(view.container.textContent).toBe("");
+      view.unmount();
+    });
+
+    it("left out by the daemon, has the app's card in its place: why, elsewhere, and Retry restarting Code Foundry", async () => {
+      setPlugins([replacement]);
+      choose("");
+      const view = open();
+      await tick();
+      expect(watching()).toEqual([]);
+      const card = screen.getByTestId("builtin-left-out");
+      expect(within(card).getByTestId("builtin-failed").textContent).toContain("Pull request details could not load");
+      expect(within(card).getByTestId("builtin-reason").textContent).toBe("Code Foundry left this view out as it started. Retry restarts Code Foundry.");
+      expect(within(card).getByTestId("builtin-elsewhere").textContent).toBe("Open on GitHub");
+      fireEvent.click(within(card).getByTestId("builtin-retry"));
+      await waitFor(() => { expect(invocationsOf("app.restart")).toHaveLength(1); });
+      // Behind a chosen plugin that goes down, the card is what it falls back to.
+      choose(review.kind);
+      await tick();
+      expect(watching()).toEqual(["review"]);
+      setPlugins([{ ...replacement, state: "failed", lastError: "exec format error" }]);
+      await tick();
+      expect(screen.getByTestId("builtin-left-out")).toBeTruthy();
       view.unmount();
     });
 
@@ -707,7 +694,7 @@ describe("custom plugin pages", () => {
       enable();
       setPlugins([views]);
       choose("");
-      const view = render(<DefaultView view="pr" target="pr:owner/repo#42" tabId="host-pr" notShownView={<p>Show it</p>}>{original}</DefaultView>);
+      const view = render(<DefaultView view="pr" target="pr:owner/repo#42" tabId="host-pr" notShownView={<p>Show it</p>} />);
       await tick();
       await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
       expect(surface().dataset.builtIn).toBe("");
@@ -1175,22 +1162,22 @@ describe("custom plugin pages", () => {
     const setPlugin = (plugin: PluginView) => { act(() => { usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "snapshot", plugins: [plugin] })); }); };
     setPlugin(installed);
     useSettingsStore.setState({ snapshot: { values: { "plugins.pull_requests_view": queue.kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
-    const { unmount } = render(<DefaultView view="prs" tabId="host-queue">Original list</DefaultView>);
+    const { unmount } = render(<DefaultView view="prs" tabId="host-queue" />);
     await tick();
     await send(state("live"), pageOfRun("1", 1));
     await reconnect();
-    expect(screen.queryByText("Original list")).toBeNull();
+    expect(screen.queryByTestId("builtin-left-out")).toBeNull();
     // The plugins are listed again before the surface's stream is back. One with a process starts first.
     setPlugin({ ...installed, state: "starting" });
     await tick();
-    expect(screen.queryByText("Original list")).toBeNull();
+    expect(screen.queryByTestId("builtin-left-out")).toBeNull();
     await retry();
     await send(state("live"), pageOfRun("2", 1));
-    expect(screen.queryByText("Original list")).toBeNull();
+    expect(screen.queryByTestId("builtin-left-out")).toBeNull();
     setPlugin(installed);
     expect(messages.filter((m) => m.type === "mount" || m.type === "close")).toHaveLength(1);
     await send(state("plugin-down", "crashed"));
-    expect(screen.getByText("Original list")).toBeTruthy();
+    expect(screen.getByTestId("builtin-left-out")).toBeTruthy();
     unmount();
     useSettingsStore.setState({ snapshot: null });
   });
@@ -1520,7 +1507,7 @@ describe("custom plugin pages", () => {
     const show = (background: boolean) => (
       <ShellPaneContext.Provider value={{ paneId: "pane", tabId, focused: !background, background }}>
         <section data-pane-id="pane">
-          <DefaultView view="pr" target="pr:owner/repo#42" tabId={tabId}>Original</DefaultView>
+          <DefaultView view="pr" target="pr:owner/repo#42" tabId={tabId} />
           {/* Another tab of the pane, its plugin's view on its way. */}
           {background && <div data-page-opening="" />}
         </section>

@@ -128,7 +128,7 @@ export function newTerminalInContext(ctx: UiContextView, cwd?: string): Promise<
 }
 
 /** terminal.new with `args` in `ctx`, as newTerminalInContext: `workspace` starts it in a workspace's folder. */
-export async function newTerminalWith(ctx: UiContextView, args: Readonly<Record<string, string>>): Promise<boolean> {
+async function newTerminalWith(ctx: UiContextView, args: Readonly<Record<string, string>>): Promise<boolean> {
   const res = await runCommandForResult("terminal.new", args, { ctx, quiet: true });
   if (!res) return false;
   await intoNewTerminal(res.resultJson);

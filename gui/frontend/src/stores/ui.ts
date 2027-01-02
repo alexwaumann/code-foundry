@@ -25,7 +25,7 @@ export type Selection =
   /**
    * A top-level page that is not a sidebar row (the Pull Requests page, "prs"). The Projects pages
    * (`name` "projects") are the index without an id, a project's page with `projectId`,
-   * a workspace's page with `workspaceId` (components/projects/ProjectsPage.tsx).
+   * a workspace's page with `workspaceId`: the space's Projects tab shows it (stores/selectionBridge.ts).
    */
   | { kind: "view"; name: string; projectId?: string; workspaceId?: string };
 

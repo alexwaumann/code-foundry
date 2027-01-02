@@ -9,15 +9,12 @@ const plugin = vi.hoisted(() => ({ ready: false, owner: "", evict: vi.fn() }));
 vi.mock("@/components/plugin/DefaultView", async () => {
   const { useCacheablePage } = await import("@/shell/pageCache");
   const { useShellPane } = await import("@/shell/paneContext");
-  return { DefaultView: ({ view, tabId, children }: { view: string; tabId: string; children?: React.ReactNode }) => {
+  return { DefaultView: ({ view, tabId }: { view: string; tabId: string }) => {
     useCacheablePage(tabId, plugin.ready ? plugin.evict : undefined, plugin.owner);
     const pane = useShellPane();
-    return plugin.ready ? <div data-testid="body" data-body={view} data-focused={pane?.focused} /> : (children ?? <div data-testid="body" data-body={view} />);
+    return plugin.ready ? <div data-testid="body" data-body={view} data-focused={pane?.focused} /> : <div data-testid="body" data-body={view} />;
   } };
 });
-vi.mock("@/components/projects/ProjectsPage", () => ({
-  ProjectsPageAt: ({ projectId, workspaceId }: { projectId: string; workspaceId: string }) => <div data-testid="body" data-body={`projects:${projectId}:${workspaceId}`} />,
-}));
 vi.mock("@/components/compose/Composer", () => ({
   Composer: ({ projectId, noProject }: { projectId: string; noProject?: boolean }) => <div data-testid="body" data-body={`compose:${noProject ? "home" : projectId}`} />,
 }));
@@ -76,7 +73,7 @@ describe("PaneView", () => {
     ["t-th", "thread:s-1"],
     ["t-d", "diff:t-d:/w/pj"],
     ["t-prs", "prs"],
-    ["t-pj", "projects:pj:"],
+    ["t-pj", "projects"],
     ["t-c", "compose:home"],
   ])("mounts only the active tab's body (%s)", async (active, body) => {
     await showing(active);

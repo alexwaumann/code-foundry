@@ -41,8 +41,6 @@ test("the focused list takes real keys: Home, ↓ and Enter select; cmd+2 is the
 // daemon's When (internal/command); queuing until idle and the new worktree are the daemon's
 // (internal/store/thread runin_test.go).
 
-// The Projects view removing a workspace, New thread from a project's page, Remove worktree with its context, no Remove on the main checkout: src/components/projects/WorkspacePage.test.tsx ("Remove workspace asks first…") and ProjectPage.test.tsx ("a checkout row's menu…", "the header's menu…").
-
 // Status kinds: the order and sections (src/lib/tree.test.ts), each row's icon, word, tone and detail,
 // the idle time muted, no time on waiting rows, the name never coloured (src/components/sidebar/SidebarRow.test.tsx),
 // cmd+1..9 and cmd+shift+n's order (src/keys/bindings.test.ts), the title's count (src/stores/threads.test.ts).

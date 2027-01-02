@@ -7,7 +7,6 @@ import {
   getBranchPullRequests,
   getDashboard,
   getPullRequestDetail,
-  getRepoActivity,
   getViewer,
   type BranchPullRequestsBatchEntry,
   type BranchPullRequestsView,
@@ -161,14 +160,6 @@ export function watchProjects(): () => void {
 
 const SEP = "\u0000";
 
-/**
- * Key: repoActivityKey, the project and its repository's slug, lower case (the daemon's). Its
- * default branch checks, read from the daemon's copy (it polls every tracked repository's) as
- * project.list gives them; re-read on repo_activity_updated of that slug. Watched by the Default
- * branch cells (the Projects index's rows, a project page's title) while shown.
- */
-export const repoActivityResource = createResource((key, signal) => getRepoActivity(key.split(SEP)[0] ?? "", undefined, signal));
-export const repoActivityKey = (projectId: string, slug: string): string => `${projectId}${SEP}${slug}`;
 
 export { pullRequestKey };
 
@@ -510,9 +501,6 @@ export function applyGhEvent(ev: GhEventView): void {
     case "dashboard":
       if (ev.kind === "viewer") viewerResource.invalidate(VIEWER_KEY);
       dashboardResource.invalidate(() => true);
-      break;
-    case "repoActivity":
-      repoActivityResource.invalidate((key) => key.endsWith(SEP + ev.repoSlug.toLowerCase()));
       break;
     case "branchPullRequests":
       branchPullRequestsResource.invalidate(branchKey(ev.repoSlug, ev.headRef));

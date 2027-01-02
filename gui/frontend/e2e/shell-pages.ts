@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { layoutState, openShellApp, paneNode, paneOf, seedLayout, type LayoutNode } from "./shell";
+import { layoutState, openShellApp, paneOf, seedLayout, type LayoutNode } from "./shell";
 import { focusForNarrow, paneMinimumOf, windowFor } from "./shell-surfaces";
 
 /**
@@ -27,12 +27,6 @@ export const prTab = (n: number, thread?: string): Record<string, unknown> => ({
 export async function openLayout(page: Page, root: LayoutNode, focus: string): Promise<void> {
   await seedLayout(root, focus);
   await openShellApp(page);
-}
-
-/** The Projects tab as the space's one tab, on its index. */
-export async function openProjectsTab(page: Page): Promise<void> {
-  await openLayout(page, paneNode("p-1", [PROJECTS_TAB]), "p-1");
-  await expect(page.getByTestId("projects-page")).toHaveAttribute("data-page", "index");
 }
 
 /** The pane a pull request's tab sits in, beside the Pull Requests page. */

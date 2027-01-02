@@ -1099,19 +1099,16 @@ export interface BuiltInPage {
   elsewhere: Elsewhere | null;
 }
 
-/** `children` is the app's own view of the tab, for a page that takes its place (`provider`),
- * called `ownName` in the switch: the view's built-in, or the app's own view of one that has
- * none. A built-in's page (`builtIn`) says what failed in the app's card; its `children` is the
- * original it replaced, while the app still has it, one switch away in the tab menu for the
- * user's trial.
+/** `children` is the app's own view of the tab, the view's built-in, for a page that takes its
+ * place (`provider`): one switch away in the tab menu. A built-in's page (`builtIn`) has nothing
+ * to switch to, and says what failed in the app's card.
  * The switch and fallback live in the shell, so even a stuck document can
  * be dismissed. A screenshot must never pass off a fallback as the page. */
-export function PluginPageBody({ page, version, opened = version, away = false, identity, tabId, location, setLocation, reusable, above, children, provider, ownName = "Original", builtIn }: PageBodyProps & { above?: ReactNode; children?: ReactNode; provider?: string; ownName?: string; builtIn?: BuiltInPage | undefined }) {
+export function PluginPageBody({ page, version, opened = version, away = false, identity, tabId, location, setLocation, reusable, above, children, provider, builtIn }: PageBodyProps & { above?: ReactNode; children?: ReactNode; provider?: string; builtIn?: BuiltInPage | undefined }) {
   const available = usePagePortAvailable();
   const hidden = useShellPane()?.background;
   const capture = useContext(PageCaptureContext);
-  const original = !!builtIn && children != null;
-  const [mode, setMode] = useState<"custom" | "other">(() => (!builtIn || original) && tabState(identity)?.other ? "other" : "custom");
+  const [mode, setMode] = useState<"custom" | "other">(() => !builtIn && tabState(identity)?.other ? "other" : "custom");
   const [failure, setFailure] = useState<{ reason: string; stalled: boolean } | null>(null);
   const switchTo = useCallback((mode: "other" | "custom") => {
     const go = () => {
@@ -1155,22 +1152,18 @@ export function PluginPageBody({ page, version, opened = version, away = false, 
     if (!available) capture?.publish({ error: "WebKit is unavailable for the custom page" });
     else if (failed) capture?.publish({ error: "the custom page failed to load or render" + (reason && ": " + reason) });
   }, [available, failed, capture, reason]);
-  const fallback = provider && (!builtIn || original) ? children : <PageDetails page={page} version={version} />;
+  const fallback = provider && !builtIn ? children : <PageDetails page={page} version={version} />;
 
   const custom = mode === "custom" && !failure;
-  const other = provider ? ownName : "Details";
+  const other = provider ? "Built-in" : "Details";
   useLayoutEffect(() => {
-    // A built-in is what the tab falls back to: there is nothing to switch to but the original,
-    // while the app has it. Its failure card stays the built-in's (mode, not custom).
-    if (capture || hidden || !available || (builtIn && !original)) return;
-    return bindTabMenu(tabId, "fallback", builtIn ? {
-      title: mode === "custom" ? "Switch to Original" : "Switch to Built-in",
-      run: () => { switchTo(mode === "custom" ? "other" : "custom"); },
-    } : {
-      title: custom ? (provider ? `Switch to ${ownName}` : "Plugin details") : "Show " + (provider ?? page.title),
+    // A built-in is what the tab falls back to: there is nothing to switch to.
+    if (capture || hidden || !available || builtIn) return;
+    return bindTabMenu(tabId, "fallback", {
+      title: custom ? (provider ? "Switch to Built-in" : "Plugin details") : "Show " + (provider ?? page.title),
       run: () => { switchTo(custom ? "other" : "custom"); },
     });
-  }, [capture, hidden, available, builtIn, original, mode, tabId, custom, provider, ownName, page.title, switchTo]);
+  }, [capture, hidden, available, builtIn, tabId, custom, provider, page.title, switchTo]);
   if (hidden && (!available || !custom)) return null;
   if (!available) return fallback;
   if (builtIn && failed) {

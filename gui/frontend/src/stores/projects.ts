@@ -80,7 +80,7 @@ export function findWorktree(data: ProjectsData, projectId: string, path: string
 }
 
 /** A project's main worktree path (its checkout for a project without git); "" for an unknown project. */
-export function mainWorktreePath(data: ProjectsData, projectId: string): string {
+function mainWorktreePath(data: ProjectsData, projectId: string): string {
   const project = data.byId[projectId];
   return project?.worktrees.find((w) => w.isMain)?.path ?? project?.path ?? "";
 }

@@ -13,7 +13,7 @@ import { toUiContext } from "./command";
 import { overrideEndpoint } from "./endpoint";
 import { toEventView } from "./events";
 import { toPullRequestDetailView } from "./gh";
-import { isRemoteless, toProjectEventView, toProjectView } from "./project";
+import { toProjectEventView, toProjectView } from "./project";
 import { toTerminalEventView } from "./terminal";
 import { toUiIntentView } from "./ui";
 
@@ -29,14 +29,11 @@ describe("terminal mapping", () => {
 });
 
 describe("project mapping", () => {
-  it("maps git, and tells a remoteless git repository from one without git", () => {
+  it("maps git", () => {
     const wt = [{ projectId: "r", path: "/a", isMain: true }];
     const plain = toProjectView(create(ProjectSchema, { id: "r", worktrees: wt }));
     const local = toProjectView(create(ProjectSchema, { id: "r", git: true, worktrees: wt }));
-    const cloned = toProjectView(create(ProjectSchema, { id: "r", git: true, remotes: ["origin"], worktrees: wt }));
-    const pending = toProjectView(create(ProjectSchema, { id: "r", git: true }));
     expect([plain.git, local.git]).toEqual([false, true]);
-    expect([plain, local, cloned, pending].map(isRemoteless)).toEqual([false, true, false, false]);
   });
 
   it.each([

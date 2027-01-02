@@ -1,4 +1,4 @@
-import { createContext, type ComponentType, type KeyboardEvent } from "react";
+import { createContext, type ComponentType } from "react";
 import type { OverflowItem } from "./OverflowMenu";
 
 /* What a Projects page row's right-click menu (RowContextMenu.tsx) and its parts share. */
@@ -41,19 +41,3 @@ export function dismissFrom(el: HTMLElement): void {
   el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 }
 
-/**
- * The keyboard's way to a row's right-click menu: the ContextMenu key or Shift+F10 on a page's
- * list opens the menu of the row under its cursor, at the row's start, as a right-click there
- * would (Radix opens a context menu on the contextmenu event). True when it handled the key.
- */
-export function openCursorRowMenu(e: KeyboardEvent<HTMLElement>): boolean {
-  if (e.metaKey || e.ctrlKey || e.altKey) return false;
-  if (e.key !== "ContextMenu" && !(e.key === "F10" && e.shiftKey)) return false;
-  const row = e.currentTarget.querySelector<HTMLElement>('[role="option"][aria-selected="true"]');
-  const trigger = row?.closest<HTMLElement>("[data-row-menu-trigger]");
-  e.preventDefault();
-  if (!row || !trigger) return true;
-  const r = row.getBoundingClientRect();
-  trigger.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 24, clientY: r.bottom }));
-  return true;
-}

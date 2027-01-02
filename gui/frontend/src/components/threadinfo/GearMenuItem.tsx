@@ -122,7 +122,7 @@ function onGearTarget(t: EventTarget | null): boolean {
  * gear block and the 2px seam), bright while highlighted, half strength while the gear is
  * hovered or focused (`:has()` outranks `[data-highlighted]`). No tint of its own.
  */
-export const GEAR_ITEM =
+const GEAR_ITEM =
   "group/gear isolate focus:bg-transparent before:pointer-events-none before:absolute before:inset-y-0 before:right-8.5 before:left-0 before:-z-1 before:rounded-l-md data-highlighted:before:bg-cf-control-hover has-[[data-action-gear]:hover]:before:bg-cf-control-hover/50 has-[[data-action-gear]:focus-visible]:before:bg-cf-control-hover/50";
 
 /**

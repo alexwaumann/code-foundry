@@ -3,8 +3,8 @@ import { BACKGROUND, CF, composeProject, invocations, invokeAs, invoked, mockPos
 import { nativePages } from "./page-port";
 import { pageIn } from "./prPages";
 import { goToProject, navRow, openProjectsLayout, openProjectsPage, pageList, pageSection, projectsTab, shownProjectsPage } from "./projectsPages";
-import { layoutState, openShellApp, paneNode, paneOf, rowNode } from "./shell";
-import { sizePane } from "./shell-pages";
+import { layoutState, openShellApp, paletteRun, paneNode, paneOf, rowNode } from "./shell";
+import { openLayout, sizePane } from "./shell-pages";
 
 /**
  * The Projects tab as the app's own plugin draws it (plugins/bundled/projects), against the mock
@@ -553,23 +553,45 @@ test("Esc on an empty composer shows its project's page in the Projects tab", as
   await expect(pageSection(await shownProjectsPage(page), "ghostty-playground")).toBeVisible();
 });
 
-// While the user tries the package, the original is one switch away (PluginSurface.test.tsx has
-// the switch itself): what the browser shows is the page giving way to it in the pane, and coming
-// back. The keyboard goes back to the tab, as after any item of its menu (shell/menuReturn.ts).
-test("the tab menu switches to the original and back to the built-in", async ({ page }) => {
-  await openProjectsPage(page, { project: "repo-cf" });
+// The daemon reads its built-ins once, as it starts, and leaves out one that is not valid
+// (builtin.go builtInPackages). What stands in is the app's card, never an empty tab, and the tab
+// is still the app's: the palette and the CLI move it as before (PluginSurface.test.tsx has the card).
+test("a Projects built-in the daemon left out: the app's card with Retry; the palette and the CLI still move the tab", async ({ page }) => {
+  await mockPost("built-ins?left-out=projects");
+  const shop = (await mockPost("workspace?name=shop&projects=repo-gp,repo-cf")) as { id: string };
+  await nativePages(page);
+  await openLayout(page, paneNode("p-1", [projectsTab({ project: "repo-cf" })]), "p-1");
   const pane = paneOf(page, "p-1");
-  const tab = pane.locator('[data-testid="shell-tab"][data-kind="projects"]');
-  const shownPages = () => page.locator(SHOWN_PAGE).evaluateAll((frames) => frames.filter((f) => f.getBoundingClientRect().width > 0).length);
-  await tab.click({ button: "right" });
-  await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name: "Switch to Original" }).click();
-  const original = pane.locator('[data-testid="projects-page"][data-page="project"][data-project="repo-cf"]');
-  await expect(original).toBeVisible();
-  await expect.poll(shownPages).toBe(0);
-  await tab.click({ button: "right" });
-  await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name: "Switch to Built-in" }).click();
-  await expect(original).toHaveCount(0);
-  await expect(pageSection(await pageIn(page, "p-1"), "code-foundry")).toBeVisible();
+  const card = pane.getByTestId("builtin-left-out");
+  await expect(card.getByTestId("builtin-failed")).toContainText("Projects could not load");
+  await expect(card.getByTestId("builtin-reason")).toHaveText("Code Foundry left this view out as it started. Retry restarts Code Foundry.");
+  await expect(card.getByTestId("builtin-elsewhere")).toHaveText("Open in Finder");
+  expect(await page.locator(SHOWN_PAGE).count()).toBe(0);
+  // For the pull request's pictures: SHOTS=<dir>.
+  if (process.env.SHOTS) {
+    for (const scheme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.screenshot({ path: `${process.env.SHOTS}/left-out-${scheme}.png`, animations: "disabled" });
+    }
+  }
+  const params = async () => {
+    const root = (await layoutState()).spaces[0]?.root;
+    return root?.t === "pane" ? root.tabs.find((t) => t.kind === "projects")?.params ?? {} : null;
+  };
+  // Nothing to switch to in the tab's menu.
+  await pane.locator('[data-testid="shell-tab"][data-kind="projects"]').click({ button: "right" });
+  await expect(page.getByTestId("shell-tab-menu")).toBeVisible();
+  await expect(page.getByTestId("shell-tab-menu").getByRole("menuitem", { name: /^Switch to/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await paletteRun(page, "Show Projects", "project.open");
+  await expect.poll(params).toEqual({});
+  expect((await invokeAs("", "workspace.open", { workspace: shop.id })).ok).toBe(true);
+  await expect.poll(params).toEqual({ workspace: shop.id });
+  expect((await invokeAs("", "project.open", { project: "repo-dot" })).ok).toBe(true);
+  await expect.poll(params).toEqual({ project: "repo-dot" });
+  await expect(card).toBeVisible();
+  await card.getByTestId("builtin-retry").click();
+  await invoked("app.restart");
 });
 
 // Never an empty tab: what the card offers is StateNotice.test.tsx's and elsewhere.test.ts's.

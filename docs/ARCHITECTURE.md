@@ -515,9 +515,8 @@ A built-in plugin:
 
 **The originals are deleted one view at a time.** The built-in gets a list of what the original
 does, passes it, and becomes the default. Then the original goes, in a step of its own, once the user
-has tried the built-in. Code that core still uses moves out first. The pull request, diff and file
-views' originals are gone; the Projects pages' is one switch away in the built-in's tab menu while
-the user tries it.
+has tried the built-in. Code that core still uses moves out first. The originals of every view are
+gone.
 
 ### Ember's code
 

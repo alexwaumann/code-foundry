@@ -1,15 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import {
-  effectivePatterns,
   fileCount,
-  formatPatterns,
   missingDefaults,
   parseIncludeSetting,
   patternErrorText,
   restoreDefaults,
   restoreLabel,
-  suggestionPattern,
   typedPattern,
   withoutPattern,
   withPattern,
@@ -25,13 +22,6 @@ describe("parseIncludeSetting", () => {
     ["repeats dropped", ["a/", "b", "a/"], ["a/", "b"]],
   ])("%s", (_, value, want) => {
     expect(parseIncludeSetting(listSetting(value))).toEqual(want);
-  });
-});
-
-describe("formatPatterns", () => {
-  it("joins with a comma and a space; the empty list is an empty text", () => {
-    expect(formatPatterns(["a", "b/"])).toBe("a, b/");
-    expect(formatPatterns([])).toBe("");
   });
 });
 
@@ -80,23 +70,7 @@ describe("typedPattern", () => {
   });
 });
 
-describe("effectivePatterns", () => {
-  it("the setting's first (all projects), then the project's own; a repeat is listed once, where it comes first", () => {
-    expect(effectivePatterns([".env*", "CLAUDE.local.md"], ["docs/scratch/", ".env*"])).toEqual([
-      { pattern: ".env*", scope: "all" },
-      { pattern: "CLAUDE.local.md", scope: "all" },
-      { pattern: "docs/scratch/", scope: "project" },
-    ]);
-    expect(effectivePatterns([], [])).toEqual([]);
-  });
-});
-
 describe("suggestions and counts", () => {
-  it("a folder is added with a trailing slash, a file as is", () => {
-    expect(suggestionPattern({ path: "gui/frontend/test-results", isDir: true })).toBe("gui/frontend/test-results/");
-    expect(suggestionPattern({ path: ".env.local", isDir: false })).toBe(".env.local");
-  });
-
   it.each([
     [1, false, "1 file"],
     [0, false, "0 files"],

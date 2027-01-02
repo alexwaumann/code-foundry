@@ -34,7 +34,7 @@ import { GetBranchesPullRequestsResponseSchema } from "@/gen/codefoundry/v1/gh_p
 import { Code, ConnectError } from "@connectrpc/connect";
 import { invokeCommand } from "./command";
 import { daemon, type DaemonConnection } from "./endpoint";
-import { read, WINDOW } from "./reads";
+import { WINDOW } from "./reads";
 import { ms } from "./timestamp";
 
 // View models for GhService's reads. Generated types stay in src/api.
@@ -209,24 +209,6 @@ export interface ProjectPullRequestsView {
   totalCount: number;
   /** The same search on github.com; "" before the first fetch. */
   searchUrl: string;
-}
-
-/** A tracked repository's default branch head and its checks (DefaultBranchStatus). */
-export interface DefaultBranchView {
-  branch: string;
-  rollup: CheckRollupView;
-  /** The failed checks, failed first by workflow and name. */
-  failing: CheckRunView[];
-  /** When a poll last confirmed this state; null while only an error is known. */
-  fetchedAtMs: number | null;
-  lastError: string;
-}
-
-/** GetRepoActivity, as far as the GUI reads it (the Projects index's Default branch column). */
-export interface RepoActivityView {
-  repoSlug: string;
-  /** Null until a poll included the repository. */
-  defaultBranch: DefaultBranchView | null;
 }
 
 export interface BranchPullRequestsView {
@@ -629,30 +611,6 @@ function toProjectPullRequestsView(p: ProjectPullRequests | undefined): ProjectP
   return { pullRequests: (p?.pullRequests ?? []).map(toPullRequestView), totalCount: p?.totalCount ?? 0, searchUrl: p?.searchUrl ?? "" };
 }
 
-/** The GitHub conclusions of project.list's checks ("timed-out") in the words of the window's ("timed_out"). */
-const conclusionWords = (c: string | undefined): string => (c ?? "").replaceAll("-", "_");
-
-/**
- * A project's repository on GitHub as project.list gives it (its `activity`): its default
- * branch and that branch's checks. Null default branch off GitHub and until a poll read it.
- */
-export async function getRepoActivity(projectId: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<RepoActivityView> {
-  const r = await read("project.list", { project: projectId }, { conn, signal, select: ["items.activity.repo", "items.activity.defaultBranch"] });
-  const a = r.items[0]?.activity;
-  const d = a?.defaultBranch;
-  return {
-    repoSlug: a?.repo ?? "",
-    defaultBranch: d
-      ? {
-          branch: d.branch,
-          rollup: { state: d.checks?.state ?? "none", total: d.checks?.total ?? 0, passed: d.checks?.passed ?? 0, failed: d.checks?.failed ?? 0, pending: d.checks?.pending ?? 0, skipped: d.checks?.skipped ?? 0 },
-          failing: d.failing.map((c) => ({ name: c.name, workflow: c.workflow ?? "", url: c.url ?? "", conclusion: conclusionWords(c.conclusion) })),
-          fetchedAtMs: d.fetchedAt ? Date.parse(d.fetchedAt) : null,
-          lastError: d.error ?? "",
-        }
-      : null,
-  };
-}
 
 export interface BranchPullRequestsQuery {
   repoSlug: string;

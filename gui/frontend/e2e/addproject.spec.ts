@@ -19,10 +19,9 @@ async function openFromPalette(page: Page, command: string): Promise<void> {
   await expect(palette).toHaveCount(0);
 }
 
-// The tabs, the tab each entry opens on with its input focused, the Projects page's Add project, the
-// picker's pinned Add a project… row (last, not preselected, outside the list) and that nothing is
-// invoked: src/components/addproject/AddProjectDialog.test.tsx, src/components/projects/ProjectsIndex.test.tsx,
-// src/components/compose/ProjectPicker.test.tsx. Left: cmd+k and the picker handing off to the dialog.
+// The tabs, the tab each entry opens on with its input focused, the picker's pinned Add a project…
+// row (last, not preselected, outside the list) and that nothing is invoked:
+// src/components/addproject/AddProjectDialog.test.tsx, src/components/compose/ProjectPicker.test.tsx. Left: cmd+k and the picker handing off to the dialog.
 test("the palette and New thread's picker open the dialog, its input focused", async ({ page }) => {
   await openApp(page);
 

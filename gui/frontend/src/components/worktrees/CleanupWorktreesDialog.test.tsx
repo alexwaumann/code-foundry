@@ -16,10 +16,11 @@ vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice:
 
 const { ConfirmDialog } = await import("@/components/confirm/ConfirmDialog");
 const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
-const { cleanupMergedWorktrees } = await import("@/stores/projectActions");
-const { runCommand } = await import("@/stores/commands");
+const { toastCleanupResult } = await import("./openCleanupWorktrees");
+const { runCommand, runCommandForResult } = await import("@/stores/commands");
 const { confirmFirst, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 const { seedWorld } = await import("@/test/projectsWorld");
+const { projectContext } = await import("@/stores/context");
 
 /**
  * worktree.cleanup's own confirm (./openCleanupWorktrees.tsx): the rows from the
@@ -44,11 +45,14 @@ async function settle() {
   });
 }
 
-/** Starts the cleanup the way the project menu does (or the leftover list's button: `inView`) and waits for its question; `done` settles with its answer. */
-async function start(source: { inView?: boolean } = {}): Promise<{ done: Promise<boolean> }> {
+/** Starts the cleanup as a look again does, and waits for its question; `done` settles with whether it ran. */
+async function start(): Promise<{ done: Promise<boolean> }> {
   let done!: Promise<boolean>;
   act(() => {
-    done = cleanupMergedWorktrees("repo-cf", source);
+    done = runCommandForResult("worktree.cleanup", { project: "repo-cf" }, { ctx: projectContext("repo-cf"), quiet: true }).then((res) => {
+      if (res) toastCleanupResult(res.resultJson);
+      return res !== null;
+    });
   });
   await settle();
   return { done };
@@ -158,15 +162,6 @@ describe("CleanupWorktreesDialog", () => {
     fireEvent.click(within(dialog).getByTestId("cleanup-ok"));
     await done;
     expect(notify.mock.calls[0]?.[0].title).toBe("Removed 1 worktree");
-  });
-
-  it("from the leftover list's button (inView) the rows going are the result: no toast", async () => {
-    preview.rows = [row("cf/usage-polish", "merged")];
-    fakeCleanup(preview.rows);
-    const { done } = await start({ inView: true });
-    fireEvent.click(within(screen.getByTestId("cleanup-dialog")).getByTestId("cleanup-ok"));
-    expect(await done).toBe(true);
-    expect(notify).not.toHaveBeenCalled();
   });
 
   it("nothing merged right now: no dialog, a toast that says so, with a fetch and a look again", async () => {
