@@ -28,7 +28,6 @@
  */
 import { useEffect } from "react";
 import { create } from "zustand";
-import { applyLayoutOp } from "@/api/layout";
 import { listRefs, type ProjectView } from "@/api/project";
 import { ATTACHMENT_MIME_TYPES, attachmentMaxBytes, MAX_INLINE_PDF_PAGES, MESSAGE_INLINE_MAX_BYTES, PDF_MIME_TYPE, stageAttachment, stageAttachmentPath } from "@/api/threads";
 import { errorMessage, sendErrorMessage } from "@/api/stream";
@@ -74,7 +73,7 @@ import { requestConfirm } from "./confirm";
 import { showUndoToast } from "./undoToast";
 import { getUiContext } from "./context";
 import { useHealthStore } from "./health";
-import { useLayoutStore } from "./layout";
+import { applyLayout, useLayoutStore } from "./layout";
 import { useProjectsStore } from "./projects";
 import { noteSentFrom, setupDraftJson } from "./setupActions";
 import { THREAD_COMMANDS } from "./threadActions";
@@ -1258,8 +1257,9 @@ export async function retargetComposeTab(tabId: string, from: ComposeTarget, to:
   const moved = draft ? movedDraft(cur, members) : null;
   if (moved) useComposeStore.setState((s) => ({ drafts: { ...s.drafts, [key]: moved } }));
   try {
-    // The daemon keeps the tab's draft param, and the draft's list entry takes the new params.
-    await applyLayoutOp({ op: "set_tab_params", tab: tabId, params: composeTabParams(to) });
+    // The daemon keeps the tab's draft param, and the draft's list entry takes the new params. In the
+    // window's order (applyLayout): a write of this tab's params sent before it does not land after it.
+    await applyLayout({ op: "set_tab_params", tab: tabId, params: composeTabParams(to) });
   } catch (err) {
     notify({ level: "error", title: "Could not move the draft", description: errorMessage(err) });
     return false;
@@ -1268,7 +1268,7 @@ export async function retargetComposeTab(tabId: string, from: ComposeTarget, to:
   if (title) {
     sayTakenOut(key, title, () => {
       useComposeStore.setState((s) => ({ drafts: { ...s.drafts, [key]: { ...cur, attachments: s.drafts[key]?.attachments ?? cur.attachments } } }));
-      applyLayoutOp({ op: "set_tab_params", tab: tabId, params: composeTabParams(was) }).catch((err: unknown) => {
+      applyLayout({ op: "set_tab_params", tab: tabId, params: composeTabParams(was) }).catch((err: unknown) => {
         notify({ level: "error", title: "Could not move the draft back", description: errorMessage(err) });
       });
     });

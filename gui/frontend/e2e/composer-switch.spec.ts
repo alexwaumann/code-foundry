@@ -1,4 +1,6 @@
+import { fromBinary } from "@bufbuild/protobuf";
 import { expect, test, type Page } from "@playwright/test";
+import { InvokeCommandRequestSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { composeProject, openApp, resetMock } from "./fixtures";
 
 /**
@@ -83,6 +85,33 @@ test("the box and the link are Tab stops before the chips; Enter/Space open the 
   await expect(page.getByTestId("composer-input")).toBeFocused();
   await expect(page.getByTestId("composer-project-name")).toHaveText("code-foundry");
   await expect(prompt(page)).toHaveAttribute("data-value", "Keep me");
+});
+
+// The window is slow to hear back from the daemon (a loaded machine): the new composer is on screen
+// before composer.open's answer, and the user picks another project in it. The pick stays.
+test("a project picked in the new composer before composer.open's answer arrives stays picked", async ({ page }) => {
+  let release: () => void = () => undefined;
+  const answered = new Promise<void>((go) => (release = go));
+  await page.route(/\.CommandService\/Invoke$/, async (route) => {
+    const body = route.request().postDataBuffer();
+    if (!body || fromBinary(InvokeCommandRequestSchema, body).name !== "composer.open") return route.continue();
+    const res = await route.fetch();
+    await answered;
+    await route.fulfill({ response: res });
+  });
+  await openApp(page);
+  await composeProject(page, 1);
+  await trigger(page).click();
+  await page.keyboard.type("ghostty");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("composer-project-name")).toHaveText("ghostty-playground");
+  const done = page.waitForEvent("requestfinished", (r) => r.url().endsWith(".CommandService/Invoke") && fromBinary(InvokeCommandRequestSchema, r.postDataBuffer() ?? new Uint8Array()).name === "composer.open");
+  release();
+  await done;
+  // A draft started after the answer is in the layout after anything the answer made the window send.
+  await page.keyboard.type("Keep me");
+  await expect(page.getByTestId("draft-label")).toHaveText("Keep me");
+  await expect(page.getByTestId("composer-project-name")).toHaveText("ghostty-playground");
 });
 
 // "or work without a project" moving the draft and a project row moving it back: unit-tested in src/components/compose/ComposerSets.test.tsx.
