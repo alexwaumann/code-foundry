@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { BACKGROUND, composeProject, expectTooltip, freshCopyByDefault, invocations, invoked, mockPost, mockUrl, openApp, resetMock, row, testPdf, threadsOpenAsTabs } from "./fixtures";
+import { layoutState, type LayoutNode } from "./shell";
 
 /** A 1x1 transparent PNG. */
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
@@ -204,6 +205,13 @@ test("attachments: a pasted image lands as a thumbnail; into an empty prompt, wi
 // another, empty composer. Listed, kept through its tab closing and a reload, cleared when emptied:
 // e2e/shell-sidebar.spec.ts; the draft's identity and the empty composer's rules:
 // src/shell/composerDrafts.test.ts.
+
+/** The params of the space's Projects tab, as the layout keeps them: the page it shows. */
+async function projectsParams(): Promise<unknown> {
+  const tabs = (n: LayoutNode | null): Record<string, unknown>[] => (!n ? [] : n.t === "pane" ? n.tabs : n.kids.flatMap(tabs));
+  return (await layoutState()).spaces.flatMap((sp) => tabs(sp.root)).find((t) => t.kind === "projects")?.params;
+}
+
 test("the draft survives switching away; Esc on an empty draft shows the project", async ({ page }) => {
   await openApp(page);
   await composeProject(page, 3);
@@ -238,7 +246,9 @@ test("the draft survives switching away; Esc on an empty draft shows the project
   await expect(draft).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("composer")).toHaveCount(0);
-  await expect(page.locator('[data-testid="projects-page"][data-page="project"][data-project="repo-gp"]')).toBeVisible();
+  // The page itself: projects-page.spec.ts.
+  await expect(page.locator('[data-testid="shell-tab"][data-kind="projects"][data-active="true"]')).toBeVisible();
+  await expect.poll(projectsParams).toEqual({ project: "repo-gp" });
 });
 
 test("image chips: inserted at the caret, one unit for arrows and Backspace, × asks while referenced, sent as references", async ({ page }) => {

@@ -12,7 +12,7 @@ import { PROJECTS_INDEX, useUiStore } from "@/stores/ui";
 import { endWorkspaceRename, useWorkspaceRenameStore } from "@/stores/workspaceRename";
 import { useWorkspacesStore } from "@/stores/workspaces";
 import { WorkspaceIcon } from "./bits";
-import { usePageScroll } from "./pageHooks";
+import { useFocusOnMount, usePageScroll } from "./pageHooks";
 import { PagePicker, ProjectsCrumb } from "./PagePicker";
 import { WorkspaceInstructions } from "./WorkspaceInstructions";
 import { WorkspaceNameEditor } from "./WorkspaceNameEditor";
@@ -20,7 +20,6 @@ import { WorkspaceProjects } from "./WorkspaceProjects";
 import { openThread, useWorkspaceThreads } from "./workspaceHooks";
 import { WorkspaceThreads } from "./WorkspaceThreads";
 import { WorkspaceTitle } from "./WorkspaceTitle";
-import { useServesFocusRequests } from "@/shell/paneContext";
 
 /** The workspace's member ids by project name (lib/workspaceCard.ts membersByName); the stored order is by id. */
 function useMembersByName(workspaceId: string): string[] {
@@ -73,12 +72,7 @@ export function WorkspacePage({ workspaceId, pageKey }: { workspaceId: string; p
   const [widthRef, width] = useWidth(1200);
   const compact = width < PROJECT_TITLE_COMPACT_BELOW;
   const scrollRef = usePageScroll(pageKey, widthRef);
-  // On mount the page takes the keyboard, unless it opens in a shell pane without the focus.
-  const takesFocus = useServesFocusRequests();
-  useEffect(() => {
-    if (takesFocus) rootRef.current?.focus({ preventScroll: true });
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, []);
+  useFocusOnMount(rootRef);
 
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-region="content" aria-label={name} data-testid="projects-page" data-page="workspace" data-workspace={workspaceId}>

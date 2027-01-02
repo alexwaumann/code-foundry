@@ -579,17 +579,58 @@ describe("custom plugin pages", () => {
       view.unmount();
     });
 
-    it("has nothing to switch to in the tab menu: no view of the app's is under it", async () => {
+    it("keeps the original it replaced one switch away in the tab menu, while the app has it", async () => {
       enable();
       setPlugins([views, replacement]);
       choose("");
       const view = open();
       await tick();
       await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
-      mount();
+      const first = mount();
       expect(screen.queryByText(original)).toBeNull();
-      expect(() => { chooseTabItem("host-pr", "Switch to Original"); }).toThrow();
-      expect(() => { chooseTabItem("host-pr", "Switch to Built-in"); }).toThrow();
+      chooseTabItem("host-pr", "Switch to Original");
+      expect(messages).toContainEqual({ type: "close", id: first });
+      expect(screen.getByText(original)).toBeTruthy();
+      chooseTabItem("host-pr", "Switch to Built-in");
+      expect(screen.queryByText(original)).toBeNull();
+      expect(mount()).not.toBe(first);
+      view.unmount();
+      // Without it, or behind a chosen plugin, there is nothing to switch to.
+      const bare = render(<DefaultView view="pr" target="pr:owner/repo#42" tabId="host-bare">{null}</DefaultView>);
+      await tick();
+      await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
+      expect(() => { chooseTabItem("host-bare", "Switch to Original"); }).toThrow();
+      expect(() => { chooseTabItem("host-bare", "Switch to Built-in"); }).toThrow();
+      bare.unmount();
+    });
+
+    it("has the page hand in what was typed a moment ago before it switches to the original", async () => {
+      enable();
+      setPlugins([views, replacement]);
+      choose("");
+      const view = open();
+      await tick();
+      await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
+      const first = mount();
+      receive(first, { type: "cf:view:ready" });
+      receive(first, { type: "cf:view:unheld", on: true });
+      expect(isUnheld("host-pr")).toBe(true);
+      const asked = () => messages.flatMap(m => m.type === "post" && (m.data as { type?: string } | undefined)?.type === "cf:view:handIn" ? [m.data as { id: number }] : []);
+      chooseTabItem("host-pr", "Switch to Original");
+      await waitFor(() => { expect(asked()).toHaveLength(1); });
+      // The page stays until it answers.
+      expect(screen.queryByText(original)).toBeNull();
+      receive(first, { type: "cf:view:handedIn", id: asked()[0]?.id, held: true });
+      await waitFor(() => { expect(screen.getByText(original)).toBeTruthy(); });
+      expect(messages).toContainEqual({ type: "close", id: first });
+      expect(useConfirmStore.getState().pending).toBeNull();
+      view.unmount();
+    });
+
+    it("draws nothing before the plugins are known, rather than the original the built-in will replace", () => {
+      usePluginsStore.setState({ byName: {}, order: [], loaded: false });
+      const view = open();
+      expect(screen.queryByText(original)).toBeNull();
       view.unmount();
     });
 

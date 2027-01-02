@@ -47,7 +47,7 @@ import { useWorkspacesStore } from "@/stores/workspaces";
 import { endWorkspaceRename, useWorkspaceRenameStore } from "@/stores/workspaceRename";
 import { HeaderButton, KindIcon, Pill, SectionHeader, StatusDot, WorkspaceIcon } from "./bits";
 import { DefaultBranch } from "./DefaultBranch";
-import { usePageScroll } from "./pageHooks";
+import { useFocusOnMount, usePageScroll } from "./pageHooks";
 import { useProjectKind } from "@/components/icons/projectKind";
 import { projectMenu, workspaceMenu } from "./menus";
 import { ProjectNameEditor } from "./ProjectNameEditor";
@@ -58,7 +58,6 @@ import { useProjectLastMs, useProjectOrder, useWorkspaceLastMs, useWorkspaceOrde
 import { useWorkspaceTerminal } from "./workspaceHooks";
 import { WORKSPACE_MENU_PARTS } from "./WorkspaceMenuParts";
 import { WorkspaceNameEditor } from "./WorkspaceNameEditor";
-import { useServesFocusRequests } from "@/shell/paneContext";
 
 const SEP = "\u0001";
 
@@ -410,12 +409,7 @@ export function ProjectsIndex({ pageKey }: { pageKey: string }) {
   const workspaceCols = useMemo(() => workspaceColumns(columns), [columns]);
   const projectTemplate = template(projectCols);
   const workspaceTemplate = template(workspaceCols);
-  // On mount the page takes the keyboard, unless it opens in a shell pane without the focus.
-  const takesFocus = useServesFocusRequests();
-  useEffect(() => {
-    if (takesFocus) rootRef.current?.focus({ preventScroll: true });
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, []);
+  useFocusOnMount(rootRef);
   const empty = loaded && order.length === 0;
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-region="content" aria-label="Projects" data-testid="projects-page" data-page="index">

@@ -91,6 +91,35 @@ afterEach(() => {
   cleanup();
 });
 
+describe("on mount the index takes the keyboard", () => {
+  /** A menu holding the keyboard, as Radix marks one: open, or closing once an item was picked. */
+  function menuWithFocus(state: "open" | "closed"): { item: HTMLElement; remove: () => void } {
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("data-state", state);
+    const item = document.createElement("button");
+    menu.append(item);
+    document.body.append(menu);
+    item.focus();
+    return { item, remove: () => { menu.remove(); } };
+  }
+
+  it("from a menu that closes as it opens (the pick that opened it, such as Switch to Original)", () => {
+    const menu = menuWithFocus("closed");
+    renderIndex();
+    expect(document.activeElement).toBe(list());
+    menu.remove();
+  });
+
+  it("but not from a menu the user opened before it drew (it stood in late for its built-in)", () => {
+    const menu = menuWithFocus("open");
+    renderIndex();
+    expect(list()).toBeTruthy();
+    expect(document.activeElement).toBe(menu.item);
+    menu.remove();
+  });
+});
+
 describe("the index's project rows", () => {
   it("a row per project by last activity, its kind, status sentence, pills, setup links and age", async () => {
     // sketches gets the newest thread; writing has none, so it goes last.

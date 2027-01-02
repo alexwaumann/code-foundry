@@ -97,12 +97,12 @@ export async function threadsOpenAsTabs(): Promise<void> {
 }
 
 /**
- * The Projects tab as the app's own plugin draws it (plugins/bundled/projects), for its specs: the
- * app maps it once the switch lands, and until then the mock maps it here, by the same path as the
- * other built-ins. The switch takes this out.
+ * The Projects tab as the app's own original draws it, for its specs: the app keeps it one switch
+ * away in the tab menu while the user tries the built-in Projects package, and the mock without
+ * that built-in draws it as before the switch. It goes with the original.
  */
-export async function projectsBuiltIn(): Promise<void> {
-  await mockPost("built-ins?on=projects");
+export async function originalProjectsViews(): Promise<void> {
+  await mockPost("built-ins?off=projects");
 }
 
 /**

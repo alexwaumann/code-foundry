@@ -221,29 +221,21 @@ const appBuiltIns: Readonly<Record<string, { package: string; surface: string }>
   pr: { package: "pull-requests", surface: "detail" },
   file: { package: "file-viewer", surface: "file" },
   diff: { package: "diff-viewer", surface: "diff" },
+  projects: { package: "projects", surface: "page" },
 };
 export const mockBuiltIns: Record<string, { package: string; surface: string }> = { ...appBuiltIns };
 
-/** Built-ins written but not yet the app's: builtin.go adds a kind when its package replaces the
- * original. POST /__mock/built-ins?on=projects makes one the app's own for its specs, as the switch will. */
-const comingBuiltIns: Readonly<Record<string, { package: string; surface: string }>> = {
-  projects: { package: "projects", surface: "page" },
-};
+/** The built-ins whose originals the app still keeps for the user's trial (DefaultView's Switch to
+ * Original): only these have a view of the app's own to go back to. They go with the original. */
+const keptOriginals: Readonly<Record<string, true>> = { projects: true };
 
-/** A kind that is not in `known`: a spec that names it has a typo, or names a view that has no such thing. */
-function unknownKind(kinds: readonly string[], known: Readonly<Record<string, unknown>>, what: string): void {
-  const unknown = kinds.filter((kind) => !Object.hasOwn(known, kind));
-  if (unknown.length > 0) throw new Error(`no ${what} for ${unknown.join(", ")}: the kinds are ${Object.keys(known).join(", ")}`);
-}
-
-/** The app as it will be once these views have built-ins (POST /__mock/built-ins?on=projects); the
- * store then lists their packages (MockPlugins.builtInsChanged). The reset takes them away. */
-export function builtInsOn(kinds: readonly string[]): void {
-  unknownKind(kinds, comingBuiltIns, "coming built-in");
-  for (const kind of kinds) {
-    const b = comingBuiltIns[kind];
-    if (b) mockBuiltIns[kind] = { ...b };
-  }
+/** The app as it was before these views had built-ins (POST /__mock/built-ins?off=projects): the
+ * specs of the originals that the app keeps for the user's trial draw them so, and the store no
+ * longer lists their packages (MockPlugins.builtInsChanged). The reset puts them back. */
+export function builtInsOff(kinds: readonly string[]): void {
+  const unknown = kinds.filter((kind) => !Object.hasOwn(keptOriginals, kind));
+  if (unknown.length > 0) throw new Error(`no original for ${unknown.join(", ")}: the kinds are ${Object.keys(keptOriginals).join(", ")}`);
+  for (const kind of kinds) Reflect.deleteProperty(mockBuiltIns, kind);
 }
 
 export function resetBuiltIns(): void {
@@ -648,15 +640,17 @@ export class MockPlugins {
     this.dataDirs = new Set(["hello"]);
   }
 
-  /** Lists the packages of the built-ins turned on since the reset (builtInsOn) as the seed lists the
-   * app's own, so that they draw by the same path. */
+  /** Drops the packages of the built-ins turned off since the reset (builtInsOff), as a daemon
+   * without them in its map would not list them: a bundled package that is no built-in is not
+   * installed until the user installs it. */
   builtInsChanged(): void {
-    for (const p of seedPlugins().plugins) {
-      if (p.install?.kind !== "bundled" || this.plugins.has(p.name)) continue;
-      this.plugins.set(p.name, p);
-      this.packaged.set(p.name, p.manifest);
-      this.logBufs.set(p.name, seedLog(p));
-      this.changed(p);
+    const builtIn = new Set(Object.values(mockBuiltIns).map((b) => b.package));
+    for (const p of [...this.plugins.values()]) {
+      if (p.install?.kind !== "bundled" || builtIn.has(p.name)) continue;
+      this.plugins.delete(p.name);
+      this.packaged.delete(p.name);
+      this.logBufs.delete(p.name);
+      this.removed(p.name);
     }
   }
 

@@ -30,6 +30,8 @@ var builtIns = map[string]BuiltIn{
 	"pr":   {Package: "pull-requests", Surface: "detail"},
 	"file": {Package: "file-viewer", Surface: "file"},
 	"diff": {Package: "diff-viewer", Surface: "diff"},
+	// The original Projects pages stay one switch away in the tab menu while the user tries this.
+	"projects": {Package: "projects", Surface: "page"},
 }
 
 // BuiltIns are the app's built-in views, by kind: Options.BuiltIns unless a test sets its own.

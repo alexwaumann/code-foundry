@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { infoCardOff, mockPost, openApp, openProjectPage, resetMock, row } from "./fixtures";
+import { infoCardOff, mockPost, openApp, openProjectPage, originalProjectsViews, resetMock, row } from "./fixtures";
 
 /**
  * A copy shows where it was pressed: what only the real theme CSS shows is the check's
@@ -40,6 +40,9 @@ const checkColour = (el: Locator) => el.locator("svg[data-copied]").evaluate((sv
 for (const scheme of ["dark", "light"] as const) {
   test(`${scheme}: a copy's check is the success colour, on a copy button and on the card's branch row`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
+    // The original Projects page's copy button, which the app keeps one switch away while the user
+    // tries the built-in. It goes with the original.
+    await originalProjectsViews();
     await openApp(page);
     await openProjectPage(page, "repo-cf");
     const copy = page.getByTestId("details-copy-path");

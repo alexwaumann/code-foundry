@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockPost, openWorkspacePage, resetMock, SHOWN_PAGE } from "./fixtures";
+import { mockPost, openWorkspacePage, originalProjectsViews, resetMock, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 import { paneOf } from "./shell";
 import { openProjectsTab } from "./shell-pages";
@@ -13,6 +13,8 @@ import { openProjectsTab } from "./shell-pages";
 
 test.beforeEach(async () => {
   await resetMock();
+  // The original Projects pages, which the app keeps one switch away while the user tries the built-in.
+  await originalProjectsViews();
 });
 
 const body = (page: Page, id: string) => page.locator(`[data-testid="workspace"][data-workspace="${id}"]`);

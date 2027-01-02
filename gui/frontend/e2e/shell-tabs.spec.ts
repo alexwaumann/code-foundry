@@ -16,6 +16,8 @@ import { diffTab, keyboardPane, stripTabs } from "./shell-surfaces";
  */
 
 const projects = { id: "t-proj", kind: "projects", title: "Projects" };
+/** What draws the Projects tab: its built-in's page, or what stands in for the page view here. */
+const PROJECTS_BODY = '[data-testid="plugin-surface"][data-kind="plugin.projects.page"]';
 
 test.beforeEach(async () => {
   await resetMock();
@@ -56,7 +58,7 @@ test("tabs are keyboard reachable: arrows move, Enter and Space activate, Tab re
   await expect(tabs.nth(1)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-  await expect(paneOf(page, "p-2").getByTestId("projects-page")).toBeVisible();
+  await expect(paneOf(page, "p-2").locator(PROJECTS_BODY)).toBeVisible();
   await tabs.nth(0).focus();
   await page.keyboard.press(" ");
   await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
@@ -66,7 +68,7 @@ test("tabs are keyboard reachable: arrows move, Enter and Space activate, Tab re
   await expect(paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-active] [data-testid="shell-tab-close"]')).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(tabs).toHaveCount(1);
-  await expect(paneOf(page, "p-2").getByTestId("projects-page")).toBeVisible();
+  await expect(paneOf(page, "p-2").locator(PROJECTS_BODY)).toBeVisible();
 });
 
 test("the palette hands the keyboard back to the pane it was opened from", async ({ page }) => {

@@ -1,13 +1,12 @@
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
-import { projectsBuiltIn } from "./fixtures";
 import { nativePages } from "./page-port";
 import { paneNode, type LayoutNode } from "./shell";
 import { openLayout, PROJECTS_TAB } from "./shell-pages";
 import { pageIn } from "./prPages";
 
 /**
- * The Projects tab in the whole app, as the app's own plugin draws it (plugins/bundled/projects,
- * served by the mock from that folder). The mock answers its reads from the same world as the
+ * The Projects tab in the whole app, as its built-in draws it (plugins/bundled/projects, served by
+ * the mock from that folder). The mock answers its reads from the same world as the
  * window's (mock/pageReads.ts).
  */
 
@@ -29,18 +28,12 @@ export const navRow = (frame: FrameLocator, key: string): Locator => frame.locat
 /** The page's list, which has the keyboard while the page has it. */
 export const pageList = (frame: FrameLocator): Locator => frame.locator("[data-focus-root]");
 
-/** The plugin draws the Projects tab from here on; before the app opens. */
-export async function chooseProjectsPlugin(page: Page): Promise<void> {
-  await projectsBuiltIn();
-  await nativePages(page);
-}
-
 /**
- * The app showing `root` with the plugin drawing its Projects tab, focus on `focus`: the page in
+ * The app showing `root` with its Projects tab in the page view, focus on `focus`: the page in
  * pane `paneId`, its list drawn.
  */
 export async function openProjectsLayout(page: Page, root: LayoutNode, focus: string, paneId = focus): Promise<FrameLocator> {
-  await chooseProjectsPlugin(page);
+  await nativePages(page);
   await openLayout(page, root, focus);
   const frame = await pageIn(page, paneId);
   await expect(pageList(frame)).toBeVisible();
