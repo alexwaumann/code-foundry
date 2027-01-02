@@ -189,6 +189,9 @@ message CleanupWorktreesResponse {
   // Removed worktrees (their state just before removal), in the project's order, with
   // why each could go. With dry_run, the ones that would be.
   repeated RemovedWorktree removed = 4;
+  // Worktrees that would go but that an undo keeps for a while: an archive's, until it runs
+  // out. reason says until when.
+  repeated RemovedWorktree kept = 5;
 }
 
 // Why a cleanup could remove a worktree, for a short label ("merged", "squash-merged",

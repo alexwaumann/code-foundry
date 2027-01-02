@@ -153,7 +153,7 @@ var (
 	// SpaceNew is space.new.
 	SpaceNew = action[SpaceNewArgs, *LayoutChange]("space.new", AnyPage, changes("layout.get"), "Make a new, empty space after the others. Without a name it is called \"Space <n>\".")
 	// SpaceRemove is space.remove.
-	SpaceRemove = action[SpaceRemoveArgs, *LayoutChange]("space.remove", AnyPage, changes("layout.get", "thread.list"), "Remove a space (default: the current one): its tabs and panes close, and its threads move to another space (to; default the space on its left) or, with archive, are all archived. The last space cannot be removed.")
+	SpaceRemove = action[SpaceRemoveArgs, *LayoutChange]("space.remove", AnyPage, changes("layout.get", "thread.list", "undo.list"), "Remove a space (default: the current one): its tabs and panes close, and its threads move to another space (to; default the space on its left) or, with archive, are all archived. The last space cannot be removed.")
 	// SpaceRename is space.rename.
 	SpaceRename = action[SpaceRenameArgs, *LayoutChange]("space.rename", AnyPage, changes("layout.get"), "Rename a space (default: the current one).")
 	// TabClose is tab.close.
@@ -163,7 +163,7 @@ var (
 	// TabMove is tab.move.
 	TabMove = action[TabMoveArgs, *LayoutChange]("tab.move", AnyPage, changes("layout.get"), "Move a tab (default: the focused one): into a pane's strip (pane, at index from 0), into a new pane beside a pane or a tab (beside with edge; edge alone splits it off its own pane), onto an edge of the whole pane area (outer), or to another space's focused pane (space). A thread's own tab does not change space: move the thread (thread.space.move).")
 	// TabRename is tab.rename.
-	TabRename = action[TabRenameArgs, *LayoutChange]("tab.rename", AnyPage, changes("layout.get", "thread.list"), "Rename a tab (default: the focused tab). A thread's tab renames the thread (as thread.rename; in the app, inline in the sidebar); a terminal's tab takes a name of its own, kept until auto gives it back its automatic name. Other tabs are named by what they show.")
+	TabRename = action[TabRenameArgs, *LayoutChange]("tab.rename", AnyPage, changes("layout.get", "thread.list", "undo.list"), "Rename a tab (default: the focused tab). A thread's tab renames the thread (as thread.rename; in the app, inline in the sidebar); a terminal's tab takes a name of its own, kept until auto gives it back its automatic name. Other tabs are named by what they show.")
 	// TabReopen is tab.reopen.
 	TabReopen = action[TabReopenArgs, *LayoutChange]("tab.reopen", AnyPage, changes("layout.get", "terminal.list"), "Reopen the most recently closed tab or pane of a space (default: the current one), as the user closed it (the app's closes and the CLI's outside a thread are recorded, at most 20 per space). A tab goes back into its pane at its place, a pane beside the panes it sat beside; a thread's tab opens the thread with its remembered tabs; a terminal's starts a fresh shell where the old one started. What can no longer come back (a thread archived, a file gone) is skipped and dropped; what is open again is focused.")
 	// TerminalQuick is terminal.quick.

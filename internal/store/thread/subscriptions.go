@@ -997,11 +997,12 @@ func (s *subscriptions) syncWatchLocked() {
 }
 
 // forgetLocked deletes the subscriptions of thread id and those to it, and drops the
-// wakes still queued for it (a wake must not bring an archived thread back). Callers
+// wakes still queued for it (a wake must not bring an archived thread back). gone are the
+// subscriptions it deleted, but a snooze's, for an archive's undo (archive_undo.go). Callers
 // hold m.mu.
-func (m *Manager) forgetLocked(id, why string) {
+func (m *Manager) forgetLocked(id, why string) (gone []Subscription) {
 	if m.subs == nil {
-		return
+		return nil
 	}
 	s := m.subs
 	s.mu.Lock()
@@ -1010,6 +1011,9 @@ func (m *Manager) forgetLocked(id, why string) {
 	for sid, r := range s.byID {
 		if r.s.SubscriberID == id || (r.s.TargetKind == TargetThread && r.s.TargetID == id) {
 			ids = append(ids, sid)
+			if r.snooze == nil {
+				gone = append(gone, r.s)
+			}
 		}
 	}
 	if q, ok := s.queues[id]; ok {
@@ -1029,11 +1033,12 @@ func (m *Manager) forgetLocked(id, why string) {
 		delete(s.noted, id)
 	}
 	if len(ids) == 0 {
-		return
+		return nil
 	}
 	slices.Sort(ids)
 	s.removeLocked(ids)
 	m.log.Info("wake subscriptions deleted with their thread", "thread", id, "why", why, "subscriptions", ids)
+	return gone
 }
 
 // Unsubscribe implements Store. A subscriber that waited on the target may wait on

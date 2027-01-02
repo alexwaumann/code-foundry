@@ -1588,7 +1588,7 @@ export interface CommandTypes {
     /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
     focus?: boolean;
   }, LayoutChange | null];
-  /** Remove a space (default: the current one): its tabs and panes close, and its threads move to another space (to; default the space on its left) or, with archive, are all archived. The last space cannot be removed. The result waits for the page's watches of layout.get, thread.list. */
+  /** Remove a space (default: the current one): its tabs and panes close, and its threads move to another space (to; default the space on its left) or, with archive, are all archived. The last space cannot be removed. The result waits for the page's watches of layout.get, thread.list, undo.list. */
   "space.remove": [{
     /** The space (an id, a unique id suffix, or its name; default: the current one; from inside a thread, required) */
     space?: string;
@@ -1645,7 +1645,7 @@ export interface CommandTypes {
     /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
     focus?: boolean;
   }, LayoutChange | null];
-  /** Rename a tab (default: the focused tab). A thread's tab renames the thread (as thread.rename; in the app, inline in the sidebar); a terminal's tab takes a name of its own, kept until auto gives it back its automatic name. Other tabs are named by what they show. The result waits for the page's watches of layout.get, thread.list. */
+  /** Rename a tab (default: the focused tab). A thread's tab renames the thread (as thread.rename; in the app, inline in the sidebar); a terminal's tab takes a name of its own, kept until auto gives it back its automatic name. Other tabs are named by what they show. The result waits for the page's watches of layout.get, thread.list, undo.list. */
   "tab.rename": [{
     /** The tab (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters) */
     tab?: string;
@@ -1749,7 +1749,7 @@ export interface CommandTypes {
     /** A theme id, e.g. github-dark */
     theme: string;
   }, Theme | null];
-  /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of layout.get, pr.get, terminal.list, thread.list, thread.read, worktree.list. */
+  /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of layout.get, pr.get, terminal.list, thread.list, thread.read, undo.list, worktree.list. */
   "thread.archive": [{
     /** false: unarchive it. true if left out. */
     archived?: boolean;

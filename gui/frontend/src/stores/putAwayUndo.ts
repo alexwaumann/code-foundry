@@ -12,13 +12,16 @@
  * confirmation shows nothing, and so do an unsnooze and an unarchive. Its toast replaces the
  * command's success toast.
  *
- * Undo reinstates the previous reminder (clear only for a new snooze) or unarchives. A
- * woken thread's tab comes back where the snooze closed it (the daemon's layout, in place of the
- * New thread tab the snooze left when nothing was typed in it); an unarchived thread's tab is
- * opened again here, where it was. The thread whose tab had the focus gets it back. An archive's
- * Undo also brings back what the archive took with it: the worker threads it archived (those
- * below the thread that were live then and are still archived), the pin, and the unsent draft
- * (shell/composerDrafts.ts restoreArchivedDraft).
+ * A snooze's Undo reinstates the previous reminder (clear only for a new snooze). A woken
+ * thread's tab comes back where the snooze closed it (the daemon's layout, in place of the New
+ * thread tab the snooze left when nothing was typed in it).
+ *
+ * An archive's Undo is the daemon's (internal/command/commands_thread_archive_undo.go), which
+ * this window's toast offers in its own words (stores/undos.ts lookUndos). It brings back the
+ * threads, the workers archived with them, the pins, the reminders and the subscriptions. What
+ * is only the window's comes back here once this window's undo.run of it succeeded, keyed by
+ * the undo of the archive's answer: each thread's tab where it was, and the unsent draft
+ * (shell/composerDrafts.ts restoreArchivedDraft). The thread whose tab had the focus gets it back.
  */
 import { createElement } from "react";
 import { AlarmClock, Archive, Bookmark } from "lucide-react";
@@ -32,12 +35,13 @@ import { severalThreads, threadTargets } from "@/lib/threadBatch";
 import { focusTabNow, runLayoutCommand } from "@/shell/commands";
 import { createdUnder } from "@/lib/inSidebar";
 import { restoreArchivedDraft } from "@/shell/composerDrafts";
-import { runCommandForResult, watchCommands } from "./commands";
+import { runCommandForResult, watchCommands, type CommandResult } from "./commands";
 import { showUndoToast } from "./undoToast";
 import { useLayoutStore, type LayoutState, type TabEntry } from "./layout";
 import { focusedTab } from "./selectionBridge";
 import { useThreadsStore, type ThreadsData } from "./threads";
 import { threadContext } from "./threadActions";
+import { lookUndos, whenUndone, type UndoLook } from "./undos";
 
 /** How long Undo waits for a woken thread's tab to come back before it focuses it anyway. */
 const BACK_MS = 2000;
@@ -68,8 +72,6 @@ export interface PutAway extends PutAwayAction {
   places: Record<string, TabPlace>;
   /** The thread the window opened in the place of the last one put away (stores/nextThread.ts); absent: none. */
   next?: string;
-  /** An archive's threads that were pinned then (the archive unpins them). */
-  pinned?: string[];
   /** An archive's worker threads: every thread below one of `ids`, not one of them, live then (the archive takes them with it). */
   workers?: string[];
   /** A re-snooze's previous reminders, grouped for one command per distinct one. */
@@ -79,6 +81,9 @@ export interface PutAway extends PutAwayAction {
   /** An archive that ended Claude's turn while it worked: the title says that Claude stopped (the question that went, 61). */
   stopped?: boolean;
 }
+
+/** A snooze or a save for later, which this window undoes itself. */
+type Snoozed = PutAway & { kind: "snooze" | "save" };
 
 interface ReminderGroup {
   /** thread.snooze's args; null: the threads had no reminder (thread.snooze --snoozed=false). */
@@ -139,16 +144,20 @@ export function undoDescription(names: readonly string[], workers = 0): string {
 
 const ICONS = { snooze: AlarmClock, save: Bookmark, archive: Archive } as const;
 
-/** Shows the undo toast for p, in place of one showing; `madeIn` as UndoToast's. */
-export function showUndo(p: PutAway, now = Date.now(), madeIn: Element | null = null): void {
-  showUndoToast({
+/** What the undo toast of p says, and where it shows. */
+function putAwayLook(p: PutAway, now: number): UndoLook & { title: string; level: "neutral" } {
+  return {
+    level: "neutral",
     position: "bottom-left",
-    madeIn,
     icon: createElement(ICONS[p.kind]),
     title: p.summary ?? undoTitle(p, now),
     description: createElement("span", { className: "block truncate", "data-undo-names": "" }, undoDescription(p.names, p.workers?.length ?? 0)),
-    undo: () => void undo(p),
-  });
+  };
+}
+
+/** Shows the undo toast for a snooze p, in place of one showing; `madeIn` as UndoToast's. */
+export function showUndo(p: Snoozed, now = Date.now(), madeIn: Element | null = null): void {
+  showUndoToast({ ...putAwayLook(p, now), madeIn, undo: () => void undo(p) });
 }
 
 /** A thread command on the threads (`thread`, a comma list), quiet: what it undoes shows. */
@@ -180,18 +189,7 @@ function reminderGroups(ids: readonly string[], byId: ThreadsData["byId"]): Remi
   return [...groups.values()];
 }
 
-async function undo(p: PutAway): Promise<void> {
-  if (p.kind === "archive") {
-    const workers = (p.workers ?? []).filter(isArchived);
-    const done = new Set(await onIds("thread.archive", { archived: "false" }, [...p.ids, ...workers]));
-    const restored = p.ids.filter((id) => done.has(id));
-    // After the unarchive, so it only pins (thread.pin --pinned true on an archived thread unarchives it).
-    for (const id of p.pinned ?? []) if (done.has(id)) await runCommandForResult("thread.pin", { thread: id, pinned: "true" }, { ctx: threadContext(id), quiet: true });
-    // Before the tabs open, so each opens with its text.
-    for (const id of restored) restoreArchivedDraft(id);
-    for (const id of restored) await reopen(id, p.places[id], p.focused === id);
-    return;
-  }
+async function undo(p: Snoozed): Promise<void> {
   // Reinstating a reminder leaves the thread snoozed. Only a successful unsnooze wakes a tab.
   const woken: string[] = [];
   for (const { args, ids } of p.reminders ?? [{ args: null, ids: p.ids }]) {
@@ -271,6 +269,39 @@ async function focusWhenBack(id: string): Promise<void> {
   else await runLayoutCommand("thread.open", { thread: id, focus: "true" });
 }
 
+/**
+ * What this window's archives closed of its own, by the undo of the archive's answer, until this
+ * window takes that undo back (drawBack). The oldest go past KEPT, as many as undo.list keeps.
+ */
+const archived = new Map<string, PutAway>();
+const KEPT = 50;
+
+function keepArchived(undoId: string, p: PutAway): void {
+  archived.set(undoId, p);
+  for (const old of archived.keys()) if (archived.size > KEPT) archived.delete(old);
+}
+
+/** Opens again the tabs, with their drafts, of the threads that this window's undo.run of undoId put back. */
+async function drawBack(undoId: string, res: CommandResult): Promise<void> {
+  const p = archived.get(undoId);
+  if (!p) return;
+  let ran: { done?: string[]; kept?: string[] };
+  try {
+    ran = JSON.parse(res.resultJson || "{}") as typeof ran;
+  } catch {
+    return;
+  }
+  const done = new Set(ran.done ?? []);
+  const back = p.ids.filter((id) => done.has(id));
+  // What the undo keeps for another run comes back then.
+  const rest = p.ids.filter((id) => !done.has(id));
+  if (rest.length && ran.kept?.length) archived.set(undoId, { ...p, ids: rest });
+  else archived.delete(undoId);
+  // Before the tabs open, so each opens with its text.
+  for (const id of back) restoreArchivedDraft(id);
+  for (const id of back) await reopen(id, p.places[id], p.focused === id);
+}
+
 /** What the window shows of the threads a command is about to put away. */
 function snapshot(a: PutAwayAction, byId: ThreadsData["byId"], s: LayoutState, picked: readonly string[], next = ""): PutAway {
   const front = s.loaded ? focusedTab(s) : null;
@@ -290,38 +321,69 @@ function snapshot(a: PutAwayAction, byId: ThreadsData["byId"], s: LayoutState, p
   };
 }
 
-/** What archiving ids takes beyond their tabs: their pins, and the live threads below them (the daemon's cascade, the createdBy tree). */
-function archiveTakes(ids: readonly string[], byId: ThreadsData["byId"], requested: readonly string[]): Pick<PutAway, "pinned" | "workers"> {
+/** The live threads below ids that archiving them takes along (the daemon's cascade, the createdBy tree), for the toast. */
+function archiveTakes(ids: readonly string[], byId: ThreadsData["byId"], requested: readonly string[]): Pick<PutAway, "workers"> {
   const picked = new Set(requested);
   return {
-    pinned: ids.filter((id) => byId[id]?.pinned === true),
     workers: Object.values(byId)
       .filter((t) => !picked.has(t.id) && t.archivedAtMs === null && ids.some((root) => createdUnder(byId, t.id, root)))
       .map((t) => t.id),
   };
 }
 
+/** The put-away that a command about to run makes, read from the window as it is, once it answers: null for none. */
+function putAwayAfter(name: string, args: Readonly<Record<string, string>>, ctx: UiContextView): ((res: CommandResult) => PutAway | null) | null {
+  const a = putAwayOf(name, args, ctx);
+  if (!a) return null;
+  // A list or layout event can arrive before Invoke answers. Use the immutable snapshots
+  // from before the call, but only for rows the daemon actually put away.
+  const { byId } = useThreadsStore.getState();
+  const layout = useLayoutStore.getState();
+  return ({ batch }) => {
+    const done = batch && new Set(batch.done);
+    const ids = done ? a.ids.filter((id) => done.has(id)) : a.ids;
+    if (!ids.length) return null;
+    const p = snapshot({ ...a, ids }, byId, layout, a.ids, args.next);
+    if (batch?.failed.length) p.summary = batch.summary;
+    // The archive does not ask before it ends a turn that works: it says so instead.
+    if (a.kind === "archive" && ids.some((id) => byId[id]?.status === "busy")) p.stopped = true;
+    return p;
+  };
+}
+
 /** Starts showing the undo toast after this window's put-aways; returns the stop. */
 export function startPutAwayUndo(): () => void {
-  return watchCommands((name, args, ctx) => {
-    const a = putAwayOf(name, args, ctx);
-    if (!a) return null;
-    // A list or layout event can arrive before Invoke answers. Use the immutable snapshots
-    // from before the call, but only for rows the daemon actually put away.
-    const { byId } = useThreadsStore.getState();
-    const layout = useLayoutStore.getState();
+  const stopWatch = watchCommands((name, args, ctx) => {
+    const after = putAwayAfter(name, args, ctx);
+    if (!after) return null;
     // The dialog it was run in, read before a question of its own opens (stores/undos.ts startUndos).
     const madeIn = topModal();
-    return ({ batch }) => {
-      const done = batch && new Set(batch.done);
-      const ids = done ? a.ids.filter((id) => done.has(id)) : a.ids;
-      if (!ids.length) return false;
-      const p = snapshot({ ...a, ids }, byId, layout, a.ids, args.next);
-      if (batch?.failed.length) p.summary = batch.summary;
-      // The archive no longer asks before it ends a turn that works: it says so instead.
-      if (a.kind === "archive" && ids.some((id) => byId[id]?.status === "busy")) p.stopped = true;
-      showUndo(p, Date.now(), madeIn);
+    return (res) => {
+      const p = after(res);
+      if (!p) return false;
+      if (p.kind === "archive") {
+        // Its toast is the daemon's undo's (lookUndos below).
+        if (res.undo) keepArchived(res.undo.id, p);
+        return false;
+      }
+      showUndo({ ...p, kind: p.kind }, Date.now(), madeIn);
       return true;
     };
   });
+  // An archive's undo, in the words and the place of a snooze's.
+  const stopLook = lookUndos((name, args, ctx) => {
+    const after = name === "thread.archive" ? putAwayAfter(name, args, ctx) : null;
+    if (!after) return null;
+    return (res) => {
+      const p = after(res);
+      return p && putAwayLook(p, Date.now());
+    };
+  });
+  const stopUndone = whenUndone((undoId, res) => void drawBack(undoId, res));
+  return () => {
+    stopWatch();
+    stopLook();
+    stopUndone();
+    archived.clear();
+  };
 }

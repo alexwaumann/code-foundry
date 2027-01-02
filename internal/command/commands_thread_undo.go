@@ -15,6 +15,7 @@ type ThreadUndoBackend interface {
 	Stands(c threadstore.Change) (undo.Where, string)
 	// WorkspaceName is the name of workspace ref (an id or a name); ref when it is not known.
 	WorkspaceName(ref string) string
+	ArchiveUndoBackend
 }
 
 // threadUndo is the undo of thread.rename, thread.edit, thread.project.add and
@@ -103,15 +104,20 @@ func threadNamed(ctx context.Context, b ThreadBackend, id string) (string, error
 // renameUndoLabel is what thread.rename's call does, as its toast says: "Renamed “A” to “B”".
 func renameUndoLabel(b ThreadBackend) func(ctx context.Context, c Context, a Args) (string, error) {
 	return func(ctx context.Context, _ Context, a Args) (string, error) {
-		of, err := threadNamed(ctx, b, a.String("thread"))
-		if err != nil {
-			return "", err
-		}
-		if a.Bool("auto") {
-			return "Renamed " + of + " by its task", nil
-		}
-		return "Renamed " + of + " to “" + strings.TrimSpace(a.String("name")) + "”", nil
+		return threadRenameLabel(ctx, b, a.String("thread"), a.String("name"), a.Bool("auto"))
 	}
+}
+
+// threadRenameLabel is what renaming thread to name, or with auto by its task, does, as its toast says.
+func threadRenameLabel(ctx context.Context, b ThreadBackend, thread, name string, auto bool) (string, error) {
+	of, err := threadNamed(ctx, b, thread)
+	if err != nil {
+		return "", err
+	}
+	if auto {
+		return "Renamed " + of + " by its task", nil
+	}
+	return "Renamed " + of + " to “" + strings.TrimSpace(name) + "”", nil
 }
 
 // editUndoLabel is what thread.edit's call does, as undo.list and its toast say.

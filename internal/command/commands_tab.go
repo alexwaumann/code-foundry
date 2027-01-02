@@ -68,7 +68,7 @@ func (l layout) tabCommands() []Command {
 		l.tabClose(),
 		l.reopenCommand(),
 		{
-			Name: "tab.rename", Title: "Rename Tab", Category: layoutCategory, Page: &PageAction{Changes: []string{"layout.get", "thread.list"}},
+			Name: "tab.rename", Title: "Rename Tab", Category: layoutCategory, Page: &PageAction{Changes: []string{"layout.get", "thread.list", "undo.list"}},
 			JSON: layoutJSON,
 			Description: "Rename a tab (default: the focused tab). A thread's tab renames the thread (as thread.rename; in the app, " +
 				"inline in the sidebar); a terminal's tab takes a name of its own, kept until --auto gives it back its automatic " +
@@ -85,6 +85,7 @@ func (l layout) tabCommands() []Command {
 					"(thread.rename --auto), a terminal's tab drops its own name for what runs in it.",
 			}},
 			NoIndex: true,
+			Undo:    l.tabRenameUndo(),
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				if a.Bool("auto") && a.String("name") != "" {
 					return Result{}, InvalidArg("auto", "give a name or --auto, not both")
@@ -181,6 +182,29 @@ func (l layout) renameTab(ctx context.Context, uctx Context, a Args, name string
 		msg = fmt.Sprintf("renamed tab %s to %q", tb.ID, name)
 	}
 	return layoutResult(uctx, c, msg), nil
+}
+
+// tabRenameUndo is tab.rename's undo. A thread's tab renames the thread, which its store
+// records as for thread.rename (threadUndo), and which goes back the same way. Another tab's
+// name records nothing, so it has none.
+func (l layout) tabRenameUndo() *Undo {
+	if l.thread == nil {
+		return nil
+	}
+	return threadUndo(l.thread, func(ctx context.Context, c Context, a Args) (string, error) {
+		snap, err := l.state()
+		if err != nil {
+			return "", err
+		}
+		_, _, tb, err := l.tab(snap.State, c, a, "tab")
+		if err != nil {
+			return "", err
+		}
+		if tb.Kind != "thread" {
+			return "Renamed tab " + tb.ID, nil
+		}
+		return threadRenameLabel(ctx, l.thread, tb.Thread, a.String("name"), a.Bool("auto"))
+	})
 }
 
 // renameThread names a thread from its tab: name, or with auto a generated one.

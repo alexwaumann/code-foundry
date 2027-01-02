@@ -88,6 +88,8 @@ func cleanupAbandoned(path string, snap *thread.Snapshot, removed []thread.Remov
 func cleanupHold(path string, threads []holder, terminals []terminal.Terminal) string {
 	thread, term := cleanupHolder(path, threads, terminals)
 	switch {
+	case thread != nil && thread.Why != "":
+		return thread.Why
 	case thread != nil && thread.Name != "":
 		return "thread " + thread.Name + " is on it"
 	case thread != nil:
@@ -130,10 +132,12 @@ func cleanupHolders(threads *thread.Manager, terminals terminal.Store) func() fu
 }
 
 // holder is a thread that holds a path for the cleanup rule: its cwd, or one of its
-// checkouts (checkoutThreads).
+// checkouts (checkoutThreads); or a worktree that an undo holds, with why and no thread
+// (undoHolds).
 type holder struct {
 	ID, Name string
 	Cwd      string
+	Why      string
 }
 
 // inside reports whether p is root or below it. Both are snapshot paths (cleaned,

@@ -328,28 +328,29 @@ func (m *Manager) updateFor(ctx context.Context, id string, persist bool, fn fun
 }
 
 // saveRow writes s, and the parts of ctx's call's undo in the same transaction: the row is
-// saved even when the undo cannot be, which then the call goes on without.
-func (m *Manager) saveRow(ctx context.Context, s Thread, parts []undo.Part) error {
+// saved even when the undo cannot be, which then the call goes on without. recorded says
+// whether the parts went in the undo.
+func (m *Manager) saveRow(ctx context.Context, s Thread, parts []undo.Part) (recorded bool, _ error) {
 	ctx = context.WithoutCancel(ctx)
 	if len(parts) == 0 || undo.From(ctx) == nil {
-		return saveThread(ctx, m.opts.DB, s)
+		return false, saveThread(ctx, m.opts.DB, s)
 	}
 	tx, err := m.opts.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("thread: save %s: %w", s.ID, err)
+		return false, fmt.Errorf("thread: save %s: %w", s.ID, err)
 	}
 	err = saveThread(ctx, tx, s)
 	if err == nil {
 		if rerr := undo.Record(ctx, tx, parts...); rerr != nil {
 			_ = tx.Rollback()
 			m.log.Error("record the undo of a thread's change", "thread", s.ID, "err", rerr)
-			return saveThread(ctx, m.opts.DB, s)
+			return false, saveThread(ctx, m.opts.DB, s)
 		}
 		err = tx.Commit()
 	}
 	if err != nil {
 		_ = tx.Rollback()
-		return fmt.Errorf("thread: save %s: %w", s.ID, err)
+		return false, fmt.Errorf("thread: save %s: %w", s.ID, err)
 	}
-	return nil
+	return true, nil
 }

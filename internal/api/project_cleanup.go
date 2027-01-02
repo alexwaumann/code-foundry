@@ -20,6 +20,13 @@ func (h *Project) WithCleanupHold(hold func(project.Worktree) string) *Project {
 	return h
 }
 
+// WithCleanupKept sets what else CleanupWorktrees, and not RemoveWorktree, asks before removing
+// a worktree: why an undo keeps it for a while (an archive's, until it runs out), or "".
+func (h *Project) WithCleanupKept(kept func(project.Worktree) string) *Project {
+	h.cleanupKept = kept
+	return h
+}
+
 // WithCleanupAbandoned sets how CleanupWorktrees tells a worktree whose threads are all
 // archived or removed (project.CleanupOptions.Abandoned), and what it tells of each
 // worktree right before removing it (Removing); nil for either is nothing.
@@ -45,8 +52,21 @@ func (h *Project) CleanupWorktrees(ctx context.Context, req *connect.Request[v1.
 	if err != nil {
 		return nil, workspaceError(err)
 	}
+	hold, keptBy := h.cleanupHold, map[string]bool{}
+	if kept := h.cleanupKept; kept != nil {
+		hold = func(w project.Worktree) string {
+			if h.cleanupHold != nil {
+				if why := h.cleanupHold(w); why != "" {
+					return why
+				}
+			}
+			why := kept(w)
+			keptBy[w.Path] = why != ""
+			return why
+		}
+	}
 	res, err := project.Cleanup(ctx, h.cleanup, project.CleanupOptions{
-		ProjectID: r.ID, Path: req.Msg.GetPath(), DryRun: req.Msg.GetDryRun(), Hold: h.cleanupHold,
+		ProjectID: r.ID, Path: req.Msg.GetPath(), DryRun: req.Msg.GetDryRun(), Hold: hold,
 		Abandoned: h.cleanupAbandoned, Removing: h.cleanupRemoving,
 	})
 	if err != nil {
@@ -59,6 +79,11 @@ func (h *Project) CleanupWorktrees(ctx context.Context, req *connect.Request[v1.
 	out := &v1.CleanupWorktreesResponse{ProjectId: res.ProjectID}
 	for _, w := range res.Removed {
 		out.Removed = append(out.Removed, &v1.RemovedWorktree{Worktree: worktreeToProto(w.Worktree), Reason: w.Reason, Kind: cleanupKindToProto(w.Kind)})
+	}
+	for _, w := range res.Skipped {
+		if keptBy[w.Worktree.Path] {
+			out.Kept = append(out.Kept, &v1.RemovedWorktree{Worktree: worktreeToProto(w.Worktree), Reason: w.Reason})
+		}
 	}
 	return connect.NewResponse(out), nil
 }

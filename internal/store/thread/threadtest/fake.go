@@ -508,11 +508,31 @@ func (f *Fake) PutAwaySelf(ctx context.Context, id string, p thread.PutAway) (th
 // Archive records "Archive <id> <archived>". Archiving disconnects a live thread
 // (reason "closed"), unpins and unsnoozes it and sets ArchivedAt to Now unless already
 // set; unarchiving clears ArchivedAt only. No shells are involved, and nothing cascades.
-func (f *Fake) Archive(_ context.Context, id string, archived bool) (thread.Thread, error) {
-	return f.mutate(fmt.Sprintf("Archive %s %t", id, archived), id, func(s *thread.Thread) error {
+func (f *Fake) Archive(ctx context.Context, id string, archived bool) (thread.Thread, error) {
+	var part *undo.Part
+	s, err := f.mutate(fmt.Sprintf("Archive %s %t", id, archived), id, func(s *thread.Thread) error {
 		if !archived {
+			if a, ok := thread.UndoingArchiveIn(ctx, id); ok {
+				if w, why := thread.StandsArchived(*s, true, a); w != undo.AsLeft {
+					return fmt.Errorf("%w: %s", undo.ErrMoved, cmp.Or(why, "it is not archived"))
+				}
+				s.Pinned = s.Pinned || a.Pinned
+				if r := a.Reminder; r != nil && r.Event == nil && !s.Snoozed() {
+					s.SnoozedUntil, s.SavedAt = time.UnixMilli(r.Until), time.UnixMilli(r.Saved)
+					if r.Until == 0 {
+						s.SnoozedUntil = time.Time{}
+					}
+					if r.Saved == 0 {
+						s.SavedAt = time.Time{}
+					}
+				}
+			}
 			s.ArchivedAt = time.Time{}
 			return nil
+		}
+		if s.ArchivedAt.IsZero() && undo.From(ctx) != nil {
+			p := thread.Archived{Thread: id, At: f.Now().UnixMilli(), HoldsWorktree: true, Pinned: s.Pinned, Reminder: thread.ReminderOf(*s)}.Part()
+			part = &p
 		}
 		if err := f.refuseResident(id, "archived"); err != nil {
 			return err
@@ -526,6 +546,29 @@ func (f *Fake) Archive(_ context.Context, id string, archived bool) (thread.Thre
 		}
 		return nil
 	})
+	if err == nil && part != nil && f.DB != nil {
+		err = recordUndo(ctx, f.DB, []undo.Part{*part})
+	}
+	return s, err
+}
+
+// StandsArchived implements thread.Store.
+func (f *Fake) StandsArchived(a thread.Archived) (undo.Where, string) {
+	f.mu.Lock()
+	s, ok := f.byID[a.Thread]
+	f.mu.Unlock()
+	return thread.StandsArchived(s, ok, a)
+}
+
+// FinishArchived implements thread.Store: it records "FinishArchived <id>" where the thread
+// still stands as the archive left it.
+func (f *Fake) FinishArchived(a thread.Archived) {
+	if w, _ := f.StandsArchived(a); w != undo.AsLeft {
+		return
+	}
+	f.mu.Lock()
+	_ = f.record("FinishArchived " + a.Thread)
+	f.mu.Unlock()
 }
 
 // Snooze records "Snooze <id> <until RFC3339 ms>" ("Snooze <id> -" to unsnooze).

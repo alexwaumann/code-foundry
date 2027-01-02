@@ -272,6 +272,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		WithCleanupHold(func(w project.Worktree) string {
 			return cleanupHold(w.Path, checkoutThreads(st.thread.Snapshot(), st.thread.CheckoutsOf), st.terminal.List(context.Background()))
 		}).
+		// Not worktree.delete's: removing one that an undo holds is the user's decision.
+		WithCleanupKept(func(w project.Worktree) string { return st.holds.why(w.Path) }).
 		WithCleanupAbandoned(abandonedBy(st.thread), beforeRemoval(log, st.thread.RememberHead)).
 		WithWorktreeRemoved(st.thread.RememberHead).
 		WithBaseFromOrigin(baseFromOrigin(st.settings)).
@@ -374,7 +376,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		},
 		plugins:  func() pageop.Plugins { return pluginReads },
 		commands: commands,
-	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, artifacts: artifacts, workspaces: st.workspace, actions: st.action, terminals: st.terminal, holds: cleanupHolders(st.thread, st.terminal), operations: st.operations, requests: requests, unsaved: st.unsaved, undos: st.undo})
+	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, artifacts: artifacts, workspaces: st.workspace, actions: st.action, terminals: st.terminal, holds: cleanupHolders(st.thread, st.terminal), kept: st.holds.look, operations: st.operations, requests: requests, unsaved: st.unsaved, undos: st.undo})
 	if err != nil {
 		return fmt.Errorf("plugins: %w", err)
 	}

@@ -22,7 +22,7 @@ export function recordThemeUndo(world: World, threadId: string, change: ThemeCha
       if (ran.refused.length === 0) world.logs.markUndone(threadId, undoId);
       return Promise.resolve(ran);
     },
-    () => world.themes.undoStands(change),
+    { stands: () => world.themes.undoStands(change) },
   );
   undoId = json ? (JSON.parse(json) as { undoId: string }).undoId : "";
   return undoId;

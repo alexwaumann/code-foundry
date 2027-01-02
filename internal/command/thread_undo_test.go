@@ -240,3 +240,18 @@ func TestSpaceMoveUndo(t *testing.T) {
 		t.Errorf("ran %+v: second is back already, Login moved on", ran)
 	}
 }
+
+// A thread's tab renames the thread, and its undo is the rename's.
+func TestTabRenameUndo(t *testing.T) {
+	e := newThreadUndoEnv(t)
+	res := e.run(t, "tab.rename", map[string]string{"tab": "t-a", "name": "Sign in"})
+	if res.Undo == nil || res.Undo.Label != "Renamed “Login” to “Sign in”" || res.Undo.Class != pageapi.UndoExact {
+		t.Fatalf("undo %+v", res.Undo)
+	}
+	if ran := e.undo(t, res.Undo); len(ran.Refused) != 0 {
+		t.Fatalf("refused %+v", ran.Refused)
+	}
+	if got := e.login(t); got != loginAtFirst {
+		t.Errorf("put back: %q, want %q", got, loginAtFirst)
+	}
+}

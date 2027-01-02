@@ -27,6 +27,7 @@ const { archiveThreads, markThreadsUnread, removeThreads, saveThreadsForLater, s
 const { moveThreadsToSpace, runSpaceDrop } = await import("@/shell/spaceActions");
 const { clearSidebarSelection, selectedSidebarThreads, setSidebarOrder, toggleSidebarRow } = await import("./sidebarSelection");
 const { runCommandForResult } = await import("./commands");
+const { startUndos } = await import("./undos");
 const { answerConfirm, useConfirmStore } = await import("./confirm");
 const { useThreadsStore } = await import("./threads");
 const { resetLayout } = await import("./layout");
@@ -59,13 +60,39 @@ const invoked = () => invokeCommand.mock.calls.map((c) => ({ name: c[0] as strin
 
 let stop: () => void = () => {};
 
+/** The archives the daemon answered with an undo, by the undo's id: the threads each archived. */
+const archives = new Map<string, string[]>();
+
+/** The daemon: an archive's answer has an undo, whose undo.run puts back every thread it archived. */
+function daemon(name: string, c: typeof ctx, args: Record<string, string>) {
+  if (name === "thread.archive" && args.archived !== "false") {
+    const id = `u-${String(archives.size + 1)}`;
+    const ids = (args.thread || c.activeThreadId).split(",");
+    archives.set(id, ids);
+    return Promise.resolve({ message: "done", resultJson: "", undo: { id, label: `Archived ${ids.join(", ")}`, action: "Undo" } });
+  }
+  if (name === "undo.run") return Promise.resolve({ message: "done", resultJson: ran(args.undo ?? "", archives.get(args.undo ?? "") ?? []) });
+  return Promise.resolve({ message: "done", resultJson: "" });
+}
+
+/** undo.run's answer (pageapi.UndoRan). */
+function ran(undoId: string, done: string[], kept: string[] = []): string {
+  return JSON.stringify({ undoId, done, refused: kept.map((part) => ({ part, code: "unavailable", error: "busy" })), kept });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-  invokeCommand.mockResolvedValue({ message: "done", resultJson: "" });
+  archives.clear();
+  invokeCommand.mockImplementation(daemon);
   useThreadsStore.setState({ byId: { "s-1": thread("s-1", "Fix the login bug"), "s-2": thread("s-2", "Write docs"), "s-3": thread("s-3", "") }, order: ["s-1", "s-2", "s-3"] });
   resetLayout();
-  stop = startPutAwayUndo();
+  const stopUndos = startUndos();
+  const stopPutAway = startPutAwayUndo();
+  stop = () => {
+    stopPutAway();
+    stopUndos();
+  };
 });
 
 afterEach(() => {
@@ -80,6 +107,13 @@ function batch(done: string[], refused: string[]) {
   return { resultJson: JSON.stringify({ done, failed, rev: 0 }), message: "server summary", exitCode: failed.length ? 1 : 0 };
 }
 
+/** An archive's batch answer, with the daemon's undo of what it archived. */
+function archived(done: string[], refused: string[]) {
+  const id = `u-${String(archives.size + 1)}`;
+  archives.set(id, done);
+  return { ...batch(done, refused), undo: { id, label: `Archived ${done.join(", ")}`, action: "Undo" } };
+}
+
 describe("a bulk command with refusals", () => {
   const ids = ["s-1", "s-2", "s-3"];
   beforeEach(() => {
@@ -88,14 +122,14 @@ describe("a bulk command with refusals", () => {
   });
 
   it("names and undoes just the successes in selection order, even when the daemon ran the focused row last", async () => {
-    invokeCommand.mockResolvedValueOnce(batch(["s-3", "s-1"], ["s-2"]));
+    invokeCommand.mockResolvedValueOnce(archived(["s-3", "s-1"], ["s-2"]));
     expect(await archiveThreads(ids, true)).toBe(false);
     expect(selectedSidebarThreads()).toEqual(["s-2"]);
     expect(notify).toHaveBeenCalledTimes(1);
-    expect(lastUndo()).toMatchObject({ title: "2 archived, 1 failed", description: { props: { children: "Fix the login bug and s-3" } } });
+    expect(lastUndo()).toMatchObject({ level: "neutral", title: "2 archived, 1 failed", description: { props: { children: "Fix the login bug and s-3" } } });
     runUndo();
     await vi.waitFor(() => {
-      expect(invoked().at(-1)).toEqual({ name: "thread.archive", args: { thread: "s-1,s-3", archived: "false" } });
+      expect(invoked().at(-1)).toEqual({ name: "undo.run", args: { undo: "u-1" } });
     });
     expect(selectedSidebarThreads()).toEqual(["s-2"]);
   });
@@ -170,6 +204,27 @@ describe("an archive of a thread that works", () => {
   it("says nothing of Claude for an idle one", async () => {
     expect(await archiveThread("s-1", true)).toBe(true);
     expect(lastUndo()).toMatchObject({ title: "Archived" });
+  });
+});
+
+describe("an archive's toast", () => {
+  it("is the daemon's undo in the words of a put-away, by the thread list", async () => {
+    invokeCommand.mockResolvedValueOnce({ message: "done", resultJson: "", undo: { id: "u-9", label: "Archived “Fix the login bug”", action: "Undo", loses: "Its background work was stopped" } });
+    await archiveThread("s-1", true);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(lastUndo()).toMatchObject({ level: "neutral", position: "bottom-left", title: "Archived", description: { props: { children: "Fix the login bug" } } });
+    invokeCommand.mockClear();
+    runUndo();
+    await vi.waitFor(() => {
+      expect(invoked()).toEqual([{ name: "undo.run", args: { undo: "u-9" } }]);
+    });
+  });
+
+  it("is the command's success alone when the daemon gave no undo", async () => {
+    invokeCommand.mockResolvedValueOnce({ message: "archived thread s-1", resultJson: "" });
+    await archiveThread("s-1", true);
+    expect(undoToasts()).toHaveLength(0);
+    expect(notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ level: "success" }));
   });
 });
 
@@ -348,12 +403,12 @@ describe("Undo", () => {
     expect(undoToasts()).toHaveLength(1);
   });
 
-  it("unarchives several with ids", async () => {
+  it("takes an archive of several back with the daemon's undo", async () => {
     await archiveThreads(["s-1", "s-2"], true);
     invokeCommand.mockClear();
     expect(runUndo()).toBe(true);
     await vi.waitFor(() => {
-      expect(invoked()).toEqual([{ name: "thread.archive", args: { archived: "false", thread: "s-1,s-2" } }]);
+      expect(invoked()).toEqual([{ name: "undo.run", args: { undo: "u-1" } }]);
     });
   });
 
@@ -405,7 +460,7 @@ describe("Undo", () => {
     await vi.waitFor(() => {
       expect(applyLayoutOp).toHaveBeenCalledWith({ op: "open_thread", thread: "s-1", compose: "t-c", focus: true });
     });
-    expect(invoked()).toContainEqual({ name: "thread.archive", args: { archived: "false", thread: "s-1" } });
+    expect(invoked()).toContainEqual({ name: "undo.run", args: { undo: "u-1" } });
   });
 
   it("opens it beside the composer once the user typed in it (a draft), at its old place", async () => {
@@ -429,7 +484,7 @@ describe("Undo", () => {
     runUndo();
     await vi.waitFor(() => {
       expect(invoked()).toEqual([
-        { name: "thread.archive", args: { archived: "false", thread: "s-1" } },
+        { name: "undo.run", args: { undo: "u-1" } },
         { name: "thread.open", args: { thread: "s-1", pane: "p-1", index: "0", focus: "true" } },
       ]);
     });
@@ -473,65 +528,35 @@ describe("Undo", () => {
       useThreadsStore.setState({ byId });
     };
 
-    it("a refused lead contributes neither pins nor workers to another row's Undo", async () => {
-      invokeCommand.mockResolvedValueOnce(batch(["s-2"], ["s-1"]));
+    it("names no worker of a refused lead", async () => {
+      invokeCommand.mockResolvedValueOnce(archived(["s-2"], ["s-1"]));
       await archiveThreads(["s-1", "s-2"], true);
       expect(lastUndo().description).toMatchObject({ props: { children: "Write docs" } });
-      archivedNow("s-2", "w-1", "w-2");
-      invokeCommand.mockClear();
-      runUndo();
-      await vi.waitFor(() => {
-        expect(invoked()).toEqual([{ name: "thread.archive", args: { thread: "s-2", archived: "false" } }]);
-      });
     });
 
-    it("a partial unarchive leaves a still archived lead unpinned and closed", async () => {
-      await seedLayout(layoutOf([space(pane("p-1", [tab("t-1", "thread", "s-1")]), "p-1")]));
-      await archiveThreads(["s-1", "s-2"], true);
-      await seedLayout(layoutOf([space(pane("p-1", [tab("t-c", "compose")]), "p-1")], 2));
-      invokeCommand.mockClear();
-      invokeCommand.mockResolvedValueOnce(batch(["s-2"], ["s-1"]));
-      runUndo();
-      await vi.waitFor(() => {
-        expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "1 unarchived, 1 failed" }));
-      });
-      expect(invoked()).toEqual([{ name: "thread.archive", args: { thread: "s-1,s-2", archived: "false" } }]);
-      expect(applyLayoutOp).not.toHaveBeenCalled();
-    });
-
-    it("brings back the workers it archived, never one archived before, then the pin; the toast names them", async () => {
+    it("names the workers it takes along, never one archived before", async () => {
       await archiveThread("s-1", true);
       expect(lastUndo().description).toMatchObject({ props: { children: "Alpha Lead and its 2 worker threads" } });
-      archivedNow("s-1", "w-1", "w-2");
-      invokeCommand.mockClear();
-      runUndo();
-      await vi.waitFor(() => {
-        expect(invoked()).toEqual([
-          { name: "thread.archive", args: { archived: "false", thread: "s-1,w-1,w-2" } },
-          { name: "thread.pin", args: { thread: "s-1", pinned: "true" } },
-        ]);
-      });
     });
 
-    it("leaves out a worker no longer archived when Undo runs (unarchived meanwhile, or its archive failed)", async () => {
-      await archiveThread("s-1", true);
-      archivedNow("s-1", "w-1");
-      invokeCommand.mockClear();
-      runUndo();
-      await vi.waitFor(() => {
-        expect(invoked()).toContainEqual({ name: "thread.archive", args: { archived: "false", thread: "s-1,w-1" } });
-      });
-    });
-
-    it("pins nothing that was not pinned; a worker picked with its lead is listed once", async () => {
+    it("names a worker picked with its lead once", async () => {
       await archiveThreads(["s-2", "w-1"], true);
       expect(lastUndo().description).toMatchObject({ props: { children: "Write docs and Worker one and 1 worker thread" } });
-      archivedNow("s-2", "w-1", "w-2");
+    });
+
+    it("a partial undo leaves a lead it did not put back closed", async () => {
+      await seedLayout(layoutOf([space(pane("p-1", [tab("t-1", "thread", "s-1")]), "p-1")]));
+      await archiveThreads(["s-1", "s-2"], true);
+      archivedNow("s-1", "s-2", "w-1", "w-2");
+      await seedLayout(layoutOf([space(pane("p-1", [tab("t-c", "compose")]), "p-1")], 2));
       invokeCommand.mockClear();
+      invokeCommand.mockResolvedValueOnce({ message: "put back 1 of 2: s-1 was archived again since", resultJson: ran("u-1", ["s-2"]), exitCode: 1 });
       runUndo();
       await vi.waitFor(() => {
-        expect(invoked()).toEqual([{ name: "thread.archive", args: { archived: "false", thread: "s-2,w-1,w-2" } }]);
+        expect(notify).toHaveBeenCalledWith(expect.objectContaining({ level: "warning" }));
       });
+      expect(invoked()).toEqual([{ name: "undo.run", args: { undo: "u-1" } }]);
+      expect(applyLayoutOp).not.toHaveBeenCalled();
     });
 
     it("a snooze's Undo wakes the thread alone: no workers, no pin", async () => {
@@ -542,6 +567,71 @@ describe("Undo", () => {
       await vi.waitFor(() => {
         expect(invoked()).toEqual([{ name: "thread.snooze", args: { snoozed: "false", thread: "s-1" } }]);
       });
+    });
+  });
+
+  describe("the tabs an archive closed", () => {
+    /** s-1 and s-2 side by side, s-1 focused. */
+    const both = () => seedLayout(layoutOf([space(row("r", [pane("p-1", [tab("t-1", "thread", "s-1")]), pane("p-2", [tab("t-2", "thread", "s-2")])]), "p-1")]));
+    const opened = () => invoked().filter((c) => c.name === "thread.open").map((c) => c.args.thread);
+    /** Lets what the answer set off run (only Date is faked here). */
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+    it("come back for the threads the undo put back, and the rest once another run of the undo puts them back", async () => {
+      await both();
+      await archiveThreads(["s-1", "s-2"], true);
+      await seedLayout(layoutOf([space(row("r", [pane("p-1", [tab("t-3", "prs")]), pane("p-2", [tab("t-4", "prs")])]), "p-1")], 2));
+      invokeCommand.mockClear();
+      // s-1's way back waits on something that passes: the undo keeps it for another run.
+      invokeCommand.mockResolvedValueOnce({ message: "", resultJson: ran("u-1", ["s-2"], ["s-1"]), exitCode: 1 });
+      runUndo();
+      await vi.waitFor(() => {
+        expect(opened()).toEqual(["s-2"]);
+      });
+      // Run again from the palette.
+      invokeCommand.mockResolvedValueOnce({ message: "", resultJson: ran("u-1", ["s-1"]) });
+      await runCommandForResult("undo.run", { undo: "u-1" }, { ctx });
+      await vi.waitFor(() => {
+        expect(opened()).toEqual(["s-2", "s-1"]);
+      });
+    });
+
+    it("come back after the palette's undo.run as after the toast's", async () => {
+      await both();
+      await archiveThread("s-2", true);
+      dismissUndo();
+      invokeCommand.mockClear();
+      await runCommandForResult("undo.run", { undo: "u-1" }, { ctx });
+      await vi.waitFor(() => {
+        expect(invoked()).toContainEqual({ name: "thread.open", args: { thread: "s-2", pane: "p-2", index: "0" } });
+      });
+    });
+
+    it.each([
+      { name: "an undo.run that failed", answer: () => Promise.reject(new Error("the undo ran out")) },
+      { name: "an undo.run that put nothing back", answer: () => Promise.resolve({ message: "", resultJson: ran("u-1", []), exitCode: 1 }) },
+      { name: "an answer it cannot read", answer: () => Promise.resolve({ message: "", resultJson: "?" }) },
+    ])("stay closed after $name", async ({ answer }) => {
+      await both();
+      await archiveThread("s-1", true);
+      invokeCommand.mockClear();
+      invokeCommand.mockImplementationOnce(answer);
+      runUndo();
+      await vi.waitFor(() => {
+        expect(invoked()).toEqual([{ name: "undo.run", args: { undo: "u-1" } }]);
+      });
+      await settled();
+      expect(opened()).toEqual([]);
+    });
+
+    it("stay closed after an undo of another change than their archive", async () => {
+      await both();
+      await archiveThread("s-1", true);
+      invokeCommand.mockClear();
+      invokeCommand.mockResolvedValueOnce({ message: "", resultJson: ran("u-7", ["s-1"]) });
+      await runCommandForResult("undo.run", { undo: "u-7" }, { ctx });
+      await settled();
+      expect(opened()).toEqual([]);
     });
   });
 
@@ -578,7 +668,7 @@ describe("Undo", () => {
     invokeCommand.mockClear();
     runUndo();
     await vi.waitFor(() => {
-      expect(invoked()).toEqual([{ name: "thread.archive", args: { archived: "false", thread: "s-1" } }]);
+      expect(invoked()).toEqual([{ name: "undo.run", args: { undo: "u-1" } }]);
     });
   });
 });
@@ -689,7 +779,7 @@ describe("keys while an undo toast shows", () => {
         expect(press("z", true, button).defaultPrevented).toBe(true);
         expect(undoShowing()).toBe(false);
         await vi.waitFor(() => {
-          expect(invoked()).toContainEqual({ name: "thread.archive", args: { thread: "s-2", archived: "false" } });
+          expect(invoked()).toContainEqual({ name: "undo.run", args: { undo: "u-2" } });
         });
       });
 

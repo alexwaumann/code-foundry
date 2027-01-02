@@ -23,16 +23,19 @@ func (m *Manager) unwatchForArchive(id, by string) {
 	defer m.mu.Unlock()
 	m.markArchivingLocked(id, by)
 	m.replyArchivedLocked(id, by) // before the archive forgets the reply-waits on it
-	m.unwatchForArchiveLocked(id)
+	gone := m.unwatchForArchiveLocked(id)
+	if rec, ok := m.recs[id]; ok {
+		rec.archiveSubs = append(rec.archiveSubs, gone...) // for the archive's undo (archive_undo.go)
+	}
 }
 
 // unwatchForArchiveLocked forgets thread id's wakes before an archive closes it; the
-// subscribers that waited on it are re-evaluated (waiting.go). Callers hold m.mu, and
-// not m.subs.mu.
-func (m *Manager) unwatchForArchiveLocked(id string) {
+// subscribers that waited on it are re-evaluated (waiting.go). gone are the subscriptions it
+// deleted (forgetLocked). Callers hold m.mu, and not m.subs.mu.
+func (m *Manager) unwatchForArchiveLocked(id string) (gone []Subscription) {
 	s := m.subs
 	if s == nil {
-		return
+		return nil
 	}
 	subscribers := s.subscribersOf(id)
 	s.mu.Lock()
@@ -62,8 +65,9 @@ func (m *Manager) unwatchForArchiveLocked(id string) {
 		}
 	}
 	s.mu.Unlock()
-	m.forgetLocked(id, "archived")
+	gone = m.forgetLocked(id, "archived")
 	m.rewaitLocked(subscribers)
+	return gone
 }
 
 // archivedTargets drops the parts about threads archived since they fired (snap has

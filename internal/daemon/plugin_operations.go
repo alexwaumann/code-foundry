@@ -33,8 +33,10 @@ type ownData struct {
 	workspaces workspaceDirs
 	actions    action.Store
 	terminals  terminal.Store
-	// holds is what keeps worktrees from cleanup besides Git (cleanupHolders).
+	// holds is what keeps worktrees from cleanup besides Git (cleanupHolders), kept why an
+	// undo holds one (undoHolds.look).
 	holds      func() func(path string) (thread, terminal string)
+	kept       func() func(path string) string
 	operations *operation.Journal
 	requests   pageop.Requests
 	unsaved    *unsaved.Store
@@ -65,7 +67,7 @@ func pageProviders(events *bus.Bus, github *api.Gh, git project.CheckoutReader, 
 		Bus: events, Gh: github, PullRequests: github, Git: git, Files: files, Links: links, Thread: threads, Threads: pageop.NewThreads(store, api.ThreadMessages()), Project: projects, Workspace: workspaces,
 		ThreadPullRequest: facts.threadPullRequest, Checkout: facts.Checkout, CheckEdit: finder.CheckEdit, Unsaved: own.unsaved, Desktop: apps,
 		ReadWorkspaceFolders: own.workspaces.EnsureDirs,
-		Actions:              own.actions, Terminals: own.terminals, CleanupHolds: own.holds, Operations: own.operations, Requests: own.requests,
+		Actions:              own.actions, Terminals: own.terminals, CleanupHolds: own.holds, CleanupKept: own.kept, Operations: own.operations, Requests: own.requests,
 		Settings: app.settings, Update: app.update, Notification: app.notification, Skill: app.skill, Health: app.health, App: app.process,
 		Themes: app.themes, ThemeReports: app.reports, Plugins: app.plugins, Commands: app.commands,
 		Finder: finder, AppSkills: app.appSkills, Artifacts: own.artifacts, Ember: own.ember, Memory: own.memory, Searches: own.search, Dictation: own.dictation, Undos: own.undos,

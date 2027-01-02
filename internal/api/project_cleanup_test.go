@@ -107,3 +107,57 @@ func TestProjectCleanupWorktreesReportsRemovedOnly(t *testing.T) {
 		})
 	}
 }
+
+// A worktree that would go, which an undo keeps for a while, stays and is listed as kept,
+// with why; one that a thread holds is neither removed nor listed as kept.
+func TestProjectCleanupWorktreesListsKept(t *testing.T) {
+	b := bus.New()
+	fake := projecttest.New(b)
+	const why = "kept until 3:27 PM, so the archive can be undone"
+	var held, kept string
+	h := NewProject(fake, b).
+		WithCleanupHold(func(w project.Worktree) string {
+			if w.Path == held {
+				return "thread Fix login is on it"
+			}
+			return ""
+		}).
+		WithCleanupKept(func(w project.Worktree) string {
+			if w.Path == kept || w.Path == held {
+				return why
+			}
+			return ""
+		})
+	ctx := context.Background()
+	reg, err := h.Register(ctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: "/code/proj"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := reg.Msg.GetProject().GetId()
+	paths := map[string]string{}
+	for _, br := range []string{"cf/kept", "cf/held", "cf/gone"} {
+		w, err := fake.CreateWorktree(ctx, project.CreateWorktreeOptions{ProjectID: id, Branch: br})
+		if err != nil {
+			t.Fatal(err)
+		}
+		paths[br] = w.Path
+		w.Managed, w.Head, w.CreatedHead, w.CreatedAt = true, "c2", "c1", time.Now().Add(-time.Hour)
+		w.Status = project.Status{BaseRef: "origin/main", RefreshedAt: time.Now()}
+		fake.UpdateWorktree(w)
+	}
+	held, kept = paths["cf/held"], paths["cf/kept"]
+	res, err := h.CleanupWorktrees(ctx, connect.NewRequest(&v1.CleanupWorktreesRequest{Project: id, DryRun: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var removed []string
+	for _, r := range res.Msg.GetRemoved() {
+		removed = append(removed, r.GetWorktree().GetBranch())
+	}
+	if strings.Join(removed, ",") != "cf/gone" {
+		t.Errorf("removed %v, want cf/gone alone", removed)
+	}
+	if k := res.Msg.GetKept(); len(k) != 1 || k[0].GetWorktree().GetBranch() != "cf/kept" || k[0].GetReason() != why {
+		t.Errorf("kept %v, want cf/kept with why", k)
+	}
+}

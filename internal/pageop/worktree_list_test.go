@@ -443,3 +443,51 @@ func TestWorktreeListSaysWhatHoldsACheckout(t *testing.T) {
 		want("the terminal exited", 7, "")
 	})
 }
+
+// A worktree that would go, which an archive's undo keeps for a while, is not removable now,
+// and says until when; a thread on it says that instead.
+func TestWorktreeListSaysAnUndoKeepsIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := deps()
+		git := projecttest.NewGitStatuses(d.Bus)
+		d.Git = git
+		git.Set("p", project.GitStatus{State: project.GitCurrent, Checkouts: []project.Checkout{
+			{Path: "/p", Main: true, State: project.GitCurrent},
+			{Path: "/p/kept", Branch: "done", Managed: true, State: project.GitCurrent, Cleanup: project.CheckoutCleanup{Removable: true, Reason: "branch is in origin/main"}},
+			{Path: "/p/held", Branch: "done", Managed: true, State: project.GitCurrent, Cleanup: project.CheckoutCleanup{Removable: true}},
+		}})
+		const why = "kept until 3:27 PM, so the archive can be undone"
+		d.CleanupKept = func() func(string) string {
+			return func(path string) string {
+				if path == "/p" {
+					t.Error("asked of the main checkout, which cleanup keeps anyway")
+				}
+				if path == "/p/kept" || path == "/p/held" {
+					return why
+				}
+				return ""
+			}
+		}
+		d.CleanupHolds = func() func(string) (string, string) {
+			return func(path string) (string, string) {
+				if path == "/p/held" {
+					return "s-1", ""
+				}
+				return "", ""
+			}
+		}
+		m := manager(t, d)
+		ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "worktree.list", Args: `{"project":"p"}`, Select: []string{"items.path", "items.cleanup"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		got := told(<-ch)
+		if want := `{"path":"/p/kept","cleanup":{"removable":false,"reason":"` + why + `"}}`; !strings.Contains(got, want) {
+			t.Errorf("the page got %s, want %s", got, want)
+		}
+		if want := `{"path":"/p/held","cleanup":{"removable":true,"heldBy":{"thread":"s-1"}}}`; !strings.Contains(got, want) {
+			t.Errorf("the page got %s, want %s", got, want)
+		}
+	})
+}

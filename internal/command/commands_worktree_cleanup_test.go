@@ -224,3 +224,32 @@ func TestWorktreeCleanupConfirmListsWhatGoes(t *testing.T) {
 		})
 	}
 }
+
+// A worktree that an undo keeps for a while is not removed, and the answer says until when,
+// also when nothing else goes (asked of nothing).
+func TestWorktreeCleanupSaysWhatAnUndoKeeps(t *testing.T) {
+	const why = "kept until 3:27 PM, so the archive can be undone"
+	kept := []*v1.RemovedWorktree{{Worktree: cleanWt("cf/k", "/wt/k"), Reason: why}}
+	merged := &v1.RemovedWorktree{Worktree: cleanWt("cf/a", "/wt/a"), Reason: inMain, Kind: v1.CleanupKind_CLEANUP_KIND_MERGED}
+	tests := []struct {
+		name      string
+		dry, real *v1.CleanupWorktreesResponse
+		want      string
+	}{
+		{"with a removal", &v1.CleanupWorktreesResponse{Removed: []*v1.RemovedWorktree{merged}, Kept: kept}, &v1.CleanupWorktreesResponse{Removed: []*v1.RemovedWorktree{merged}, Kept: kept},
+			"Removed 1 worktree: cf/a; cf/k is " + why},
+		{"nothing else goes", &v1.CleanupWorktreesResponse{Kept: kept}, &v1.CleanupWorktreesResponse{Kept: kept}, "No merged worktrees to remove; cf/k is " + why},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reg, _, _, _ := cleanupFixture(t, tt.dry, tt.real)
+			res, err := reg.Invoke(context.Background(), cli, "worktree.cleanup", map[string]string{"project": "proj"}, command.Confirmed(true))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Message != tt.want {
+				t.Errorf("message %q, want %q", res.Message, tt.want)
+			}
+		})
+	}
+}

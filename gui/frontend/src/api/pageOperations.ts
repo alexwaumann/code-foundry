@@ -1374,7 +1374,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       archive: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["layout.get", "thread.list"],
+    changes: ["layout.get", "thread.list", "undo.list"],
   }],
   ["space.rename", {
     kind: "action", watch: false, needs: "", args: {
@@ -1425,7 +1425,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       auto: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["layout.get", "thread.list"],
+    changes: ["layout.get", "thread.list", "undo.list"],
   }],
   ["tab.reopen", {
     kind: "action", watch: false, needs: "", args: {
@@ -1560,7 +1560,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
-    changes: ["layout.get", "pr.get", "terminal.list", "thread.list", "thread.read", "worktree.list"],
+    changes: ["layout.get", "pr.get", "terminal.list", "thread.list", "thread.read", "undo.list", "worktree.list"],
   }],
   ["thread.artifact.link", {
     kind: "action", watch: false, needs: "", args: {

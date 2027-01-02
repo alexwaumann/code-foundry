@@ -36,6 +36,8 @@ type archiveCleaner struct {
 	// remember records a worktree's HEAD for its threads right before it goes
 	// (beforeRemoval); nil: nothing.
 	remember func(project.Worktree)
+	// held are the worktrees that undos hold (undo_holds.go); nil: none.
+	held *undoHolds
 	// pathLocks serialize cleanups of one worktree path (cleanOne): path -> *sync.Mutex.
 	pathLocks sync.Map
 	wg        sync.WaitGroup
@@ -73,7 +75,10 @@ func (c *archiveCleaner) clean(ctx context.Context, t thread.Thread, cause strin
 		if !co.WorktreeMode || co.Missing || !co.Registered || co.Path == "" {
 			continue
 		}
-		c.cleanOne(ctx, cause, "thread", t.ID, co.ProjectID, co.Path)
+		// t's own archive's undo, if any, holds nothing here: it is the one that ends
+		// (thread.Manager.FinishArchived), as a part that undo.run dropped ends while the
+		// rest of its undo is still taken back.
+		c.cleanOne(ctx, cause, "thread", t.ID, co.ProjectID, co.Path, ownArchive(t.ID))
 	}
 }
 
@@ -83,7 +88,7 @@ func (c *archiveCleaner) clean(ctx context.Context, t thread.Thread, cause strin
 // together that share a worktree each start one, and the later ones find it no longer
 // listed (NotFound after Cleanup's refresh) instead of failing on a worktree git just
 // removed.
-func (c *archiveCleaner) cleanOne(ctx context.Context, cause, by, id, projectID, path string) {
+func (c *archiveCleaner) cleanOne(ctx context.Context, cause, by, id, projectID, path string, skip ...holdPart) {
 	v, _ := c.pathLocks.LoadOrStore(filepath.Clean(path), &sync.Mutex{})
 	mu := v.(*sync.Mutex)
 	mu.Lock()
@@ -91,7 +96,7 @@ func (c *archiveCleaner) cleanOne(ctx context.Context, cause, by, id, projectID,
 	res, err := project.Cleanup(ctx, c.projects, project.CleanupOptions{
 		ProjectID: projectID, Path: path, Verdict: project.ArchivedVerdict,
 		Hold: func(w project.Worktree) string {
-			return cleanupHold(w.Path, checkoutThreads(c.threads(), c.checkouts), c.terminals())
+			return cleanupHold(w.Path, c.holders(skip...), c.terminals())
 		},
 		Removing: beforeRemoval(c.log, func(w project.Worktree) {
 			if c.remember != nil {
@@ -109,6 +114,12 @@ func (c *archiveCleaner) cleanOne(ctx context.Context, cause, by, id, projectID,
 	case len(res.Skipped) > 0:
 		c.log.Info("worktree kept", by, id, "cause", cause, "project", projectID, "path", path, "reason", res.Skipped[0].Reason)
 	}
+}
+
+// holders are the threads that keep worktrees from the cleanup: those that are not archived,
+// then the worktrees that undos hold (undoHolds), but for the holds of the parts skip.
+func (c *archiveCleaner) holders(skip ...holdPart) []holder {
+	return append(checkoutThreads(c.threads(), c.checkouts), c.held.holders(skip...)...)
 }
 
 // unregistering is the project API's hook before a project is unregistered

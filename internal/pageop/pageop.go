@@ -103,6 +103,9 @@ type Deps struct {
 	// CleanupHolds is one look at what keeps worktrees from cleanup besides Git: for a path, the
 	// id of a thread on it, else of a terminal open in it, or neither. One look serves a list.
 	CleanupHolds func() func(path string) (thread, terminal string)
+	// CleanupKept is one look at why an undo keeps worktrees from cleanup for a while (an
+	// archive's, until it runs out), for a path, or "".
+	CleanupKept func() func(path string) string
 	// Requests is what threads asked for and the user has to allow.
 	Requests Requests
 	// Undos are the changes that can still be taken back.

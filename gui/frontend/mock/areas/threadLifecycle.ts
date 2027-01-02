@@ -36,6 +36,8 @@ import { SNOOZE_DEFAULTS, TRANSCRIPT_MISSING_MESSAGE, type MockThread, type Worl
 import type { AreaCommands } from "./area";
 import * as B from "./lifecycleBackend";
 import { threadNamed, threadShot, withThreadUndo } from "./threadUndo";
+import { archiveShot, withArchiveUndo } from "./threadArchiveUndo";
+import { showsToast } from "../undoCaller";
 import { readFor } from "../readRegistry";
 import { snoozeChoices, threadRecord } from "../publicRecords";
 import { cutList, formatThreadReports } from "./conversation/metadata";
@@ -963,32 +965,39 @@ export const commands: AreaCommands = (w) => {
     }),
     verb("thread.archive", {
       when: hasThreadOrCLI,
-      confirmIf: othersAsked((c, a) => notSelf(c, a, "archiving") === undefined && archiveConfirm(w, c, a) !== ""),
+      // The window's archive is not asked about: its Undo toast says that Claude was stopped.
+      confirmIf: (c, a) => !showsToast(c) && notSelf(c, a, "archiving") === undefined && archiveConfirm(w, c, a) !== "",
       confirm: (c, a) => archiveConfirm(w, c, a),
       run: (c, a) => {
         const refused = notSelf(c, a, "archiving");
         if (refused) throw refused;
+        const archived = archiveTarget(a);
         if (has(a, "descendants-of")) {
           if (givenArg(c, "thread")) throw B.argError("give threads or descendants-of, not both");
-          const archived = archiveTarget(a);
           const { targets, rootName } = subtreeTargets(w, a["descendants-of"] ?? "", archived, bool(a, "include-root"));
           if (targets.length === 0) return out(result(`no threads under ${rootName} ${archived ? "to archive" : "to unarchive"}`, { done: [], failed: [], deferred: [] }));
-          return out(archiveThreads(w, c, targets.map((t) => t.id), a));
+          const ids = targets.map((t) => t.id);
+          const shot = archived ? archiveShot(w, ids, rootName) : null;
+          const o = archiveThreads(w, c, ids, a);
+          return out(shot ? withArchiveUndo(w, c, "thread.archive", shot, o) : o);
         }
         if (bool(a, "include-root")) throw B.argError("include-root goes with descendants-of");
         let ids = targetThreads(c, a);
         const next = a.next ?? "";
         if (ids.length > 1) {
           if (next) ids = w.focusedLast(ids, next);
-          return out(archiveThreads(w, c, ids, a));
+          const shot = archived ? archiveShot(w, ids) : null;
+          const o = archiveThreads(w, c, ids, a);
+          return out(shot ? withArchiveUndo(w, c, "thread.archive", shot, o) : o);
         }
         const id = ids[0] ?? "";
-        const archived = archiveTarget(a);
+        const shot = archived ? archiveShot(w, [id]) : null;
         if (archived) putAwayFirst(w, id, next, "close");
         const r = B.archive(w, id, archived, askingThread(c));
         const s = msg(w, r.s);
         if (r.deferred) return out(result(`will archive thread ${threadLabel(s)} when this turn ends`, { done: [s.id], failed: [], deferred: [s.id] }));
-        return out(result(`${s.archivedAt ? "archived" : "unarchived"} thread ${threadLabel(s)}`, oneThread(s.id)));
+        const o = result(`${s.archivedAt ? "archived" : "unarchived"} thread ${threadLabel(s)}`, oneThread(s.id));
+        return out(shot ? withArchiveUndo(w, c, "thread.archive", shot, o) : o);
       },
     }),
     verb("thread.snooze", {
