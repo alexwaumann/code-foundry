@@ -37,7 +37,7 @@ import {
   type SkillEventSchema,
 } from "../src/gen/codefoundry/v1/skill_pb";
 import { type CommandEntry, verb } from "./command";
-import { CommandError } from "./errors";
+import { changed, CommandError } from "./errors";
 import { confirmDigest } from "./invoke";
 import { offersArg } from "./pluginAsks";
 import { DENY_LABEL, shown, tildePath, type MockAsk } from "./requests";
@@ -680,7 +680,7 @@ export class MockSkills {
       if (i.kind === "skill" && !to && !i.missing) continue; // it changes nothing
       const id = installedId(i);
       if (!(id in held)) throw new ConnectError(`the user was not asked about updating ${id}; nothing was updated`, Code.FailedPrecondition);
-      if (held[id] !== to) throw new ConnectError(`${id} has another update on offer now than the one the user was asked about; nothing was updated`, Code.FailedPrecondition);
+      if (held[id] !== to) throw changed(`${id} has another update on offer now than the one the user was asked about; nothing was updated`);
     }
   }
 

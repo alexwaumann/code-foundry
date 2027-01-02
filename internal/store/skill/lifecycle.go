@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	// mark, as this package's refuse is its own *Refusal.
+	mark "github.com/alexwaumann/code-foundry/internal/refuse"
 	"github.com/alexwaumann/code-foundry/internal/store/skill/marketplace"
 )
 
@@ -289,13 +291,14 @@ func (s *Store) heldTo(t target, asked map[string]string) error {
 }
 
 // heldAt is nil when asked names id at offer key, else the refusal of an update that the user
-// was not asked about.
+// was not asked about. One whose offer moved on since they were asked is Changed, so that who
+// asked reads the offers again.
 func heldAt(asked map[string]string, id, key string) error {
 	switch v, ok := asked[id]; {
 	case !ok:
 		return refuse(ErrNotAsked, "the user was not asked about updating %s; nothing was updated", id)
 	case v != key:
-		return refuse(ErrNotAsked, "%s has another update on offer now than the one the user was asked about; nothing was updated", id)
+		return mark.Changed("%w", refuse(ErrNotAsked, "%s has another update on offer now than the one the user was asked about; nothing was updated", id))
 	}
 	return nil
 }
