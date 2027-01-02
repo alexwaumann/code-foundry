@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, resetMock } from "./fixtures";
 import { nativePages } from "./page-port";
 import { pageIn } from "./prPages";
-import { pageSection, projectsTab, type At } from "./projectsPages";
+import { navRow, pageSection, projectsTab, type At } from "./projectsPages";
 import { openLayout, sizePane } from "./shell-pages";
 import { paneNode, rowNode, threadTab } from "./shell";
 
@@ -45,6 +45,27 @@ for (const scheme of ["dark", "light"] as const) {
       await shot(page, "project");
       await open(page, { workspace: shop.id }, "shop");
       await shot(page, "workspace");
+    });
+
+    test("a workspace's member rows, at rest, hovered and with the keyboard's cursor", async ({ page }) => {
+      const shop = (await mockPost("workspace?name=shop&projects=repo-gp,repo-cf")) as { id: string };
+      await open(page, { workspace: shop.id }, "shop");
+      const frame = await pageIn(page, "p-1");
+      const row = navRow(frame, `wm:${shop.id}:repo-cf`);
+      for (const width of [360, 460]) {
+        await sizePane(page, "p-1", width);
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: `${String(process.env.SHOTS)}/members-${String(width)}-rest-${scheme}.png` });
+        // On the name, clear of the actions, which a press would run.
+        await row.hover({ position: { x: 60, y: 20 } });
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: `${String(process.env.SHOTS)}/members-${String(width)}-hover-${scheme}.png` });
+        await row.click({ position: { x: 60, y: 20 } });
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: `${String(process.env.SHOTS)}/members-${String(width)}-cursor-${scheme}.png` });
+      }
     });
 
     test("a project whose folder is gone", async ({ page }) => {

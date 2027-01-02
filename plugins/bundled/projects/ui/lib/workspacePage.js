@@ -31,9 +31,13 @@ function HoverAction({ label, icon, onClick, destructive }) {
             onClick();
         }, onDoubleClick: (e) => e.stopPropagation(), children: [icon, label] }));
 }
-/** A row's trailing actions: hidden at rest, shown on hover or with the keyboard cursor on the row. */
+/**
+ * A row's trailing actions: hidden at rest, shown on hover or with the keyboard cursor on the row.
+ * They lie over the row's end rather than taking room from it, so the name has the whole row at rest
+ * and nothing moves when they show.
+ */
 function RowActions({ children }) {
-    return _jsx("span", { className: "row-actions ml-auto flex shrink-0 items-center gap-1", children: children });
+    return _jsx("span", { className: "row-actions overlay-actions", children: children });
 }
 const ROW = "member-row flex h-full items-center gap-2.5 border-cf-divider text-body";
 const setPrimary = (ws, primary) => void run(view.invoke("workspace.edit", { workspace: ws, primary }));
@@ -51,7 +55,7 @@ function FolderRow({ ws }) {
 /** One member: kind, name, "starts here" on the default, its caption; hover Start here and Remove. It opens nothing. */
 function MemberRow({ ws, id, p, first }) {
     const isDefault = ws.defaultPrimary === id;
-    return (_jsx(NavRow, { navKey: memberKey(ws.id, id), className: cn(ROW, "h-11", !first && "border-t"), children: _jsxs("span", { className: "flex h-full min-w-0 flex-1 items-center gap-2.5", children: [_jsx(KindIcon, { kind: p ? projectKind(p).kind : "git" }), _jsx("span", { className: "min-w-0 shrink truncate font-medium", children: p?.name ?? id }), isDefault && _jsx(StartsHere, {}), p ? _jsx("span", { className: "member-caption min-w-0 truncate text-caption text-cf-text-muted", children: memberCaption(p) }) : _jsx("span", { className: "shrink-0 text-caption text-cf-warning-text", children: "not registered" }), _jsxs(RowActions, { children: [!isDefault && _jsx(HoverAction, { label: "Start here", icon: _jsx(MapPin, {}), onClick: () => setPrimary(ws.id, id) }), _jsx(HoverAction, { label: "Remove", icon: _jsx(Unlink, {}), destructive: true, onClick: () => void removeMember(ws.id, id) })] })] }) }));
+    return (_jsx(NavRow, { navKey: memberKey(ws.id, id), className: cn(ROW, "h-11", !first && "border-t"), children: _jsxs("span", { className: "flex h-full min-w-0 flex-1 items-center gap-2.5", children: [_jsx(KindIcon, { kind: p ? projectKind(p).kind : "git" }), _jsx("span", { className: "min-w-0 shrink truncate font-medium", children: p?.name ?? id }), isDefault && _jsx(StartsHere, {}), p ? _jsx("span", { className: "member-caption truncate text-caption text-cf-text-muted", children: memberCaption(p) }) : _jsx("span", { className: "shrink-0 text-caption text-cf-warning-text", children: "not registered" }), _jsxs(RowActions, { children: [!isDefault && _jsx(HoverAction, { label: "Start here", icon: _jsx(MapPin, {}), onClick: () => setPrimary(ws.id, id) }), _jsx(HoverAction, { label: "Remove", icon: _jsx(Unlink, {}), destructive: true, onClick: () => void removeMember(ws.id, id) })] })] }) }));
 }
 /**
  * Add project: the projects that are not members yet, filtered as typed. Its list is open while the
