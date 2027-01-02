@@ -46,7 +46,7 @@ var noPalette = []string{
 	"thread.message.cancel", "thread.message.resend", "thread.search", "thread.read", "thread.report",
 	"thread.respond", "thread.send", "thread.setup.discard", "thread.shell.stop", "thread.snooze-options", "thread.subscribe", "thread.subscriptions",
 	"thread.unsubscribe", "thread.wait", "thread.edit", "thread.visual.add",
-	"undo.list", "undo.run", // the palette's Undo… picks from undo.list
+	"undo.list", // the palette's Undo… (undo.run) picks from it
 	"usage.get",
 	"diff.open", "file.open", "url.open", "view.find",
 	"workspace.edit", "workspace.edit active", "workspace.list", "worktree.list",

@@ -10,6 +10,11 @@ import "fmt"
 // here with its constant and a file of the window's with its pick, and nothing else changes.
 type PickKind string
 
+// valuePicks are the kinds whose pick is only the arg's value: no page stands for one of them, so
+// nothing in front names one, and the command runs in the palette's own context with the one
+// picked (an undo). Such an arg has no context. A kind's file adds it here.
+var valuePicks = map[PickKind]bool{}
+
 // Availability is whether a command is available in a context, and why not.
 type Availability struct {
 	Available bool

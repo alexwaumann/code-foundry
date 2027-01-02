@@ -3,10 +3,12 @@
  * where nothing in front names one, as "Rename Project…". Its first step picks one from the
  * window's own rows (palette/picks), dimmed with the command's reason where it cannot take one
  * (CommandService.Available, asked when the pick opens); then the command goes on as it does from
- * that one's page: its prompts, its dialog or its question. Where something in front names one,
- * the command's own row acts on it, and the "…" row is there for a query only, so that the empty
- * list does not fill up with twins. A kind with nothing to pick offers no row. What is picked can
- * change before the command runs: the command decides again then, and refuses as it does anywhere.
+ * that one's page: its prompts, its dialog or its question. A value (Undo…'s change) has no page:
+ * nothing is dimmed, and the command runs on the one picked where the palette is. Where something
+ * in front names one, the command's own row acts on it, and the "…" row is there for a query only,
+ * so that the empty list does not fill up with twins. A kind with nothing to pick offers no row.
+ * What is picked can change before the command runs: the command decides again then, and refuses
+ * as it does anywhere.
  */
 import { callOf, commandAvailability, type ArgSpecView, type CommandView, type UiContextView } from "@/api/command";
 import { presentInPalette, invokeStarted } from "@/keys/bindings";
@@ -69,10 +71,23 @@ export function startSubjectPick(row: CommandView): void {
   const kind = spec?.pick ? pickKind(spec.pick) : undefined;
   if (!kind) return;
   const rows = kind.rows();
+  const { context } = kind;
+  if (!context) {
+    // A value: the command takes the one picked here, where the palette is, and no page of it is asked about.
+    (kind.open ?? openRows)({
+      purpose: title,
+      placeholder: kind.placeholder,
+      rows,
+      onPick: (id) => {
+        invokeStarted(command.name, { ...command.given, [argName]: id });
+      },
+    });
+    return;
+  }
   // What the window itself knows it cannot go on with (Move Thread… for a thread with nowhere else to run) is dimmed at once.
   const own = Object.fromEntries(
     rows.flatMap((r) => {
-      const why = windowReason(command.name, kind.context(r.id));
+      const why = windowReason(command.name, context(r.id));
       return why ? [[r.id, why]] : [];
     }),
   );
@@ -81,12 +96,12 @@ export function startSubjectPick(row: CommandView): void {
     placeholder: kind.placeholder,
     rows,
     onPick: (id) => {
-      runOn(command, argName, id, kind.context(id));
+      runOn(command, argName, id, context(id));
     },
   });
   if (Object.keys(own).length > 0) page.dim(own);
   // The daemon's reasons join when it has said; a failed read dims nothing more: the command decides when it runs.
-  commandAvailability(command.name, rows.map((r) => kind.context(r.id))).then(
+  commandAvailability(command.name, rows.map((r) => context(r.id))).then(
     (got) => {
       const daemon = Object.fromEntries(rows.flatMap((r, i) => (got[i]?.available === false ? [[r.id, sentence(got[i].reason) || "Not available"]] : [])));
       page.dim({ ...own, ...daemon });

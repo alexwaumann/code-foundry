@@ -2,6 +2,7 @@ import { checkoutPick, worktreePick } from "./checkouts";
 import type { PickKind } from "./kind";
 import { projectPick } from "./project";
 import { threadPick } from "./thread";
+import { undoPick } from "./undo";
 import { workspacePick } from "./workspace";
 
 /** The kinds the palette can pick (ArgSpec.pick), by the daemon's name: a new kind is a file of this folder and a line here. */
@@ -9,6 +10,7 @@ const kinds: Readonly<Record<string, PickKind>> = {
   checkout: checkoutPick,
   project: projectPick,
   thread: threadPick,
+  undo: undoPick,
   workspace: workspacePick,
   worktree: worktreePick,
 };

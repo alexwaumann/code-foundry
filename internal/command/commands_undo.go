@@ -16,7 +16,7 @@ import (
 )
 
 // undoArg is the undo that undo.run takes back, as an answer's undo gave its id.
-var undoArg = ArgSpec{Name: "undo", Type: String, Required: true, Positional: true, Description: "The undo's id (u-...), as the change's answer gave it, or undo list"}
+var undoArg = ArgSpec{Name: "undo", Type: String, Required: true, Positional: true, Pick: PickUndo, Description: "The undo's id (u-...), as the change's answer gave it, or undo list"}
 
 // RegisterUndo registers undo.run and undo.list over s, and records undos in it; with none,
 // nothing is recorded, and undo.run has nothing to take back. codeOf is why a command failed, as
@@ -124,8 +124,8 @@ func undoRun(r *Registry, s UndoStore, codeOf func(error) pageapi.ErrorCode) Com
 		Title: "Undo",
 		Description: "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, " +
 			"and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.",
-		Category:     "Undo",
-		NoPalette:    true, // the palette's Undo… picks from undo.list
+		Category: "Undo",
+		// The palette offers it as "Undo…" while there is a change to take back (PickUndo).
 		NoKeybinding: true,
 		Args:         []ArgSpec{undoArg},
 		// The question is one of the ways back: undo.run asks it where that call would, and its yes
