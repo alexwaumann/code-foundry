@@ -331,7 +331,7 @@ it("a pick answers with the record of what the user picked, and only the user an
   expect(await failure(pick("thread.goto", page))).toMatchObject({ kind: "unavailable", why: "gesture" });
   expect(await failure(pick("thread.goto", windowAt))).toMatchObject({ kind: "invalid", message: expect.stringContaining("leave out pick") as string });
   expect(await failure(pick("thread.goto", cli, { text: "true" }))).toMatchObject({ kind: "invalid", message: expect.stringContaining("picks by name") as string });
-  expect(await failure(pick("file.goto", cli))).toMatchObject({ kind: "unavailable", message: expect.stringContaining("no thread's checkouts") as string });
+  expect(await failure(pick("file.goto", cli))).toMatchObject({ kind: "unavailable", why: "invalid", message: expect.stringContaining("no thread's checkouts") as string });
   expect(await failure(pick("pr.open", cli))).toMatchObject({ kind: "invalid", message: expect.stringContaining("has no picker") as string });
   expect(await failure((async () => world.invoke("pr.goto", cli, {}, "ask", true))())).toMatchObject({ kind: "invalid", message: expect.stringContaining("pass pick") as string });
   expect(shown).toEqual([]);

@@ -84,10 +84,12 @@ func (d ViewDeps) filePicker() *AppDialog {
 		if err := pickByName(a, dlg); err != nil {
 			return nil, err
 		}
-		// The thread of the page or the view that picks; the user's terminal names none.
+		// The thread of the page or the view that picks; the user's terminal names none. Invalid,
+		// not unavailable: the same call from there fails again, where unavailable would read as a
+		// window that could not show the picker now.
 		thread := uctx.ActiveThreadID
 		if thread == "" {
-			return nil, Failed(pageapi.Errorf(pageapi.Unavailable, "no thread's checkouts to pick a file from: %s picks in the thread of the page or the view that asks", dlg.Name))
+			return nil, Failed(pageapi.Errorf(pageapi.Invalid, "no thread's checkouts to pick a file from: %s picks in the thread of the page or the view that asks", dlg.Name))
 		}
 		params := pickParams(a)
 		params["thread"] = thread
