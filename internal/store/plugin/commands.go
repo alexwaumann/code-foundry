@@ -58,10 +58,11 @@ func (m *Manager) commandsFor(name string, mf pluginsdk.Manifest) []command.Comm
 		for _, r := range spec.Rows {
 			rows = append(rows, command.Row{Args: r.Args, Title: r.Title, Description: r.Description})
 		}
-		when, why := m.commandWhen(spec.When)
+		when, why, unknown := m.commandWhen(spec.When)
 		out = append(out, command.Command{
 			When:           when,
 			WhyUnavailable: why,
+			WhenUnknown:    unknown,
 			Name:           Prefix(name) + spec.Name,
 			Title:          spec.Title,
 			Description:    spec.Description,

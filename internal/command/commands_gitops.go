@@ -3,7 +3,6 @@ package command
 import (
 	"context"
 	"errors"
-	"fmt"
 	"reflect"
 	"strings"
 	"time"
@@ -148,7 +147,7 @@ func tailLines(s string, n int) string {
 
 // GitHubCheck is why pr.open --browser cannot open the branch's pull request of the context's
 // worktree, nil when it can: the refusals pr.open had as a git command. A directory in no
-// project is a usage mistake (outsideErr); the rest are ErrUnavailable with the reason.
+// project is a usage mistake (outsideErr); the rest are ErrNotApplicable with the reason.
 func (d GitOpsDeps) GitHubCheck(c Context) error {
 	var why string
 	switch {
@@ -165,7 +164,7 @@ func (d GitOpsDeps) GitHubCheck(c Context) error {
 	default:
 		return nil
 	}
-	return fmt.Errorf("%w: %s", ErrUnavailable, why)
+	return NotApplicable("%w: %s", ErrNotApplicable, why)
 }
 
 // fetchProject is git.fetch --project: a fetch in the project's main checkout when it has a

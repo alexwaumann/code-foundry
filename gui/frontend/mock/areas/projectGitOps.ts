@@ -504,7 +504,7 @@ export function gitHubRefusal(world: World, ctx: UiContext | undefined): Command
   if (!at) return new CommandError("invalid", "needs a worktree whose branch's pull request to open, or the pull request's number");
   if (outside(world, ctx)) return new CommandError("invalid", `${at} is not inside a registered project: run it inside a project's worktree, or pass --worktree`);
   const { hasGitHub, whyNoGitHub } = remoteRules(world);
-  return hasGitHub(ctx) ? null : new CommandError("unavailable", `pr.open: not available in this context: ${whyNoGitHub(ctx)}`);
+  return hasGitHub(ctx) ? null : new CommandError("unavailable", `pr.open: not available in this context: ${whyNoGitHub(ctx)}`, true, { why: "not-applicable" });
 }
 
 /** pr.open --browser with no number: the branch's pull request of the worktree, on GitHub. */

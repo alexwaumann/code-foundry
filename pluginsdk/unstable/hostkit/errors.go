@@ -72,7 +72,8 @@ func DataError(code pageapi.ErrorCode, text string) *Error {
 		e.Code = CodeInvalidParams
 	case pageapi.NotFound:
 		e.Code = CodeNotFound
-	case pageapi.Unavailable, pageapi.Timeout, pageapi.TooMany:
+	case pageapi.Unavailable, pageapi.NotApplicable, pageapi.Timeout, pageapi.TooMany:
+		// A backend that tells them apart reads the data's code: not-applicable does not pass.
 		e.Code = CodeUnavailable
 	}
 	e.Data = json.RawMessage(fmt.Sprintf(`{"code":%q}`, string(code)))

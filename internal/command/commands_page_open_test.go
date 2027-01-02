@@ -134,8 +134,8 @@ func TestPageOpenNeedsAThread(t *testing.T) {
 	_, err := reg.Invoke(context.Background(), command.Context{}, "page.open", map[string]string{"path": "/wt/p.html"})
 	checkItemErr(t, err, 0, "thread")
 	_, err = reg.Invoke(context.Background(), command.Context{ActiveView: "shell"}, "page.open", map[string]string{"path": "/wt/p.html"})
-	if !errors.Is(err, command.ErrUnavailable) {
-		t.Errorf("in the app without a thread: err = %v, want ErrUnavailable", err)
+	if !errors.Is(err, command.ErrNotApplicable) {
+		t.Errorf("in the app without a thread: err = %v, want ErrNotApplicable", err)
 	}
 	sameIntents(t, emit.Intents(), nil)
 }

@@ -72,7 +72,7 @@ func (r *Registry) Catalog(q CatalogQuery) ([]pageapi.Command, error) {
 		}
 		// A plugin's that does not run says what it needs, as Invoke does: the name is right.
 		if why := r.WhyAbsent(q.Name); why != "" {
-			return nil, pageapi.Errorf(pageapi.Unavailable, "%s", why)
+			return nil, Passing("%s", why)
 		}
 		if why := WhyGone(q.Name); why != "" {
 			return nil, pageapi.Errorf(pageapi.Invalid, "there is no command %q; %s", q.Name, why)

@@ -226,8 +226,8 @@ func TestArtifactAttach(t *testing.T) {
 	}
 	// In the app with no thread selected it is not available (When: hasThreadOrCLI).
 	reg, _ := panelRegistry(t, &commandtest.Thread{})
-	if _, err := reg.Invoke(context.Background(), command.Context{Window: true, ActiveView: "projects"}, "artifact.attach", map[string]string{"path": page}); !errors.Is(err, command.ErrUnavailable) {
-		t.Errorf("in the app outside a thread: err = %v, want ErrUnavailable", err)
+	if _, err := reg.Invoke(context.Background(), command.Context{Window: true, ActiveView: "projects"}, "artifact.attach", map[string]string{"path": page}); !errors.Is(err, command.ErrNotApplicable) {
+		t.Errorf("in the app outside a thread: err = %v, want ErrNotApplicable", err)
 	}
 }
 

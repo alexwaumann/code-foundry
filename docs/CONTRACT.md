@@ -31,9 +31,9 @@ after it needs the next major version.
   does goes in `pluginsdk/unstable`, which any release may change. No plugin imports it.
 * An operation of `pageapi` that is removed would break the build of a plugin that names it. So an
   operation the app cannot serve any more keeps its declaration, marked Deprecated, and fails with
-  `unavailable` until the next major version. The package also has what the app reads the
-  declarations with (`Operation`, `Field`); each such name says that it is outside the promise, and
-  the file lists them apart, by name only.
+  `not-applicable` until the next major version, which no watch asks for again. The package also
+  has what the app reads the declarations with (`Operation`, `Field`); each such name says that it
+  is outside the promise, and the file lists them apart, by name only.
 
 * **Values** are lower case with hyphens and without their type's name (`needs-auth`), so that they
   read the same in a page, a flag and a `when`. One idea has one word: `queued` or `pending`,

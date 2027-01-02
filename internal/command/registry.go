@@ -216,9 +216,10 @@ func (r *Registry) Get(name string) (Command, bool) {
 }
 
 // Invoke validates raw args against the command's specs, checks availability, and runs
-// it. Errors wrap ErrUnknownCommand (a *RenamedError for a name from before 1.0.0), ErrInvalidArgs (*ArgError), or ErrUnavailable (an
-// *AbsentError for a name that is not registered but whose owner says why, or that is
-// internal and not the caller's); anything else comes from Run. Checks run in this order: name, arg syntax, id
+// it. Errors wrap ErrUnknownCommand (a *RenamedError for a name from before 1.0.0), ErrInvalidArgs (*ArgError),
+// ErrUnavailable (an *AbsentError for a name that is not registered but whose owner says why),
+// or ErrNotApplicable (a false When, or an *AbsentError for a command that is internal and not
+// the caller's); anything else comes from Run. Checks run in this order: name, arg syntax, id
 // suffixes (resolve.go), availability (with explicit context-bound args overlaid,
 // resolved), required args, confirmation (*ConfirmError unless Confirmed(true), or a Yes that
 // counts, for a command with Confirm whose ConfirmIf, if any, says this call needs it, and for
@@ -241,7 +242,7 @@ func (r *Registry) Invoke(ctx context.Context, uctx Context, name string, raw ma
 		return Result{}, fmt.Errorf("%w %q", ErrUnknownCommand, name)
 	}
 	if !r.mayRun(c.Internal, uctx) {
-		return Result{}, &AbsentError{Name: name, Why: c.Internal.refusal(name)}
+		return Result{}, &AbsentError{Name: name, Why: c.Internal.refusal(name), Internal: true}
 	}
 	res, err := r.invoke(ctx, c, uctx, raw, o)
 	if ce, ok := errors.AsType[*ConfirmError](err); ok && ce.Command == name && len(ce.Bind) > 0 {
@@ -359,12 +360,17 @@ func (r *Registry) prepare(ctx context.Context, c Command, uctx Context, raw map
 			// "unavailable" (the GUI only offers what is available).
 			return Args{}, Context{}, fmt.Errorf("%s: %w", name, err)
 		}
+		var why string
 		if c.WhyUnavailable != nil {
-			if why := c.WhyUnavailable(eff); why != "" {
-				return Args{}, Context{}, fmt.Errorf("%s: %w: %s", name, ErrUnavailable, why)
-			}
+			why = c.WhyUnavailable(eff)
 		}
-		return Args{}, Context{}, fmt.Errorf("%s: %w", name, ErrUnavailable)
+		if c.WhenUnknown != nil && c.WhenUnknown(eff) {
+			return Args{}, Context{}, Passing("%s: %s", name, cmp.Or(why, "not known yet"))
+		}
+		if why != "" {
+			return Args{}, Context{}, NotApplicable("%s: %w: %s", name, ErrNotApplicable, why)
+		}
+		return Args{}, Context{}, NotApplicable("%s: %w", name, ErrNotApplicable)
 	}
 	// Without required, a dialog asks for what is missing.
 	if required {

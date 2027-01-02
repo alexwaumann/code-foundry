@@ -8,7 +8,7 @@
 import type { PageErrorCode } from "@/pagelib/operations";
 
 /** The codes a page's strip reports: the page's own mistakes and the app's failures. Not what the user or the page did ("declined", "gesture", "cancelled"), nor "untrusted", which the footer says. */
-export const REPORTED_CODES: ReadonlySet<PageErrorCode> = new Set(["invalid", "not-found", "changed", "unavailable", "timeout", "too-large", "too-many", "failed"]);
+export const REPORTED_CODES: ReadonlySet<PageErrorCode> = new Set(["invalid", "not-found", "changed", "unavailable", "not-applicable", "timeout", "too-large", "too-many", "failed"]);
 
 /** Those of a read or a watch: a page shows itself what is only away for now or not there. */
 export const READ_REPORTED: ReadonlySet<PageErrorCode> = new Set(["invalid", "too-large", "too-many", "failed"]);

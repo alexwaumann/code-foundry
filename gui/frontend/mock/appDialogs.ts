@@ -119,7 +119,7 @@ export function dialogOf(name: string): MockAppDialog | undefined {
   return dialogs.get(name);
 }
 
-const failed = (why: "unavailable" | "declined" | "cancelled" | "too-many" | "running" | "gesture", message: string) => new CommandError("unavailable", message, true, { why });
+const failed = (why: "unavailable" | "not-applicable" | "declined" | "cancelled" | "too-many" | "running" | "gesture", message: string) => new CommandError("unavailable", message, true, { why });
 
 /** mayAsk: refuses a call with ask that the command or the caller does not take. */
 export function mayAsk(name: string, call: CallContext, yes: boolean): void {
@@ -134,9 +134,9 @@ export function mayAsk(name: string, call: CallContext, yes: boolean): void {
   }
   if (askingThread(call)) {
     if (d.threads) return;
-    throw failed("unavailable", `a thread does not open ${d.name}, which is the user's to start: give its arguments, or tell the user what to do in the app`);
+    throw failed("not-applicable", `a thread does not open ${d.name}, which is the user's to start: give its arguments, or tell the user what to do in the app`);
   }
-  throw failed("unavailable", `ask opens ${d.name}, which only the app, the user's own terminal, a plugin's view and a trusted page do`);
+  throw failed("not-applicable", `ask opens ${d.name}, which only the app, the user's own terminal, a plugin's view and a trusted page do`);
 }
 
 /**
@@ -184,12 +184,12 @@ export function mayPick(name: string, call: CallContext): void {
   if (!d?.pick) throw new CommandError("invalid", `${name} has no picker in the app: thread.goto, file.goto and pr.goto have one`);
   if (fromWindow(call)) throw new CommandError("invalid", `the window opens ${d.name} itself: leave out pick`);
   if (byUser(call)) return;
-  if (askingThread(call)) throw failed("unavailable", `a thread does not have the user pick in ${d.name}: read the list it would show, or ask the user`);
+  if (askingThread(call)) throw failed("not-applicable", `a thread does not have the user pick in ${d.name}: read the list it would show, or ask the user`);
   if (call.origin === CallOrigin.PAGE || call.origin === CallOrigin.PLUGIN) {
     if (call.afterClick) return;
     throw failed("gesture", `pick opens ${d.name}, which a page or a plugin's view does only from the user's click or key press: start it in the handler, before slow awaits`);
   }
-  throw failed("unavailable", `pick opens ${d.name}, which only the user's own terminal, a plugin's view and a trusted page do`);
+  throw failed("not-applicable", `pick opens ${d.name}, which only the user's own terminal, a plugin's view and a trusted page do`);
 }
 
 const isPublic = (arg: string) => arg !== "dialog" && arg !== "window";

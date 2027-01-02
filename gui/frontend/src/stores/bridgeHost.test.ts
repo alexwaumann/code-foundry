@@ -1464,7 +1464,7 @@ describe("bridge host: a page no thread owns", () => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "r", result: expect.objectContaining({ ok: false }) as unknown }));
     });
     const res = posts.find((p) => p.id === "r") as { result: { code: string; error: string } };
-    expect(res.result.code).toBe("unavailable");
+    expect(res.result.code).toBe("not-applicable");
     expect(res.result.error).toMatch(/^this page has no thread .*plugin\.demo\.post needs one unless its args name the thread: .*missing --id/);
   });
 

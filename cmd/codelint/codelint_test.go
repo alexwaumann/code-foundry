@@ -80,6 +80,14 @@ func TestRules(t *testing.T) {
 		{"cgo in a listed package", "internal/tcc/a.go", "package tcc\n\nimport \"C\"", "", ""},
 		{"a binding to C in a listed package", "internal/store/terminal/a.go", "package terminal\n\nimport _ \"go.mitchellh.com/libghostty\"", "", ""},
 
+		{"pageapi.Unavailable in a command", "internal/command/a.go", "package command\n\nimport \"" + module + "pluginsdk/pageapi\"\n\nvar e = pageapi.Errorf(pageapi.Unavailable, \"\")", "5 unavailable", "a refusal names pageapi.Unavailable; return Passing(...)"},
+		{"pageapi.Unavailable under another name", "internal/command/a.go", "package command\n\nimport p \"" + module + "pluginsdk/pageapi\"\n\nvar e = p.Unavailable", "5 unavailable", ""},
+		{"ErrUnavailable in a command", "internal/command/a.go", "package command\n\nimport \"fmt\"\n\nvar e = fmt.Errorf(\"%w\", ErrUnavailable)", "5 unavailable", "a refusal names ErrUnavailable"},
+		{"Passing itself", "internal/command/passing.go", "package command\n\nimport \"" + module + "pluginsdk/pageapi\"\n\nvar e, k = pageapi.Unavailable, ErrUnavailable", "", ""},
+		{"another package's ErrUnavailable", "internal/command/a.go", "package command\n\nimport \"errors\"\n\nvar e = errors.ErrUnavailable", "", ""},
+		{"pageapi.Unavailable outside the commands", "internal/pageop/a.go", "package pageop\n\nimport \"" + module + "pluginsdk/pageapi\"\n\nvar e = pageapi.Unavailable", "", ""},
+		{"a command's test", "internal/command/a_test.go", "package command\n\nvar e = ErrUnavailable", "", ""},
+
 		{"generated code", "gen/go/a.go", "package a\n\nfunc f() { panic(1) }", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

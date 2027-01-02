@@ -322,7 +322,7 @@ type DeclaredCommand struct {
 	// Internal is whose the command is: "window" or "search"; left out for everybody's.
 	Internal string `json:"internal,omitempty"`
 	// Computed names the funcs the Command sets, which follow state: "when",
-	// "whyUnavailable", "title", "confirm", "confirmLabel", "confirmIf", "confirmBind",
+	// "whyUnavailable", "whenUnknown", "title", "confirm", "confirmLabel", "confirmIf", "confirmBind",
 	// "callDetail", "callersOwn", "cardQuestion".
 	Computed []string               `json:"computed,omitempty"`
 	Args     map[string]DeclaredArg `json:"args,omitempty"`
@@ -393,7 +393,7 @@ func declared(reg *command.Registry, listed []command.Listed) (Declared, error) 
 			SpeaksForUser: c.SpeaksForUser, NoKeybinding: c.NoKeybinding, KeybindingsYield: c.KeybindingsYield, Internal: internalNames[c.Internal],
 		}
 		for name, set := range map[string]bool{
-			"when": c.When != nil, "whyUnavailable": c.WhyUnavailable != nil, "title": c.DynamicTitle != nil,
+			"when": c.When != nil, "whyUnavailable": c.WhyUnavailable != nil, "whenUnknown": c.WhenUnknown != nil, "title": c.DynamicTitle != nil,
 			"confirm": c.DynamicConfirm != nil, "consentParts": c.ConsentParts != nil, "confirmLabel": c.DynamicConfirmLabel != nil, "confirmIf": c.ConfirmIf != nil,
 			"confirmBind": c.ConfirmBind != nil, "callDetail": c.CallDetail != nil, "callersOwn": c.CallersOwn != nil,
 			"cardQuestion": c.CardQuestion != nil,

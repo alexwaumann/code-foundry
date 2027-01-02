@@ -32,7 +32,7 @@ func TestWorktreeDeleteProject(t *testing.T) {
 			args: map[string]string{"worktree": "/wt/app-fix"}, wantReq: command.RemoveWorktreeParams{ProjectID: "r1", Path: "/wt/app-fix"}},
 		{name: "a path no project has", args: map[string]string{"worktree": "/elsewhere"}, wantErr: command.ErrInvalidArgs,
 			wantMsg: "/elsewhere is not a worktree of a registered project"},
-		{name: "no worktree", ctx: command.Context{ActiveProjectID: "r1", Window: true, ActiveView: "projects"}, wantErr: command.ErrUnavailable,
+		{name: "no worktree", ctx: command.Context{ActiveProjectID: "r1", Window: true, ActiveView: "projects"}, wantErr: command.ErrNotApplicable,
 			wantMsg: "give the worktree with --worktree"},
 		{name: "no worktree from the CLI", ctx: command.Context{ActiveProjectID: "r1"}, wantErr: command.ErrInvalidArgs,
 			wantMsg: "missing --worktree (default: the active worktree; there is none)"},

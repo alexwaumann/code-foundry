@@ -122,8 +122,8 @@ func TestOnlyTheUsersPluginPicks(t *testing.T) {
 		{"a page without one", backendCall, false, nil, pageapi.Gesture},
 		{"a backend while its command runs for the user", backendCall, true, running, ""},
 		{"a backend by itself", backendCall, true, nil, pageapi.Gesture},
-		{"a thread", command.Context{Origin: command.OriginPlugin, Agent: true, AfterClick: true}, false, nil, pageapi.Unavailable},
-		{"an HTML page", command.Context{Origin: command.OriginPage, AfterClick: true}, false, nil, pageapi.Unavailable},
+		{"a thread", command.Context{Origin: command.OriginPlugin, Agent: true, AfterClick: true}, false, nil, pageapi.NotApplicable},
+		{"an HTML page", command.Context{Origin: command.OriginPage, AfterClick: true}, false, nil, pageapi.NotApplicable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

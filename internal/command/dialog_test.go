@@ -406,11 +406,11 @@ func TestWhoMayAsk(t *testing.T) {
 		code pageapi.ErrorCode
 		is   error
 	}{
-		{name: "a thread's workspace.new", ctx: thread, cmd: "workspace.new", code: pageapi.Unavailable},
-		{name: "a thread that says it is a page and clicked", ctx: pageClick.ByAgent("s1"), cmd: "workspace.new", code: pageapi.Unavailable},
+		{name: "a thread's workspace.new", ctx: thread, cmd: "workspace.new", code: pageapi.NotApplicable},
+		{name: "a thread that says it is a page and clicked", ctx: pageClick.ByAgent("s1"), cmd: "workspace.new", code: pageapi.NotApplicable},
 		{name: "a page without a click", ctx: command.Context{Origin: command.OriginPage}, cmd: "project.add", code: pageapi.Gesture},
 		{name: "a plugin's process", ctx: command.Context{Origin: command.OriginPlugin}, cmd: "project.add", code: pageapi.Gesture},
-		{name: "a caller that does not say who it is", ctx: command.Context{Origin: command.OriginUnknown}, cmd: "project.add", code: pageapi.Unavailable},
+		{name: "a caller that does not say who it is", ctx: command.Context{Origin: command.OriginUnknown}, cmd: "project.add", code: pageapi.NotApplicable},
 		{name: "ask with yes", ctx: ownTerminal, cmd: "project.add", opts: []command.InvokeOption{command.Yes("me")}, is: command.ErrInvalidArgs},
 		{name: "a command without a dialog", ctx: ownTerminal, cmd: "workspace.list", is: command.ErrInvalidArgs},
 	}

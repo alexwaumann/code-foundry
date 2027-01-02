@@ -78,9 +78,9 @@ func (d ViewDeps) runPROpen(ctx context.Context, uctx Context, a Args) (Result, 
 		at := uctx
 		at.ActiveWorktreePath = wt
 		if d.GitHub == nil {
-			return Result{}, fmt.Errorf("pr.open: %w: %s", ErrUnavailable, noGitHub)
+			return Result{}, NotApplicable("pr.open: %w: %s", ErrNotApplicable, noGitHub)
 		}
-		if err := d.GitHub(at); errors.Is(err, ErrUnavailable) {
+		if err := d.GitHub(at); errors.Is(err, ErrNotApplicable) {
 			return Result{}, fmt.Errorf("pr.open: %w", err)
 		} else if err != nil {
 			return Result{}, err

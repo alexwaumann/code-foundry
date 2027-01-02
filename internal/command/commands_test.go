@@ -163,7 +163,7 @@ func TestBuiltinCommands(t *testing.T) {
 		{name: "palette.open", cmd: "palette.open", ctx: command.Context{Window: true, ActiveView: "thread"}, args: map[string]string{"query": "term"}, wantMsg: "windows=2",
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_OpenPalette_{OpenPalette: &v1.UiIntent_OpenPalette{Query: "term"}}}},
 		{name: "palette.open is the window's", cmd: "palette.open", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginCLI},
-			args: map[string]string{"query": "term"}, wantErr: command.ErrUnavailable},
+			args: map[string]string{"query": "term"}, wantErr: command.ErrNotApplicable},
 		{name: "terminal.open from context", cmd: "terminal.open", ctx: command.Context{ActiveTerminalID: "t9", Origin: command.OriginCLI},
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_FocusTerminal_{FocusTerminal: &v1.UiIntent_FocusTerminal{TerminalId: "t9"}}}},
 		{name: "terminal.open needs an id", cmd: "terminal.open", wantErr: command.ErrInvalidArgs},
@@ -198,9 +198,9 @@ func TestBuiltinCommands(t *testing.T) {
 			wantMsg: "initialized git in notes on main", wantJSON: `"id":"plain"`, wantReq: commandtest.InitGit{ID: "plain"}},
 		{name: "git.init with an explicit project", cmd: "git.init", args: map[string]string{"project": "plain"},
 			wantReq: commandtest.InitGit{ID: "plain"}},
-		{name: "git.init in a git project", cmd: "git.init", ctx: command.Context{ActiveProjectID: "r1"}, wantErr: command.ErrUnavailable},
+		{name: "git.init in a git project", cmd: "git.init", ctx: command.Context{ActiveProjectID: "r1"}, wantErr: command.ErrNotApplicable},
 		{name: "worktree.new in a project without git", cmd: "worktree.new", ctx: command.Context{ActiveProjectID: "plain"},
-			args: map[string]string{"branch": "x"}, wantErr: command.ErrUnavailable},
+			args: map[string]string{"branch": "x"}, wantErr: command.ErrNotApplicable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -231,7 +231,9 @@ func commandError(name string, err error) error {
 			out.AddDetail(d)
 		}
 		return out
-	case command.IsFailed(err):
+	case command.IsFailed(err), errors.Is(err, command.ErrNotApplicable):
+		// A refusal that the same call always gets says so in the detail's code
+		// (not-applicable), which FailedPrecondition alone would leave as unavailable.
 		code := connect.CodeFailedPrecondition
 		if errors.Is(err, command.ErrInvalidArgs) {
 			code = connect.CodeInvalidArgument

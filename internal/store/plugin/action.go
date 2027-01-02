@@ -278,6 +278,8 @@ func CommandErrorCode(err error) pageapi.ErrorCode {
 		return pageapi.Running
 	case errors.Is(err, command.ErrInvalidArgs):
 		return pageapi.Invalid
+	case errors.Is(err, command.ErrNotApplicable):
+		return pageapi.NotApplicable
 	case errors.Is(err, command.ErrUnavailable):
 		return pageapi.Unavailable
 	case errors.Is(err, context.DeadlineExceeded):

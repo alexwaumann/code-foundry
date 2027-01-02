@@ -126,7 +126,7 @@ func TestFailures(t *testing.T) {
 		{"a group", "x", answering{}, 2, `{"error":"\"x\" is a group of commands: name one of them","code":"invalid"}`},
 		{"an unknown command", "y do", answering{}, 2, `{"error":"unknown command \"y do\" (run ` + "`code-foundry commands`" + ` to list commands)","code":"invalid"}`},
 		{"a command that is not there now", "y do", answering{why: "y is disabled"}, 1, `{"error":"y is disabled","code":"unavailable"}`},
-		{"a command of the window's", "y do", answering{owner: "window"}, 1, `{"error":"y.do is the app's own: only its window runs it","code":"unavailable"}`},
+		{"a command of the window's", "y do", answering{owner: "window"}, 1, `{"error":"y.do is the app's own: only its window runs it","code":"not-applicable"}`},
 		{"a flag of a local verb", "version --nope", answering{}, 2, `{"error":"flag provided but not defined: -nope","code":"invalid"}`},
 
 		{"a program's 1", "action run t --wait", ran(1), 1, exited},

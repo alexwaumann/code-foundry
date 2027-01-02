@@ -447,8 +447,8 @@ func TestPanelItemVerbsScope(t *testing.T) {
 	files := &commandtest.Files{Files: []string{"/wt/a.go"}}
 	reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, files: files})
 	_, err := reg.Invoke(context.Background(), command.Context{}, "file.open", map[string]string{"path": "/wt/a.go"})
-	if !errors.Is(err, command.ErrUnavailable) {
-		t.Errorf("outside a thread: err = %v, want ErrUnavailable", err)
+	if !errors.Is(err, command.ErrNotApplicable) {
+		t.Errorf("outside a thread: err = %v, want ErrNotApplicable", err)
 	}
 	gui := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1", Window: true, ActiveView: "thread"}
 	res, err := reg.Invoke(context.Background(), gui, "file.open", map[string]string{"path": "/wt/a.go"})

@@ -11,15 +11,24 @@ type Absences interface {
 // AbsentError is Invoke's failure for a command that is not registered but whose owner says
 // why, in words that say what to do: "Hello is disabled: enable it in Settings → Plugins". It
 // matches ErrUnavailable, not ErrUnknownCommand: the name is right, and it runs once the user
-// has done what the words say. A page gets the code unavailable, the CLI exits 1 with the
-// words, as for a plugin that is installed and down.
+// has done what the words say, or once the plugin has started again. A page gets the code
+// unavailable, the CLI exits 1 with the words, as for a plugin that is installed and down.
+//
+// With Internal it is the refusal of a command that is registered but not the caller's to call
+// (Command.Internal): that one matches ErrNotApplicable, since the same caller is always refused.
 type AbsentError struct {
 	Name, Why string
+	Internal  bool
 }
 
 func (e *AbsentError) Error() string { return e.Why }
 
-func (e *AbsentError) Unwrap() error { return ErrUnavailable }
+func (e *AbsentError) Unwrap() error {
+	if e.Internal {
+		return ErrNotApplicable
+	}
+	return ErrUnavailable
+}
 
 // SetAbsences sets who Invoke and WhyAbsent ask about a name that is not registered.
 func (r *Registry) SetAbsences(a Absences) {

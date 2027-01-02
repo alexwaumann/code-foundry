@@ -368,11 +368,11 @@ func TestWhoAsksAQuestion(t *testing.T) {
 		uctx command.Context
 		want pageapi.ErrorCode
 	}{
-		{"page no document", context.Background(), pageClick, pageapi.Unavailable},
+		{"page no document", context.Background(), pageClick, pageapi.NotApplicable},
 		{"page no click", notes, command.Context{Origin: command.OriginPage}, pageapi.Gesture},
-		{"thread", context.Background(), command.Context{Origin: command.OriginPlugin, Agent: true}, pageapi.Unavailable},
-		{"cli", context.Background(), ownTerminal, pageapi.Unavailable},
-		{"window", context.Background(), theWindow, pageapi.Unavailable},
+		{"thread", context.Background(), command.Context{Origin: command.OriginPlugin, Agent: true}, pageapi.NotApplicable},
+		{"cli", context.Background(), ownTerminal, pageapi.NotApplicable},
+		{"window", context.Background(), theWindow, pageapi.NotApplicable},
 	} {
 		if _, err := env.reg.Invoke(tc.ctx, tc.uctx, "dialog.show", args); errCode(err) != tc.want {
 			t.Errorf("%s: %v, want %s", tc.name, err, tc.want)

@@ -1625,7 +1625,8 @@ type CommandFailed struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Command string                 `protobuf:"bytes,1,opt,name=command,proto3" json:"command,omitempty"`
 	// code is why, in the words of the public contract (pageapi.ErrorCode): "invalid",
-	// "unavailable" (its plugin is not running), "timeout", else "failed".
+	// "not-applicable" (a refusal that the same call always gets), "unavailable" (one that may
+	// pass, such as its plugin not running), "timeout", else "failed".
 	Code          string `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

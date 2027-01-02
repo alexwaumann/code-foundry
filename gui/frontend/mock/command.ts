@@ -77,6 +77,8 @@ export interface CmdDef {
    * sees the context `when` saw.
    */
   whyUnavailable?: (ctx: UiContext | undefined) => string;
+  /** Command.WhenUnknown: `when` is false only because what it reads is not known yet, which passes: the refusal is then unavailable, not not-applicable. */
+  whenUnknown?: (ctx: UiContext | undefined) => boolean;
   /**
    * The confirmation: the question alone, or the question and the text under it. For a daemon
    * command with a Confirm template the templates are the question and its detail, and this is
@@ -213,7 +215,7 @@ export interface CommandEntry {
 }
 
 /** What an entry for a daemon command still has to say: the rest is the daemon's declaration. */
-export interface VerbBehaviour extends Pick<CmdDef, "dynamicTitle" | "whyUnavailable" | "confirm" | "consentParts" | "confirmIf" | "confirmLabel" | "confirmBind" | "callDetail" | "callersOwn" | "cardQuestion"> {
+export interface VerbBehaviour extends Pick<CmdDef, "dynamicTitle" | "whyUnavailable" | "whenUnknown" | "confirm" | "consentParts" | "confirmIf" | "confirmLabel" | "confirmBind" | "callDetail" | "callersOwn" | "cardQuestion"> {
   /** ArgSpec.EnumFunc and EnumMiss, by arg: the choices and the refusal the daemon computes when asked. */
   enums?: Record<string, { values?: () => string[]; miss?: (value: string) => string }>;
   /** Command.When: unset, always available. */

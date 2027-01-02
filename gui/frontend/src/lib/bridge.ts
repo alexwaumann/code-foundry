@@ -459,7 +459,7 @@ export function yesInArgs(verb: string): PageFailure<never> {
   return failed("invalid", `${verb} has no arg yes: say it beside them, cf.run(${JSON.stringify(verb)}, args, { yes: true })`);
 }
 
-/** The refusal of a call that needs the page's thread, from a page no thread owns. */
+/** The refusal of a call that needs the page's thread, from a page no thread owns: not-applicable, as the same call from this page always gets it. */
 export function needsThread(call: string): PageFailure<never> {
-  return failed("unavailable", `this page has no thread (no thread showed or wrote it), and ${call} needs one`);
+  return failed("not-applicable", `this page has no thread (no thread showed or wrote it), and ${call} needs one`);
 }

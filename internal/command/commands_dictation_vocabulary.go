@@ -2,7 +2,6 @@ package command
 
 import (
 	"context"
-	"fmt"
 	"reflect"
 	"strings"
 
@@ -128,7 +127,7 @@ func openTermForm(e Emitter, uctx Context) (Result, error) {
 		return Result{}, InvalidArg("term", "give the term")
 	}
 	if e == nil || e.Windows() == 0 {
-		return Result{}, fmt.Errorf("%w: no app window to show the form in; give the term", ErrUnavailable)
+		return Result{}, Passing("no app window to show the form in; give the term")
 	}
 	res := EmitTo(e, showViewIntent(ViewDictationTerm, nil)).CLIResult(uctx)
 	res.JSON = nil // nothing is added yet

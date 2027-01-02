@@ -46,7 +46,7 @@ func TestThreadSnoozeDefault(t *testing.T) {
 		{name: "a busy thread saves without asking", ctx: inView("s-cccc55556666"), setting: "save", wantSave: true},
 		{name: "from the CLI with an id", args: map[string]string{"thread": "11112222"}, wantUntil: func(u time.Time) bool { return u.Equal(tomorrow) }},
 		{name: "an at it does not know", ctx: inView("s-aaaa11112222"), args: map[string]string{"at": "soon"}, wantErr: command.ErrInvalidArgs},
-		{name: "no thread in a window", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
+		{name: "no thread in a window", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrNotApplicable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

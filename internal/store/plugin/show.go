@@ -143,19 +143,20 @@ func (m *Manager) predicateIssues(mf pluginsdk.Manifest) []string {
 	return out
 }
 
-// commandWhen is a manifest command's When and WhyUnavailable; nil, nil without a when
-// clause.
-func (m *Manager) commandWhen(src string) (func(command.Context) bool, func(command.Context) string) {
+// commandWhen is a manifest command's When, WhyUnavailable and WhenUnknown; nils without a
+// when clause.
+func (m *Manager) commandWhen(src string) (func(command.Context) bool, func(command.Context) string, func(command.Context) bool) {
 	if src == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
 	p, err := m.predicate(src)
 	if err != nil {
 		why := "its when clause does not compile: " + err.Error()
-		return func(command.Context) bool { return false }, func(command.Context) string { return why }
+		return func(command.Context) bool { return false }, func(command.Context) string { return why }, nil
 	}
 	return func(uctx command.Context) bool { return m.evalPredicate(p, uctx).ok },
-		func(uctx command.Context) string { return m.evalPredicate(p, uctx).reason }
+		func(uctx command.Context) string { return m.evalPredicate(p, uctx).reason },
+		func(uctx command.Context) bool { return m.evalPredicate(p, uctx).unknown }
 }
 
 // showCommands are a manifest's plugin.<name>.show.<surface> commands. A surface that is a view's
@@ -201,6 +202,7 @@ func (m *Manager) showCommands(name string, mf pluginsdk.Manifest) []command.Com
 			Args:           args,
 			When:           func(uctx command.Context) bool { return m.surfaceAvailability(spec, uctx).ok },
 			WhyUnavailable: func(uctx command.Context) string { return m.surfaceAvailability(spec, uctx).reason },
+			WhenUnknown:    func(uctx command.Context) bool { return m.surfaceAvailability(spec, uctx).unknown },
 			Run: func(ctx context.Context, uctx command.Context, a command.Args) (command.Result, error) {
 				if m.opts.Tabs != nil && (threadScoped(spec.Scope) || a.String("pane") != "") {
 					return m.openSurfaceTab(ctx, uctx, a, name, spec)

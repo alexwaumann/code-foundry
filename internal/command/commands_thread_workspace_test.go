@@ -35,7 +35,7 @@ func TestThreadWorkspaceAndNewLike(t *testing.T) {
 		{name: "workspace: clear", cmd: "thread.edit", args: map[string]string{"thread": "s-c", "workspace": "none"},
 			wantMsg:  "thread s-c: references no workspace from its next start",
 			wantReqs: []any{commandtest.GetThread{ID: "s-c"}, commandtest.SetThreadWorkspace{ID: "s-c"}}},
-		{name: "workspace: no thread in the GUI", cmd: "thread.edit", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"workspace": "shop"}, wantErr: command.ErrUnavailable},
+		{name: "workspace: no thread in the GUI", cmd: "thread.edit", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"workspace": "shop"}, wantErr: command.ErrNotApplicable},
 
 		{name: "new-like: the context thread, only a prompt", cmd: "thread.new", ctx: command.Context{ActiveThreadID: "s-src", Window: true, ActiveView: "thread", ActiveProjectID: "web"},
 			args:      map[string]string{"like": "active", "prompt": "next step"},

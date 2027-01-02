@@ -303,8 +303,7 @@ func mayAsk(c Command, uctx Context, o invokeOptions) error {
 		if c.Dialog.Threads {
 			return nil
 		}
-		return Failed(pageapi.Errorf(pageapi.Unavailable,
-			"a thread does not open %s, which is the user's to start: give its arguments, or tell the user what to do in the app", c.Dialog.Name))
+		return NotApplicable("a thread does not open %s, which is the user's to start: give its arguments, or tell the user what to do in the app", c.Dialog.Name)
 	case uctx.Origin == OriginPage || uctx.Origin == OriginPlugin:
 		if uctx.AfterClick {
 			return nil
@@ -312,7 +311,7 @@ func mayAsk(c Command, uctx Context, o invokeOptions) error {
 		return Failed(pageapi.Errorf(pageapi.Gesture,
 			"ask opens %s, which a page or a plugin's view does only from the user's click or key press: start it in the handler, before slow awaits. A plugin's backend gives the arguments", c.Dialog.Name))
 	}
-	return Failed(pageapi.Errorf(pageapi.Unavailable, "ask opens %s, which only the app, the user's own terminal, a plugin's view and a trusted page do", c.Dialog.Name))
+	return NotApplicable("ask opens %s, which only the app, the user's own terminal, a plugin's view and a trusted page do", c.Dialog.Name)
 }
 
 // mayPick refuses a call with pick that the command or the caller does not take, before anything
@@ -331,7 +330,7 @@ func mayPick(c Command, uctx Context, o invokeOptions) error {
 	case uctx.ByUser():
 		return nil
 	case uctx.Agent:
-		return Failed(pageapi.Errorf(pageapi.Unavailable, "a thread does not have the user pick in %s: read the list it would show, or ask the user", c.Dialog.Name))
+		return NotApplicable("a thread does not have the user pick in %s: read the list it would show, or ask the user", c.Dialog.Name)
 	case uctx.Origin == OriginPage || uctx.Origin == OriginPlugin:
 		if uctx.AfterClick {
 			return nil
@@ -339,7 +338,7 @@ func mayPick(c Command, uctx Context, o invokeOptions) error {
 		return Failed(pageapi.Errorf(pageapi.Gesture,
 			"pick opens %s, which a page or a plugin's view does only from the user's click or key press: start it in the handler, before slow awaits", c.Dialog.Name))
 	}
-	return Failed(pageapi.Errorf(pageapi.Unavailable, "pick opens %s, which only the user's own terminal, a plugin's view and a trusted page do", c.Dialog.Name))
+	return NotApplicable("pick opens %s, which only the user's own terminal, a plugin's view and a trusted page do", c.Dialog.Name)
 }
 
 // openDialog is a call with ask: the window and a thread open the dialog and go on, anybody else
@@ -362,8 +361,7 @@ func (r *Registry) openDialog(ctx context.Context, c Command, uctx Context, args
 		return EmitTo(d.Emitter, showViewIntent(dlg.View, params)).CLIResult(uctx), nil
 	case uctx.Agent:
 		if d.Emitter == nil || d.Emitter.Windows() == 0 || d.Viewed != nil && !d.Viewed(uctx.CallerThreadID) {
-			return Result{}, Failed(pageapi.Errorf(pageapi.Unavailable,
-				"no app window shows this thread to open %s in: give its arguments, or tell the user what to do in the app", dlg.Name))
+			return Result{}, Passing("no app window shows this thread to open %s in: give its arguments, or tell the user what to do in the app", dlg.Name)
 		}
 		return r.ackDialog(ctx, c, params)
 	}
@@ -395,8 +393,7 @@ func (r *Registry) ackDialog(ctx context.Context, c Command, params map[string]s
 		if shown != "" {
 			d.Waits.Close(shown)
 		}
-		return Result{}, Failed(pageapi.Errorf(pageapi.Unavailable,
-			"the app did not answer within %v whether it showed %s: it may still open there", wait, dlg.Name))
+		return Result{}, Passing("the app did not answer within %v whether it showed %s: it may still open there", wait, dlg.Name)
 	case err != nil:
 		return Result{}, dialogError(dlg, err)
 	case ans.Value.Busy:
@@ -424,9 +421,9 @@ func goneError(why string) error {
 // act of the user's, which a decline without one is.
 func couldNotShow(dlg *AppDialog, why string) error {
 	if why == "" {
-		return Failed(pageapi.Errorf(pageapi.Unavailable, "the app's window could not show %s", dlg.Name))
+		return Passing("the app's window could not show %s", dlg.Name)
 	}
-	return Failed(pageapi.Errorf(pageapi.Unavailable, "the app's window could not show %s: %s", dlg.Name, why))
+	return Passing("the app's window could not show %s: %s", dlg.Name, why)
 }
 
 // busyError is the window's answer that the user has dlg open already, which it leaves as it is.
@@ -544,9 +541,9 @@ func dialogWork(c Command) time.Duration {
 // the daemon no longer waits for: the same words for each, since the window cannot tell them apart.
 func pageGone(dlg *AppDialog, why error) error {
 	if dlg.Pick {
-		return Failed(pageapi.Errorf(pageapi.Unavailable, "the page that asked for %s has gone or changed before the user picked, so it was told nothing: %w", dlg.Name, why))
+		return Passing("the page that asked for %s has gone or changed before the user picked, so it was told nothing: %w", dlg.Name, why)
 	}
-	return Failed(pageapi.Errorf(pageapi.Unavailable, "the page that asked for %s has gone or changed before the user answered, so nothing ran: %w", dlg.Name, why))
+	return Passing("the page that asked for %s has gone or changed before the user answered, so nothing ran: %w", dlg.Name, why)
 }
 
 func chanClosed(c <-chan struct{}) bool {
@@ -562,11 +559,11 @@ func chanClosed(c <-chan struct{}) bool {
 func dialogError(dlg *AppDialog, err error) error {
 	switch {
 	case errors.Is(err, windowdialog.ErrNoWindow):
-		return Failed(pageapi.Errorf(pageapi.Unavailable, "no app window is open to show %s: open the app (app.open), or give the arguments", dlg.Name))
+		return Passing("no app window is open to show %s: open the app (app.open), or give the arguments", dlg.Name)
 	case errors.Is(err, windowdialog.ErrBusy):
 		return Failed(pageapi.Errorf(pageapi.TooMany, "the window in front shows %s for a caller already, which the user answers first", dlg.Name))
 	case errors.Is(err, windowdialog.ErrGone):
-		return Failed(pageapi.Errorf(pageapi.Unavailable, "the window closed before the user answered %s", dlg.Name))
+		return Passing("the window closed before the user answered %s", dlg.Name)
 	case errors.Is(err, windowdialog.ErrRunning):
 		return Failed(pageapi.Errorf(pageapi.Running, "what the user started in %s is still running, and goes on: %s shows it once it is done",
 			dlg.Name, dlg.Shows))

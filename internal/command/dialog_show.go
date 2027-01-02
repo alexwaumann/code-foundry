@@ -153,7 +153,7 @@ func (q *Questions) ask(ctx context.Context, emitter Emitter, params map[string]
 	// A refused question does not move the minute on: the plugin asks again after it, as it would have.
 	if at, ok := q.closed[owner]; ok && caller.Backend && q.now().Sub(at) < closedQuiet {
 		q.mu.Unlock()
-		return questionReply{}, Failed(pageapi.Errorf(pageapi.Unavailable, "the user closed %s's last question a moment ago: a closed question means no, so do not ask it again", caller.asker()))
+		return questionReply{}, Passing("the user closed %s's last question a moment ago: a closed question means no, so do not ask it again", caller.asker())
 	}
 	for _, other := range slices.Concat(q.queue, q.over) {
 		if other.owner == owner {
@@ -226,7 +226,7 @@ func (q *Questions) askOver(ctx context.Context, emitter Emitter, mine *question
 		if id != "" {
 			emitter.Emit(showViewIntent(ViewDialogClose, map[string]string{"id": id, "window": window}))
 		}
-		return questionReply{}, Failed(pageapi.Errorf(pageapi.Unavailable, "the window where %s asked closed before the question was answered", caller.asker()))
+		return questionReply{}, Passing("the window where %s asked closed before the question was answered", caller.asker())
 	case errors.Is(err, windowdialog.ErrBusy):
 		return questionReply{}, Failed(pageapi.Errorf(pageapi.TooMany, "a question is open over that dialog already: ask the next one once the user has answered it"))
 	case err != nil:
@@ -483,8 +483,7 @@ func questionButtons(raw string) ([]pageapi.DialogButton, string, error) {
 func mayQuestion(uctx Context, caller DialogCaller) error {
 	switch {
 	case uctx.Agent:
-		return Failed(pageapi.Errorf(pageapi.Unavailable,
-			"a thread asks the user in its conversation: dialog.show is for a plugin's backend and pages, and a trusted page"))
+		return NotApplicable("a thread asks the user in its conversation: dialog.show is for a plugin's backend and pages, and a trusted page")
 	case uctx.Origin == OriginPlugin:
 		return nil
 	case uctx.Origin == OriginPage && caller.Document != "" && uctx.AfterClick:
@@ -493,8 +492,7 @@ func mayQuestion(uctx Context, caller DialogCaller) error {
 		return Failed(pageapi.Errorf(pageapi.Gesture,
 			"a page asks the user only from their click or key press in it: start it in the handler, before slow awaits"))
 	}
-	return Failed(pageapi.Errorf(pageapi.Unavailable,
-		"dialog.show is a question from a plugin's backend or pages, or a trusted page on screen"))
+	return NotApplicable("dialog.show is a question from a plugin's backend or pages, or a trusted page on screen")
 }
 
 // RegisterDialogShow registers dialog.show, a question to the user, which the windows show
@@ -534,7 +532,7 @@ func RegisterDialogShow(r *Registry) error {
 			}
 			d := r.appDialogs()
 			if d.Questions == nil || d.Emitter == nil {
-				return Result{}, Failed(pageapi.Errorf(pageapi.Unavailable, "no window of the app shows a question here"))
+				return Result{}, Passing("no window of the app shows a question here")
 			}
 			params, buttons, err := questionArgs(a)
 			if err != nil {

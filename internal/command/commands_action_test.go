@@ -75,7 +75,7 @@ func TestActionRunOwnerAndMode(t *testing.T) {
 			wantErr: command.ErrInvalidArgs, wantMsg: "/cf-test/elsewhere is not inside a registered project"},
 		{name: "no owner at all", args: map[string]string{"action": "dev"}, wantErr: command.ErrInvalidArgs, wantMsg: "action.run needs a thread"},
 		{name: "the Pull Requests page does not offer it", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"action": "dev"},
-			wantErr: command.ErrUnavailable},
+			wantErr: command.ErrNotApplicable},
 		{name: "no action", ctx: command.Context{ActiveThreadID: "s1"}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {
@@ -251,7 +251,7 @@ func TestActionProject(t *testing.T) {
 		{name: "a thread without a project", ctx: command.Context{ActiveThreadID: "s1"}, thread: &v1.Thread{WorktreePath: "/cf-test/home"},
 			wantErr: command.ErrInvalidArgs, wantMsg: "has no project"},
 		{name: "nothing to go on", wantErr: command.ErrInvalidArgs, wantMsg: "actions belong to a project"},
-		{name: "the Pull Requests page", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
+		{name: "the Pull Requests page", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrNotApplicable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

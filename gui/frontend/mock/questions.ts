@@ -34,7 +34,7 @@ const tones = ["info", "success", "warning", "error"];
 /** userCancels: how a window says that the user closed a question, or a pick (appDialogs.ts). */
 export const userCancels: readonly DialogCancelReason[] = ["cancel", "close", "escape", "outside"];
 
-const failed = (why: "unavailable" | "too-many" | "gesture", message: string) => new CommandError("unavailable", message, true, { why });
+const failed = (why: "unavailable" | "not-applicable" | "too-many" | "gesture", message: string) => new CommandError("unavailable", message, true, { why });
 
 /** A window's answer to a question: the button the user pressed, or how they closed it. */
 type Reply = { button: string } | { reason: DialogCancelReason };
@@ -264,8 +264,8 @@ function mayQuestion(call: CallContext): void {
     throw failed("gesture", "a page asks the user only from their click or key press in it: start it in the handler, before slow awaits");
   }
   // A thread's call, from its CLI (Context.Agent).
-  if (call.callerThreadId) throw failed("unavailable", "a thread asks the user in its conversation: dialog.show is for a plugin's backend and pages, and a trusted page");
-  throw failed("unavailable", "dialog.show is a question from a plugin's backend or pages, or a trusted page on screen");
+  if (call.callerThreadId) throw failed("not-applicable", "a thread asks the user in its conversation: dialog.show is for a plugin's backend and pages, and a trusted page");
+  throw failed("not-applicable", "dialog.show is a question from a plugin's backend or pages, or a trusted page on screen");
 }
 
 /** dialog.show: a question to the user, from a plugin's backend or pages, or a trusted page. */
