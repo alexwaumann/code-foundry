@@ -2947,6 +2947,8 @@ declare module "@cf/view" {
               noProject?: boolean;
               /** The checkout the thread starts in, by its path as worktree.list gives it. It names the project, and with project has to be that project's; one that is gone is refused. Not with workspace, like or noProject. It is picked as the checkout's New thread here picks it, except that a pick the user made in that composer stays unless they clicked in the page for this one. */
               worktree?: string;
+              /** With workspace: where the thread starts, a project of the workspace by its id or its name, or workspace for the workspace's folder. It is picked in the composer, where the user can change it. */
+              primary?: string;
               /** Words as the user would type them. At most 16384 characters. */
               text?: string;
               /** Images and PDFs by their absolute paths, at most 10. Each is read as file.read reads it for the page: keys and Code Foundry's own data are refused. */
@@ -4603,6 +4605,14 @@ declare module "@cf/view" {
               root?: string;
           },
           WorkspaceSummary | null
+      ];
+      /** Open a new thread's composer in the workspace's folder with a draft that says where its instructions and skills are, for you to finish with what to change and send. Nothing is sent. A draft you already have stays as it is: this opens the space's empty composer (composer.open). The result waits for the page's watches of layout.get. */
+      "workspace.instructions.edit": [
+          {
+              /** Workspace id or name (default: the active workspace) */
+              workspace: string;
+          },
+          NavigationResult
       ];
       /** Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). With ask the app's New Workspace dialog asks the user, with the name and projects that the call gives filled in, and the call answers with the workspace once it is saved. The result waits for the page's watches of project.list, workspace.list, worktree.list. */
       "workspace.new": [

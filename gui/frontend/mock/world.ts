@@ -6,7 +6,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { randomBytes } from "node:crypto";
-import { heldCall, MockRequests } from "./requests";
+import { heldCall, legible, MockRequests } from "./requests";
 import { MockUndos } from "./undos";
 import { threadNeeds } from "./needs";
 import { operationResult } from "./pageResources";
@@ -6617,6 +6617,14 @@ export class World {
           return id;
         },
         workspaceId: (ref) => findWorkspace(this, ref).id,
+        workspacePrimary: (workspace, ref) => {
+          // layout.composerPrimary: among the workspace's projects, by id or name; else its folder.
+          const w = findWorkspace(this, workspace);
+          const hit = w.members.find((id) => id === ref || this.projects.get(id)?.name === ref);
+          if (hit) return hit;
+          if (ref.toLowerCase() === "workspace") return "workspace";
+          throw new CommandError("invalid", `argument "primary": ${legible(ref)} is no project of workspace ${legible(w.name)} (code-foundry workspace list)`);
+        },
         checkoutOf: (path, project) => {
           // layout.checkoutOf: a registered checkout, or a folder without Git, by its path.
           const at = path.replace(/\/+$/, "");

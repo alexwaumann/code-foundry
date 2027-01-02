@@ -794,8 +794,10 @@ export const ATTACHMENTS_PARAM = "attachments";
 /** The checkout the empty composer's thread starts in, and that the user chose it (drafts.go WorktreeParam, WorktreeChosenParam). */
 export const WORKTREE_PARAM = "worktree";
 export const WORKTREE_CHOSEN_PARAM = "worktreeChosen";
+/** Where the empty composer's workspace thread starts (drafts.go PrimaryParam). */
+export const PRIMARY_PARAM = "primary";
 /** drafts.go fillParams: what fills the empty composer in once. */
-export const FILL_PARAMS = [TEXT_PARAM, ATTACHMENTS_PARAM, WORKTREE_PARAM, WORKTREE_CHOSEN_PARAM];
+export const FILL_PARAMS = [TEXT_PARAM, ATTACHMENTS_PARAM, WORKTREE_PARAM, WORKTREE_CHOSEN_PARAM, PRIMARY_PARAM];
 export const MAX_DRAFT_LABEL = 80;
 
 export function draftOf(tb: Tab | null | undefined): string {

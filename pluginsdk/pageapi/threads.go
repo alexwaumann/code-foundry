@@ -138,6 +138,7 @@ type ComposerOpenArgs struct {
 	Like        string   `json:"like,omitempty" doc:"The id of a thread that the new one starts like."`
 	NoProject   bool     `json:"noProject,omitempty" doc:"The thread starts in no project, in the user's home folder. Not with project, workspace or like."`
 	Worktree    string   `json:"worktree,omitempty" doc:"The checkout the thread starts in, by its path as worktree.list gives it. It names the project, and with project has to be that project's; one that is gone is refused. Not with workspace, like or noProject. It is picked as the checkout's New thread here picks it, except that a pick the user made in that composer stays unless they clicked in the page for this one."`
+	Primary     string   `json:"primary,omitempty" doc:"With workspace: where the thread starts, a project of the workspace by its id or its name, or workspace for the workspace's folder. It is picked in the composer, where the user can change it."`
 	Text        string   `json:"text,omitempty" max:"16384" doc:"Words as the user would type them."`
 	Attachments []string `json:"attachments,omitempty" doc:"Images and PDFs by their absolute paths, at most 10. Each is read as file.read reads it for the page: keys and Code Foundry's own data are refused."`
 	Focus       *bool    `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`

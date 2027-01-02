@@ -183,7 +183,9 @@ or `workspace` (an id), `like` (a thread's id) or `noProject: true` says what th
 from; with none of them it starts from what it did. `worktree`, a checkout's path as
 "worktree.list" gives it, starts the thread there, as that checkout's New thread here does: it
 names the project, and one that is gone is refused. If the user picked another checkout in
-that composer, their pick stays unless the call comes from their click. With `focus: false` the
+that composer, their pick stays unless the call comes from their click. With `workspace`,
+`primary` is where the thread starts: a project of the workspace by its id or name, or
+`"workspace"` for the workspace's folder; the user can still change it. With `focus: false` the
 user stays where they are. `result.data` is `{ existing, focused }`.
 
 ```js

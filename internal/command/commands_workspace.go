@@ -55,8 +55,8 @@ type WorkspaceBackend interface {
 	Stands(c workspace.Change) (undo.Where, string)
 }
 
-// RegisterWorkspace registers workspace.new, workspace.list, workspace.edit,
-// workspace.rename and workspace.remove. Messages name projects (the registry's project
+// RegisterWorkspace registers workspace.new, workspace.list, workspace.edit, workspace.rename,
+// workspace.remove and workspace.instructions.edit. Messages name projects (the registry's project
 // names), not ids. A workspace is a saved set of projects with a managed dir for the
 // instructions and skills that span them; it has no branch and no worktrees (a thread's
 // project set and branch decide those). folders adds the repositories of a root folder
@@ -308,6 +308,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 				return Result{Message: "removed workspace " + w}, nil
 			},
 		},
+		workspaceInstructionsEdit(r, b),
 	)...)
 }
 

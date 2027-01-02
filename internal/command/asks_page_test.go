@@ -509,6 +509,7 @@ var pageCalls = map[string]map[string]string{
 	"thread.visual.add":           {"thread": "s-2", "html": "<b>hi</b>"},
 	"url.open":                    {"url": "https://example.com"},
 	"workspace.edit":              {"workspace": "w-1", "remove-project": "r1"},
+	"workspace.instructions.edit": {"workspace": "w-1"},
 	"undo.run":                    {"undo": "u-000000000001"},
 	"workspace.new":               {"name": "Both", "projects": "r1\nr2"},
 	"workspace.open":              {"workspace": "w-1"},

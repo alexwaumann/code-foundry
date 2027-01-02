@@ -229,5 +229,23 @@ export function workspaceCommands(world: World, addFolder: (root: string, name: 
         return `removed workspace ${a.workspace ?? ""}`;
       },
     }),
+    // commands_workspace_instructions.go: composer.open in the workspace's folder, with the draft.
+    verb("workspace.instructions.edit", {
+      run: (ctx, a) => {
+        const w = findWorkspace(world, wsRef(ctx, a));
+        const raw: Record<string, string> = { workspace: w.id, primary: "workspace", text: instructionsDraft(world, w) };
+        if (a.focus !== undefined) raw.focus = a.focus;
+        return world.invoke("composer.open", ctx, raw);
+      },
+    }),
   ];
+}
+
+/** instructionsDraft (commands_workspace_instructions.go): where the instructions and skills are, ending where the user goes on. */
+function instructionsDraft(world: World, w: MockWorkspace): string {
+  const dir = (w.rootPath || world.managedDirOf(w)).replace(/\/+$/, "");
+  const file = `${dir}/${w.instructions || "CLAUDE.md"}`;
+  const rest = ` They reach every thread in the workspace, so keep them to what spans its projects. Its skills go in ${dir}/.claude/skills/<name>/SKILL.md.`;
+  if (!w.instructions) return `Workspace ${w.name} has no instructions yet; they go in ${file}.${rest} Write them to say: `;
+  return `Workspace ${w.name}'s instructions are in ${file}.${rest} Read them, then change them: `;
 }

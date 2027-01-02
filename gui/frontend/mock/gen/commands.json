@@ -3092,6 +3092,11 @@
           "description": "The checkout the thread starts in: a project's registered checkout (worktree list). It names the project, and with --project has to be that project's"
         },
         {
+          "name": "primary",
+          "type": "ARG_TYPE_STRING",
+          "description": "With --workspace: where the thread starts, a project of the workspace (id or name) or workspace for its folder (a project named workspace wins over the keyword). Picked in the composer, where the user can change it"
+        },
+        {
           "name": "text",
           "type": "ARG_TYPE_STRING",
           "description": "Text in the composer, not sent: a draft the user reads, edits and sends (@<path>: read from that file, -: stdin)",
@@ -11090,6 +11095,27 @@
         }
       ],
       "dialog": true
+    },
+    {
+      "name": "workspace.instructions.edit",
+      "title": "Edit Workspace Instructions",
+      "description": "Open a new thread's composer in the workspace's folder with a draft that says where its instructions and skills are, for you to finish with what to change and send. Nothing is sent. A draft you already have stays as it is: this opens the space's empty composer (composer.open).",
+      "category": "Workspace",
+      "args": [
+        {
+          "name": "workspace",
+          "type": "ARG_TYPE_STRING",
+          "description": "Workspace id or name (default: the active workspace)",
+          "positional": true,
+          "contextBound": true,
+          "pick": "workspace"
+        },
+        {
+          "name": "focus",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+        }
+      ]
     },
     {
       "name": "workspace.list",

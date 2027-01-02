@@ -174,12 +174,13 @@ var takes = map[string]struct {
 	"worktree.cleanup":   {gitops.DefaultTimeouts[operation.KindFetch] + project.WorktreeTimeout, "a fetch, then each checkout as worktree.delete: past the first, the rest stay"},
 	"thread.project.add": {project.WorktreeTimeout, "the thread's checkout of the project, as worktree.new"},
 
-	"workspace.edit":   {0, "a record"},
-	"workspace.open":   {0, "a tab"},
-	"workspace.new":    {0, "a record; with ask, the user's answer in the New Workspace dialog first"},
-	"workspace.remove": {0, "a record and the workspace's own folder"},
-	"workspace.rename": {0, "a record"},
-	"undo.run":         {0, "records, each put back by a verb that writes a record"},
+	"workspace.edit":              {0, "a record"},
+	"workspace.open":              {0, "a tab"},
+	"workspace.instructions.edit": {0, "a record read, then a tab"},
+	"workspace.new":               {0, "a record; with ask, the user's answer in the New Workspace dialog first"},
+	"workspace.remove":            {0, "a record and the workspace's own folder"},
+	"workspace.rename":            {0, "a record"},
+	"undo.run":                    {0, "records, each put back by a verb that writes a record"},
 
 	// thread.Options: Claude gets CloseTimeout (10 s) to end by itself, StartTimeout (15 s) to
 	// start, ControlTimeout (10 s) for each request, and SendTimeout (30 s) to take a message;

@@ -225,15 +225,15 @@ export async function fillComposer(tabId: string, text: string, files: readonly 
 }
 
 /**
- * Takes composer.open's checkout off an empty composer once the window has made it the pick (its
- * `worktree` and `worktreeChosen` params), as `composer.draft.start` takes them off a draft: so that
- * it is taken once, and a pick the user makes after it stays. The params written are the tab's as
- * the layout has them now (set_tab_params replaces them all).
+ * Takes composer.open's picks off an empty composer once the window has made them the composer's
+ * (its `worktree`, `worktreeChosen` and `primary` params), as `composer.draft.start` takes them off a
+ * draft: so that they are taken once, and a pick the user makes after them stays. The params
+ * written are the tab's as the layout has them now (set_tab_params replaces them all).
  */
-export async function dropWorktreeParams(tabId: string): Promise<void> {
+export async function dropPickParams(tabId: string): Promise<void> {
   const now = useLayoutStore.getState().tabs[tabId];
-  if (!now || !("worktree" in now.params || "worktreeChosen" in now.params)) return;
-  const { worktree: _worktree, worktreeChosen: _chosen, ...params } = now.params;
+  if (!now || !("worktree" in now.params || "worktreeChosen" in now.params || "primary" in now.params)) return;
+  const { worktree: _worktree, worktreeChosen: _chosen, primary: _primary, ...params } = now.params;
   try {
     await applyLayout({ op: "set_tab_params", tab: tabId, params });
   } catch {

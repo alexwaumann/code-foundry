@@ -66,6 +66,8 @@ export interface LayoutVerbsWorld {
   workspaceId?(ref: string): string;
   /** The project whose registered checkout is at path, and its path (layout.checkoutOf): throws as the daemon does for none, or for another project's than project. */
   checkoutOf?(path: string, project: string): { project: string; path: string };
+  /** composer.open --primary (layout.composerPrimary): a project of workspace (an id), by its id or name, or "workspace"; throws as the daemon does for another. Absent: ref as it is. */
+  workspacePrimary?(workspace: string, ref: string): string;
 }
 
 /** How long composer.open's text may be, in characters (the daemon's composerStageMost). */
@@ -325,6 +327,14 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
           const at = world.checkoutOf?.(worktree, params.project ?? "") ?? { project: params.project ?? "", path: worktree };
           [params.project, worktree] = [at.project, at.path];
         }
+        // composerPrimary: where the workspace's thread starts, a member or its folder.
+        let primary = "";
+        if (a.primary !== undefined) {
+          const ref = a.primary.trim();
+          if (!ref) refuse('argument "primary": give a project of the workspace, or workspace');
+          if (!params.workspace) refuse('argument "primary": a primary needs --workspace: it is where a workspace\'s thread starts');
+          primary = world.workspacePrimary?.(params.workspace, ref) ?? ref;
+        }
         const text = a.text ?? "";
         const chars = Array.from(text).length; // runes, as the daemon counts them
         if (chars > COMPOSER_TEXT_MOST) refuse(`is ${String(chars)} characters, more than ${String(COMPOSER_TEXT_MOST)}`);
@@ -360,6 +370,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         if (noProject) op.params = {};
         else if (Object.keys(params).length > 0) op.params = params;
         if (text) op.text = text;
+        if (primary) op.primary = primary;
         if (worktree) {
           op.worktree = worktree;
           // The user chose it: a click in a page, or their own window or CLI; never a thread's call.

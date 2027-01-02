@@ -117,6 +117,7 @@ The app's own actions do it, by the names and arguments of its command line, in 
 | `action.add`, `action.edit`, `action.remove` | A project's saved commands. | The action. |
 | `action.run`, `action.stop` | Runs one for a thread or a worktree; stops a run. | The run, with its output once it ended in the background. |
 | `project.open`, `workspace.open` | Takes the user to a project's or a workspace's page on Projects, or with no project to the list. | Whether its tab was open. |
+| `workspace.instructions.edit` | Opens a new thread's composer in the workspace's folder, with a draft that says where its instructions and skills are, for the user to finish and send. A draft the user already has stays as it is. | Whether the composer was already open. |
 
 ```js
 const wt = await cfView.invoke("worktree.new", { project, branch: "fix-login" })

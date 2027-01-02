@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draftKey } from "@/lib/compose";
 import { getDraft, updateDraft, useComposeStore } from "@/stores/compose";
 import type { TabEntry } from "@/stores/layout";
 import { useViewsStore } from "@/stores/views";
 
-const { fillComposer, dropWorktreeParams } = vi.hoisted(() => ({ fillComposer: vi.fn(() => Promise.resolve()), dropWorktreeParams: vi.fn(() => Promise.resolve()) }));
-vi.mock("@/shell/composerDrafts", async (orig) => ({ ...(await orig<typeof import("@/shell/composerDrafts")>()), fillComposer, dropWorktreeParams }));
+const { fillComposer, dropPickParams } = vi.hoisted(() => ({ fillComposer: vi.fn(() => Promise.resolve()), dropPickParams: vi.fn(() => Promise.resolve()) }));
+vi.mock("@/shell/composerDrafts", async (orig) => ({ ...(await orig<typeof import("@/shell/composerDrafts")>()), fillComposer, dropPickParams }));
 vi.mock("@/components/compose/Composer", () => ({ Composer: () => null }));
 
 const { ComposeTab } = await import("./ComposeTab");
@@ -22,7 +23,7 @@ const tab: TabEntry = { id: "t-c", kind: "compose", thread: "", key: "compose", 
 
 beforeEach(() => {
   fillComposer.mockClear();
-  dropWorktreeParams.mockClear();
+  dropPickParams.mockClear();
   useComposeStore.setState({ drafts: {} });
   useViewsStore.setState({ settingsOpen: false, themesOpen: false });
 });
@@ -66,14 +67,14 @@ describe("composer.open's worktree", () => {
 
   it("is the pick of a composer that has none, and its params go", () => {
     expect(picked({ worktree: fix })).toEqual({ kind: "existing", path: fix });
-    expect(dropWorktreeParams).toHaveBeenCalledWith("t-c");
+    expect(dropPickParams).toHaveBeenCalledWith("t-c");
     expect(fillComposer).not.toHaveBeenCalled();
   });
 
   it("leaves a pick the user made, unless they chose this checkout", () => {
     updateDraft("pj-1", { worktree: { kind: "new" } });
     expect(picked({ worktree: fix })).toEqual({ kind: "new" });
-    expect(dropWorktreeParams).toHaveBeenCalledWith("t-c");
+    expect(dropPickParams).toHaveBeenCalledWith("t-c");
     cleanup();
     expect(picked({ worktree: fix, worktreeChosen: "true" })).toEqual({ kind: "existing", path: fix });
   });
@@ -95,6 +96,26 @@ describe("composer.open's worktree", () => {
     updateDraft("pj-1", { worktree: { kind: "branch", name: "mine" } });
     render(<ComposeTab tab={{ ...tab, params: { project: "pj-1", text: "Fix it", worktree: fix } }} />);
     expect(fillComposer).toHaveBeenCalledWith("t-c", "Fix it", [], expect.objectContaining({ worktree: { kind: "branch", name: "mine" } }));
-    expect(dropWorktreeParams).not.toHaveBeenCalled();
+    expect(dropPickParams).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * composer.open's start in a workspace (the tab's `primary` param: a member or "workspace"): the
+ * composer's pick, in the new draft with the text, else in the workspace's composer, and its param
+ * then goes.
+ */
+describe("composer.open's primary", () => {
+  it("comes with the text into the new draft", () => {
+    render(<ComposeTab tab={{ ...tab, params: { workspace: "ws-1", text: "Edit it: ", primary: "workspace" } }} />);
+    expect(fillComposer).toHaveBeenCalledWith("t-c", "Edit it: ", [], { primary: "workspace" });
+    expect(dropPickParams).not.toHaveBeenCalled();
+  });
+
+  it("without text is the workspace composer's pick, and its param goes", () => {
+    render(<ComposeTab tab={{ ...tab, params: { workspace: "ws-1", primary: "pj-2" } }} />);
+    expect(getDraft(draftKey({ kind: "workspace", workspaceId: "ws-1" })).primary).toBe("pj-2");
+    expect(dropPickParams).toHaveBeenCalledWith("t-c");
+    expect(fillComposer).not.toHaveBeenCalled();
   });
 });

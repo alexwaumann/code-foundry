@@ -2969,6 +2969,16 @@
       "section": "view"
     },
     {
+      "key": "keybindings.workspace.instructions.edit",
+      "title": "Edit Workspace Instructions",
+      "description": "Open a new thread's composer in the workspace's folder with a draft that says where its instructions and skills are, for you to finish with what to change and send. Nothing is sent. A draft you already have stays as it is: this opens the space's empty composer (composer.open).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "workspace.instructions.edit",
+      "page": "keybindings",
+      "section": "workspace"
+    },
+    {
       "key": "keybindings.workspace.new",
       "title": "New Workspace",
       "description": "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). With --ask the app's New Workspace dialog asks the user, with the name and projects that the call gives filled in, and the call answers with the workspace once it is saved.",

@@ -1510,6 +1510,12 @@
           "values": []
         },
         {
+          "name": "primary",
+          "type": "string",
+          "description": "With --workspace: where the thread starts, a project of the workspace (id or name) or workspace for its folder (a project named workspace wins over the keyword). Picked in the composer, where the user can change it",
+          "values": []
+        },
+        {
           "name": "text",
           "type": "string",
           "description": "Text in the composer, not sent: a draft the user reads, edits and sends (@\u003cpath\u003e: read from that file, -: stdin)",
@@ -18172,6 +18178,34 @@
         "managedDir",
         "instructions",
         "skills"
+      ]
+    },
+    {
+      "name": "workspace.instructions.edit",
+      "title": "Edit Workspace Instructions",
+      "kind": "action",
+      "category": "Workspace",
+      "description": "Open a new thread's composer in the workspace's folder with a draft that says where its instructions and skills are, for you to finish with what to change and send. Nothing is sent. A draft you already have stays as it is: this opens the space's empty composer (composer.open).",
+      "args": [
+        {
+          "name": "workspace",
+          "type": "string",
+          "description": "Workspace id or name (default: the active workspace)",
+          "required": true,
+          "positional": true,
+          "values": []
+        },
+        {
+          "name": "focus",
+          "type": "bool",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there",
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "existing",
+        "focused"
       ]
     },
     {

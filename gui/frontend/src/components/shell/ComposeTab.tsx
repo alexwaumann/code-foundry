@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { attachmentsParam } from "@/api/composer";
 import { Composer } from "@/components/compose/Composer";
 import { DRAFT_KEY, draftKey, type ComposeTarget } from "@/lib/compose";
-import { composerTextChanged, dropWorktreeParams, fillComposer, usePendingDraft } from "@/shell/composerDrafts";
+import { composerTextChanged, dropPickParams, fillComposer, usePendingDraft } from "@/shell/composerDrafts";
 import { updateDraft, useComposeStore, worktreePick } from "@/stores/compose";
 import { useLayoutStore, type TabEntry } from "@/stores/layout";
 import { onPromptInserted } from "@/stores/promptHistory";
@@ -48,14 +48,16 @@ export function ComposeTab({ tab }: { tab: TabEntry }) {
   // pick the user made in the composer stays unless they chose this one (`worktreeChosen`).
   const worktree = draft || covered ? "" : (tab.params.worktree ?? "");
   const chosen = tab.params.worktreeChosen === "true";
+  // Where the workspace's thread starts (its `primary` param: a member or "workspace") is the pick too.
+  const primary = draft || covered ? "" : (tab.params.primary ?? "");
   useEffect(() => {
-    const pick = worktree ? worktreePick(targetKey, worktree, chosen) : {};
+    const pick = { ...(worktree ? worktreePick(targetKey, worktree, chosen) : {}), ...(primary ? { primary } : {}) };
     if (fill || files) void fillComposer(tab.id, fill, attachmentsParam(files), pick);
-    else if (worktree) {
+    else if (worktree || primary) {
       updateDraft(targetKey, pick);
-      void dropWorktreeParams(tab.id);
+      void dropPickParams(tab.id);
     }
-  }, [tab.id, fill, files, worktree, chosen, targetKey]);
+  }, [tab.id, fill, files, worktree, chosen, primary, targetKey]);
   // Text already there when the tab shows its empty composer (a heading pick in a space with no
   // pane moved it here) is a draft, as if typed here. Not No project's: its welcome prefill is not
   // the user's text.
