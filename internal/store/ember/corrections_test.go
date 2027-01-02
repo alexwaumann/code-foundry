@@ -45,7 +45,7 @@ func TestCorrectionsAcrossEpochs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.s.ForgetMemory(note.ID); err != nil {
+	if _, err := e.s.ForgetMemory(t.Context(), note.ID); err != nil {
 		t.Fatal(err)
 	}
 	checkClean := func(name, text string) {

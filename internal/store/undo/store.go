@@ -396,31 +396,44 @@ func (m *Manager) Take(ctx context.Context, id, by string) (Undo, error) {
 
 // End ends the undo id that Take took: live again with left, the parts that are still to put
 // back (refused for a reason that may pass), where there are any; used else. One whose time ran
-// out meanwhile is used all the same. A used one's parts that still stand as the change left
-// them, refused for good or kept until its time ran out, are finished as at expiry (ended).
+// out meanwhile is used all the same. The parts that it neither put back nor keeps, refused for
+// good or kept until its time ran out, are finished as at expiry where they still stand as the
+// change left them: before a live one drops them, while it is still running and no press can take
+// it (a crash in between leaves it running, and Settle makes it live with what still stands as
+// left); after a used one ends (ended).
 func (m *Manager) End(ctx context.Context, id string, left []Part) error {
 	ctx = context.WithoutCancel(ctx) // the way back ran: what it did is written though its caller went
 	m.mu.Lock()
 	rules := m.rules
 	u, err := m.get(ctx, id)
-	if err == nil {
-		to := Used
-		if len(left) > 0 && (u.ExpiresAt.IsZero() || m.now().Before(u.ExpiresAt)) {
-			to = Live
-		}
-		if to == Live && len(left) != len(u.Parts) {
-			err = m.keep(ctx, id, left)
-		}
-		if err == nil {
-			err = m.move(ctx, id, Running, to, to == Used)
-		}
-		u.State = to
+	to := Used
+	if err == nil && len(left) > 0 && (u.ExpiresAt.IsZero() || m.now().Before(u.ExpiresAt)) {
+		to = Live
 	}
 	m.mu.Unlock()
 	if err != nil {
 		return err
 	}
-	if u.State == Used {
+	if to == Live && len(left) != len(u.Parts) {
+		dropped := u
+		dropped.Parts = slices.DeleteFunc(slices.Clone(u.Parts), func(p Part) bool {
+			return slices.ContainsFunc(left, func(l Part) bool { return l.ID == p.ID })
+		})
+		m.finish(ctx, rules, dropped)
+		m.mu.Lock()
+		err = m.keep(ctx, id, left)
+		m.mu.Unlock()
+	}
+	if err == nil {
+		m.mu.Lock()
+		err = m.move(ctx, id, Running, to, to == Used)
+		m.mu.Unlock()
+	}
+	if err != nil {
+		return err
+	}
+	u.State = to
+	if to == Used {
 		m.ended(ctx, rules, u)
 	}
 	m.changed(u)

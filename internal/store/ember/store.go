@@ -254,6 +254,7 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 		cancel()
 		return nil, fmt.Errorf("ember: finish interrupted reset: %w", err)
 	}
+	s.pruneHeld()
 	// Before the first snapshot: a card keeps its picture's space from its first draw.
 	s.pictures = s.loadPictures(ctx, s.tasks)
 	s.book, s.bookErr = readRequests(opts.Dir, s.tasks)

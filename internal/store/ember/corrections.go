@@ -156,32 +156,50 @@ var consolidationLog = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z-(input|output)\.m
 // Old debug prompts have no source ids. Drop these generated copies
 // before committing a correction. Keep an unrelated pending RECENT intact.
 func (s *Store) invalidateMemoryCaches(old MemoryEntry, changed corrections) error {
+	_, err := s.clearMemoryCaches(old, changed, "")
+	return err
+}
+
+// clearMemoryCaches is invalidateMemoryCaches, which moves the consolidation files into hold
+// rather than delete them, when hold is not "" (a forget's undo holds them): moved names them.
+// RECENT.md is made again from the conversation, and goes.
+func (s *Store) clearMemoryCaches(old MemoryEntry, changed corrections, hold string) (moved []string, err error) {
 	dir := filepath.Join(s.opts.Dir, consolDir)
 	files, err := os.ReadDir(dir)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("ember: list consolidation logs: %w", err)
+		return nil, fmt.Errorf("ember: list consolidation logs: %w", err)
 	}
-	var paths []string
 	recent := filepath.Join(s.opts.Dir, seedDir, recentFile)
 	b, err := os.ReadFile(recent)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("ember: read recent cache: %w", err)
+		return nil, fmt.Errorf("ember: read recent cache: %w", err)
 	}
 	id, linked := strings.CutPrefix(old.Source, "Ember chat · ")
 	if changed.matches(string(b)) || linked && strings.Contains(string(b), " · item "+id+"\n") {
-		paths = append(paths, recent)
+		if err := os.Remove(recent); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("ember: clear generated memory cache: %w", err)
+		}
+	}
+	if hold != "" {
+		if err := os.MkdirAll(hold, 0o700); err != nil {
+			return nil, fmt.Errorf("ember: hold generated memory cache: %w", err)
+		}
 	}
 	for _, file := range files {
-		if !file.IsDir() && consolidationLog.MatchString(file.Name()) {
-			paths = append(paths, filepath.Join(dir, file.Name()))
+		if file.IsDir() || !consolidationLog.MatchString(file.Name()) {
+			continue
+		}
+		p := filepath.Join(dir, file.Name())
+		if hold == "" {
+			err = os.Remove(p)
+		} else if err = os.Rename(p, filepath.Join(hold, file.Name())); err == nil {
+			moved = append(moved, file.Name())
+		}
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return moved, fmt.Errorf("ember: clear generated memory cache: %w", err)
 		}
 	}
-	for _, p := range paths {
-		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("ember: clear generated memory cache: %w", err)
-		}
-	}
-	return nil
+	return moved, nil
 }
 
 // Explicitly saved facts, including re-taught ones, always travel separately.

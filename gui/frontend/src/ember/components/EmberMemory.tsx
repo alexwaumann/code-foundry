@@ -5,12 +5,13 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tip } from "@/components/ui/tooltip";
-import { kinds, memoryArgs, memoryKinds, memorySources, readMemories, sourceText, validEntry, type EmberMemoryEntry } from "@/ember/lib/emberMemory";
+import { kinds, memoryArgs, memoryKinds, memorySources, readMemories, sourceText, type EmberMemoryEntry } from "@/ember/lib/emberMemory";
 import { cn } from "@/lib/utils";
 import { runCommandForResult } from "@/stores/commands";
 import { keepMemoryDraft, latestMemoryDraft, memoryDraft } from "@/ember/stores/emberNotes";
 import { getThreadItems } from "@/stores/thread";
 import { threadContext } from "@/stores/threadActions";
+import { useUndosStore } from "@/stores/undos";
 
 const icons = { personal: UserRound, project: Folder, working: ListTodo, historical: History };
 const examples = {
@@ -164,18 +165,7 @@ async function listMemories(threadId: string) {
   return readMemories(result.resultJson)?.reverse().sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")) ?? null;
 }
 
-type Notice = { text: string; undo?: EmberMemoryEntry };
-
-/** An edit in another window can have kept the id. Restore what was actually removed. */
-function forgotten(json: string, fallback: EmberMemoryEntry): EmberMemoryEntry {
-  try {
-    const returned: unknown = JSON.parse(json);
-    if (validEntry(returned) && returned.id === fallback.id) return returned;
-  } catch {
-    // A command with no structured result still succeeded.
-  }
-  return fallback;
-}
+type Notice = { text: string };
 
 function MemoryLibrary({ threadId, initial }: { threadId: string; initial: EmberMemoryEntry | null }) {
   const [entries, setEntries] = useState<EmberMemoryEntry[] | null>();
@@ -185,6 +175,8 @@ function MemoryLibrary({ threadId, initial }: { threadId: string; initial: Ember
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [reload, setReload] = useState(0);
+  // A forget's Undo is the app's toast (stores/undos.ts): the list follows what undo.run puts back.
+  const undos = useUndosStore((s) => s.list?.map((u) => u.id).join(" "));
   useEffect(() => {
     // A bookmark opens directly in the editor. Avoid an older list read racing its save.
     if (draft) return;
@@ -193,17 +185,17 @@ function MemoryLibrary({ threadId, initial }: { threadId: string; initial: Ember
       if (live) setEntries(next);
     });
     return () => { live = false; };
-  }, [reload, draft, threadId]);
+  }, [reload, draft, threadId, undos]);
 
-  /** `done`: the memory whose editor this finishes, or that is gone. */
-  async function write(command: string, args: Record<string, string>, success: Notice, done?: EmberMemoryEntry) {
+  /** `done`: the memory whose editor this finishes, or that is gone. `success` null: the app's toast says it. */
+  async function write(command: string, args: Record<string, string>, success: Notice | null, done?: EmberMemoryEntry) {
     setBusy(true);
     try {
       const result = await runCommandForResult(command, args, { ctx: threadContext(threadId), quiet: true });
       if (!result) return;
       if (done) keepMemoryDraft(done);
       setDraft(null);
-      setNotice(success.undo ? { ...success, undo: forgotten(result.resultJson, success.undo) } : success);
+      setNotice(success);
       if (command !== "memory.add") {
         setEntries(undefined);
         setReload((n) => n + 1);
@@ -244,9 +236,6 @@ function MemoryLibrary({ threadId, initial }: { threadId: string; initial: Ember
         <div className="mx-4 mt-2 flex items-center gap-1 rounded-md bg-cf-success-surface px-2 py-1.5 text-caption text-cf-success-text" role="status">
           <Check aria-hidden className="size-3.5" />{notice.text}
           <span className="flex-1" />
-          {notice.undo && <Button size="xs" variant="ghost" disabled={busy} onClick={() => {
-            if (notice.undo) void write("ember.memory.add", memoryArgs(notice.undo, false), { text: "Memory restored" });
-          }}>Undo</Button>}
           <Button size="icon-xs" variant="ghost" onClick={() => { setNotice(null); }} aria-label="Dismiss"><X /></Button>
         </div>
       )}
@@ -268,7 +257,7 @@ function MemoryLibrary({ threadId, initial }: { threadId: string; initial: Ember
             <MemoryRow
               key={entry.id} entry={entry} sources={sources} busy={busy}
               edit={() => { setDraft(entry); }}
-              forget={() => { void write("ember.memory.remove", { id: entry.id }, { text: "Memory forgotten", undo: entry }, entry); }}
+              forget={() => { void write("ember.memory.remove", { id: entry.id }, null, entry); }}
               share={() => { void write("memory.add", { text: entry.text }, { text: "Copied to all threads" }); }}
             />
           ))}

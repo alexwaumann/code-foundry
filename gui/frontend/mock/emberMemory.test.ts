@@ -43,3 +43,23 @@ it("runs the private memory verbs through the mock registry and keeps app memory
   }
   expect(await run("memory.list")).toEqual(app);
 });
+
+it("takes a forget back with its undo, where it was, once", async () => {
+  const world = new World();
+  world.ember.reset(true);
+  const window = create(UiContextSchema, { activeView: "thread", activeThreadId: "s-other" });
+  const invoke = async (name: string, args: Record<string, string> = {}) => {
+    const res = await world.invoke(name, window, args, false, true);
+    if (typeof res === "string") throw new Error("expected a JSON result");
+    return res;
+  };
+  for (const text of ["First", "Second", "Third"]) await invoke("ember.memory.add", { kind: "project", text });
+  const before = JSON.parse((await invoke("ember.memory.list")).resultJson) as { items: EmberMemoryEntry[] };
+  const forgot = await invoke("ember.memory.remove", { id: before.items[1]?.id ?? "" });
+  const undo = JSON.parse(forgot.undoJson ?? "{}") as { undoId?: string; label?: string };
+  expect(undo.label).toBe("Forgot a memory");
+  const ran = JSON.parse((await invoke("undo.run", { undo: undo.undoId ?? "" })).resultJson) as { done: string[] };
+  expect(ran.done).toEqual([before.items[1]?.id]);
+  expect(JSON.parse((await invoke("ember.memory.list")).resultJson)).toEqual(before);
+  await expect(invoke("undo.run", { undo: undo.undoId ?? "" })).rejects.toThrow("no undo");
+});

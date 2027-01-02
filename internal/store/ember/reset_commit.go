@@ -148,6 +148,10 @@ func (s *Store) finishReset(ctx context.Context, p resetIntent) error {
 	if err := s.invalidateMemoryCaches(MemoryEntry{}, corrections{}); err != nil {
 		return err
 	}
+	// What forgets held for their undos goes too: those undos find the memory reset.
+	if err := os.RemoveAll(filepath.Join(dir, heldDir)); err != nil {
+		return err
+	}
 	for _, name := range []string{
 		requestsFile, followUpFile, versionsFile, versionsFile + "-wal", versionsFile + "-shm", versionsFile + "-journal",
 	} {
