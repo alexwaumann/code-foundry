@@ -4,7 +4,9 @@
  * dialog is open already, declined when the user closes it, refused with the refusal it shows, and
  * nothing when the daemon closed it itself (its caller went: aborted) or when the dialog's own run
  * answered (askedArgs). A window that could not show it declines with why, as unavailable; one that
- * closed because what it asked about went answers gone, which the caller hears as cancelled.
+ * closed because what it asked about went answers gone, which the caller hears as cancelled; one
+ * that finds nothing to ask before it shows answers nothing, which the caller hears as the command's
+ * answer with nothing done.
  */
 import { useEffect, useState } from "react";
 import { openDialog, openedDialogs, useDialogShown, type DialogDefinition, type OpenDialogOptions } from "@/lib/openDialog";
@@ -73,6 +75,17 @@ export class AskedAnswer {
     if (this.#done) return;
     this.#done = true;
     answerAsked(this.asked, "gone", why);
+  }
+
+  /**
+   * There is nothing to ask by the time the window would show it (worktree.cleanup: none would go
+   * now): it does not open, and the caller hears the command's answer with nothing done, ok, as
+   * when the daemon finds so first (AppDialog.Nothing). Not unavailable: nothing is wrong.
+   */
+  nothing(): void {
+    if (this.#done) return;
+    this.#done = true;
+    answerAsked(this.asked, "nothing");
   }
 
   /** The user closed it: done with what it did, else refused with the refusal that it shows, else declined; nothing while its run answers. */

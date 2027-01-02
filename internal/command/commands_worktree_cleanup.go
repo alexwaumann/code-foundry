@@ -99,7 +99,9 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 		},
 		// With ask: the window's Clean Up Worktrees dialog, as the project menu opens it, where the user
 		// picks which go. The dialog is the question, so its own run answers it yes. With nothing that
-		// would go there is nothing to ask, and no dialog opens.
+		// would go there is nothing to ask: no dialog opens, and the call answers as a run that found
+		// nothing does, ok with none removed, so that a caller tells it from a window that could not
+		// show the dialog by the result rather than guessing from a code.
 		Dialog: &AppDialog{
 			View: ViewWorktreeCleanup, Name: "the Clean Up Worktrees dialog", Shows: "worktree.list",
 			Params: func(ctx context.Context, _ Context, a Args) (map[string]string, error) {
@@ -107,13 +109,13 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 				if err != nil {
 					return nil, err
 				}
-				if len(dry.GetRemoved()) == 0 {
-					return nil, Failed(pageapi.Errorf(pageapi.Unavailable,
-						"no worktree of %s would go now, so %s does not open: git.fetch, then ask again", r.projectNamer(ctx)(dry.GetProjectId()), "the Clean Up Worktrees dialog"))
-				}
+				// A pick that would not go is the caller's mistake, also when none would.
 				picked := pickedWorktrees(a)
 				if err := picksGo(dry, picked); err != nil {
 					return nil, err
+				}
+				if len(dry.GetRemoved()) == 0 {
+					return nil, NothingToAsk(nothingToClean(dry.GetProjectId()))
 				}
 				params := map[string]string{"project": dry.GetProjectId()}
 				if len(picked) > 0 {
@@ -121,6 +123,9 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 				}
 				return params, nil
 			},
+			// The dialog's own look found none that would go by the time it showed (another run
+			// removed them): the same answer.
+			Nothing: func(params map[string]string) Result { return nothingToClean(params["project"]) },
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			// The dry run resolves the repository (name or id) and fails early for an
@@ -288,6 +293,12 @@ func cleanupPrompt(res *v1.CleanupWorktreesResponse) string {
 		fmt.Fprintf(&b, "\n- %s (%s)", worktreeLabel(r.GetWorktree()), cleanupKindLabel(r))
 	}
 	return b.String()
+}
+
+// nothingToClean is the answer of a cleanup of the project that removed nothing.
+func nothingToClean(project string) Result {
+	res := &v1.CleanupWorktreesResponse{ProjectId: project}
+	return Result{Message: cleanupMessage(res), JSON: worktreeCleanupOf(res)}
 }
 
 // cleanupMessage says what a cleanup removed: "Removed 2 worktrees: cf/a, cf/b", or

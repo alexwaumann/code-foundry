@@ -152,7 +152,7 @@ func TestWhoMayPick(t *testing.T) {
 		{name: "pick with yes", ctx: ownTerminal, cmd: "pr.goto", opts: []command.InvokeOption{command.Yes("me")}, is: command.ErrInvalidArgs, want: "leave out yes"},
 		{name: "a command without a picker", ctx: ownTerminal, cmd: "pr.open", is: command.ErrInvalidArgs, want: "has no picker"},
 		{name: "by text", ctx: ownTerminal, cmd: "thread.goto", args: map[string]string{"text": "true"}, is: command.ErrInvalidArgs, want: "picks by name"},
-		{name: "file.goto with no thread", ctx: ownTerminal, cmd: "file.goto", code: pageapi.Unavailable, want: "no thread's checkouts"},
+		{name: "file.goto with no thread", ctx: ownTerminal, cmd: "file.goto", code: pageapi.Invalid, want: "no thread's checkouts"},
 	}
 	for _, tt := range refused {
 		t.Run(tt.name, func(t *testing.T) {

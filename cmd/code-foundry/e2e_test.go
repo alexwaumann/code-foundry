@@ -19,7 +19,9 @@ import (
 )
 
 // startTestDaemon runs a daemon in-process on a fresh home under /tmp (t.TempDir paths
-// can exceed macOS's socket path limit) and returns a client for it.
+// can exceed macOS's socket path limit) and returns a client for it. The daemon also gets a home
+// folder of its own (HOME, beside its home and not holding it), so that what it allows under the
+// user's home is the same in any checkout and nothing touches the real one.
 func startTestDaemon(t *testing.T) *client.Client {
 	t.Helper()
 	dir, err := os.MkdirTemp("/tmp", "cf-cli-")
@@ -27,6 +29,12 @@ func startTestDaemon(t *testing.T) *client.Client {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	// The real path: the daemon compares the folders it is given, symlinks resolved, with it.
+	userHome, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", userHome)
 	p := paths.New(dir)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -56,11 +64,16 @@ func startTestDaemon(t *testing.T) *client.Client {
 
 // installDisabledPlugin installs testdata/hello-plugin, which stays disabled until enabled. The
 // test's own plugin, so that what it checks of a disabled one does not hang on which bundled
-// plugins are built-ins, which are always on.
+// plugins are built-ins, which are always on. A copy in the test daemon's home folder: the
+// daemon installs a folder only from under the user's home, and the checkout may be anywhere.
 func installDisabledPlugin(t *testing.T, c *client.Client) {
 	t.Helper()
-	dir, err := filepath.Abs("testdata/hello-plugin")
+	home, err := os.UserHomeDir()
 	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(home, "hello-plugin")
+	if err := os.CopyFS(dir, os.DirFS("testdata/hello-plugin")); err != nil {
 		t.Fatal(err)
 	}
 	if r := runCLI(c, "plugin", "install", dir); r.err != nil {
@@ -163,7 +176,7 @@ func TestCLIAgainstDaemon(t *testing.T) {
 			"code-foundry project.add: SSH URLs are not supported"},
 		{"project new refuses a dot name", []string{"project", "new", ".hidden"}, exits(2), "",
 			`code-foundry project.new: a project name cannot start with "."`},
-		// The test daemon's config home is under /tmp, outside the home directory.
+		// The test daemon's config home is under /tmp, outside its home directory.
 		{"project new keeps projects under home", []string{"project", "new", "demo"}, exits(1), "", "outside your home directory"},
 		// A project ref written as a relative path is sent absolute (the resolver matches a
 		// path only when absolute); a name is sent as is, and its NotFound reads as a sentence.

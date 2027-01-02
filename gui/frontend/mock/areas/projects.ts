@@ -16,7 +16,7 @@ import { CommandError } from "../errors";
 import { HOME } from "../filesystem";
 import { tildePath } from "../requests";
 import type { InvokeOut } from "../gitops";
-import { appDialog, dialogAnswered } from "../appDialogs";
+import { appDialog, dialogAnswered, NothingToAsk } from "../appDialogs";
 import { addProjectDialog } from "./projectAddDialog";
 import type { WorktreeListResult } from "../../src/pagelib/operations";
 import { formatCheckouts, formatWorktrees } from "./lifecycleWords";
@@ -444,17 +444,18 @@ function projectCommands(world: World): CommandEntry[] {
     },
   });
   // worktree.cleanup with ask: the window's Clean Up Worktrees dialog on the project, with the picks;
-  // with nothing that would go, no dialog (commands_worktree_cleanup.go).
+  // with nothing that would go, no dialog, and ok with none removed (commands_worktree_cleanup.go).
+  const nothingToClean = (projectId: string): InvokeOut => ({ message: "No merged worktrees to remove", resultJson: JSON.stringify({ projectId, removed: [] }) });
   appDialog("worktree.cleanup", {
     view: "worktree.cleanup", name: "the Clean Up Worktrees dialog", shows: "worktree.list",
     params: (_w, _c, a) => {
       const dry = world.cleanupWorktreesMsg(a.project ?? "", "", true);
-      if (dry.removed.length === 0)
-        throw new CommandError("unavailable", `no worktree of ${name(dry.projectId)} would go now, so the Clean Up Worktrees dialog does not open: git.fetch, then ask again`, true, { why: "unavailable" });
       const picked = pickedWorktrees(a);
       picksGo(dry, picked);
+      if (dry.removed.length === 0) throw new NothingToAsk(nothingToClean(dry.projectId));
       return { project: dry.projectId, ...(picked.length > 0 && { worktree: picked.join("\n") }) };
     },
+    nothing: (params) => nothingToClean(params.project ?? ""),
   });
   appDialog("project.publish", {
     view: "project.publish",

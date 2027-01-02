@@ -57,7 +57,21 @@ type AppDialog struct {
 	// declined (a word of userCancels), close when it says none. Nil: a close is the caller's
 	// Declined error.
 	Closed func(reason pageapi.DialogCancelReason) Result
+	// Nothing is the answer when the window finds nothing to ask by the time it would show the
+	// dialog (dialog.answered nothing), from the params that opened it: what Params answers with
+	// NothingToAsk when the daemon finds so first. Nil: the dialog always has something to ask.
+	Nothing func(params map[string]string) Result
 }
+
+// NothingToAsk is what a dialog's Params returns when there is nothing to ask the user, with the
+// call's answer: ok, as a run with nothing to do answers, and no dialog opens (worktree.cleanup
+// with no worktree that would go). It is no failure of the call, as fs.SkipDir is none of a walk:
+// a caller tells "nothing to do" from "the window could not show it" by the result, not the code.
+func NothingToAsk(res Result) error { return &nothingToAsk{res: res} }
+
+type nothingToAsk struct{ res Result }
+
+func (n *nothingToAsk) Error() string { return "nothing to ask: " + n.res.Message }
 
 // DialogCaller is the page that a call with ask comes from, as the window's page act puts it in
 // the call's context (WithDialogCaller): who it is, whether it is still there, and for a Guarded
@@ -216,6 +230,9 @@ type DialogAnswer struct {
 	// Gone: what the dialog asked about went, or was done by another run, while it showed, in
 	// the window's words: it closed with nothing left to ask (goneError).
 	Gone string
+	// Nothing: the window found nothing to ask by the time it would show the dialog, so it did not
+	// (AppDialog.Nothing).
+	Nothing bool
 }
 
 // DialogWords are the errors of the windows' dialogs for `ask` (windowdialog.Words): the
@@ -330,6 +347,9 @@ func mayPick(c Command, uctx Context, o invokeOptions) error {
 func (r *Registry) openDialog(ctx context.Context, c Command, uctx Context, args Args) (Result, error) {
 	d, dlg := r.appDialogs(), c.Dialog
 	params, err := dialogParams(ctx, c, uctx, args)
+	if n := (*nothingToAsk)(nil); errors.As(err, &n) {
+		return n.res, nil
+	}
 	if err != nil {
 		return Result{}, err
 	}
@@ -385,6 +405,8 @@ func (r *Registry) ackDialog(ctx context.Context, c Command, params map[string]s
 		return Result{Message: "opened " + dlg.Name + " in the app; " + dlg.Shows + " shows what the user does there"}, nil
 	case ans.Value.Gone != "":
 		return Result{}, goneError(ans.Value.Gone)
+	case ans.Value.Nothing:
+		return dlg.Nothing(params), nil
 	}
 	// Nobody waits for the user here: a decline is the window that could not show it.
 	return Result{}, couldNotShow(dlg, ans.Value.Value)
@@ -486,6 +508,8 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 		return Result{}, dialogError(dlg, err)
 	case ans.Value.Gone != "":
 		return Result{}, goneError(ans.Value.Gone)
+	case ans.Value.Nothing:
+		return dlg.Nothing(params), nil
 	case ans.Cancelled && ans.Value.LastRefusal != "":
 		// The caller hears what the user saw last: still the user's no, with its reason.
 		return Result{}, Failed(pageapi.Errorf(pageapi.Declined, "the user closed %s after its last try was refused: %s", dlg.Name, ans.Value.LastRefusal))
@@ -679,13 +703,14 @@ func (r *Registry) dialogAnswered() Command {
 			"the window could not show it, for the reason that the value gives; refused: after the refusal of its last run, which the value gives), " +
 			"started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). " +
 			"gone: what the dialog asked about went, or was done by another run, while it showed, so it closed with nothing left to ask, for the reason that the value gives. " +
+			"nothing: the window found nothing to ask by the time it would show the dialog, which the caller hears as the command's answer with nothing done. " +
 			"busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
 		Category: "Window",
 		JSON:     NoJSON,
 		Args: []ArgSpec{
 			{Name: "dialog", Type: String, Required: true, Description: "The dialog's id, the ShowView's"},
 			{Name: "window", Type: String, Required: true, Description: "The window that answers: its events stream's client id"},
-			{Name: "answer", Type: Enum, Enum: []string{"done", "declined", "refused", "gone", "started", "stopped", "busy", "shown"}, Required: true, Description: "What became of the dialog"},
+			{Name: "answer", Type: Enum, Enum: []string{"done", "declined", "refused", "gone", "nothing", "started", "stopped", "busy", "shown"}, Required: true, Description: "What became of the dialog"},
 			{Name: "value", Type: String, Description: "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog, or for a question (dialog.show) or a pick (picker.show) how the user closed it (cancel, close, escape, outside); with refused: the refusal the user saw; with gone: what went, which the caller hears"},
 		},
 		Run: func(_ context.Context, _ Context, a Args) (Result, error) {
@@ -725,6 +750,12 @@ func (r *Registry) dialogAnswered() Command {
 					return Result{}, InvalidArg("value", "gone names what went, which the caller hears")
 				}
 				ans.Value.Gone = strings.TrimSpace(a.String("value"))
+			case "nothing":
+				// By the command, not r.shown: a thread's ask (ackDialog) keeps no dialog there.
+				if c, ok := r.Get(of); !ok || c.Dialog == nil || c.Dialog.Nothing == nil {
+					return Result{}, InvalidArg("answer", "the dialog of %s always has something to ask", of)
+				}
+				ans.Value.Nothing = true
 			case "busy":
 				ans.Value.Busy = true
 			case "shown":

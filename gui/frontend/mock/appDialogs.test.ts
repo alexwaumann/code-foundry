@@ -201,6 +201,32 @@ it("a thread's ask is acknowledged, and a dialog the user has open is left as it
   stop();
 });
 
+// worktree.cleanup with ask and nothing that would go: no dialog, and ok with none removed, as a run
+// that found nothing answers (TestWorktreeCleanupAskNone); the same when the window's own look finds
+// none by then (TestWorktreeCleanupDialogFindsNothing). Another dialog always has something to ask.
+it("the Clean Up Worktrees dialog with nothing to ask answers none removed", async () => {
+  const { world, ask, asked, answer, shown, stop } = fixture();
+  const out = await ask("worktree.cleanup", click, { project: "repo-cf" });
+  expect(typeof out === "string" ? out : out.message).toBe("No merged worktrees to remove");
+  expect(json(out)).toEqual({ projectId: "repo-cf", removed: [] });
+  expect(shown.filter((s) => s.name === "worktree.cleanup")).toEqual([]);
+  const [path = ""] = world.addLeftovers("repo-cf", true).slice(-1);
+  expect(await failure(ask("worktree.cleanup", click, { project: "repo-cf", worktree: "/elsewhere" }))).toMatchObject({ kind: "invalid" });
+  const waits = ask("worktree.cleanup", click, { project: "repo-cf" });
+  const params = await asked("worktree.cleanup");
+  expect(params.project).toBe("repo-cf");
+  await answer(params, "nothing");
+  expect(json(await waits)).toEqual({ projectId: "repo-cf", removed: [] });
+  expect(world.projects.get("repo-cf")?.worktrees.some((w) => w.path === path)).toBe(true);
+  shown.length = 0;
+  const add = ask("project.add", click);
+  const added = await asked("project.add");
+  expect(await failure(answer(added, "nothing"))).toMatchObject({ kind: "invalid", message: expect.stringContaining("always has something to ask") as string });
+  await answer(added, "declined");
+  expect(await failure(add)).toMatchObject({ why: "declined" });
+  stop();
+});
+
 // thread.snooze, thread.move and space.remove with ask: their dialogs, on what the call gives, and
 // the window's own run of each answers the caller.
 it("the Snooze dialog, the move picker and the Remove Space dialog", async () => {
@@ -305,7 +331,7 @@ it("a pick answers with the record of what the user picked, and only the user an
   expect(await failure(pick("thread.goto", page))).toMatchObject({ kind: "unavailable", why: "gesture" });
   expect(await failure(pick("thread.goto", windowAt))).toMatchObject({ kind: "invalid", message: expect.stringContaining("leave out pick") as string });
   expect(await failure(pick("thread.goto", cli, { text: "true" }))).toMatchObject({ kind: "invalid", message: expect.stringContaining("picks by name") as string });
-  expect(await failure(pick("file.goto", cli))).toMatchObject({ kind: "unavailable", message: expect.stringContaining("no thread's checkouts") as string });
+  expect(await failure(pick("file.goto", cli))).toMatchObject({ kind: "unavailable", why: "invalid", message: expect.stringContaining("no thread's checkouts") as string });
   expect(await failure(pick("pr.open", cli))).toMatchObject({ kind: "invalid", message: expect.stringContaining("has no picker") as string });
   expect(await failure((async () => world.invoke("pr.goto", cli, {}, "ask", true))())).toMatchObject({ kind: "invalid", message: expect.stringContaining("pass pick") as string });
   expect(shown).toEqual([]);
