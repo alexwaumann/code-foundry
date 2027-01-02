@@ -534,6 +534,10 @@ func TestFSEventsMissingProjectReturn(t *testing.T) {
 			// to watch the path again, and a return within that moment is never reported. An event
 			// delivered after the report comes once it watches.
 			rec.catchUp(t, wtRoot)
+			// The away step's events (two can come in a row) can leave a reconcile in its debounce window
+			// or running: made after the return, it would find the folder back before the return's event
+			// came. Once it has run, a recovery needs an event after this.
+			h.settle()
 			mark = rec.mark()
 			tt.back(t, f, dir)
 			waitAround(t, h, rec, mark, dir, "project recovered", func(ev Event) bool {
