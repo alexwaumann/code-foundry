@@ -48,11 +48,11 @@ func TestPrivateMemory(t *testing.T) {
 	if err != nil || edited.ID != saved[2].ID || edited.Source != saved[2].Source || edited.Date != saved[2].Date || edited.Project != "" {
 		t.Fatalf("edited %+v, %v", edited, err)
 	}
-	forgotten, err := e.s.ForgetMemory(saved[1].ID)
+	forgotten, err := e.s.ForgetMemory(t.Context(), saved[1].ID)
 	if err != nil || forgotten != saved[1] {
 		t.Fatalf("forgot %+v, %v", forgotten, err)
 	}
-	if _, err := e.s.ForgetMemory(saved[1].ID); !errors.Is(err, ErrNotFound) {
+	if _, err := e.s.ForgetMemory(t.Context(), saved[1].ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("second delete: %v", err)
 	}
 	again, err := New(t.Context(), e.opts)
@@ -82,7 +82,7 @@ func TestLegacyMemory(t *testing.T) {
 	if b, err := os.ReadFile(path); err != nil || string(b) != raw {
 		t.Fatalf("list rewrote the file: %q, %v", b, err)
 	}
-	if _, err := e.s.ForgetMemory(rows[0].ID); err != nil {
+	if _, err := e.s.ForgetMemory(t.Context(), rows[0].ID); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(path)
@@ -97,7 +97,7 @@ func TestLegacyMemory(t *testing.T) {
 	if got := entries(t, e.s); !slices.Equal(got, []MemoryEntry{rows[1], edited}) {
 		t.Fatalf("after changes = %+v", got)
 	}
-	if _, err := e.s.ForgetMemory(rows[2].ID); !errors.Is(err, ErrNotFound) {
+	if _, err := e.s.ForgetMemory(t.Context(), rows[2].ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("stale id: %v", err)
 	}
 	for range 2 {
@@ -109,10 +109,10 @@ func TestLegacyMemory(t *testing.T) {
 	if len(dups) != 2 || dups[0].Text != "Duplicate" || dups[0].ID == dups[1].ID {
 		t.Fatalf("duplicates = %+v", dups)
 	}
-	if _, err := e.s.ForgetMemory(dups[0].ID); err != nil || len(entries(t, e.s)) != 3 {
+	if _, err := e.s.ForgetMemory(t.Context(), dups[0].ID); err != nil || len(entries(t, e.s)) != 3 {
 		t.Fatalf("forget only one duplicate: %v", err)
 	}
-	if _, err := e.s.ForgetMemory(dups[0].ID); !errors.Is(err, ErrNotFound) {
+	if _, err := e.s.ForgetMemory(t.Context(), dups[0].ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("a stale id could delete the remaining copy: %v", err)
 	}
 
@@ -120,7 +120,7 @@ func TestLegacyMemory(t *testing.T) {
 	if err != nil || !strings.Contains(sd.prefix, "New note") {
 		t.Fatalf("initial seed: %q, %v", sd.prefix, err)
 	}
-	if _, err := e.s.ForgetMemory(edited.ID); err != nil {
+	if _, err := e.s.ForgetMemory(t.Context(), edited.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.s.AddMemory(MemoryEntry{Kind: "personal", Text: "Just added"}); err != nil {
@@ -150,7 +150,7 @@ func TestInvalidMemory(t *testing.T) {
 	if _, err := e.s.EditMemory(MemoryEntry{}); !errors.Is(err, ErrInvalidArgument) {
 		t.Errorf("edit with no id: %v", err)
 	}
-	if _, err := e.s.ForgetMemory(""); !errors.Is(err, ErrInvalidArgument) {
+	if _, err := e.s.ForgetMemory(t.Context(), ""); !errors.Is(err, ErrInvalidArgument) {
 		t.Errorf("forget with no id: %v", err)
 	}
 	if err := os.MkdirAll(e.dir, 0o700); err != nil {
@@ -243,7 +243,7 @@ func TestMemoryDuringConsolidation(t *testing.T) {
 			case "edit":
 				_, err = e.s.EditMemory(MemoryEntry{ID: old.ID, Kind: "working", Text: "corrected fact"})
 			case "forget":
-				_, err = e.s.ForgetMemory(old.ID)
+				_, err = e.s.ForgetMemory(t.Context(), old.ID)
 			}
 			close(release)
 			if err != nil {

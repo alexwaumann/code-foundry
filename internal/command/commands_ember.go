@@ -12,6 +12,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -41,7 +42,10 @@ type EmberBackend interface {
 	MemoryEntries() ([]ember.MemoryEntry, error)
 	AddMemory(ember.MemoryEntry) (ember.MemoryEntry, error)
 	EditMemory(ember.MemoryEntry) (ember.MemoryEntry, error)
-	ForgetMemory(id string) (ember.MemoryEntry, error)
+	ForgetMemory(ctx context.Context, id string) (ember.MemoryEntry, error)
+	ForgetStands(p undo.Part) (undo.Where, string)
+	RestoreMemory(p undo.Part) (ember.MemoryEntry, error)
+	FinishForget(p undo.Part)
 	Await(ctx context.Context, done func(*ember.Snapshot) bool) (*ember.Snapshot, error)
 }
 
@@ -212,9 +216,14 @@ func (noEmber) AddMemory(ember.MemoryEntry) (ember.MemoryEntry, error) {
 func (noEmber) EditMemory(ember.MemoryEntry) (ember.MemoryEntry, error) {
 	return ember.MemoryEntry{}, errNoEmber
 }
-func (noEmber) ForgetMemory(string) (ember.MemoryEntry, error) {
+func (noEmber) ForgetMemory(context.Context, string) (ember.MemoryEntry, error) {
 	return ember.MemoryEntry{}, errNoEmber
 }
+func (noEmber) ForgetStands(undo.Part) (undo.Where, string) { return undo.Moved, errNoEmber.Error() }
+func (noEmber) RestoreMemory(undo.Part) (ember.MemoryEntry, error) {
+	return ember.MemoryEntry{}, errNoEmber
+}
+func (noEmber) FinishForget(undo.Part) {}
 func (noEmber) Await(ctx context.Context, _ func(*ember.Snapshot) bool) (*ember.Snapshot, error) {
 	return &ember.Snapshot{}, errNoEmber
 }

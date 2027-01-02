@@ -869,7 +869,7 @@ var emberStory = []Action{
 	{Name: "ember.memory.edit", User: true, Args: Args{"id": "$fact", "text": "Likes lists", "kind": "working"},
 		Changes: "ember.memory.list"},
 	{Name: "ember.memory.remove", User: true, Args: Args{"id": "$fact"},
-		Changes: "ember.memory.list"},
+		Changes: "ember.memory.list undo.list"},
 	{Name: "ember.memory.add", User: true, Args: Args{"text": "Likes lists", "kind": "personal"},
 		Changes: "ember.memory.list"},
 	{Name: "ember.reset.apply", User: true, Args: Args{"token": "$token", "confirmation": "RESET"}, Before: steps{with("ember.reset.prepare", nil, ids{"token": "token"})},

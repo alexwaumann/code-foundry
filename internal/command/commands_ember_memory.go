@@ -24,9 +24,9 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 	entry := func(a Args) ember.MemoryEntry {
 		return ember.MemoryEntry{ID: a.String("id"), Kind: a.String("kind"), Text: a.String("text"), Project: a.String("project")}
 	}
-	write := func(action string, change func(Context, Args) (ember.MemoryEntry, error)) func(context.Context, Context, Args) (Result, error) {
-		return func(_ context.Context, c Context, a Args) (Result, error) {
-			e, err := change(c, a)
+	write := func(action string, change func(context.Context, Context, Args) (ember.MemoryEntry, error)) func(context.Context, Context, Args) (Result, error) {
+		return func(ctx context.Context, c Context, a Args) (Result, error) {
+			e, err := change(ctx, c, a)
 			if err != nil {
 				return Result{}, emberErr("", err)
 			}
@@ -65,7 +65,11 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 			Description: "Save a fact for Ember alone. Each fresh session starts with these facts.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true, Internal: ForEmber,
 			Args: []ArgSpec{text, kind, project, source},
-			Run: write("Added", func(c Context, a Args) (ember.MemoryEntry, error) {
+			Run: write("Added", func(ctx context.Context, c Context, a Args) (ember.MemoryEntry, error) {
+				if p, ok := UndoingIn(ctx); ok {
+					// The undo of a forget: the line as it was, not one made of the arguments.
+					return store.RestoreMemory(p)
+				}
 				e := entry(a)
 				e.Source = strings.TrimSpace(a.String("source"))
 				if e.Source == "" {
@@ -82,7 +86,7 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 			Description: "Replace one private fact. Keep the date and source unless the source repeats the old fact. Omit project to clear it.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true, Internal: ForEmber,
 			Args: []ArgSpec{id, text, kind, project},
-			Run: write("Updated", func(_ Context, a Args) (ember.MemoryEntry, error) {
+			Run: write("Updated", func(_ context.Context, _ Context, a Args) (ember.MemoryEntry, error) {
 				return store.EditMemory(entry(a))
 			}),
 		},
@@ -91,8 +95,9 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 			Description: "Remove one fact from Ember's memory. Screen its source and matching words from future summaries. History stays and paraphrases may recur.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true, Internal: ForEmber,
 			Args: []ArgSpec{id},
-			Run: write("Forgot", func(_ Context, a Args) (ember.MemoryEntry, error) {
-				return store.ForgetMemory(a.String("id"))
+			Undo: forgetUndo(store),
+			Run: write("Forgot", func(ctx context.Context, _ Context, a Args) (ember.MemoryEntry, error) {
+				return store.ForgetMemory(ctx, a.String("id"))
 			}),
 		},
 	)

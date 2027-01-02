@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadItemView } from "@/api/thread";
 import { memorySources, readMemories, sourceText, type EmberMemoryEntry } from "@/ember/lib/emberMemory";
 import { forgetEmberNotes } from "@/ember/stores/emberNotes";
 import { More } from "@/ember/test/emberMore";
 import { pickFromMore } from "@/ember/test/emberMorePick";
+import { useUndosStore } from "@/stores/undos";
 
 const command = vi.hoisted(() => vi.fn());
 const items = vi.hoisted(() => vi.fn());
@@ -97,19 +98,18 @@ describe("Ember memory", () => {
     expect(command).toHaveBeenCalledWith("memory.add", { text: fact.text }, options);
   });
 
-  it("undo restores the actual forgotten text and its project, including changes in another window", async () => {
-    const latest = { ...fact, kind: "working", project: "Foundry", text: "Review it tomorrow." } as const;
-    command.mockResolvedValueOnce(list(fact)).mockResolvedValueOnce({ resultJson: JSON.stringify(latest) }).mockResolvedValueOnce(list())
-      .mockResolvedValueOnce({}).mockResolvedValueOnce(list(latest));
+  it("leaves a forget's Undo to the app's toast and reloads when undo.list changes", async () => {
+    command.mockResolvedValueOnce(list(fact)).mockResolvedValueOnce({}).mockResolvedValueOnce(list()).mockResolvedValueOnce(list(fact));
     open();
     await screen.findByText(fact.text);
     click("Forget");
     await screen.findByText("What should carry over?");
     expect(command).toHaveBeenCalledWith("ember.memory.remove", { id: fact.id }, options);
-    click("Undo");
-    const row = await screen.findByTestId("ember-memory-entry");
-    expect(within(row).getByText(latest.text)).toBeTruthy();
-    expect(command).toHaveBeenCalledWith("ember.memory.add", { text: latest.text, kind: latest.kind, project: latest.project, source: latest.source }, options);
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    // undo.run took it back from the toast: the undo left the list.
+    act(() => { useUndosStore.setState({ list: [] }); });
+    await screen.findByText(fact.text);
   });
 
   it("lets the user trim a long prompt to the daemon's byte limit before saving", async () => {

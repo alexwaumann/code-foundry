@@ -68,7 +68,7 @@ func TestMemoryChanged(t *testing.T) {
 			_, err := e.s.EditMemory(MemoryEntry{ID: entry.ID, Kind: "personal", Text: "likes coffee"})
 			return err
 		}, "likes coffee"},
-		{"one that is forgotten", func() error { _, err := e.s.ForgetMemory(entry.ID); return err }, "likes tea"},
+		{"one that is forgotten", func() error { _, err := e.s.ForgetMemory(t.Context(), entry.ID); return err }, "likes tea"},
 		{"a consolidation", func() error {
 			e.threads.PutItems(r.ID, thread.Item{ID: "u1", Kind: thread.KindUserMessage, Text: "hi", CreatedAt: e.clock()})
 			_, err := e.s.Reseed(t.Context())

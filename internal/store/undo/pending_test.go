@@ -371,3 +371,24 @@ func TestEndWhoseCallerWent(t *testing.T) {
 		t.Errorf("state %s, parts %s, finished %v", state, parts, f.rules.finished)
 	}
 }
+
+// An undo that is live again keeps the parts still to put back, and finishes, before it drops them,
+// those that it neither put back nor keeps: refused for good, still as the change left them.
+func TestLiveAgainFinishesWhatItDrops(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	u := f.record(t, plan(undo.User, "run"), part("back"), part("refused"), part("kept"))
+	if _, err := f.m.Take(ctx, u.ID, undo.User); err != nil {
+		t.Fatal(err)
+	}
+	f.rules.set("back", undo.AsBefore)
+	if err := f.m.End(ctx, u.ID, []undo.Part{part("kept")}); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(f.rules.finished, " "); got != "run/refused" {
+		t.Errorf("finished %q, want the one refused for good", got)
+	}
+	if got, err := f.m.Get(ctx, u.ID, undo.User); err != nil || ids(got.Parts) != "kept" || got.State != undo.Live {
+		t.Errorf("%+v %v, want live with the kept part", got, err)
+	}
+}

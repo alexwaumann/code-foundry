@@ -221,14 +221,6 @@ func (s *Store) EditMemory(e MemoryEntry) (MemoryEntry, error) {
 	return s.changeMemory(e.ID, &e)
 }
 
-// ForgetMemory removes one entry and returns it.
-func (s *Store) ForgetMemory(id string) (MemoryEntry, error) {
-	if id == "" {
-		return MemoryEntry{}, fmt.Errorf("%w: missing memory id", ErrInvalidArgument)
-	}
-	return s.changeMemory(id, nil)
-}
-
 func (s *Store) changeMemory(id string, next *MemoryEntry) (MemoryEntry, error) {
 	s.memMu.Lock()
 	defer s.memMu.Unlock()
@@ -240,7 +232,6 @@ func (s *Store) changeMemory(id string, next *MemoryEntry) (MemoryEntry, error) 
 }
 
 func (s *Store) changeMemoryLocked(doc memoryDoc, id string, next *MemoryEntry) (MemoryEntry, error) {
-	var err error
 	var row memoryRow
 	if id != "" {
 		i := slices.IndexFunc(doc.rows, func(r memoryRow) bool { return r.ID == id })
@@ -249,30 +240,25 @@ func (s *Store) changeMemoryLocked(doc memoryDoc, id string, next *MemoryEntry) 
 		}
 		row = doc.rows[i]
 	}
-	out, replacement := row.MemoryEntry, ""
-	if next != nil {
-		if id != "" {
-			next.Source, next.Date = row.Source, row.Date
-			if !row.saved {
-				next.ID = "m-" + rand.Text()
-			}
-		}
-		out, err = cleanEntry(*next)
-		if err != nil {
-			return MemoryEntry{}, err
+	if id != "" {
+		next.Source, next.Date = row.Source, row.Date
+		if !row.saved {
+			next.ID = "m-" + rand.Text()
 		}
 	}
-	changed := id != "" && (next == nil || row.Text != out.Text)
+	out, err := cleanEntry(*next)
+	if err != nil {
+		return MemoryEntry{}, err
+	}
+	changed := id != "" && row.Text != out.Text
 	var removed corrections
 	if changed {
 		removed.exclude(row.MemoryEntry)
-		if next != nil && !strings.HasPrefix(row.Source, "Ember chat · ") && removed.matches(row.Source) {
+		if !strings.HasPrefix(row.Source, "Ember chat · ") && removed.matches(row.Source) {
 			out.Source = "Edited in Ember"
 		}
 	}
-	if next != nil {
-		replacement = out.line()
-	}
+	replacement := out.line()
 	body := doc.raw
 	if id == "" {
 		if body == "" {
@@ -280,21 +266,17 @@ func (s *Store) changeMemoryLocked(doc memoryDoc, id string, next *MemoryEntry) 
 		}
 		body = AddNote(body, replacement)
 	} else {
-		if next != nil {
-			// Retain the old line ending (including no final newline).
-			old := body[row.start:row.end]
-			replacement += old[len(strings.TrimRight(old, "\r\n")):]
-		}
+		// Retain the old line ending (including no final newline).
+		old := body[row.start:row.end]
+		replacement += old[len(strings.TrimRight(old, "\r\n")):]
 		body = body[:row.start] + replacement + body[row.end:]
 	}
-	if next != nil {
-		updated, err := parseMemory(body)
-		if err != nil {
-			return MemoryEntry{}, err
-		}
-		if _, _, prompt := updated.split(); len(prompt) > maxSaved {
-			return MemoryEntry{}, fmt.Errorf("%w: saved Ember memory is full (32 KiB)", ErrFailedPrecondition)
-		}
+	updated, err := parseMemory(body)
+	if err != nil {
+		return MemoryEntry{}, err
+	}
+	if _, _, prompt := updated.split(); len(prompt) > maxSaved {
+		return MemoryEntry{}, fmt.Errorf("%w: saved Ember memory is full (32 KiB)", ErrFailedPrecondition)
 	}
 	if err := os.MkdirAll(s.opts.Dir, 0o700); err != nil {
 		return MemoryEntry{}, fmt.Errorf("ember: make its home: %w", err)

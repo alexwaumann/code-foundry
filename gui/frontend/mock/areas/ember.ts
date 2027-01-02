@@ -22,6 +22,7 @@ import type { World } from "../world";
 import type { EmberMemoryListResult, EmberMessage, EmberMessagePage, EmberRecallResult, EmberRecord, EmberRequest, EmberRequestListResult, EmberState, EmberVersionListResult } from "../../src/pagelib/operations";
 import type { AreaCommands } from "./area";
 import { navigated } from "../navigated";
+import { undoPrincipal } from "../undoCaller";
 
 export { emberService } from "../emberVersions";
 
@@ -626,8 +627,13 @@ export const commands: AreaCommands = (world) => {
     verb("ember.memory.remove", {
       run: (c, a) => {
         memoryAccess(c);
-        const entry = call(() => ember.forgetMemory(a.id ?? ""));
-        return Promise.resolve({ message: `Forgot Ember memory ${entry.id}`, resultJson: goJSON(entry) });
+        const f = call(() => ember.forgetMemory(a.id ?? ""));
+        // commands_ember_memory_undo.go: no word of the line in the label or a reason.
+        const undoJson = world.undos.record(undoPrincipal(c), "ember.memory.remove", "Forgot a memory", () => {
+          const r = ember.restoreMemory(f);
+          return Promise.resolve(r === "done" ? { done: [f.entry.id], refused: [] } : { done: [], refused: [{ part: f.entry.id, code: "changed", error: r.changed }] });
+        });
+        return Promise.resolve({ message: `Forgot Ember memory ${f.entry.id}`, resultJson: goJSON(f.entry), ...(undoJson && { undoJson }) });
       },
     }),
     verb("ember.open", {

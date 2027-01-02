@@ -257,6 +257,13 @@ function seedMemory(): EmberMemoryEntry[] {
   ];
 }
 
+/** A forget's part (forget.go forgotten): the entry, the id of the one before it, the hash it added. */
+export interface Forgotten {
+  entry: EmberMemoryEntry;
+  after: string;
+  added: string;
+}
+
 export class MockEmber {
   /** First-run fixture: no chat history, tasks or worker threads. */
   agenda = new MockFollowUps();
@@ -696,11 +703,15 @@ export class MockEmber {
     return createHash("sha256").update(this.salt + "\n" + words.join(" ")).digest("hex");
   }
 
-  private exclude(text: string): void {
+  /** Screens text from the summaries to come; returns the hash it added, "" for one there already. */
+  private exclude(text: string): string {
     const words = factWords(text);
     const hashes = this.corrections.get(words.length) ?? new Set<string>();
-    hashes.add(this.digest(words));
+    const h = this.digest(words);
+    if (hashes.has(h)) return "";
+    hashes.add(h);
     this.corrections.set(words.length, hashes);
+    return h;
   }
 
   private reTaught(text: string): boolean {
@@ -742,12 +753,30 @@ export class MockEmber {
     return entry;
   }
 
-  forgetMemory(id: string): EmberMemoryEntry {
+  /** ForgetMemory: the entry that went, and what its undo needs (RestoreMemory). */
+  forgetMemory(id: string): Forgotten {
     const entry = this.entry(id);
-    this.exclude(entry.text);
+    const at = this.memory.indexOf(entry);
+    const added = this.exclude(entry.text);
     this.memory = this.memory.filter((v) => v !== entry);
     this.wroteMemory.publish(null);
-    return entry;
+    return { entry, after: at > 0 ? this.memory[at - 1]?.id ?? "" : "", added };
+  }
+
+  /**
+   * RestoreMemory (forget.go): the line back where it was and the screening without what its
+   * forget added, only while it stands as the forget left it. "done" where it is back already.
+   */
+  restoreMemory(f: Forgotten): "done" | { changed: string } {
+    const there = this.memory.find((v) => v.id === f.entry.id);
+    if (there) return JSON.stringify(there) === JSON.stringify(f.entry) ? "done" : { changed: "a memory with its id is there again, changed" };
+    const words = factWords(f.entry.text);
+    if (f.added && !this.corrections.get(words.length)?.has(f.added)) return { changed: "what Ember screens from its summaries changed since, or its memory was reset" };
+    const i = f.after ? this.memory.findIndex((v) => v.id === f.after) + 1 : 0;
+    this.memory = i > 0 || !f.after ? [...this.memory.slice(0, i), f.entry, ...this.memory.slice(i)] : [...this.memory, f.entry];
+    if (f.added) this.corrections.get(words.length)?.delete(f.added);
+    this.wroteMemory.publish(null);
+    return "done";
   }
 
   /**
