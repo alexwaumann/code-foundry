@@ -219,6 +219,29 @@ describe("cmd+S in a thread's prompt", () => {
     expect(press(prompt, { key: "s", code: "KeyS", metaKey: true }).defaultPrevented).toBe(false);
     expect(press(prompt, { key: "j", code: "KeyJ", metaKey: true }).defaultPrevented).toBe(true);
   });
+
+  // Clicking the prompt or a thread row re-lists the commands a moment later: a cmd+S pressed
+  // meanwhile, with no File tab to save, is still the picker's, not held for the list.
+  it("is the prompt's on a list for an older context too", () => {
+    useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.name === "file.write" ? { ...c, available: false } : c)), contextKey: "older" }));
+    const prompt = document.createElement("div");
+    prompt.setAttribute("data-chord-yield", "");
+    prompt.setAttribute("contenteditable", "true");
+    document.body.append(prompt);
+    expect(press(prompt, { key: "s", code: "KeyS", metaKey: true }).defaultPrevented).toBe(false);
+    expect(runCommandForResult).not.toHaveBeenCalled();
+  });
+
+  // The window opens on a composer, or a slow daemon has not listed yet: cmd+S is the picker's still.
+  it("is the prompt's before the first list", () => {
+    useCommandsStore.setState({ commands: [], contextKey: null });
+    const prompt = document.createElement("div");
+    prompt.setAttribute("data-chord-yield", "");
+    prompt.setAttribute("contenteditable", "true");
+    document.body.append(prompt);
+    expect(press(prompt, { key: "s", code: "KeyS", metaKey: true }).defaultPrevented).toBe(false);
+    expect(useCommandsStore.getState().contextKey).toBeNull();
+  });
 });
 
 describe("file.write in the palette", () => {
