@@ -3670,7 +3670,7 @@ declare module "@cf/view" {
           {
               /** Project id, name, or a path inside it */
               project: string;
-              /** The folder the project is in now (~ for home) */
+              /** The folder the project is in now */
               path: string;
           },
           ProjectLocated | null

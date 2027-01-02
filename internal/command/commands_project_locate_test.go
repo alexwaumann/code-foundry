@@ -20,9 +20,9 @@ func TestProjectLocate(t *testing.T) {
 		wantMsg  string
 		wantLeft []pageapi.LeftWorktree
 	}{
-		{name: "all repaired", wantMsg: "project repo is in ~/code/repo", wantLeft: []pageapi.LeftWorktree{}},
+		{name: "all repaired", wantMsg: "project repo is in /code/repo", wantLeft: []pageapi.LeftWorktree{}},
 		{name: "one left", left: []command.LeftWorktree{{Path: "/w/x", Why: "it is locked"}},
-			wantMsg:  "project repo is in ~/code/repo; worktrees left as they were: /w/x: it is locked",
+			wantMsg:  "project repo is in /code/repo; worktrees left as they were: /w/x: it is locked",
 			wantLeft: []pageapi.LeftWorktree{{Path: "/w/x", Why: "it is locked"}}},
 	}
 	for _, tt := range tests {
@@ -32,7 +32,7 @@ func TestProjectLocate(t *testing.T) {
 			if err := command.RegisterProject(reg, b, nil); err != nil {
 				t.Fatal(err)
 			}
-			res, err := reg.Invoke(context.Background(), command.Context{}, "project.locate", map[string]string{"project": "p1", "path": "~/code/repo"})
+			res, err := reg.Invoke(context.Background(), command.Context{}, "project.locate", map[string]string{"project": "p1", "path": "/code/repo"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -42,8 +42,8 @@ func TestProjectLocate(t *testing.T) {
 					got = append(got, l)
 				}
 			}
-			if len(got) != 1 || !commandtest.Equal(got[0], commandtest.Locate{ID: "p1", Path: "~/code/repo"}) {
-				t.Fatalf("requests = %v, want one Locate of p1 at ~/code/repo", got)
+			if len(got) != 1 || !commandtest.Equal(got[0], commandtest.Locate{ID: "p1", Path: "/code/repo"}) {
+				t.Fatalf("requests = %v, want one Locate of p1 at /code/repo", got)
 			}
 			if res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)

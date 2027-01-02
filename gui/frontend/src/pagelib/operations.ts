@@ -1439,7 +1439,7 @@ export interface CommandTypes {
   "project.locate": [{
     /** Project id, name, or a path inside it */
     project: string;
-    /** The folder the project is in now (~ for home) */
+    /** The folder the project is in now */
     path: string;
   }, ProjectLocated | null];
   /** Start an empty project in ~/.code-foundry/projects/<name>: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists. The result waits for the page's watches of project.list, worktree.list. */

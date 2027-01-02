@@ -2,6 +2,8 @@ package project
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 )
 
@@ -23,44 +25,53 @@ func (g *Git) FollowMoves(ctx context.Context, f Follower) error {
 	g.followMu.Lock()
 	defer g.followMu.Unlock()
 	g.follower = f
-	rows, err := g.db.QueryContext(ctx, `SELECT project_id, from_path, to_path FROM project_moves_following ORDER BY project_id`)
+	rows, err := g.db.QueryContext(ctx, `SELECT project_id FROM project_moves_following ORDER BY project_id`)
 	if err != nil {
 		return fmt.Errorf("project: moves to follow: %w", err)
 	}
-	type move struct{ id, from, to string }
-	var moves []move
+	var ids []string
 	for rows.Next() {
-		var m move
-		if err := rows.Scan(&m.id, &m.from, &m.to); err != nil {
+		var id string
+		if err := rows.Scan(&id); err != nil {
 			_ = rows.Close()
 			return fmt.Errorf("project: moves to follow: %w", err)
 		}
-		moves = append(moves, m)
+		ids = append(ids, id)
 	}
 	_ = rows.Close()
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("project: moves to follow: %w", err)
 	}
-	for _, m := range moves {
-		g.log.Info("a move stored before the daemon stopped is followed now", "id", m.id, "from", m.from, "to", m.to)
-		g.followLocked(context.WithoutCancel(ctx), m.id, m.from, m.to)
+	for _, id := range ids {
+		g.followLocked(context.WithoutCancel(ctx), id)
 	}
 	return nil
 }
 
-// follow has the follower follow the move just stored, on a context its caller cannot end. With
-// none set yet, the move stays recorded for FollowMoves.
-func (g *Git) follow(ctx context.Context, id, from, to string) {
+// follow has the follower follow what project id's move still to follow says, on a context its
+// caller cannot end. With none set yet, the move stays recorded for FollowMoves.
+func (g *Git) follow(ctx context.Context, id string) {
 	g.followMu.Lock()
 	defer g.followMu.Unlock()
 	if g.follower != nil {
-		g.followLocked(context.WithoutCancel(ctx), id, from, to)
+		g.followLocked(context.WithoutCancel(ctx), id)
 	}
 }
 
-// followLocked runs the follower for a move and clears it as followed, unless a later move of the
-// project replaced it meanwhile. g.followMu is held.
-func (g *Git) followLocked(ctx context.Context, id, from, to string) {
+// followLocked runs the follower for what project id's row says is still to follow, and clears
+// it, unless a later move replaced it meanwhile. Not the (from, to) of one call: two locates close
+// together may come here in the other order, and the row has the whole way (from the first folder
+// to the last); the second finds no row and does nothing. g.followMu is held.
+func (g *Git) followLocked(ctx context.Context, id string) {
+	var from, to string
+	err := g.db.QueryRowContext(ctx, `SELECT from_path, to_path FROM project_moves_following WHERE project_id = ?`, id).Scan(&from, &to)
+	if errors.Is(err, sql.ErrNoRows) {
+		return // followed already
+	}
+	if err != nil {
+		g.log.Warn("read a move to follow", "id", id, "err", err)
+		return
+	}
 	g.follower(ctx, id, from, to)
 	if _, err := g.db.ExecContext(ctx, `DELETE FROM project_moves_following WHERE project_id = ? AND to_path = ?`, id, to); err != nil {
 		g.log.Warn("clear a followed move", "id", id, "to", to, "err", err)

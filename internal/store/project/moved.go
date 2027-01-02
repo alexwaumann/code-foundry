@@ -62,11 +62,11 @@ type LeftWorktree struct {
 
 // Locate implements Registry.
 func (g *Git) Locate(ctx context.Context, id, path string) (Located, error) {
-	left, from, to, err := g.locate(ctx, id, path)
+	left, err := g.locate(ctx, id, path)
 	if err != nil {
 		return Located{}, err
 	}
-	g.follow(ctx, id, from, to) // before the refresh, which the caller may cut off (moved_follow.go)
+	g.follow(ctx, id) // before the refresh, which the caller may cut off (moved_follow.go)
 	if err := g.refresh(ctx, id); err != nil {
 		return Located{}, err
 	}
@@ -77,67 +77,67 @@ func (g *Git) Locate(ctx context.Context, id, path string) (Located, error) {
 	return Located{Project: r, Left: left}, nil
 }
 
-// locate checks path and stores it as project id's folder, without waiting for the reconcile, and
-// returns the worktrees it left and the move (from, to).
-func (g *Git) locate(ctx context.Context, id, path string) (left []LeftWorktree, from, to string, err error) {
+// locate checks path and stores it as project id's folder, without waiting for the reconcile.
+func (g *Git) locate(ctx context.Context, id, path string) ([]LeftWorktree, error) {
 	// One write at a time, so a rename or an include change cannot store the meta a move replaced.
 	g.renameMu.Lock()
 	defer g.renameMu.Unlock()
 	st := g.project(id)
 	if st == nil {
-		return nil, "", "", errNoProject(id)
+		return nil, errNoProject(id)
 	}
 	prev := st.meta.Load()
 	if path == "" {
-		return nil, "", "", fmt.Errorf("%w: the folder %s moved to is required", ErrInvalidArgument, prev.Name)
+		return nil, fmt.Errorf("%w: the folder %s moved to is required", ErrInvalidArgument, prev.Name)
 	}
 	dir, err := resolveDir(path)
 	if err != nil {
-		return nil, "", "", err
+		return nil, err
 	}
 	if !fsx.Within(g.root, dir) {
-		return nil, "", "", outsideRoot(path)
+		return nil, outsideRoot(path)
 	}
 	mainPath, isGit, err := g.projectRoot(ctx, path, dir)
 	if err != nil {
-		return nil, "", "", err
+		return nil, err
 	}
 	if !fsx.Within(g.root, mainPath) {
-		return nil, "", "", outsideRoot(mainPath)
+		return nil, outsideRoot(mainPath)
 	}
 	if mainPath == prev.Path {
-		return nil, "", "", fmt.Errorf("%w: %s is already in %s", ErrFailedPrecondition, prev.Name, mainPath)
+		return nil, fmt.Errorf("%w: %s is already in %s", ErrFailedPrecondition, prev.Name, mainPath)
 	}
 	// Only where it was added: one it was located at may still be there (a wrong pick).
 	g.mu.RLock()
 	_, located := g.moved[id]
 	g.mu.RUnlock()
 	if _, err := os.Stat(prev.Path); !errors.Is(err, fs.ErrNotExist) && !located {
-		return nil, "", "", fmt.Errorf("%w: %s's folder is still there (%s); a project follows its folder only once it is gone from there",
+		return nil, fmt.Errorf("%w: %s's folder is still there (%s); a project follows its folder only once it is gone from there",
 			ErrFailedPrecondition, prev.Name, prev.Path)
 	}
 	snap := g.Snapshot()
 	for _, p := range snap.Projects {
 		if p.ID != id && p.Path == mainPath {
-			return nil, "", "", fmt.Errorf("%w: %s is the folder of project %s", ErrFailedPrecondition, mainPath, p.Name)
+			return nil, fmt.Errorf("%w: %s is the folder of project %s", ErrFailedPrecondition, mainPath, p.Name)
 		}
 	}
 	cur, _ := snap.Project(id)
 	if err := g.sameRepository(ctx, prev, cur, mainPath, isGit); err != nil {
-		return nil, "", "", err
+		return nil, err
 	}
+	var left []LeftWorktree
 	if isGit {
 		left = g.repairWorktrees(ctx, prev.Path, mainPath, cur)
 	}
 
 	home := id == projectID(mainPath) // back in the folder its id comes from: nothing to remember
 	if err := g.storeMove(ctx, id, prev.Path, mainPath, home); err != nil {
-		return nil, "", "", err
+		return nil, err
 	}
 	g.mu.Lock()
 	if g.projects[id] != st { // unregistered meanwhile
 		g.mu.Unlock()
-		return nil, "", "", errNoProject(id)
+		return nil, errNoProject(id)
 	}
 	for other, p := range g.moved {
 		if p == mainPath {
@@ -160,7 +160,7 @@ func (g *Git) locate(ctx context.Context, id, path string) (left []LeftWorktree,
 	g.refsCache.forget(id)
 	g.forgetDetails(id)
 	g.log.Info("project located", "id", id, "from", prev.Path, "to", mainPath, "left", len(left))
-	return left, prev.Path, mainPath, nil
+	return left, nil
 }
 
 // sameRepository refuses a folder that is not the project's (SameRepository), with the project

@@ -628,7 +628,7 @@ type ProjectEditArgs struct {
 // ProjectLocateArgs are the arguments of project.locate.
 type ProjectLocateArgs struct {
 	Project string `json:"project" doc:"Project id, name, or a path inside it"`
-	Path    string `json:"path" doc:"The folder the project is in now (~ for home)"`
+	Path    string `json:"path" doc:"The folder the project is in now"`
 }
 
 // ProjectNewArgs are the arguments of project.new.

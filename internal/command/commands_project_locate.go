@@ -28,17 +28,17 @@ type LeftWorktree struct {
 // has no undo: the way back would name a folder that is not there. Locating again with the right
 // folder corrects a wrong pick.
 func locateCommand(b ProjectBackend, projectArg ArgSpec) Command {
-	projectArg.Positional = true
+	projectArg = picked(positional(projectArg), PickProject)
 	return Command{
 		Name: "project.locate",
 		// Where the threads and the checkouts are changes too, and what git reads there: the reads
 		// that failed in the gone folder answer again.
 		Page: &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list", "project.list", "thread.list", "thread.read", "worktree.list"},
 			Takes: time.Minute},
-		JSON:  reflect.TypeFor[pageapi.ProjectLocated](),
-		Title: "Locate Project Folder",
-		// It needs the folder, which the palette has no way yet to ask for.
-		NoPalette:    true,
+		JSON: reflect.TypeFor[pageapi.ProjectLocated](),
+		// The palette asks for the project, then for the folder, with the path prompt's folders
+		// and the folder picker.
+		Title:        "Locate Project Folder…",
 		NoKeybinding: true,
 		Description: "Tell a project where its folder went after it was moved or renamed outside the app. " +
 			"The project keeps its id, threads, workspaces and actions; its worktrees are repaired, and its threads and open tabs follow. " +
@@ -47,11 +47,11 @@ func locateCommand(b ProjectBackend, projectArg ArgSpec) Command {
 		Category: "Project",
 		Args: []ArgSpec{
 			projectArg,
-			{Name: "path", Type: String, Required: true, Description: "The folder the project is in now (~ for home)"},
+			{Name: "path", Type: Path, Required: true, Description: "The folder the project is in now"},
 		},
 		When: hasProject,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			l, err := b.Locate(ctx, a.String("project"), a.String("path"))
+			l, err := b.Locate(ctx, a.String("project"), a.Path("path"))
 			if err != nil {
 				return Result{}, err
 			}

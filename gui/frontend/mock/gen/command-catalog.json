@@ -9347,7 +9347,7 @@
     },
     {
       "name": "project.locate",
-      "title": "Locate Project Folder",
+      "title": "Locate Project Folder…",
       "kind": "action",
       "category": "Project",
       "description": "Tell a project where its folder went after it was moved or renamed outside the app. The project keeps its id, threads, workspaces and actions; its worktrees are repaired, and its threads and open tabs follow. The folder it was added at must be gone from there, and the new one must be the same repository: the same origin, or without one the commit last checked out. There is no undo: locate it again to correct a wrong folder.",
@@ -9362,8 +9362,8 @@
         },
         {
           "name": "path",
-          "type": "string",
-          "description": "The folder the project is in now (~ for home)",
+          "type": "path",
+          "description": "The folder the project is in now",
           "required": true,
           "values": []
         }
