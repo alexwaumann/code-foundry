@@ -65,6 +65,7 @@ type UndoRan struct {
 	UndoID  string        `json:"undoId"`
 	Done    []string      `json:"done" doc:"The parts that are as they were before the change, also those that were so already."`
 	Refused []UndoRefusal `json:"refused" doc:"The parts left as they are, and why."`
+	Kept    []string      `json:"kept" doc:"The refused parts that the undo keeps, since their refusal may pass (unavailable, timeout, declined, a question): undo.run of the same undo tries them again. The undo is used once this is empty."`
 }
 
 // UndoRefusal is a part of a change that undo.run left as it is.

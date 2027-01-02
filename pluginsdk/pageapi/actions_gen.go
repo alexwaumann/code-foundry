@@ -111,7 +111,7 @@ var (
 	// ProjectDelete is project.delete.
 	ProjectDelete = action[ProjectDeleteArgs, None]("project.delete", AnyPage, changes("pr.get", "project.list", "worktree.list"), "Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. Only projects there can be deleted. Where the Trash refuses the folder (its volume has none), nothing is deleted. Its worktrees stay where they are, and a repository on GitHub is not touched.")
 	// ProjectEdit is project.edit.
-	ProjectEdit = action[ProjectEditArgs, *ProjectSummary]("project.edit", AnyPage, changes("project.list"), "Change a project's own settings. includeIgnored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env.local, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.")
+	ProjectEdit = action[ProjectEditArgs, *ProjectSummary]("project.edit", AnyPage, changes("project.list", "undo.list"), "Change a project's own settings. includeIgnored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env.local, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.")
 	// ProjectNew is project.new.
 	ProjectNew = action[ProjectNewArgs, *ProjectSummary]("project.new", AnyPage, changes("project.list", "worktree.list"), "Start an empty project in ~/.code-foundry/projects/<name>: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.")
 	// ProjectOpen is project.open.
@@ -121,7 +121,7 @@ var (
 	// ProjectRemove is project.remove.
 	ProjectRemove = action[ProjectRemoveArgs, None]("project.remove", AnyPage, changes("action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "worktree.list"), "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.")
 	// ProjectRename is project.rename.
-	ProjectRename = action[ProjectRenameArgs, *ProjectSummary]("project.rename", AnyPage, changes("project.list"), "Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. Names are unique among projects, whatever their case, and may not contain / or ,.")
+	ProjectRename = action[ProjectRenameArgs, *ProjectSummary]("project.rename", AnyPage, changes("project.list", "undo.list"), "Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. Names are unique among projects, whatever their case, and may not contain / or ,.")
 	// SearchPromote is search.promote.
 	SearchPromote = action[SearchPromoteArgs, *SearchPromoted]("search.promote", AnyPage, changes("search.list", "thread.list"), "Continue a finished agent search as a thread without a project: it keeps everything the search read, runs on your default model with full tools, and starts with the question and the hits.")
 	// SearchRemove is search.remove.
@@ -237,7 +237,7 @@ var (
 	// ThreadVisualAdd is thread.visual.add.
 	ThreadVisualAdd = action[ThreadVisualAddArgs, *VisualResult]("thread.visual.add", AnyPage, changes("thread.read"), "Append an immutable HTML visual to a reply. What it may hold: the code-foundry skill's reference/rendering.md.")
 	// UndoRun is undo.run.
-	UndoRun = action[UndoRunArgs, *UndoRan]("undo.run", AnyPage, changes("undo.list", "workspace.list"), "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.")
+	UndoRun = action[UndoRunArgs, *UndoRan]("undo.run", AnyPage, changes("project.list", "undo.list", "workspace.list"), "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.")
 	// UsageOpen is usage.open.
 	UsageOpen = action[UsageOpenArgs, *ShownInWindows]("usage.open", AnyPage, changes(), "Show the Usage page in every app window: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers.")
 	// WorkspaceEdit is workspace.edit.

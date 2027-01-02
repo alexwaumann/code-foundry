@@ -31,7 +31,7 @@ export function commands(world: World): CommandEntry[] {
         const u = world.undos.take(id, undoPrincipal(ctx));
         if (!u) throw new CommandError("notfound", `no undo ${id} that you may use (undo list has yours)`);
         const ran = await u.back();
-        const result = { undoId: u.id, ...ran };
+        const result = { undoId: u.id, ...ran, kept: [] };
         const message = ran.refused.length === 0 ? `undid: ${u.label}`
           : ran.done.length === 0 ? `nothing put back of ${u.label}: ${ran.refused.map((f) => `${f.part}: ${f.error}`).join("; ")}`
           : `put back ${String(ran.done.length)} of ${String(ran.done.length + ran.refused.length)} of ${u.label}; left as it is: ${ran.refused.map((f) => `${f.part}: ${f.error}`).join("; ")}`;

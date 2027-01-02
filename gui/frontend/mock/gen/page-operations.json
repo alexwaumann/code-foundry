@@ -11478,6 +11478,10 @@
         {
           "name": "refused",
           "type": "UndoRefusal[]"
+        },
+        {
+          "name": "kept",
+          "type": "string[]"
         }
       ]
     },
