@@ -124,6 +124,28 @@ test("only a successful delivery retires after 24 hours and stays in History", a
   await expect(pane.getByText(/Check the release build/).first()).toBeInViewport();
 });
 
+// The keyboard moving changes the window's context, and its commands are listed again. An Escape in
+// the agenda before that list comes is the agenda's: it is not held for a command the list might bind.
+test("Escape closes the agenda while the commands for the window's context are still on their way", async ({ page }) => {
+  const { agenda, clock } = await setup(page, "history");
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route(/\.CommandService\/List$/, async (route) => {
+    await held;
+    await route.continue().catch(() => undefined);
+  });
+  await clock.click();
+  await expect(agenda.getByRole("region", { name: "Needs you" })).toBeVisible();
+  // The list the window has is for a context it has left, as on a busy Mac a moment after a click.
+  await page.evaluate(async () => {
+    const m = await (window as unknown as { __cfModule: (p: string) => Promise<{ useCommandsStore: { setState: (s: { contextKey: string }) => void } }> }).__cfModule("/src/stores/commands.ts");
+    m.useCommandsStore.setState({ contextKey: "a context the window has left" });
+  });
+  await page.keyboard.press("Escape");
+  await expect(agenda).toBeHidden();
+  release();
+});
+
 const shots = process.env.SHOTS;
 if (shots) {
   for (const scheme of ["dark", "light"] as const) {
