@@ -9,7 +9,7 @@ import { checkoutOpenIn, workspaceMenu, workspaceOpenIn } from "./entries.js";
 import { OpenInSplit, Overflow, type Entry } from "./menus.js";
 import {
   COMPACT_BELOW, WORKSPACE_PRIMARY, hasChanges, instructionsName, isWorking, memberCaption, memberCheckoutPath,
-  projectKind, threadChangesCell, threadPlace, tildify, workspaceContents, workspaceFolder, workspaceHasTerminal, workspaceNameError, workspaceThreads,
+  projectKind, threadChangesCell, threadColumns, threadPlace, tildify, workspaceContents, workspaceFolder, workspaceHasTerminal, workspaceNameError, workspaceThreads,
   type Project, type Thread, type Workspace, type Worktree,
 } from "./model.js";
 import { NavProvider, NavRow, useCursorKey, useNav } from "./nav.js";
@@ -108,7 +108,7 @@ function MemberRow({ ws, id, p, first }: { ws: Workspace; id: string; p: Project
         <KindIcon kind={p ? projectKind(p).kind : "git"} />
         <span className="min-w-0 shrink truncate font-medium">{p?.name ?? id}</span>
         {isDefault && <StartsHere />}
-        {p ? <span className="min-w-0 truncate text-caption text-cf-text-muted">{memberCaption(p)}</span> : <span className="shrink-0 text-caption text-cf-warning-text">not registered</span>}
+        {p ? <span className="member-caption min-w-0 truncate text-caption text-cf-text-muted">{memberCaption(p)}</span> : <span className="shrink-0 text-caption text-cf-warning-text">not registered</span>}
         <RowActions>
           {!isDefault && <HoverAction label="Start here" icon={<MapPin />} onClick={() => setPrimary(ws.id, id)} />}
           <HoverAction label="Remove" icon={<Unlink />} destructive onClick={() => void removeMember(ws.id, id)} />
@@ -184,10 +184,11 @@ function Members({ ws, members, projects }: { ws: Workspace; members: readonly s
   );
 }
 
-/** Branch | Thread | Runs in | Changes | hover actions; below RUNS_IN_BELOW of table Runs in drops. */
-const TEMPLATE = "minmax(9rem,1.4fr) minmax(8rem,1fr) minmax(8rem,11rem) 9rem 3.5rem";
-const TEMPLATE_NARROW = "minmax(9rem,1.4fr) minmax(8rem,1fr) 9rem 3.5rem";
-const RUNS_IN_BELOW = 720;
+type ThreadColumns = ReturnType<typeof threadColumns>;
+
+/** Branch | Thread | Runs in | Changes | hover actions, the optional ones as the table's width allows (threadColumns). */
+const threadTemplate = (c: ThreadColumns) =>
+  ["minmax(6rem,1.4fr)", "minmax(5rem,1fr)", c.runsIn && "minmax(8rem,11rem)", c.changes && "9rem", "3.5rem"].filter(Boolean).join(" ");
 
 /** A thread's member checkouts as worktree.list has them (one not made yet has none). */
 function memberCheckouts(t: Thread, members: readonly string[], byPath: ReadonlyMap<string, Worktree>) {
@@ -227,21 +228,21 @@ function threadMenu(t: Thread, ws: Workspace, members: readonly string[], byPath
   return items;
 }
 
-function ThreadRow({ t, ws, members, byPath, projects, terminal, runsIn }: {
-  t: Thread; ws: Workspace; members: readonly string[]; byPath: ReadonlyMap<string, Worktree>; projects: ReadonlyMap<string, Project>; terminal: boolean; runsIn: boolean;
+function ThreadRow({ t, ws, members, byPath, projects, terminal, columns }: {
+  t: Thread; ws: Workspace; members: readonly string[]; byPath: ReadonlyMap<string, Worktree>; projects: ReadonlyMap<string, Project>; terminal: boolean; columns: ThreadColumns;
 }) {
   const changes = threadChangesCell(memberCheckouts(t, members, byPath).flatMap((c) => c.status ?? []));
   const quiet = changes === "" || changes === "clean";
   return (
     <NavRow navKey={threadKey(ws.id, t.id)} activateOnClick className="thread-row h-9 rounded-md">
-      <span className="grid h-full items-center gap-3 px-2 text-body" style={{ gridTemplateColumns: runsIn ? TEMPLATE : TEMPLATE_NARROW }}>
+      <span className="grid h-full items-center gap-3 px-2 text-body" style={{ gridTemplateColumns: threadTemplate(columns) }}>
         <span className="flex min-w-0 items-center gap-2">
           <StatusDot live={isWorking(t)} />
           <span className="min-w-0 truncate text-code">{t.branch || "—"}</span>
         </span>
         <span className="min-w-0 truncate text-body-sm text-cf-text-secondary">{t.name}</span>
-        {runsIn && <RunsIn t={t} projects={projects} />}
-        <span className={cn("truncate text-body-sm", quiet ? "text-cf-text-muted" : "text-cf-text-secondary")}>{changes || "—"}</span>
+        {columns.runsIn && <RunsIn t={t} projects={projects} />}
+        {columns.changes && <span className={cn("truncate text-body-sm", quiet ? "text-cf-text-muted" : "text-cf-text-secondary")}>{changes || "—"}</span>}
         <span className="row-actions flex items-center justify-end gap-1">
           <RowAction label="Open thread" onClick={() => openThread(t.id)}><ChevronRight /></RowAction>
           <Overflow label="More actions" entries={threadMenu(t, ws, members, byPath, projects, terminal)} />
@@ -256,7 +257,7 @@ function Threads({ ws, members, ids, caption, threads, projects, terminal }: {
   ws: Workspace; members: readonly string[]; ids: readonly string[]; caption: string; threads: ReadonlyMap<string, Thread>; projects: ReadonlyMap<string, Project>; terminal: boolean;
 }) {
   const [ref, width] = useWidth();
-  const runsIn = width >= RUNS_IN_BELOW;
+  const columns = threadColumns(width);
   const worktrees = useWorktrees();
   const byPath = useMemo(() => new Map((worktrees ?? []).map((w) => [w.path, w])), [worktrees]);
   const cursor = useCursorKey();
@@ -269,11 +270,11 @@ function Threads({ ws, members, ids, caption, threads, projects, terminal }: {
         <p className="rounded-lg border bg-cf-surface px-3.5 py-3 text-body-sm text-cf-text-muted">No thread is working in this workspace. New thread starts one with every project checked out on one branch.</p>
       ) : (
         <div ref={ref} className="rounded-lg border">
-          <div className="grid gap-3 border-b px-2 py-1 text-overline" style={{ gridTemplateColumns: runsIn ? TEMPLATE : TEMPLATE_NARROW }}>
+          <div className="grid gap-3 border-b px-2 py-1 text-overline" style={{ gridTemplateColumns: threadTemplate(columns) }}>
             <span className="truncate">Branch</span>
             <span className="truncate">Thread</span>
-            {runsIn && <span className="truncate">Runs in</span>}
-            <span className="truncate">Changes</span>
+            {columns.runsIn && <span className="truncate">Runs in</span>}
+            {columns.changes && <span className="truncate">Changes</span>}
             <span aria-hidden />
           </div>
           <div className="p-0.5">
@@ -289,7 +290,7 @@ function Threads({ ws, members, ids, caption, threads, projects, terminal }: {
               }}
               renderItem={(key) => {
                 const t = threads.get(byKey.get(key) ?? "");
-                return t && <ThreadRow t={t} ws={ws} members={members} byPath={byPath} projects={projects} terminal={terminal} runsIn={runsIn} />;
+                return t && <ThreadRow t={t} ws={ws} members={members} byPath={byPath} projects={projects} terminal={terminal} columns={columns} />;
               }}
             />
           </div>
@@ -313,7 +314,7 @@ function Contents({ ws, terminal, compact }: { ws: Workspace; terminal: boolean;
   return (
     <div>
       <SectionHeader label="Instructions and skills" detail="added to every thread in this workspace" />
-      <div className="rounded-lg border bg-cf-surface">
+      <div className="detail-card rounded-lg border bg-cf-surface">
         <DetailRow
           icon={<FileText aria-hidden />}
           label={instructionsName(file) || "CLAUDE.md"}

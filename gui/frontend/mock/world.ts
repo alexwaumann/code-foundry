@@ -159,6 +159,9 @@ export interface MockWorkspace {
   rootMissing?: boolean;
 }
 
+/** A project's error while its folder is not there (internal/store/project/nogit.go, errFolderGone). */
+export const FOLDER_GONE = "its folder is not there: moved or deleted";
+
 /** One checkout of a thread (worktree.list --thread): the path it records and what is checked out there now. */
 interface MockCheckout {
   projectId: string;
@@ -6284,7 +6287,8 @@ export class World {
       git: r.git !== false,
       includeIgnored: r.includeIgnored ?? [],
       registeredAt: timestampFromDate(r.registeredAt ?? SEEDED_AT),
-      worktrees: worktrees.map((w) => this.worktreeMsg(r.id, w)),
+      // The daemon lists none while the folder is not there (folderChanged).
+      worktrees: r.error === FOLDER_GONE ? [] : worktrees.map((w) => this.worktreeMsg(r.id, w)),
     };
   }
 
@@ -6343,6 +6347,21 @@ export class World {
    * under home, a folder inside a git repository adds that repository, any other folder
    * a project without git, and an already registered project is returned unchanged.
    */
+  /**
+   * A folder went from disk (gone) or a file was written under one (back): a project at or under
+   * it has the daemon's error while its folder is not there (project.probeGit, errFolderGone), and
+   * worktree.list refuses it. The daemon clears it once the folder is back.
+   */
+  folderChanged(path: string, gone: boolean): void {
+    for (const p of this.projects.values()) {
+      const hit = gone ? p.path === path || p.path.startsWith(path + "/") : path === p.path || path.startsWith(p.path + "/");
+      if (!hit || gone === (p.error === FOLDER_GONE)) continue;
+      if (gone) p.error = FOLDER_GONE;
+      else delete p.error;
+      this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(p) } });
+    }
+  }
+
   registerFolder(raw: string): MockProject {
     const path = this.folderPath(raw);
     const registered = (p: string) =>

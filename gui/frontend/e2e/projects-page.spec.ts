@@ -520,6 +520,22 @@ test("a project removed by the CLI while its page shows: the page is on the inde
   expect((await invocations()).filter((i) => i.name === "project.open" || i.name === "workspace.open")).toEqual([]);
 });
 
+test("a project whose folder went says so on its row and its page, and the page fills in again once the folder is back", async ({ page }) => {
+  const gp = "/Users/dev/src/ghostty-playground";
+  const frame = await openProjectsPage(page);
+  await mockPost(`fs/remove?path=${encodeURIComponent(gp)}`);
+  await expect(navRow(frame, "p:repo-gp")).toContainText("Its folder is not there: moved or deleted");
+  await goToProject(frame, "repo-gp", "ghostty-playground");
+  const section = pageSection(frame, "ghostty-playground");
+  await expect(section.getByText("Put it back at ~/src/ghostty-playground, or remove the project.")).toBeVisible();
+  await expect(section.getByRole("button", { name: "Remove project" })).toBeVisible();
+  // Its tables would only be empty.
+  await expect(section.getByText("Checkouts", { exact: true })).toHaveCount(0);
+  await mockPost(`fs/write?path=${encodeURIComponent(`${gp}/README.md`)}&text=back`);
+  await expect(section.getByText("Checkouts", { exact: true })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Remove project" })).toHaveCount(0);
+});
+
 test("a project removed by the CLI while its page is in a space behind leaves the front space as it was, and that space shows the index", async ({ page }) => {
   await nativePages(page);
   const front = { id: "sp-a", name: "Front", root: rowNode([paneNode("p-a", [{ id: "t-s-1", kind: "thread", thread: "s-1" }]), paneNode("p-a2", [{ ...projectsTab(), id: "t-projects-a" }])]), focus: "p-a", mru: [] };

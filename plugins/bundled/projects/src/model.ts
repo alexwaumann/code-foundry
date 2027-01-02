@@ -25,6 +25,8 @@ export interface Project {
   git: boolean;
   defaultBranch: string;
   includeIgnored: readonly string[];
+  /** Why its folder cannot be read, such as that it was moved or deleted; "" when it can. worktree.list refuses it then. */
+  error: string;
   /** The default branch's checks, once a poll read them. */
   checks?: { branch: string; rollup: CheckRollup; failingUrl: string };
 }
@@ -130,10 +132,16 @@ export function projectKind(r: Pick<Project, "git" | "repo" | "remotes">): { kin
   return { kind: "git", meta: remote === undefined ? "local only · no remote" : `${remote} · not GitHub` };
 }
 
+/** The daemon's words for a folder that cannot be read, as a sentence: "Its folder is not there: moved or deleted". */
+export function folderProblem(p: Pick<Project, "error">): string {
+  return p.error && p.error.charAt(0).toUpperCase() + p.error.slice(1);
+}
+
 export type NextStep = "publish" | "init" | null;
 
-/** Publish for a repository without a remote, Initialize git for a plain folder. */
-export function nextStep(r: Pick<Project, "git" | "remotes">, checkouts: number): NextStep {
+/** Publish for a repository without a remote, Initialize git for a plain folder; neither while its folder cannot be read. */
+export function nextStep(r: Pick<Project, "git" | "remotes" | "error">, checkouts: number): NextStep {
+  if (r.error) return null;
   if (!r.git) return "init";
   return r.remotes.length === 0 && checkouts > 0 ? "publish" : null;
 }
@@ -285,6 +293,11 @@ export function indexColumns(width: number): { activity: boolean; updated: boole
 /** The Checkouts table's optional columns, by its own width. */
 export function checkoutColumns(width: number, p: { remote: boolean; github: boolean }): { threads: boolean; changes: boolean; sync: boolean; pr: boolean } {
   return { threads: width >= 720, changes: width >= 560, sync: p.remote && width >= 900, pr: p.github };
+}
+
+/** A workspace's Threads table's optional columns, by its own width: what does not fit goes, Runs in first. */
+export function threadColumns(width: number): { runsIn: boolean; changes: boolean } {
+  return { runsIn: width >= 720, changes: width >= 440 };
 }
 
 /** Below this content width a page's title drops the slug and Open in Finder shows its icon only. */

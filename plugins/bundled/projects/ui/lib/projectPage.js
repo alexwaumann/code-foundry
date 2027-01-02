@@ -1,23 +1,23 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Tip, cn, } from "@cf/ui";
-import { ChevronDown, CloudUpload, Folder, GitBranchPlus, Play, RefreshCw } from "@cf/icons";
-import { initGit, newTerminalIn, newThreadIn, publish, run, runAsked } from "./actions.js";
+import { ChevronDown, CloudUpload, Folder, FolderX, GitBranchPlus, Play, RefreshCw, Trash2 } from "@cf/icons";
+import { initGit, newTerminalIn, newThreadIn, publish, removeProject, run, runAsked } from "./actions.js";
 import { Checks, ChecksBadge, CopyPath, DetailRow, KindIcon, MetaDot, NameEditor, SectionHeader, TitleBlock, useNow } from "./bits.js";
 import { ACTION_ICON, CheckoutsTable, Leftovers, worktreeKey } from "./checkouts.js";
 import { useActions, useProjects, useTerminals, useThreadList, useWorkspaces, useWorktrees } from "./data.js";
 import { checkoutOpenIn, projectMenu } from "./entries.js";
 import { OpenInSplit, Overflow } from "./menus.js";
-import { COMPACT_BELOW, actionsDetail, checkoutOrder, checkoutsHint, cleanable, freshness, inProject, nextStep, projectActivity, projectKind, projectNameError, remoteDetail, tildify, worktreesDetail, } from "./model.js";
+import { COMPACT_BELOW, actionsDetail, checkoutOrder, checkoutsHint, cleanable, folderProblem, freshness, inProject, nextStep, projectActivity, projectKind, projectNameError, remoteDetail, tildify, worktreesDetail, } from "./model.js";
 import { NavProvider, useNav } from "./nav.js";
 import { Crumb, Page, useGoneToIndex, useTakesFocus, useWidth } from "./page.js";
 import { PagePicker } from "./picker.js";
 import { IncludeSearch } from "./search.js";
 import { endRename, projectKey, useRenaming } from "./state.js";
 import { view } from "@cf/view";
-/** A note card at the top of a project page (no remote, no git) with its setup button. */
-function KindNote({ icon, children, action }) {
-    return (_jsxs("div", { className: "flex items-center gap-3 rounded-lg border bg-cf-surface px-4 py-3", children: [_jsx("span", { className: "note-icon flex shrink-0 text-cf-text-muted", children: icon }), _jsx("p", { className: "min-w-0 flex-1 text-body-sm", children: children }), action] }));
+/** A note card at the top of a project page (no remote, no git, its folder gone) with its button. */
+function KindNote({ icon, children, action, error }) {
+    return (_jsxs("div", { className: "note flex flex-wrap items-center gap-3 rounded-lg border bg-cf-surface px-4 py-3", children: [_jsx("span", { className: cn("note-icon flex shrink-0", error ? "text-cf-error-text" : "text-cf-text-muted"), children: icon }), _jsx("p", { className: "note-text min-w-0 flex-1 text-body-sm", children: children }), action] }));
 }
 /** A folder without git: no checkouts, so its threads in a sentence and the two ways to start one. */
 function ThreadsBlock({ p, main }) {
@@ -88,13 +88,14 @@ function ActionsRow({ project }) {
 function ProjectDetails({ p, main, worktrees, compact }) {
     const others = worktrees.filter((w) => !w.isMain);
     const remote = remoteDetail(p);
-    return (_jsxs("div", { children: [_jsx(SectionHeader, { label: "Details" }), _jsxs("div", { className: "rounded-lg border bg-cf-surface", children: [_jsx(DetailRow, { label: "Path", value: tildify(p.path), full: p.path, right: _jsxs(_Fragment, { children: [_jsx(CopyPath, { path: p.path }), _jsx(OpenInSplit, { target: checkoutOpenIn(main), compact: compact })] }) }), p.git && remote && _jsx(DetailRow, { label: "Remote", value: remote }), p.git && others.length > 0 && _jsx(DetailRow, { label: "Worktrees", value: worktreesDetail(others.map((w) => w.path), others.filter((w) => w.managed).length) }), _jsx(ActionsRow, { project: p.id })] })] }));
+    return (_jsxs("div", { children: [_jsx(SectionHeader, { label: "Details" }), _jsxs("div", { className: "detail-card rounded-lg border bg-cf-surface", children: [_jsx(DetailRow, { label: "Path", value: tildify(p.path), full: p.path, right: _jsxs(_Fragment, { children: [_jsx(CopyPath, { path: p.path }), _jsx(OpenInSplit, { target: checkoutOpenIn(main), compact: compact })] }) }), p.git && remote && _jsx(DetailRow, { label: "Remote", value: remote }), p.git && others.length > 0 && _jsx(DetailRow, { label: "Worktrees", value: worktreesDetail(others.map((w) => w.path), others.filter((w) => w.managed).length) }), _jsx(ActionsRow, { project: p.id })] })] }));
 }
 /**
  * A project's page: the header (crumb, picker or the name editor), then its title block, a note for
  * a repository without a remote or a folder without git, the Checkouts table (main and the worktrees
- * a thread is on), Worktrees without threads, Details, and for a git project Search. `reveal`: the
- * checkout whose row takes the cursor once the page lists it; `onRevealed` once it has.
+ * a thread is on), Worktrees without threads, Details, and for a git project Search. A project whose
+ * folder cannot be read has a note saying so instead of the tables, which would be empty. `reveal`:
+ * the checkout whose row takes the cursor once the page lists it; `onRevealed` once it has.
  */
 export function ProjectPage({ id, reveal, onRevealed }) {
     const projects = useProjects();
@@ -128,5 +129,5 @@ export function ProjectPage({ id, reveal, onRevealed }) {
     const header = renaming && p ? (_jsxs(_Fragment, { children: [_jsx(Crumb, {}), _jsxs("span", { className: "flex min-w-0 shrink-0 items-center gap-2 px-1", children: [_jsx(KindIcon, { kind: kind }), _jsx(NameEditor, { name: p.name, label: "Project name", validate: (v) => projectNameError(v, (projects.list ?? []).filter((o) => o.id !== id)), onRename: (v) => void run(view.invoke("project.rename", { project: id, name: v.trim() })), onDone: () => endRename(key) })] })] })) : (_jsxs(_Fragment, { children: [_jsx(Crumb, {}), _jsx(PagePicker, { icon: _jsx(KindIcon, { kind: kind }), name: name, project: id })] }));
     const step = p ? nextStep(p, worktrees.length) : null;
     const rows = (paths) => paths.flatMap((path) => byPath.get(path) ?? []);
-    return (_jsx(Page, { pageKey: `project:${id}`, label: name, header: header, contentRef: content, children: _jsx(NavProvider, { value: nav.ctx, children: _jsx("div", { ref: root, tabIndex: 0, role: "listbox", "aria-label": `${name} checkouts`, "aria-activedescendant": nav.activeDescendant, className: "column flex flex-col gap-6", "data-focus-root": true, onKeyDown: nav.onKeyDown, children: p && (_jsxs(_Fragment, { children: [_jsx(ProjectTitle, { p: p, main: mainWt, worktrees: worktrees, compact: compact }), step === "publish" && (_jsx(KindNote, { icon: _jsx(CloudUpload, {}), action: _jsxs(Button, { type: "button", variant: "outline", size: "sm", className: "h-7", onClick: () => publish(id), children: [_jsx(CloudUpload, {}), "Publish to GitHub\u2026"] }), children: "This repository has no remote. Threads can commit, but nothing can be pushed and there are no pull requests." })), step === "init" && (_jsx(KindNote, { icon: _jsx(Folder, {}), action: _jsxs(Button, { type: "button", variant: "outline", size: "sm", className: "h-7", onClick: () => initGit(id), children: [_jsx(GitBranchPlus, {}), "Initialize git"] }), children: "A plain folder, not a git repository. Threads run in it directly, so there are no worktrees, branches or pull requests." })), git ? (_jsxs("div", { children: [_jsx(SectionHeader, { label: "Checkouts", count: checkouts.length, detail: checkoutsHint(working) }), _jsx(CheckoutsTable, { p: p, rows: rows(checkouts), threads: threads, workspaces: workspaces, projects: projects.byId, actions: actions })] })) : (_jsx(ThreadsBlock, { p: p, main: main })), git && _jsx(Leftovers, { p: p, rows: rows(leftovers), clean: cleanable(worktrees, id), threads: threads, terminals: terminals }), _jsx(ProjectDetails, { p: p, main: main, worktrees: worktrees, compact: compact }), git && _jsx(IncludeSearch, { p: p })] })) }) }) }));
+    return (_jsx(Page, { pageKey: `project:${id}`, label: name, header: header, contentRef: content, children: _jsx(NavProvider, { value: nav.ctx, children: _jsx("div", { ref: root, tabIndex: 0, role: "listbox", "aria-label": `${name} checkouts`, "aria-activedescendant": nav.activeDescendant, className: "column flex flex-col gap-6", "data-focus-root": true, onKeyDown: nav.onKeyDown, children: p && (_jsxs(_Fragment, { children: [_jsx(ProjectTitle, { p: p, main: mainWt, worktrees: worktrees, compact: compact }), p.error && (_jsxs(KindNote, { error: true, icon: _jsx(FolderX, {}), action: _jsxs(Button, { type: "button", variant: "outline", size: "sm", className: "h-7", onClick: () => removeProject(id), children: [_jsx(Trash2, {}), "Remove project"] }), children: [_jsxs("span", { className: "block font-medium", children: [folderProblem(p), "."] }), _jsxs("span", { className: "text-cf-text-secondary", children: ["Put it back at ", tildify(p.path), ", or remove the project."] })] })), step === "publish" && (_jsx(KindNote, { icon: _jsx(CloudUpload, {}), action: _jsxs(Button, { type: "button", variant: "outline", size: "sm", className: "h-7", onClick: () => publish(id), children: [_jsx(CloudUpload, {}), "Publish to GitHub\u2026"] }), children: "This repository has no remote. Threads can commit, but nothing can be pushed and there are no pull requests." })), step === "init" && (_jsx(KindNote, { icon: _jsx(Folder, {}), action: _jsxs(Button, { type: "button", variant: "outline", size: "sm", className: "h-7", onClick: () => initGit(id), children: [_jsx(GitBranchPlus, {}), "Initialize git"] }), children: "A plain folder, not a git repository. Threads run in it directly, so there are no worktrees, branches or pull requests." })), p.error ? null : git ? (_jsxs("div", { children: [_jsx(SectionHeader, { label: "Checkouts", count: checkouts.length, detail: checkoutsHint(working) }), _jsx(CheckoutsTable, { p: p, rows: rows(checkouts), threads: threads, workspaces: workspaces, projects: projects.byId, actions: actions })] })) : (_jsx(ThreadsBlock, { p: p, main: main })), git && !p.error && _jsx(Leftovers, { p: p, rows: rows(leftovers), clean: cleanable(worktrees, id), threads: threads, terminals: terminals }), _jsx(ProjectDetails, { p: p, main: main, worktrees: worktrees, compact: compact }), git && !p.error && _jsx(IncludeSearch, { p: p })] })) }) }) }));
 }

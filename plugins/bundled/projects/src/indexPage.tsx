@@ -8,7 +8,7 @@ import { useProjects, useThreadList, useWorktrees, useWorkspaces } from "./data.
 import { projectMenu, workspaceMenu } from "./entries.js";
 import { RowMenu } from "./menus.js";
 import {
-  cleanable, filterIndex, indexColumns, nextStep, nameHint, prCountLabel, projectActivity, projectKind, projectNameError, projectSentence, tidyLabel,
+  cleanable, filterIndex, folderProblem, indexColumns, nextStep, nameHint, prCountLabel, projectActivity, projectKind, projectNameError, projectSentence, tidyLabel, tildify,
   workspaceActivity, workspaceContents, workspaceHasTerminal, workspaceNameError, workspaceSentence, workspaceWorkingBranches,
   type Project, type Thread, type Workspace, type Worktree,
 } from "./model.js";
@@ -137,6 +137,11 @@ function ProjectRow({ p, all, worktrees, threads, columns, cols, prefetch }: {
           )}
           {columns.branch && <DefaultBranchCell p={p} />}
           <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+            {p.error && (
+              <Tip label={`${tildify(p.path)}: ${p.error}`}>
+                <span className="min-w-0 truncate text-caption text-cf-error-text">{folderProblem(p)}</span>
+              </Tip>
+            )}
             {prs > 0 && <Pill tone="success"><GitPullRequest aria-hidden />{prCountLabel(prs)}</Pill>}
             {tidy > 0 && <Pill tone="warning"><Broom aria-hidden />{tidyLabel(tidy)}</Pill>}
             {step === "publish" && <LinkButton onClick={() => publish(id)}>Publish to GitHub</LinkButton>}
