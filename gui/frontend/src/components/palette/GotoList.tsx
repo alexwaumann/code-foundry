@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { SearchIcon } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Kbd } from "@/components/ui/kbd";
@@ -23,7 +23,10 @@ import { cn } from "@/lib/utils";
  *
  * A page may put its rows in groups (`groupOf`): each group that has rows starts with its title,
  * which the keys and the pointer pass over. A row may be dimmed with the reason why (GotoRow), and
- * stays one to open, so that what it opens can say more.
+ * stays one to open, so that what it opens can say more, unless the page says it cannot be picked
+ * (`pickable`). The highlight starts on the first row that can be, and on none when no row can.
+ * When rows stop being pickable after the list opened (a daemon's answer dims the highlighted
+ * one), the highlight moves on to the first that can only while the user has not moved it or typed.
  */
 
 /** Every row is one line of this height (px), which the virtualizer counts on. */
@@ -128,15 +131,27 @@ export interface GotoListProps<T> {
   footer?: ReactNode;
   /** The list is as tall as its rows, up to its usual height, rather than always that tall: a dialog of its own with a few rows. */
   fit?: boolean;
+  /** Whether a row can be picked (a plugin's greyed row cannot); the highlight starts on the first that can. Default: every row. */
+  pickable?: (item: T) => boolean;
 }
 
-export function GotoList<T>({ items, keyOf, renderItem, onOpen, query, onQueryChange, placeholder, label, empty, page, lead, groupOf, enter = "open", back, onScreen, footer, fit = false }: GotoListProps<T>) {
+export function GotoList<T>({ items, keyOf, renderItem, onOpen, query, onQueryChange, placeholder, label, empty, page, lead, groupOf, enter = "open", back, onScreen, footer, fit = false, pickable }: GotoListProps<T>) {
   const keys = items.map(keyOf);
   const lines = gotoLines(items, groupOf);
   const lineOf = new Map(lines.flatMap((l, at) => ("index" in l ? [[l.index, at] as const] : [])));
-  const first = keys[0] ?? "";
-  // The highlight: the user's row while the query is the same and the row is listed, else the first.
-  const [selected, setSelected] = useListSelection<string>(query, (cur, sameQuery) => (sameQuery && keys.includes(cur) ? cur : first), first);
+  const canPick = new Set(pickable ? keys.filter((_, i) => pickable(items[i] as T)) : keys);
+  // The first row that can be picked; "" (no highlight) when none can.
+  const first = keys.find((k) => canPick.has(k)) ?? "";
+  // Whether the user has moved the highlight or typed since the list opened: from then on a row
+  // that stops being pickable keeps the highlight, which the user put there or kept.
+  const [touched, setTouched] = useState(false);
+  // The highlight: the user's row while the query is the same and the row is listed, else the
+  // first that can be picked; before the user has touched it, the first too when its row stops being pickable.
+  const [selected, setSelected] = useListSelection<string>(query, (cur, sameQuery) => (sameQuery && keys.includes(cur) && (touched || canPick.has(cur)) ? cur : first), first);
+  const move = (key: string) => {
+    setTouched(true);
+    setSelected(key);
+  };
   const listId = useId();
   const optionId = (key: string) => `${listId}-${key}`;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -182,7 +197,7 @@ export function GotoList<T>({ items, keyOf, renderItem, onOpen, query, onQueryCh
     const down = e.key === "ArrowDown" || (e.ctrlKey && e.key === "n");
     if (down || e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) {
       e.preventDefault();
-      setSelected(stepKey(keys, selected, down ? 1 : -1));
+      move(stepKey(keys, selected, down ? 1 : -1));
       return;
     }
     if (e.key === "Enter") {
@@ -209,6 +224,7 @@ export function GotoList<T>({ items, keyOf, renderItem, onOpen, query, onQueryCh
           autoFocus
           value={query}
           onChange={(e) => {
+            setTouched(true);
             onQueryChange(e.target.value);
           }}
           onKeyDown={onKeyDown}
@@ -271,7 +287,7 @@ export function GotoList<T>({ items, keyOf, renderItem, onOpen, query, onQueryCh
                     on
                       ? undefined
                       : () => {
-                          setSelected(key);
+                          move(key);
                         }
                   }
                   onMouseDown={(e) => {

@@ -314,7 +314,7 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			// Under Project in the palette, where it was before 1.0.0.
 			Category: "Project",
 			Args: []ArgSpec{
-				{Name: "worktree", Type: Path, Required: true, Positional: true, Context: ContextWorktree, Description: "Worktree path"},
+				{Name: "worktree", Type: Path, Required: true, Positional: true, Context: ContextWorktree, Pick: PickWorktree, Description: "Worktree path"},
 				{Name: "delete-branch", Type: Bool, Description: "Also delete the branch when it is merged into the default branch (with --force: always)"},
 				{Name: "force", Type: Bool, Description: "Remove even with uncommitted changes, deleting them (without it: asked), or while a thread, terminal or workspace uses it; with --delete-branch, delete an unmerged branch too"},
 			},

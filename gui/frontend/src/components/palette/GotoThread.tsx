@@ -71,11 +71,12 @@ export function GotoThread() {
       page="threads"
       items={hits}
       keyOf={(h) => h.candidate.id}
-      renderItem={(h) => <ThreadItem id={h.candidate.id} snoozed={h.candidate.snoozed} query={query} reason={pick?.threadReason?.(h.candidate.id) ?? ""} />}
+      renderItem={(h) => <ThreadItem id={h.candidate.id} snoozed={h.candidate.snoozed} query={query} reason={pick?.refused?.[h.candidate.id] || pick?.threadReason?.(h.candidate.id) || ""} />}
       onOpen={(h) => {
-        if (pick) pickRow(h.candidate.id);
-        else openGotoThread(h.candidate.id);
+        if (!pick) openGotoThread(h.candidate.id);
+        else if (!pick.refused?.[h.candidate.id]) pickRow(h.candidate.id);
       }}
+      pickable={(h) => !pick?.refused?.[h.candidate.id]}
       query={query}
       onQueryChange={setQuery}
       placeholder="Go to a thread…"

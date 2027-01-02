@@ -20,7 +20,8 @@ const PickerItem = memo(function PickerItem({ hit }: { hit: PickerHit }) {
 /**
  * A plugin's pick (picker.show, stores/gotoPick pickForCaller): its own rows on the go-to pages'
  * list, under their groups' titles, filtered by name as Go to Thread is (lib/pickerItems). Enter
- * or a click picks the row for the plugin, and a greyed row is not picked; Escape closes the pick.
+ * or a click picks the row for the plugin, and a greyed row is not picked, nor highlighted at the
+ * start; Escape closes the pick.
  */
 export function PluginPicker() {
   const pick = useGotoPickStore((s) => s.pick);
@@ -38,6 +39,7 @@ export function PluginPicker() {
       onOpen={(h) => {
         if (h.row.disabled === "") pickRow(h.row.id);
       }}
+      pickable={(h) => h.row.disabled === ""}
       query={query}
       onQueryChange={setQuery}
       placeholder={pick?.placeholder || "Search…"}

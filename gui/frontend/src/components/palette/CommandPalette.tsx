@@ -15,7 +15,7 @@ import { GotoThread } from "./GotoThread";
 import { GotoPullRequest } from "./GotoPullRequest";
 import { PluginPicker } from "./PluginPicker";
 import { SearchDialog } from "@/components/search/SearchDialog";
-import { inPalette, invokeStarted, isStartable, presentCommand, presentInPalette } from "@/keys/bindings";
+import { inPalette, invokeStarted, isStartable, presentAfterPrompts, presentCommand, presentInPalette } from "@/keys/bindings";
 import { formatChord } from "@/keys/chord";
 import { argChoices, groupByCategory, previousArg, promptedArgs, startPrompt, submitArg, UNSET_CHOICE, type ArgPrompt } from "@/palette/args";
 import { liveChoices, pathPlaceholder } from "@/palette/liveArgs";
@@ -97,14 +97,20 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
   const available = useMemo(() => commands.filter((c) => inPalette(c) && !awaitsPick(c, context)), [commands, context]);
   // A query lists one flat group ranked by rankCommands; categories only for an empty one.
   const searching = !prompt && query.trim() !== "";
-  // The "…" rows that pick what a command acts on: with something in front, a query's only.
-  const listed = useMemo(() => [...available, ...subjectRows(commands, context, searching)], [available, commands, context, searching]);
+  // The "…" rows that pick what a command acts on: with something in front, a query's only, and none
+  // that reads as a row listed already (thread.move's title asks for more by itself): no twins.
+  const listed = useMemo(() => {
+    const titles = new Set(available.map((c) => c.title));
+    return [...available, ...subjectRows(commands, context, searching).filter((r) => !titles.has(r.title))];
+  }, [available, commands, context, searching]);
   const groups = useMemo(() => groupByCategory(listed), [listed]);
   const ranked = useMemo(() => (searching ? rankCommands(listed, query) : []), [searching, listed, query]);
 
   const invoke = (c: CommandView, values: Record<string, string>) => {
+    // Edit Action: its editor, with the action its prompt gave.
+    const shown = presentAfterPrompts(callOf(c), values);
     close();
-    invokeStarted(c.name, values, context);
+    if (!shown) invokeStarted(c.name, values, context);
   };
 
   const enterPrompt = (p: ArgPrompt) => {
@@ -203,7 +209,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
 
   const spec = prompt?.specs[prompt.index];
   // A live pick list (palette/liveArgs) is read once, when its step opens.
-  const live = useMemo(() => (prompt && spec ? liveChoices(callOf(prompt.command), spec.name) : null), [prompt, spec]);
+  const live = useMemo(() => (prompt && spec ? liveChoices(callOf(prompt.command), spec.name, context) : null), [prompt, spec, context]);
   const choices = live ? live.map((c) => c.value) : spec ? argChoices(spec) : null;
   const asPath = prompt && spec ? pathPlaceholder(callOf(prompt.command), spec.name) : undefined;
   const isPath = spec?.type === "path" || asPath !== undefined;

@@ -44,6 +44,10 @@ const { useCommandsStore } = await import("@/stores/commands");
 const { useUiStore } = await import("@/stores/ui");
 const { useWorkspacesStore } = await import("@/stores/workspaces");
 const { AppDialogOutlet } = await import("@/components/dialog/AppDialogOutlet");
+const { useActionsStore } = await import("@/stores/actions");
+const { useThreadsStore } = await import("@/stores/threads");
+const { useMovePickerStore } = await import("@/stores/movePicker");
+const { FEAT, FIX } = await import("@/test/projectsWorld");
 
 /**
  * The palette's "Title…" rows (palette/subjectPicks): a command that picks what it acts on where
@@ -61,7 +65,31 @@ const COMMANDS: CommandView[] = [
   cmd("project.publish", "Publish to GitHub", "Project", [arg("project", { pick: "project" }), arg("owner")]),
   cmd("project.new", "New Project", "Project2", [arg("name", { required: true })]),
   cmd("workspace.rename", "Rename Workspace", "Workspace", [arg("workspace", { pick: "workspace" }), arg("name", { required: true, description: "New name" })]),
+  cmd("thread.project.add", "Add Project to Thread", "Thread", [arg("thread", { pick: "thread" }), arg("project", { required: true })]),
+  cmd("thread.move", "Move Thread to a Project or Workspace…", "Thread", [arg("thread", { pick: "thread" })]),
+  cmd("worktree.delete", "Remove Worktree", "Worktree", [arg("worktree", { pick: "worktree" })]),
+  cmd("action.run", "Run Action", "Action", [arg("action", { required: true }), arg("worktree", { pick: "checkout" }), arg("mode", { type: "enum", enumValues: ["terminal", "background"] })]),
+  cmd("action.edit", "Edit Action", "Action", [arg("action", { required: true }), arg("icon", { type: "enum", enumValues: ["play", "test"] }), arg("project", { pick: "project" })]),
 ];
+
+const action = (id: string, projectId: string, name: string, position: number) => ({ id, projectId, name, command: `make ${name.toLowerCase()}`, icon: "play", inTerminal: true, onWorktreeCreate: false, position });
+
+/** Enter on what the pick page highlights, after a query. */
+async function pickOn(query: string) {
+  fireEvent.change(screen.getByTestId("goto-input"), { target: { value: query } });
+  fireEvent.keyDown(screen.getByTestId("goto-input"), { key: "Enter" });
+  await settle();
+}
+
+/** Enter on the prompt's highlighted choice, after a query. */
+async function answer(query: string) {
+  await waitFor(() => {
+    expect(palette().dataset.mode).toBe("args");
+  });
+  type(query);
+  fireEvent.keyDown(within(palette()).getByRole("combobox"), { key: "Enter" });
+  await settle();
+}
 
 const palette = () => screen.getByTestId("palette");
 /** A context with at least these fields (expect.objectContaining, typed). */
@@ -105,6 +133,7 @@ beforeEach(() => {
   daemonState.availability = null;
   daemonState.fail = false;
   useCommandsStore.setState({ commands: [], contextKey: "", loading: false, error: null });
+  useActionsStore.setState({ byId: { "a-1": action("a-1", "repo-cf", "Check", 0), "a-2": action("a-2", "repo-cf", "Build", 1) } as never, byProject: { "repo-cf": ["a-1", "a-2"] } });
   useWorkspacesStore.setState({
     byId: { "w-1": { id: "w-1", name: "login", branch: "", members: [{ projectId: "repo-cf" }, { projectId: "repo-gp" }] } as never },
     order: ["w-1"],
@@ -217,5 +246,103 @@ describe("a command that picks what it acts on", () => {
     await settle();
     expect(screen.getByTestId("publish-dialog").dataset.project).toBe("repo-sk");
     expect(invocationsOf("project.publish")).toEqual([]);
+  });
+});
+
+describe("a thread, worktree or action to pick", () => {
+  it("picks a thread in Go to Thread, dims one the window has nothing for, then asks the rest for the one picked", async () => {
+    // Port renderer (repo-gp) has every project but its own removed from the world: it could add none.
+    act(() => {
+      useThreadsStore.setState((st) => ({
+        byId: { ...st.byId, "s-2": { ...st.byId["s-2"], projectIds: ["repo-gp", "repo-cf", "repo-dot", "repo-sk", "repo-wr"] } as never, "s-6": { ...st.byId["s-6"], projectId: "", projectIds: [] } as never },
+      }));
+    });
+    await openPalette();
+    fireEvent.click(row("thread.project.add …") as HTMLElement);
+    await settle();
+    expect(useUiStore.getState().palette.page).toBe("threads");
+    expect(screen.getByTestId("goto-pick").textContent).toBe("Add Project to Thread");
+    expect(pickRows()).toContain("Port renderer: Has every project");
+    // The daemon would refuse it: a thread with no project is moved to one, not given another.
+    expect(pickRows()).toContain("Tidy zshrc: No project");
+    expect(daemonState.asked[0]?.contexts).toContainEqual(ctxWith({ activeThreadId: "s-1", activeProjectId: "repo-cf" }));
+
+    // Enter passes a refused thread by.
+    await pickOn("Port renderer");
+    expect(useUiStore.getState().palette.page).toBe("threads");
+
+    await pickOn("Refactor sidebar");
+    expect(useUiStore.getState().palette).toMatchObject({ page: "commands", commandName: "thread.project.add", context: ctxWith({ activeThreadId: "s-1" }) });
+    await answer("dotf");
+    expect(lastInvocation("thread.project.add")).toMatchObject({ args: { project: "repo-dot" }, context: ctxWith({ activeThreadId: "s-1" }) });
+  });
+
+  it("keeps a thread that cannot move dimmed, with the daemon's reasons joined", async () => {
+    daemonState.availability = (c) => (c.activeThreadId === "s-3" ? { available: false, reason: "the thread is busy" } : { available: true, reason: "" });
+    await openPalette();
+    // The title says it asks already: one ellipsis.
+    expect(row("thread.move …")?.textContent).toContain("Move Thread to a Project or Workspace…");
+    expect(row("thread.move …")?.textContent).not.toContain("……");
+    fireEvent.click(row("thread.move …") as HTMLElement);
+    await settle();
+    expect(pickRows()).toContain("Refactor sidebar tree: Nowhere else to run");
+    expect(pickRows()).toContain("Fix resize race: The thread is busy");
+  });
+
+  it("opens Run In for the thread picked, not for the one in front", async () => {
+    act(() => {
+      useThreadsStore.setState((st) => ({ byId: { ...st.byId, "s-4": { ...st.byId["s-4"], projectIds: ["repo-cf", "repo-dot"] } as never } }));
+    });
+    await openPalette();
+    fireEvent.click(row("thread.move …") as HTMLElement);
+    await settle();
+    await pickOn("flaky");
+    expect(useUiStore.getState().palette.page).toBe("runin");
+    expect(useMovePickerStore.getState().runIn?.threadId).toBe("s-4");
+  });
+
+  it("lists no twin of a thread's own Move row, whose title asks for more already", async () => {
+    act(() => {
+      useThreadsStore.setState((st) => ({ byId: { ...st.byId, "s-1": { ...st.byId["s-1"], projectIds: ["repo-cf", "repo-dot"] } as never } }));
+      useUiStore.getState().select({ kind: "thread", id: "s-1" });
+    });
+    await openPalette();
+    type("move thread");
+    await settle();
+    expect(row("thread.move")).not.toBeNull();
+    expect(row("thread.move …")).toBeNull();
+  });
+
+  it("picks a worktree, never a project's own folder, for Remove Worktree", async () => {
+    await openPalette();
+    fireEvent.click(row("worktree.delete …") as HTMLElement);
+    await settle();
+    expect(pickRows()).toEqual(["feat/sidebar", "fix/resize"]);
+    await pickOn("fix");
+    expect(invocationsOf("worktree.delete")).toEqual([expect.objectContaining({ args: { worktree: FIX }, context: ctxWith({ activeProjectId: "repo-cf", activeWorktreePath: FIX }) })]);
+  });
+
+  it("picks a checkout for Run Action, dims those with no action, and runs the one picked from its list without asking its mode", async () => {
+    await openPalette();
+    fireEvent.click(row("action.run …") as HTMLElement);
+    await settle();
+    expect(pickRows().slice(0, 4)).toEqual(["Project folder", "feat/sidebar", "fix/resize", "Project folder: No actions"]);
+    await pickOn("feat");
+    await answer("build");
+    expect(lastInvocation("action.run")).toMatchObject({ args: { action: "a-2" }, context: ctxWith({ activeWorktreePath: FEAT }) });
+  });
+
+  it("opens the action editor for Edit Action once its list gave the action", async () => {
+    await openPalette();
+    render(<AppDialogOutlet />);
+    fireEvent.click(row("action.edit …") as HTMLElement);
+    await settle();
+    expect(pickRows()).toEqual(["code-foundry", "dotfiles: No actions", "ghostty-playground: No actions", "sketches: No actions", "writing: No actions"]);
+    await pickOn("code");
+    await answer("check");
+    await waitFor(() => {
+      expect(screen.getByTestId<HTMLInputElement>("action-name").value).toBe("Check");
+    });
+    expect(invocationsOf("action.edit")).toEqual([]);
   });
 });

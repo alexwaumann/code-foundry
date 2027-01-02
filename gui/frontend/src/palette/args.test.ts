@@ -65,6 +65,11 @@ describe("optional enum prompts (thread.new model/effort)", () => {
     expect(promptedArgs(cmd({ name: "mcp.open", args: [arg({ name: "thread", required: false }), ...place] }))).toEqual([]);
   });
 
+  it("asks no enum of a command with a live list: the one picked has its own (Run Action's mode)", () => {
+    const mode = arg({ name: "mode", type: "enum", required: false, enumValues: ["terminal", "background"] });
+    expect(promptedArgs(cmd({ name: "action.run", args: [arg({ name: "action", required: true }), mode] })).map((a) => a.name)).toEqual(["action"]);
+  });
+
   it("sends the picked value, and omits an optional enum left at Default", () => {
     const s1 = submitArg(startPrompt(c), "sonnet");
     if (s1.kind !== "next") throw new Error("expected next");

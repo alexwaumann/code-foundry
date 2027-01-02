@@ -3,19 +3,20 @@ import { NEW_LIKE, NEXT_WAITING, SEARCH_TEXT, SNOOZE_DEFAULT, STOP_WAITING, UNSN
 import { promptedArgs } from "@/palette/args";
 import { lastInputWasKeyboard } from "@/lib/inputModality";
 import { statusLine } from "@/lib/statusLine";
-import { canNewLike, canRunElsewhere } from "@/lib/threadRow";
+import { canNewLike } from "@/lib/threadRow";
 import { canMarkUnread } from "@/lib/markUnread";
 import { refreshCommands, runCommandForResult, useCommandsStore, whenListed } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
 import { sidebarThreadOrder } from "@/stores/shellList";
 import { openAddProject } from "@/components/addproject/openAddProject";
 import { composeLike, openNewThreadPicker } from "@/stores/compose";
-import { canMoveThread } from "@/stores/movePicker";
 import { openThreadPicker } from "@/components/thread/openMovePicker";
 import { openPublishDialog } from "@/components/publish/openPublishDialog";
 import { openNewWorkspaceDialog } from "@/components/workspaces/openNewWorkspace";
 import { presentRemoveSpace } from "@/components/shell/openRemoveSpace";
 import { openActionEditor } from "@/components/actions/openActionDialog";
+import { useActionsStore } from "@/stores/actions";
+import { windowReason } from "@/palette/picks/windowReasons";
 import { allSurfaces } from "@/stores/plugins";
 import { presentPromptHistory } from "@/stores/historyComposers";
 import { canSaveFile } from "@/stores/fileEdit";
@@ -206,8 +207,8 @@ export function isStartable(c: CommandView): boolean {
 /**
  * Whether the palette lists this command: startable here, and not one the daemon marks
  * NoPalette (Command.no_palette: queries, model and CLI verbs, opaque-id prompts, Ember's
- * task board; internal/command/palette_test.go keeps the list). thread.move only for a
- * thread the move picker takes (lib/move canMove) or with somewhere else to run, thread.new --like only for one with a project or
+ * task board; internal/command/palette_test.go keeps the list). Move Thread, Add and Remove Project and
+ * the action commands only where the window has something to show for what is in front (palette/picks/windowReasons), thread.new --like only for one with a project or
  * workspace, thread.snooze --snoozed only for one not snoozed and --snoozed=false only for one that is or that the daemon woke, Stop Waiting not for Ember's, thread.unread only for one idle at its prompt (lib/threadRow,
  * lib/markUnread; the daemon's availability is the same rule, this keeps a list
  * fetched before the thread changed honest), file.write (cmd+S, Save File) only over a tab that is editing, a command with a live
@@ -216,8 +217,9 @@ export function isStartable(c: CommandView): boolean {
  */
 export function inPalette(c: CommandView): boolean {
   const call = callOf(c);
-  // thread.move: the move picker for a thread without a project (not an archived, resident or moving one: lib/move canMove), else Run In for one with somewhere else to run.
-  if (call === "thread.move" && !canMoveThread(getUiContext().activeThreadId) && !canRunElsewhere(activeThread())) return false;
+  // What the window has nothing to show for in front: thread.move for a thread with no move picker (lib/move canMove) and nowhere
+  // else to run, Add Project to Thread for one with every project (palette/picks/windowReasons; a pick of one dims those).
+  if (windowReason(call, getUiContext()) !== "") return false;
   if (call === NEW_LIKE && !canNewLike(activeThread())) return false;
   // Snooze and Unsnooze: a snoozed or saved thread lists the second, a woken one both, any other the first (and Snooze Thread).
   const active = activeThread();
@@ -235,7 +237,7 @@ export function inPalette(c: CommandView): boolean {
   if (has(fileScoped, call)) return false;
   if (has(pageScoped, call) && !canSearchPage()) return false;
   // Switch Space with one space, Delete Theme with no theme of the user's: nothing to pick.
-  if (!hasLiveChoices(call)) return false;
+  if (!hasLiveChoices(call, getUiContext())) return false;
   // Remove Space on the last space, Split Pane on a pane with one tab: the daemon refuses them.
   if (!layoutAllows(call, useLayoutStore.getState())) return false;
   return isStartable(c) && !c.noPalette;
@@ -498,8 +500,8 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   [NEW_LIKE]: () => composeLike(getUiContext().activeThreadId),
   // "Run Thread In…" for a thread with a project: the picker of its other places to run; for one
   // without, the move picker under its crumb ("Move Thread to a Project or Workspace…"). Both
-  // invoke thread.move.
-  "thread.move": () => openThreadPicker(getUiContext().activeThreadId),
+  // invoke thread.move. Move Thread… gives the thread it picked.
+  "thread.move": (args) => openThreadPicker(args?.thread || getUiContext().activeThreadId),
   // Snooze: the custom date dialog for the active thread (the menus offer presets), or
   // unsnooze it when it is snoozed (thread.snooze --snoozed=false).
   "thread.snooze": () => presentSnooze(getUiContext().activeThreadId),
@@ -529,6 +531,14 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   // The action editor for a new action of the project picked (palette/subjectPicks), else the
   // active one; it invokes action.add. Given a name or a command (a chord of the user's), the
   // command runs as it is.
+  // Edit Action: the editor of the action the palette's list gave (palette/liveArgs), as its row on
+  // the Projects page opens it; a call that gives changes runs them (presentAfterPrompts).
+  "action.edit": (args) => {
+    const action = args?.action ? useActionsStore.getState().byId[args.action] : undefined;
+    if (!action || args?.name || args?.command) return false;
+    openActionEditor({ mode: "edit", actionId: action.id, projectId: action.projectId, from: getUiContext().activeThreadId ? "thread" : "projects" });
+    return true;
+  },
   "action.add": (args) => {
     const ctx = getUiContext();
     const projectId = args?.project || ctx.activeProjectId;
@@ -697,6 +707,14 @@ export function presentCommand(name: string, args?: Readonly<Record<string, stri
     return true;
   }
   return commandPresenters[name]?.(args) ?? presentPluginShow(name);
+}
+
+/** Commands the palette presents once its prompts have given what they act on, instead of the call: Edit Action, whose editor needs the action. */
+const presentedAfterPrompts: ReadonlySet<string> = new Set(["action.edit"]);
+
+/** The palette's prompts are done: runs the command's presenter with what they gave, if it has that kind. */
+export function presentAfterPrompts(name: string, args: Readonly<Record<string, string>>): boolean {
+  return presentedAfterPrompts.has(name) && presentCommand(name, args);
 }
 
 /** Picked in the palette: runs its presenter instead of the arg prompts, if it has that kind. `args`: what a pick gave (palette/subjectPicks). */

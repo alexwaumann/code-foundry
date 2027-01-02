@@ -16,6 +16,21 @@ export interface PickKind {
   context: (id: string) => UiContextView;
   /** The ones to pick from, as the window has them now: none before its list has come. */
   rows: () => PickerRow[];
+  /** A page of its own to pick on, in place of the pick of `rows` (the thread kind: Go to Thread, ranked as always). */
+  open?: (o: SubjectPickOpen) => SubjectPage;
+}
+
+/** What a pick of a subject opens with: what its chip says, the rows, and what the pick does. */
+export interface SubjectPickOpen {
+  purpose: string;
+  placeholder: string;
+  rows: readonly PickerRow[];
+  onPick: (id: string) => void;
+}
+
+/** The open pick of a subject: `dim` says why some cannot be picked, by id, while it is still open. */
+export interface SubjectPage {
+  dim: (reasons: Readonly<Record<string, string>>) => void;
 }
 
 /** A row of a pick with only a name and its muted text. */

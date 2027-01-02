@@ -45,6 +45,8 @@ export interface GotoPick {
   openOnly?: boolean;
   /** Go to Thread only: why a thread is dimmed ("Linked"), "" when it is not. A dimmed row is still picked. */
   threadReason?: (id: string) => string;
+  /** Go to Thread only: why a thread cannot be picked, by its id; it is dimmed with that, and Enter passes it by. */
+  refused?: Readonly<Record<string, string>>;
   /** A plugin's pick only: its rows, and what its empty search field says. */
   items?: readonly PickerRow[];
   placeholder?: string;
@@ -138,22 +140,27 @@ export interface ThreadPick extends Pick<GotoPick, "purpose" | "threadReason"> {
 
 /**
  * The window's own pick of a thread in Go to Thread, which ranks every thread as it always does
- * (the space on screen's first): `onPick` gets the one picked, which the window then acts on.
+ * (the space on screen's first): `onPick` gets the one picked, which the window then acts on. It
+ * gives the pick, for setPickRefused.
  */
-export function pickThread(o: ThreadPick): void {
-  startPick(
-    {
-      kind: "thread",
-      caller: "",
-      pick: o.onPick,
-      cancel: () => o.onCancel?.(),
-      ...(o.purpose && { purpose: o.purpose }),
-      ...(o.threadReason && { threadReason: o.threadReason }),
-    },
-    () => {
-      useUiStore.getState().openThreadsPalette("");
-    },
-  );
+export function pickThread(o: ThreadPick): GotoPick {
+  const p: GotoPick = {
+    kind: "thread",
+    caller: "",
+    pick: o.onPick,
+    cancel: () => o.onCancel?.(),
+    ...(o.purpose && { purpose: o.purpose }),
+    ...(o.threadReason && { threadReason: o.threadReason }),
+  };
+  startPick(p, () => {
+    useUiStore.getState().openThreadsPalette("");
+  });
+  return p;
+}
+
+/** Why the threads of pick `p` cannot be picked, by id, while it is still the one open. */
+export function setPickRefused(p: GotoPick, refused: Readonly<Record<string, string>>): void {
+  useGotoPickStore.setState((s) => (samePick(s.pick, p) && s.pick ? { pick: { ...s.pick, refused } } : s));
 }
 
 /** What the window's own pick of its rows gives the palette's pick page (GotoPick's), and what it does with the pick. */
@@ -179,7 +186,12 @@ export function pickRows(o: RowsPick): GotoPick {
 
 /** The rows of pick `p` again, such as with why some cannot be picked, while it is still the one open. */
 export function setPickRows(p: GotoPick, rows: readonly PickerRow[]): void {
-  useGotoPickStore.setState((s) => (s.pick === p ? { pick: { ...p, items: rows } } : s));
+  useGotoPickStore.setState((s) => (samePick(s.pick, p) && s.pick ? { pick: { ...s.pick, items: rows } } : s));
+}
+
+/** Whether the open pick is `p`, or `p` with rows or reasons set since: its answer is the same one. */
+function samePick(open: GotoPick | null, p: GotoPick): boolean {
+  return open !== null && open.pick === p.pick;
 }
 
 /** Whether the user has the palette open, for anything: a caller's pick does not take it over. */

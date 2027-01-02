@@ -62,12 +62,11 @@ func threadProjectAdd(r *Registry, b ThreadBackend) Command {
 			Takes: 6 * time.Minute,
 		},
 		JSON:        threadRecord,
-		NoPalette:   true,
 		Title:       "Add Project to Thread",
 		Description: "Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle.",
 		Category:    "Thread",
 		Args: []ArgSpec{
-			threadArg(),
+			picked(threadArg(), PickThread),
 			{Name: "project", Type: String, Required: true, Positional: true, Description: "Project id or name"},
 		},
 		When: hasThread,
@@ -90,12 +89,11 @@ func threadProjectRemove(r *Registry, b ThreadBackend) Command {
 		Name:        "thread.project.remove",
 		Page:        &PageAction{Changes: []string{"thread.list", "thread.read", "worktree.list"}},
 		JSON:        threadRecord,
-		NoPalette:   true,
 		Title:       "Remove Project from Thread",
 		Description: "Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace.",
 		Category:    "Thread",
 		Args: []ArgSpec{
-			threadArg(),
+			picked(threadArg(), PickThread),
 			{Name: "project", Type: String, Required: true, Positional: true, Description: "Project id or name"},
 		},
 		// Asks nothing: the checkout stays on disk with its work, and thread.project.add puts the
