@@ -2470,6 +2470,7 @@
         "items.git",
         "items.registeredAt",
         "items.error",
+        "items.folderGone",
         "items.originPath",
         "items.includeIgnored",
         "items.activity",

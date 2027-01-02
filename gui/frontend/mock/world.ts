@@ -6305,6 +6305,7 @@ export class World {
       githubSlug: r.githubSlug,
       originPath: originPath(r),
       error: r.error ?? "",
+      folderGone: r.error === FOLDER_GONE,
       remotes: r.remotes,
       git: r.git !== false,
       includeIgnored: r.includeIgnored ?? [],

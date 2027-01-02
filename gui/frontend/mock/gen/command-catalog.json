@@ -4914,6 +4914,7 @@
         "git",
         "registeredAt",
         "error",
+        "folderGone",
         "originPath",
         "includeIgnored"
       ]
@@ -9071,6 +9072,7 @@
         "git",
         "registeredAt",
         "error",
+        "folderGone",
         "originPath",
         "includeIgnored",
         "workspace",
@@ -9146,6 +9148,7 @@
         "git",
         "registeredAt",
         "error",
+        "folderGone",
         "originPath",
         "includeIgnored"
       ]
@@ -9225,6 +9228,7 @@
         "items.git",
         "items.registeredAt",
         "items.error",
+        "items.folderGone",
         "items.originPath",
         "items.includeIgnored",
         "items.activity",
@@ -9379,6 +9383,7 @@
         "project.git",
         "project.registeredAt",
         "project.error",
+        "project.folderGone",
         "project.originPath",
         "project.includeIgnored",
         "left",
@@ -9412,6 +9417,7 @@
         "git",
         "registeredAt",
         "error",
+        "folderGone",
         "originPath",
         "includeIgnored"
       ]
@@ -9503,6 +9509,7 @@
         "git",
         "registeredAt",
         "error",
+        "folderGone",
         "originPath",
         "includeIgnored"
       ]
@@ -9600,6 +9607,7 @@
         "git",
         "registeredAt",
         "error",
+        "folderGone",
         "originPath",
         "includeIgnored"
       ]

@@ -6115,6 +6115,8 @@ declare module "@cf/view" {
       registeredAt?: string;
       /** Why its folder cannot be read, such as that it was moved. The project stays, and worktree.list is unavailable for it until the folder is back. */
       error?: string;
+      /** Its folder is not there: the user moved or deleted it, and error says so too. project.locate points the project at where it went. Left out when the folder cannot be read for another reason, such as Git failing in it. */
+      folderGone?: boolean;
       /** The path in its origin's address, such as owner/name.git, without the host and any credentials. An origin on this Mac has its whole path. */
       originPath?: string;
       /** Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top. */
@@ -7515,6 +7517,8 @@ declare module "@cf/view" {
       registeredAt?: string;
       /** Why its folder cannot be read, such as that it was moved. The project stays, and worktree.list is unavailable for it until the folder is back. */
       error?: string;
+      /** Its folder is not there: the user moved or deleted it, and error says so too. project.locate points the project at where it went. Left out when the folder cannot be read for another reason, such as Git failing in it. */
+      folderGone?: boolean;
       /** The path in its origin's address, such as owner/name.git, without the host and any credentials. An origin on this Mac has its whole path. */
       originPath?: string;
       /** Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top. */
@@ -7577,6 +7581,8 @@ declare module "@cf/view" {
       registeredAt?: string;
       /** Why its folder cannot be read, such as that it was moved. The project stays, and worktree.list is unavailable for it until the folder is back. */
       error?: string;
+      /** Its folder is not there: the user moved or deleted it, and error says so too. project.locate points the project at where it went. Left out when the folder cannot be read for another reason, such as Git failing in it. */
+      folderGone?: boolean;
       /** The path in its origin's address, such as owner/name.git, without the host and any credentials. An origin on this Mac has its whole path. */
       originPath?: string;
       /** Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top. */

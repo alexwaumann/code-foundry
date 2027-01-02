@@ -2316,6 +2316,7 @@ ProjectRenameArgs.Project string `json:"project"`
 type ProjectSummary struct
 ProjectSummary.DefaultBranch string `json:"defaultBranch,omitempty"`
 ProjectSummary.Error string `json:"error,omitempty"`
+ProjectSummary.FolderGone bool `json:"folderGone,omitempty"`
 ProjectSummary.Git bool `json:"git,omitempty"`
 ProjectSummary.ID string `json:"id"`
 ProjectSummary.IncludeIgnored []string `json:"includeIgnored"`

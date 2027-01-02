@@ -6532,6 +6532,11 @@
           "optional": true
         },
         {
+          "name": "folderGone",
+          "type": "boolean",
+          "optional": true
+        },
+        {
           "name": "originPath",
           "type": "string",
           "optional": true
@@ -6590,6 +6595,11 @@
         {
           "name": "error",
           "type": "string",
+          "optional": true
+        },
+        {
+          "name": "folderGone",
+          "type": "boolean",
           "optional": true
         },
         {
@@ -6701,6 +6711,11 @@
         {
           "name": "error",
           "type": "string",
+          "optional": true
+        },
+        {
+          "name": "folderGone",
+          "type": "boolean",
           "optional": true
         },
         {

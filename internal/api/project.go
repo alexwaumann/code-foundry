@@ -260,7 +260,7 @@ func projectsToProto(rs []project.Project) []*v1.Project {
 func projectToProto(r project.Project) *v1.Project {
 	p := &v1.Project{
 		Id: r.ID, Path: r.Path, Name: r.Name, DefaultBranch: r.DefaultBranch,
-		GithubSlug: r.GitHubSlug, OriginPath: r.OriginPath, Error: r.Error, Remotes: r.Remotes, Git: r.Git,
+		GithubSlug: r.GitHubSlug, OriginPath: r.OriginPath, Error: r.Error, FolderGone: r.FolderGone, Remotes: r.Remotes, Git: r.Git,
 		IncludeIgnored: r.IncludeIgnored, Worktrees: make([]*v1.Worktree, len(r.Worktrees)),
 	}
 	p.RegisteredAt = timestamp(r.RegisteredAt)

@@ -51,6 +51,10 @@ message Project {
   // style patterns of git-ignored files its file search lists too, added to the
   // files.include_ignored setting's. Empty when it has none.
   repeated string include_ignored = 12;
+  // Its folder is not there: the user moved or deleted it (error then says so too).
+  // project.locate points the project at where it went. False when the folder cannot
+  // be read for another reason, such as git failing in it.
+  bool folder_gone = 13;
 }
 
 message Worktree {

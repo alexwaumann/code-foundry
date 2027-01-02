@@ -150,7 +150,7 @@ func (g *Git) locate(ctx context.Context, id, path string) ([]LeftWorktree, erro
 		g.moved[id] = mainPath
 	}
 	next := *st.meta.Load()
-	next.Path, next.Git, next.Error = mainPath, isGit, ""
+	next.Path, next.Git, next.Error, next.FolderGone = mainPath, isGit, "", false
 	st.meta.Store(&next) // a reconcile that read the old folder drops what it read (reconcile)
 	g.mu.Unlock()
 	if g.catFiles != nil {

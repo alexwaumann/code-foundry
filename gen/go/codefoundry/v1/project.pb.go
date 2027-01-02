@@ -338,8 +338,12 @@ type Project struct {
 	// style patterns of git-ignored files its file search lists too, added to the
 	// files.include_ignored setting's. Empty when it has none.
 	IncludeIgnored []string `protobuf:"bytes,12,rep,name=include_ignored,json=includeIgnored,proto3" json:"include_ignored,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Its folder is not there: the user moved or deleted it (error then says so too).
+	// project.locate points the project at where it went. False when the folder cannot
+	// be read for another reason, such as git failing in it.
+	FolderGone    bool `protobuf:"varint,13,opt,name=folder_gone,json=folderGone,proto3" json:"folder_gone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Project) Reset() {
@@ -454,6 +458,13 @@ func (x *Project) GetIncludeIgnored() []string {
 		return x.IncludeIgnored
 	}
 	return nil
+}
+
+func (x *Project) GetFolderGone() bool {
+	if x != nil {
+		return x.FolderGone
+	}
+	return false
 }
 
 type Worktree struct {
@@ -3275,7 +3286,7 @@ var File_codefoundry_v1_project_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_project_proto_rawDesc = "" +
 	"\n" +
-	"\x1ccodefoundry/v1/project.proto\x12\x0ecodefoundry.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8e\x03\n" +
+	"\x1ccodefoundry/v1/project.proto\x12\x0ecodefoundry.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xaf\x03\n" +
 	"\aProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
@@ -3291,7 +3302,9 @@ const file_codefoundry_v1_project_proto_rawDesc = "" +
 	" \x01(\bR\x03git\x12\x1f\n" +
 	"\vorigin_path\x18\v \x01(\tR\n" +
 	"originPath\x12'\n" +
-	"\x0finclude_ignored\x18\f \x03(\tR\x0eincludeIgnored\"\xcd\x02\n" +
+	"\x0finclude_ignored\x18\f \x03(\tR\x0eincludeIgnored\x12\x1f\n" +
+	"\vfolder_gone\x18\r \x01(\bR\n" +
+	"folderGone\"\xcd\x02\n" +
 	"\bWorktree\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +

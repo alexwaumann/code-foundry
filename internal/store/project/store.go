@@ -128,6 +128,8 @@ type projectMeta struct {
 	// then kept by reconcile.
 	Git   bool
 	Error string
+	// FolderGone: Error is errFolderGone (Project.FolderGone).
+	FolderGone bool
 	// IncludeIgnored are the project's include patterns (include.go); replaced, never
 	// mutated in place.
 	IncludeIgnored []string
@@ -137,7 +139,7 @@ type projectMeta struct {
 func (m *projectMeta) equal(o *projectMeta) bool {
 	return m.ID == o.ID && m.Path == o.Path && m.Name == o.Name && m.RegisteredAt.Equal(o.RegisteredAt) &&
 		m.DefaultBranch == o.DefaultBranch && m.GitHubSlug == o.GitHubSlug && m.OriginURL == o.OriginURL &&
-		slices.Equal(m.Remotes, o.Remotes) && m.Git == o.Git && m.Error == o.Error &&
+		slices.Equal(m.Remotes, o.Remotes) && m.Git == o.Git && m.Error == o.Error && m.FolderGone == o.FolderGone &&
 		slices.Equal(m.IncludeIgnored, o.IncludeIgnored)
 }
 
@@ -537,7 +539,7 @@ func (g *Git) buildLocked() *Snapshot {
 		r := Project{
 			ID: m.ID, Path: m.Path, Name: m.Name, RegisteredAt: m.RegisteredAt,
 			DefaultBranch: m.DefaultBranch, GitHubSlug: m.GitHubSlug, OriginPath: originPath(m.OriginURL),
-			Remotes: m.Remotes, Git: m.Git, Error: m.Error, IncludeIgnored: m.IncludeIgnored,
+			Remotes: m.Remotes, Git: m.Git, Error: m.Error, FolderGone: m.FolderGone, IncludeIgnored: m.IncludeIgnored,
 			Cached: st.cached, Worktrees: make([]Worktree, 0, len(st.wts)),
 		}
 		for _, slot := range st.wts {
@@ -1455,7 +1457,7 @@ func (g *Git) reconcile(ctx context.Context, id string) {
 	}
 	prev := st.meta.Load()
 	next := *prev
-	next.Error = ""
+	next.Error, next.FolderGone = "", false
 	var listed []listedWorktree
 	listedAt := g.now()
 	isGit, err := probeGit(next.Path)
@@ -1471,7 +1473,7 @@ func (g *Git) reconcile(ctx context.Context, id string) {
 		if ctx.Err() != nil {
 			return
 		}
-		next.Error = err.Error()
+		next.Error, next.FolderGone = err.Error(), errors.Is(err, errFolderGone)
 		listed = nil
 		// Warned once per failure: a failed project's directory stays watched, so a
 		// broken repository in a busy tree retries on every write.
