@@ -175,16 +175,18 @@ func addFolderAsWorkspace(ctx context.Context, projects FolderBackend, workspace
 func addToRootedWorkspace(ctx context.Context, workspaces WorkspaceBackend, w *v1.Workspace, ids, added []string, name func(string) string) (Result, error) {
 	var joined []string
 	for _, id := range ids {
-		if slices.Contains(w.GetMembers(), id) {
-			continue
+		if !slices.Contains(w.GetMembers(), id) {
+			joined = append(joined, id)
 		}
-		res, err := workspaces.AddProject(ctx, w.GetId(), id)
+	}
+	if len(joined) > 0 {
+		res, err := workspaces.Edit(ctx, w.GetId(), EditWorkspaceParams{Add: joined})
 		if err != nil {
 			return Result{}, err
 		}
 		w = res
-		joined = append(joined, name(id))
 	}
+	joined = mapNames(joined, name)
 	msg := "workspace " + describeWorkspace(publicrecord.Workspace(w), name) + " already has this folder as its root and every repository inside"
 	if len(joined) > 0 {
 		msg = "added " + strings.Join(joined, ", ") + " to workspace " + describeWorkspace(publicrecord.Workspace(w), name) + ", which already has this folder as its root"

@@ -10940,7 +10940,7 @@
     {
       "name": "workspace.edit",
       "title": "Edit Workspace",
-      "description": "Change what is in a workspace: add a project, take one out (threads keep their projects), set where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or point a workspace with a root at the folder it moved to (its links are made again). Nothing on disk changes but the links. The parts run in that order and stop at the first refusal.",
+      "description": "Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links.",
       "category": "Workspace",
       "args": [
         {
@@ -10951,20 +10951,27 @@
           "positional": true
         },
         {
+          "name": "name",
+          "type": "ARG_TYPE_STRING",
+          "description": "A new name (names are unique, whatever their case)"
+        },
+        {
           "name": "add-project",
           "type": "ARG_TYPE_STRING",
-          "description": "Add this project (id, name, or absolute path)",
+          "description": "Projects to add (id, name, or absolute path), comma-separated or repeated",
+          "repeatable": true,
           "id": true
         },
         {
           "name": "remove-project",
           "type": "ARG_TYPE_STRING",
-          "description": "Take this project out (id or name)"
+          "description": "Projects to take out (id or name), before those added",
+          "repeatable": true
         },
         {
           "name": "primary",
           "type": "ARG_TYPE_STRING",
-          "description": "Where new threads start: a project of the workspace (id or name), or workspace"
+          "description": "Where new threads start: a project of the workspace after the edit (id or name), or workspace"
         },
         {
           "name": "root",
@@ -10986,7 +10993,7 @@
             "workspace": "active"
           },
           "title": "Set Workspace Root",
-          "description": "Change what is in a workspace: add a project, take one out (threads keep their projects), set where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or point a workspace with a root at the folder it moved to (its links are made again). Nothing on disk changes but the links. The parts run in that order and stop at the first refusal.",
+          "description": "Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links.",
           "category": "Workspace",
           "available": true,
           "ask": [

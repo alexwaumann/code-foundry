@@ -106,26 +106,26 @@ func TestSyntheticWorkspace(t *testing.T) {
 			t.Errorf("%s: err = %v, want %v", tt.name, err, tt.want)
 		}
 	}
-	if w, err = e.m.AddProject(ctx, "shop", "docs"); err != nil || !slices.Equal(w.Members, []string{"r-api", "r-docs", "r-web"}) {
-		t.Fatalf("AddProject = %+v, %v", w, err)
+	if w, err = e.m.Edit(ctx, "shop", Edit{Add: []string{"docs"}}); err != nil || !slices.Equal(w.Members, []string{"r-api", "r-docs", "r-web"}) {
+		t.Fatalf("Edit add = %+v, %v", w, err)
 	}
-	if _, err := e.m.AddProject(ctx, w.ID, "docs"); !errors.Is(err, ErrFailedPrecondition) {
-		t.Errorf("AddProject twice = %v", err)
+	if _, err := e.m.Edit(ctx, w.ID, Edit{Add: []string{"docs"}}); !errors.Is(err, ErrFailedPrecondition) {
+		t.Errorf("Edit add twice = %v", err)
 	}
-	if w, err = e.m.RemoveProject(ctx, "Shop", "web"); err != nil || w.DefaultPrimary != "r-api" || w.Member("r-web") { // the first member left (synthetic)
-		t.Fatalf("RemoveProject = %+v, %v", w, err)
+	if w, err = e.m.Edit(ctx, "Shop", Edit{Remove: []string{"web"}}); err != nil || w.DefaultPrimary != "r-api" || w.Member("r-web") { // the first member left (synthetic)
+		t.Fatalf("Edit remove = %+v, %v", w, err)
 	}
-	if w, err = e.m.SetDefaultPrimary(ctx, w.ID, "api"); err != nil || w.DefaultPrimary != "r-api" {
-		t.Fatalf("SetDefaultPrimary = %+v, %v", w, err)
+	if w, err = e.m.Edit(ctx, w.ID, Edit{DefaultPrimary: "api"}); err != nil || w.DefaultPrimary != "r-api" {
+		t.Fatalf("Edit primary = %+v, %v", w, err)
 	}
 	if _, err = e.m.Create(ctx, CreateOptions{Name: "Other", Members: []string{"web"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.m.Rename(ctx, w.ID, "other"); !errors.Is(err, ErrFailedPrecondition) {
-		t.Errorf("Rename onto another's name = %v", err)
+	if _, err := e.m.Edit(ctx, w.ID, Edit{Name: "other"}); !errors.Is(err, ErrFailedPrecondition) {
+		t.Errorf("Edit name onto another's = %v", err)
 	}
-	if w, err = e.m.Rename(ctx, w.ID, "Store"); err != nil || w.Name != "Store" {
-		t.Fatalf("Rename = %+v, %v", w, err)
+	if w, err = e.m.Edit(ctx, w.ID, Edit{Name: "Store"}); err != nil || w.Name != "Store" {
+		t.Fatalf("Edit name = %+v, %v", w, err)
 	}
 
 	e.open()
@@ -278,7 +278,7 @@ func TestWorkspaceContents(t *testing.T) {
 		t.Fatalf("instructions %q, want %q (CLAUDE.md first)", got.Instructions, want)
 	}
 	// A rename keeps them (the commit reads them again).
-	if r, err := e.m.Rename(ctx, w.ID, "store"); err != nil || r.Instructions == "" || len(r.Skills) != 2 {
+	if r, err := e.m.Edit(ctx, w.ID, Edit{Name: "store"}); err != nil || r.Instructions == "" || len(r.Skills) != 2 {
 		t.Fatalf("rename: %+v, %v", r, err)
 	}
 

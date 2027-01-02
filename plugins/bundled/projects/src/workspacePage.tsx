@@ -153,7 +153,7 @@ function AddMember({ ws, projects }: { ws: Workspace; projects: readonly Project
                   onSelect={() => {
                     closeAdding();
                     setAdding(p.name);
-                    void run(view.invoke("workspace.edit", { workspace: ws.id, addProject: p.id })).finally(() => setAdding(null));
+                    void run(view.invoke("workspace.edit", { workspace: ws.id, addProject: [p.id] })).finally(() => setAdding(null));
                   }}
                 >
                   <Check aria-hidden className="invisible size-3.5" />

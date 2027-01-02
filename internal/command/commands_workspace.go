@@ -26,15 +26,25 @@ type CreateWorkspaceParams struct {
 	DefaultPrimary string
 }
 
+// EditWorkspaceParams is what Workspace.Edit takes; what is left empty stays.
+type EditWorkspaceParams struct {
+	Name string
+	// Projects to take out (id or name; an id names an unregistered member too) and to add (id,
+	// name, or an absolute path inside one). Taking out comes first.
+	Remove, Add []string
+	// A member after the edit (id or name) or "workspace". Empty: it stays, or moves on when it
+	// was taken out.
+	DefaultPrimary string
+	// The folder a rooted workspace's root moved to, under home.
+	RootPath string
+}
+
 // WorkspaceBackend is what the workspace.* commands need of internal/api's Workspace.
 type WorkspaceBackend interface {
 	List(context.Context) ([]*v1.Workspace, error)
 	Create(context.Context, CreateWorkspaceParams) (*v1.Workspace, error)
-	AddProject(ctx context.Context, ref, projectRef string) (*v1.Workspace, error)
-	RemoveProject(ctx context.Context, ref, projectRef string) (*v1.Workspace, error)
-	Rename(ctx context.Context, ref, name string) (*v1.Workspace, error)
-	SetDefaultPrimary(ctx context.Context, ref, defaultPrimary string) (*v1.Workspace, error)
-	SetRoot(ctx context.Context, ref, rootPath string) (*v1.Workspace, error)
+	// Edit checks every part of p, then saves all of them or none.
+	Edit(ctx context.Context, ref string, p EditWorkspaceParams) (*v1.Workspace, error)
 	Remove(ctx context.Context, ref string) error
 }
 
@@ -151,16 +161,17 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 			JSON:      workspaceJSON,
 			NoPalette: true, NoKeybinding: true,
 			Title: "Edit Workspace",
-			Description: "Change what is in a workspace: add a project, take one out (threads keep their projects), set where new " +
-				"threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or point a " +
-				"workspace with a root at the folder it moved to (its links are made again). Nothing on disk changes but the links. " +
-				"The parts run in that order and stop at the first refusal.",
+			Description: "Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep " +
+				"their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins " +
+				"over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is " +
+				"checked first, then all of them are saved or none. Nothing on disk changes but the links.",
 			Category: "Workspace",
 			Args: []ArgSpec{
 				{Name: "workspace", Type: String, Required: true, Positional: true, Description: "Workspace id or name (`" + activeWord + "`: the active one)"},
-				{Name: "add-project", Type: String, ID: ProjectID, Description: "Add this project (id, name, or absolute path)"},
-				{Name: "remove-project", Type: String, Description: "Take this project out (id or name)"},
-				{Name: "primary", Type: String, Description: "Where new threads start: a project of the workspace (id or name), or workspace"},
+				{Name: "name", Type: String, Description: "A new name (names are unique, whatever their case)"},
+				{Name: "add-project", Type: String, Repeatable: true, ID: ProjectID, Description: "Projects to add (id, name, or absolute path), comma-separated or repeated"},
+				{Name: "remove-project", Type: String, Repeatable: true, Description: "Projects to take out (id or name), before those added"},
+				{Name: "primary", Type: String, Description: "Where new threads start: a project of the workspace after the edit (id or name), or workspace"},
 				{Name: "root", Type: Path, Description: "The folder the workspace's root moved to, under home"},
 			},
 			Rows: []Row{{Args: map[string]string{"workspace": activeWord}, Title: "Set Workspace Root", Ask: []string{"root"}}},
@@ -168,16 +179,21 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 			Confirm:      "Remove {remove-project} from the workspace? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.",
 			ConfirmLabel: "Remove",
 			ConfirmIf:    func(_ context.Context, _ Context, a Args) bool { return a.String("remove-project") != "" },
-			// The GUI names the project by its id: the prompt says its name, and the workspace's.
+			// The GUI names projects by their ids: the prompt says their names, and the workspace's.
 			DynamicConfirm: func(ctx context.Context, c Context, a Args) (string, string) {
 				w, _ := ws(c, a)
 				name := r.projectNamer(ctx)
-				q := removeProjectConfirm(ctx, b, name(a.String("remove-project")), w)
+				q := removeProjectConfirm(ctx, b, mapNames(splitList(a.String("remove-project")), name), w)
 				// The rest of the call waits with it, and a yes carries it out.
 				var also []string
 				// A question cannot refuse, so a character that the user would not see is written out.
-				if p := a.String("add-project"); p != "" {
-					also = append(also, "adds the project "+legible(name(p)))
+				if n := a.String("name"); n != "" {
+					also = append(also, "renames it to "+legible(n))
+				}
+				if adds := splitList(a.String("add-project")); len(adds) == 1 {
+					also = append(also, "adds the project "+legible(name(adds[0])))
+				} else if len(adds) > 1 {
+					also = append(also, "adds the projects "+andList(legibles(mapNames(adds, name))))
 				}
 				if p := a.String("primary"); p != "" {
 					also = append(also, "sets where new threads start to "+legible(name(p)))
@@ -196,34 +212,22 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 				if err != nil {
 					return Result{}, err
 				}
-				add, rm, primary, root := a.String("add-project"), a.String("remove-project"), a.String("primary"), a.Path("root")
-				if add == "" && rm == "" && primary == "" && root == "" {
-					return Result{}, InvalidArg("workspace", "say what to change: --add-project, --remove-project, --primary or --root")
+				p := EditWorkspaceParams{Name: strings.TrimSpace(a.String("name")), Remove: splitList(a.String("remove-project")),
+					Add: splitList(a.String("add-project")), DefaultPrimary: a.String("primary"), RootPath: a.Path("root")}
+				if p.Name == "" && len(p.Remove) == 0 && len(p.Add) == 0 && p.DefaultPrimary == "" && p.RootPath == "" {
+					return Result{}, InvalidArg("workspace", "say what to change: --name, --add-project, --remove-project, --primary or --root")
 				}
 				name := r.projectNamer(ctx)
-				var res *v1.Workspace
+				res, err := b.Edit(ctx, w, p)
+				if err != nil {
+					return Result{}, err
+				}
 				var did []string
-				if add != "" {
-					if res, err = b.AddProject(ctx, w, add); err != nil {
-						return Result{}, err
-					}
-					did = append(did, "added "+name(add))
+				if len(p.Remove) > 0 {
+					did = append(did, "removed "+strings.Join(mapNames(p.Remove, name), ", "))
 				}
-				if rm != "" {
-					if res, err = b.RemoveProject(ctx, w, rm); err != nil {
-						return Result{}, err
-					}
-					did = append(did, "removed "+name(rm))
-				}
-				if primary != "" {
-					if res, err = b.SetDefaultPrimary(ctx, w, primary); err != nil {
-						return Result{}, err
-					}
-				}
-				if root != "" {
-					if res, err = b.SetRoot(ctx, w, root); err != nil {
-						return Result{}, err
-					}
+				if len(p.Add) > 0 {
+					did = append(did, "added "+strings.Join(mapNames(p.Add, name), ", "))
 				}
 				msg := "workspace " + describeWorkspace(publicrecord.Workspace(res), name)
 				if len(did) > 0 {
@@ -248,7 +252,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := b.Rename(ctx, w, a.String("name"))
+				res, err := b.Edit(ctx, w, EditWorkspaceParams{Name: a.String("name")})
 				if err != nil {
 					return Result{}, err
 				}

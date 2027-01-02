@@ -372,13 +372,9 @@ function addFolderAsWorkspace(world: World, folder: string, given = "", primary 
   const name = projectNamer(world);
   const rooted = world.workspaceList().find((w) => w.rootPath === dir);
   if (rooted) {
-    const joined: string[] = [];
-    let w = rooted;
-    for (const id of ids) {
-      if (w.members.includes(id)) continue;
-      w = world.addWorkspaceProject(w.id, id);
-      joined.push(name(id));
-    }
+    const missing = ids.filter((id) => !rooted.members.includes(id));
+    const w = missing.length > 0 ? world.editWorkspace(rooted.id, { remove: [], add: missing }) : rooted;
+    const joined = missing.map(name);
     let msg = `workspace ${describe(world, w)} already has this folder as its root and every repository inside`;
     if (joined.length > 0) msg = `added ${joined.join(", ")} to workspace ${describe(world, w)}, which already has this folder as its root`;
     if (added.length > 0) msg += `; new projects: ${added.join(", ")}`;

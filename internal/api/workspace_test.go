@@ -26,23 +26,12 @@ func TestWorkspaceRecordsAndErrorCodes(t *testing.T) {
 	if _, err := h.Create(ctx, command.CreateWorkspaceParams{Name: "SHOP", Members: []string{"x"}}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("Create duplicate: %v", err)
 	}
-	if _, err := h.AddProject(ctx, "shop", "lib"); err != nil {
-		t.Fatal(err)
+	if _, err := h.Edit(ctx, "nope", command.EditWorkspaceParams{Add: []string{"lib"}}); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("Edit of a missing workspace: %v", err)
 	}
-	if _, err := h.AddProject(ctx, "nope", "lib"); connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("AddProject to a missing workspace: %v", err)
-	}
-	rr, err := h.RemoveProject(ctx, "shop", "web")
-	if err != nil || len(rr.GetMembers()) != 2 || rr.GetDefaultPrimary() != "api" {
-		t.Fatalf("RemoveProject = %v, %v", rr, err)
-	}
-	rn, err := h.Rename(ctx, "w-1", "store")
-	if err != nil || rn.GetName() != "store" {
-		t.Fatalf("Rename = %v, %v", rn, err)
-	}
-	sp, err := h.SetDefaultPrimary(ctx, "store", "api")
-	if err != nil || sp.GetDefaultPrimary() != "api" {
-		t.Fatalf("SetDefaultPrimary = %v, %v", sp, err)
+	ed, err := h.Edit(ctx, "shop", command.EditWorkspaceParams{Name: "store", Remove: []string{"web"}, Add: []string{"lib"}, DefaultPrimary: "lib"})
+	if err != nil || ed.GetName() != "store" || len(ed.GetMembers()) != 2 || ed.GetDefaultPrimary() != "lib" {
+		t.Fatalf("Edit = %v, %v", ed, err)
 	}
 	if err := h.Remove(ctx, "w-1"); err != nil {
 		t.Fatal(err)
@@ -51,8 +40,7 @@ func TestWorkspaceRecordsAndErrorCodes(t *testing.T) {
 	if err != nil || len(list) != 0 {
 		t.Fatalf("List = %v, %v", list, err)
 	}
-	want := []string{"Create shop", "Create SHOP", "AddProject shop lib", "AddProject nope lib", "RemoveProject shop web",
-		"Rename w-1 store", "SetDefaultPrimary store api", "Remove w-1"}
+	want := []string{"Create shop", "Create SHOP", "Edit nope +lib", "Edit shop name=store -web +lib primary=lib", "Remove w-1"}
 	if got := fake.Calls(); len(got) != len(want) {
 		t.Fatalf("calls = %q", got)
 	} else {

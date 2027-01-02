@@ -1983,8 +1983,9 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["workspace.edit", {
     kind: "action", watch: false, needs: "", args: {
       workspace: { type: "string", required: true },
-      addProject: { type: "string", required: false },
-      removeProject: { type: "string", required: false },
+      name: { type: "string", required: false },
+      addProject: { type: "strings", required: false },
+      removeProject: { type: "strings", required: false },
       primary: { type: "string", required: false },
       root: { type: "string", required: false },
     },

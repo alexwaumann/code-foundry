@@ -239,7 +239,7 @@ var (
 	// UsageOpen is usage.open.
 	UsageOpen = action[UsageOpenArgs, *ShownInWindows]("usage.open", AnyPage, changes(), "Show the Usage page in every app window: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers.")
 	// WorkspaceEdit is workspace.edit.
-	WorkspaceEdit = action[WorkspaceEditArgs, *WorkspaceSummary]("workspace.edit", AnyPage, changes("workspace.list"), "Change what is in a workspace: add a project, take one out (threads keep their projects), set where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or point a workspace with a root at the folder it moved to (its links are made again). Nothing on disk changes but the links. The parts run in that order and stop at the first refusal.")
+	WorkspaceEdit = action[WorkspaceEditArgs, *WorkspaceSummary]("workspace.edit", AnyPage, changes("workspace.list"), "Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links.")
 	// WorkspaceNew is workspace.new.
 	WorkspaceNew = action[WorkspaceNewArgs, *WorkspaceSummary]("workspace.new", AnyPage, changes("project.list", "workspace.list", "worktree.list"), "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). With ask the app's New Workspace dialog asks the user, with the name and projects that the call gives filled in, and the call answers with the workspace once it is saved.")
 	// WorkspaceRemove is workspace.remove.
@@ -1151,11 +1151,12 @@ type UsageOpenArgs struct {
 
 // WorkspaceEditArgs are the arguments of workspace.edit.
 type WorkspaceEditArgs struct {
-	Workspace     string "json:\"workspace\" doc:\"Workspace id or name (`active`: the active one)\""
-	AddProject    string `json:"addProject,omitempty" doc:"Add this project (id, name, or absolute path)"`
-	RemoveProject string `json:"removeProject,omitempty" doc:"Take this project out (id or name)"`
-	Primary       string `json:"primary,omitempty" doc:"Where new threads start: a project of the workspace (id or name), or workspace"`
-	Root          string `json:"root,omitempty" doc:"The folder the workspace's root moved to, under home"`
+	Workspace     string   "json:\"workspace\" doc:\"Workspace id or name (`active`: the active one)\""
+	Name          string   `json:"name,omitempty" doc:"A new name (names are unique, whatever their case)"`
+	AddProject    []string `json:"addProject,omitempty" doc:"Projects to add (id, name, or absolute path), comma-separated or repeated"`
+	RemoveProject []string `json:"removeProject,omitempty" doc:"Projects to take out (id or name), before those added"`
+	Primary       string   `json:"primary,omitempty" doc:"Where new threads start: a project of the workspace after the edit (id or name), or workspace"`
+	Root          string   `json:"root,omitempty" doc:"The folder the workspace's root moved to, under home"`
 }
 
 // WorkspaceNewArgs are the arguments of workspace.new.

@@ -71,7 +71,7 @@ import { newBranchName, validRef } from "./areas/lifecycleBackend";
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
 import { tidyAfterMs, tidyCard, tidyPlan } from "./autoTidy";
 import { AskedAgain, askedAgain, CommandError } from "./errors";
-import { cleanName, cleanRoot, dropMember, isKeyword, memberRef, nameFree, noProject, noWorktree, notGitRepository, originPathOf, parseGitHubSlug, resolveProject, resolveWorkspace, systemFolder } from "./areas/projectRules";
+import { cleanName, cleanRoot, dropMember, fallbackPrimary, isKeyword, memberRef, nameFree, noProject, noWorktree, notGitRepository, originPathOf, parseGitHubSlug, resolveProject, resolveWorkspace, systemFolder } from "./areas/projectRules";
 
 /** threads.default_snooze's values (internal/command SnoozeDefaults). */
 export const SNOOZE_DEFAULTS = ["1h", "3h", "tomorrow", "next-week", "save"] as const;
@@ -129,6 +129,15 @@ type WorkspaceEventInit = MessageInitShape<typeof WorkspaceEventSchema>;
  * where new threads start. What its managed dir holds (the instructions file's name and the
  * skills) is set by the test controls, as a thread writing them would.
  */
+/** What World.editWorkspace changes (workspace.edit's arguments); what is left out stays. */
+export interface WorkspaceEdit {
+  name?: string;
+  remove: readonly string[];
+  add: readonly string[];
+  primary?: string;
+  root?: string;
+}
+
 export interface MockWorkspace {
   id: string;
   name: string;
@@ -2213,34 +2222,48 @@ export class World {
     return resolveWorkspace(this.workspaces.values(), ref);
   }
 
-  /** workspace.rename. */
-  renameWorkspace(ref: string, name: string): MockWorkspace {
-    const n = cleanName(name);
-    const w = this.workspaceRef(ref);
-    nameFree([...this.workspaces.values()], n, w.id);
-    w.name = n;
-    this.publishWorkspace(w);
-    return w;
-  }
-
-  /** workspace.edit --primary. */
-  setWorkspacePrimary(ref: string, primary: string): MockWorkspace {
-    const w = this.workspaceRef(ref);
-    w.defaultPrimary = this.primaryOf(w, primary);
-    this.publishWorkspace(w);
-    return w;
-  }
-
-  /** workspace.edit --root: a rooted workspace's folder moved; its links are made again. */
-  setWorkspaceRoot(ref: string, root: string): MockWorkspace {
-    if (!root.trim()) throw new CommandError("invalid", "invalid argument: a root folder is required");
-    const clean = cleanRoot(root, this.projects.values());
-    const w = this.workspaceRef(ref);
-    if (!w.rootPath) throw new CommandError("unavailable", `failed precondition: workspace ${w.name} has no root (its folder is ${this.managedDirOf(w)}); a root is set when it is created`);
-    w.rootPath = clean;
-    w.rootMissing = false;
-    this.publishWorkspace(w);
-    return w;
+  /**
+   * workspace.edit (the store's Edit): every part is checked, then all of them are applied or
+   * none, and the workspace is published once. Taking out comes first; a default that was taken
+   * out moves (fallbackPrimary) unless the call sets one.
+   */
+  editWorkspace(ref: string, e: WorkspaceEdit): MockWorkspace {
+    const name = e.name?.trim() ? cleanName(e.name) : "";
+    const root = e.root?.trim() ? cleanRoot(e.root, this.projects.values()) : "";
+    const add: string[] = [];
+    for (const r of e.add) {
+      const id = this.projectRef(r).id;
+      if (add.includes(id)) throw new CommandError("invalid", `invalid argument: project ${this.projects.get(id)?.name ?? id} is listed twice`);
+      add.push(id);
+    }
+    const before = this.workspaceRef(ref);
+    const w: MockWorkspace = { ...before, members: [...before.members] };
+    const remove: string[] = [];
+    for (const r of e.remove) {
+      const id = memberRef(w, this.projects, r);
+      const label = this.projects.get(id)?.name ?? id;
+      if (remove.includes(id)) throw new CommandError("invalid", `invalid argument: project ${label} is listed twice`);
+      if (add.includes(id)) throw new CommandError("invalid", `invalid argument: project ${label} is both added and taken out`);
+      remove.push(id);
+    }
+    for (const id of add) {
+      if (w.members.includes(id)) throw new CommandError("unavailable", `failed precondition: ${this.projects.get(id)?.name ?? id} is already in workspace ${w.name}`);
+    }
+    w.members = [...w.members.filter((id) => !remove.includes(id)), ...add].sort();
+    if (e.primary?.trim()) w.defaultPrimary = this.primaryOf(w, e.primary);
+    else if (remove.includes(w.defaultPrimary)) w.defaultPrimary = fallbackPrimary(w);
+    if (name) {
+      nameFree([...this.workspaces.values()], name, w.id);
+      w.name = name;
+    }
+    if (root) {
+      if (!w.rootPath) throw new CommandError("unavailable", `failed precondition: workspace ${w.name} has no root (its folder is ${this.managedDirOf(w)}); a root is set when it is created`);
+      w.rootPath = root;
+      w.rootMissing = false;
+    }
+    Object.assign(before, w);
+    this.publishWorkspace(before);
+    return before;
   }
 
   /** Test control: a fresh install, with no projects, workspaces, threads or terminals. POST /__mock/empty. */
@@ -3354,16 +3377,6 @@ export class World {
     if (projectId) s.checkoutPaths = { ...s.checkoutPaths, [projectId]: path };
   }
 
-  /** workspace.edit --add-project: nothing on disk changes. */
-  addWorkspaceProject(workspace: string, projectRef: string): MockWorkspace {
-    const project = this.projectRef(projectRef);
-    const ws = this.workspaceRef(workspace);
-    if (ws.members.includes(project.id)) throw new CommandError("unavailable", `failed precondition: ${project.name} is already in workspace ${ws.name}`);
-    ws.members = [...ws.members, project.id].sort();
-    this.publishWorkspace(ws);
-    return ws;
-  }
-
   /** Live threads whose cwd is in one of these worktrees (the daemon's removal guard). */
   private threadsIn(paths: readonly string[]): MockThread[] {
     // The daemon's worktreeThreads: every thread but an archived one, whatever its state.
@@ -3381,14 +3394,6 @@ export class World {
     }
     this.closeShells((l) => l[LABEL_WORKTREE] === path);
     this.actions.stopBackground((r) => r.worktreePath === path);
-  }
-
-  /** workspace.edit --remove-project: nothing on disk changes; a default primary that was the project moves (DropMember). */
-  removeWorkspaceProject(workspace: string, projectRef: string): MockWorkspace {
-    const ws = this.workspaceRef(workspace);
-    dropMember(ws, memberRef(ws, this.projects, projectRef));
-    this.publishWorkspace(ws);
-    return ws;
   }
 
   /**

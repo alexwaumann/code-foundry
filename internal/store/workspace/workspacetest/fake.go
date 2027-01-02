@@ -157,48 +157,81 @@ func (f *Fake) change(call, ref string, fn func(*workspace.Workspace) error) (wo
 	return f.Put(w), nil
 }
 
-// AddProject implements workspace.Store (the project ref is taken as an id).
-func (f *Fake) AddProject(_ context.Context, ref, project string) (workspace.Workspace, error) {
-	return f.change("AddProject "+ref+" "+project, ref, func(w *workspace.Workspace) error {
-		if w.Member(project) {
-			return fmt.Errorf("%w: %s is already in workspace %s", workspace.ErrFailedPrecondition, project, w.Name)
+// Edit implements workspace.Store, with project refs taken as ids and the root as given,
+// checking every part before it changes anything, as the real store does. It records
+// "Edit <ref> <part> ..." with the parts that are set: name=, -<removed>, +<added>,
+// primary= and root=.
+func (f *Fake) Edit(_ context.Context, ref string, e workspace.Edit) (workspace.Workspace, error) {
+	return f.change(editCall(ref, e), ref, func(w *workspace.Workspace) error {
+		if e.Empty() {
+			return fmt.Errorf("%w: nothing to change", workspace.ErrInvalidArgument)
 		}
-		w.Members = append(w.Members, project)
+		for i, p := range e.Remove {
+			switch {
+			case !w.Member(p):
+				return fmt.Errorf("%w: %q is not a member of workspace %s", workspace.ErrNotFound, p, w.Name)
+			case slices.Contains(e.Remove[:i], p) || slices.Contains(e.Add, p):
+				return fmt.Errorf("%w: project %s is listed twice", workspace.ErrInvalidArgument, p)
+			}
+		}
+		for i, p := range e.Add {
+			switch {
+			case slices.Contains(e.Add[:i], p):
+				return fmt.Errorf("%w: project %s is listed twice", workspace.ErrInvalidArgument, p)
+			case w.Member(p):
+				return fmt.Errorf("%w: %s is already in workspace %s", workspace.ErrFailedPrecondition, p, w.Name)
+			}
+		}
+		if e.Name != "" {
+			if o, ok := f.snap.Named(e.Name); ok && o.ID != w.ID {
+				return fmt.Errorf("%w: a workspace named %q exists", workspace.ErrFailedPrecondition, e.Name)
+			}
+		}
+		if e.RootPath != "" && w.Synthetic() {
+			return fmt.Errorf("%w: workspace %s has no root", workspace.ErrFailedPrecondition, w.Name)
+		}
+		primary := w.DefaultPrimary
+		w.Members = slices.DeleteFunc(w.Members, func(id string) bool { return slices.Contains(e.Remove, id) })
+		w.Members = append(w.Members, e.Add...)
+		slices.Sort(w.Members)
+		switch {
+		case e.DefaultPrimary != "":
+			if e.DefaultPrimary != workspace.PrimaryWorkspace && !w.Member(e.DefaultPrimary) {
+				return fmt.Errorf("%w: %q is not a member of workspace %s", workspace.ErrNotFound, e.DefaultPrimary, w.Name)
+			}
+			w.DefaultPrimary = e.DefaultPrimary
+		case slices.Contains(e.Remove, primary):
+			w.DefaultPrimary = workspace.FallbackPrimary(*w)
+		}
+		if e.Name != "" {
+			w.Name = e.Name
+		}
+		if e.RootPath != "" {
+			w.RootPath = e.RootPath
+		}
 		return nil
 	})
 }
 
-// RemoveProject implements workspace.Store.
-func (f *Fake) RemoveProject(_ context.Context, ref, project string) (workspace.Workspace, error) {
-	return f.change("RemoveProject "+ref+" "+project, ref, func(w *workspace.Workspace) error {
-		if !w.Member(project) {
-			return fmt.Errorf("%w: %q is not a member of workspace %s", workspace.ErrNotFound, project, w.Name)
-		}
-		workspace.DropMember(w, project)
-		return nil
-	})
-}
-
-// Rename implements workspace.Store.
-func (f *Fake) Rename(_ context.Context, ref, name string) (workspace.Workspace, error) {
-	return f.change("Rename "+ref+" "+name, ref, func(w *workspace.Workspace) error {
-		if o, ok := f.snap.Named(name); ok && o.ID != w.ID {
-			return fmt.Errorf("%w: a workspace named %q exists", workspace.ErrFailedPrecondition, name)
-		}
-		w.Name = name
-		return nil
-	})
-}
-
-// SetDefaultPrimary implements workspace.Store.
-func (f *Fake) SetDefaultPrimary(_ context.Context, ref, primary string) (workspace.Workspace, error) {
-	return f.change("SetDefaultPrimary "+ref+" "+primary, ref, func(w *workspace.Workspace) error {
-		if primary != workspace.PrimaryWorkspace && !w.Member(primary) {
-			return fmt.Errorf("%w: %q is not a member of workspace %s", workspace.ErrNotFound, primary, w.Name)
-		}
-		w.DefaultPrimary = primary
-		return nil
-	})
+// editCall is what Edit records.
+func editCall(ref string, e workspace.Edit) string {
+	parts := []string{"Edit", ref}
+	if e.Name != "" {
+		parts = append(parts, "name="+e.Name)
+	}
+	for _, p := range e.Remove {
+		parts = append(parts, "-"+p)
+	}
+	for _, p := range e.Add {
+		parts = append(parts, "+"+p)
+	}
+	if e.DefaultPrimary != "" {
+		parts = append(parts, "primary="+e.DefaultPrimary)
+	}
+	if e.RootPath != "" {
+		parts = append(parts, "root="+e.RootPath)
+	}
+	return strings.Join(parts, " ")
 }
 
 // Remove implements workspace.Store.
@@ -239,18 +272,6 @@ func (f *Fake) ProjectRemoved(_ context.Context, project string) error {
 		f.Put(w)
 	}
 	return nil
-}
-
-// SetRoot implements workspace.Store: the root is taken as given; a synthetic workspace
-// is refused.
-func (f *Fake) SetRoot(_ context.Context, ref, root string) (workspace.Workspace, error) {
-	return f.change("SetRoot "+ref+" "+root, ref, func(w *workspace.Workspace) error {
-		if w.Synthetic() {
-			return fmt.Errorf("%w: workspace %s has no root", workspace.ErrFailedPrecondition, w.Name)
-		}
-		w.RootPath = root
-		return nil
-	})
 }
 
 // EnsureDirs records "EnsureDirs <id>" and, with MakeDirs, makes the managed dirs.

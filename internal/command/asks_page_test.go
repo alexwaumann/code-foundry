@@ -290,11 +290,7 @@ func (w pageWorkspaces) Create(context.Context, command.CreateWorkspaceParams) (
 	return w.w(), nil
 }
 
-func (w pageWorkspaces) RemoveProject(context.Context, string, string) (*v1.Workspace, error) {
-	return w.w(), nil
-}
-
-func (w pageWorkspaces) Rename(context.Context, string, string) (*v1.Workspace, error) {
+func (w pageWorkspaces) Edit(context.Context, string, command.EditWorkspaceParams) (*v1.Workspace, error) {
 	return w.w(), nil
 }
 

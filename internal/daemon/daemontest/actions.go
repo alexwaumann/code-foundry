@@ -612,7 +612,7 @@ var projects = []Action{
 		Changes: "workspace.list"},
 	{Name: "workspace.rename", Args: Args{"name": "All", "workspace": "$workspace"},
 		Changes: "workspace.list"},
-	{Name: "workspace.edit", Args: Args{"addProject": "$plain", "primary": "$plain", "workspace": "$workspace"},
+	{Name: "workspace.edit", Args: Args{"name": "Many", "addProject": []string{"$plain"}, "primary": "$plain", "workspace": "$workspace"},
 		Changes: "workspace.list"},
 	{Name: "workspace.edit", Args: Args{"root": "$empty", "workspace": "$workspace"},
 		Changes: "workspace.list"},
