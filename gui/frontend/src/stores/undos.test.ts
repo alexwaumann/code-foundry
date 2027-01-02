@@ -48,6 +48,19 @@ describe("the daemon's undo in the window", () => {
     });
   });
 
+  it("is drawn as the window's look says, while taking it back keeps the undo's own words", async () => {
+    const learned: UndoView = { id: "u-000000000002", label: "Learned from your corrections", action: "Undo" };
+    offerUndo(learned, { title: "Learned “Wails”", level: "neutral", icon: "icon" });
+    expect(toasts().map((t) => [t.id, t.title, t.level, t.icon, t.action?.chord])).toEqual([[UNDO_TOAST_ID, "Learned “Wails”", "neutral", "icon", "cmd+z"]]);
+    applyUndoEvent([learned]);
+    expect(JSON.stringify(useUndosStore.getState().list)).not.toContain("Wails");
+    invokeCommand.mockRejectedValueOnce(new Error("the undo u-000000000002 was used already"));
+    toasts()[0]?.action?.onClick();
+    await vi.waitFor(() => {
+      expect(toasts().at(-1)).toEqual(expect.objectContaining({ level: "error", title: "Learned from your corrections" }));
+    });
+  });
+
   it("goes once the events stream's list no longer has it, and not before the list had it", () => {
     offerUndo(removed);
     applyUndoEvent([]); // the list from before the change

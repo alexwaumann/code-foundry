@@ -38,7 +38,7 @@ it("keeps the word list as the daemon does, and says no word of it", async () =>
   expect(world.vocabulary.list().terms).toEqual([{ spelling: "Wails", misheard: [], learned: false }]);
 });
 
-it("learns a corrected name with its misheard form, but not again once it was removed", async () => {
+it("learns a corrected name with its misheard form, and after a removal only from a new correction", async () => {
   const world = new World();
   world.settings.update({ "dictation.enabled": "true" });
   const learn = (written: string, edited: string) => world.vocabulary.learn([{ written, edited }]);
@@ -57,6 +57,7 @@ it("learns a corrected name with its misheard form, but not again once it was re
 
   await world.invoke("dictation.vocabulary.remove", create(UiContextSchema, { origin: CallOrigin.CLI }), { term: "kowalczyk" });
   expect(learn(...fix)).toEqual([]);
+  expect(learn("Ask koval chick now.", "Ask Kowalczyk now.")).toEqual([{ after: { term: "Kowalczyk", misheard: ["koval chick"], learned: true } }]);
   world.settings.update({ "dictation.learn_corrections": "false" });
   expect(learn("Ask Marcus Webb.", "Ask Mareks Webb.")).toEqual([]);
 });
@@ -78,20 +79,42 @@ it("dictation.learn reads the window's texts and says only what the list took", 
   expect(await learn("[]")).toEqual({ message: "learned nothing", json: { items: [] } });
 });
 
-it("dictation.unlearn puts back all that a term was, unless it has changed since", async () => {
+it("takes back what dictation.learn learned with its undo, unless the term has changed since", async () => {
+  const world = new World();
+  world.settings.update({ "dictation.enabled": "true", "dictation.learn_corrections": "true" });
+  const window = create(UiContextSchema, { activeView: "thread" });
+  const invoke = async (name: string, args: Record<string, string>) => {
+    const out = await world.invoke(name, window, args);
+    if (typeof out === "string") throw new Error("expected a result");
+    return out;
+  };
+  const learn = (written: string) => invoke("dictation.learn", { corrections: JSON.stringify([{ written, edited: "Ask Kowalczyk today." }]) });
+  const undo = async (undoJson: string | undefined) => {
+    const { undoId, label } = JSON.parse(undoJson ?? "{}") as { undoId: string; label: string };
+    expect(label).toBe("Learned from your corrections");
+    return JSON.parse((await invoke("undo.run", { undo: undoId })).resultJson) as { done: string[]; refused: { error: string }[] };
+  };
+  const first = await learn("Ask koval chick today.");
+  const second = await learn("Ask koval check today.");
+  expect(await undo(second.undoJson)).toMatchObject({ done: ["1"], refused: [] });
+  expect(world.vocabulary.list().terms).toEqual([{ spelling: "Kowalczyk", misheard: ["koval chick"], learned: true }]);
+  world.vocabulary.add({ spelling: "Kowalczyk", misheard: [], learned: false });
+  const ran = await undo(first.undoJson);
+  expect(ran.done).toEqual([]);
+  expect(ran.refused[0]?.error).toBe("the word has changed since");
+  expect(world.vocabulary.list().terms).toEqual([{ spelling: "Kowalczyk", misheard: ["koval chick"], learned: false }]);
+});
+
+it("puts a removed word back where it was with its undo", async () => {
   const world = new World();
   world.settings.update({ "dictation.enabled": "true" });
   const window = create(UiContextSchema, { activeView: "thread" });
-  const learn = (written: string) => world.vocabulary.learn([{ written, edited: "Ask Kowalczyk today." }]);
-  const undo = async (items: unknown) => {
-    const out = await world.invoke("dictation.unlearn", window, { items: JSON.stringify(items) });
-    return typeof out === "string" ? out : { message: out.message, json: JSON.parse(out.resultJson) as unknown };
-  };
-  const first = learn("Ask koval chick today.");
-  const second = learn("Ask koval check today.");
-  expect(await undo(second)).toEqual({ message: "took back 1 term", json: { count: 1 } });
-  expect(world.vocabulary.list().terms).toEqual([{ spelling: "Kowalczyk", misheard: ["koval chick"], learned: true }]);
-  world.vocabulary.add({ spelling: "Kowalczyk", misheard: [], learned: false });
-  expect(await undo(first)).toEqual({ message: "took back 0 terms", json: { count: 0 } });
-  expect(world.vocabulary.list().terms).toEqual([{ spelling: "Kowalczyk", misheard: ["koval chick"], learned: false }]);
+  for (const term of ["kubectl", "Wails", "tmux"]) world.vocabulary.add({ spelling: term, misheard: [], learned: false });
+  const before = world.vocabulary.list();
+  const out = await world.invoke("dictation.vocabulary.remove", window, { term: "wails" });
+  if (typeof out === "string") throw new Error("expected a result");
+  const { undoId, label } = JSON.parse(out.undoJson ?? "{}") as { undoId: string; label: string };
+  expect(label).toBe("Removed a word from the vocabulary");
+  await world.invoke("undo.run", window, { undo: undoId });
+  expect(world.vocabulary.list()).toEqual(before);
 });

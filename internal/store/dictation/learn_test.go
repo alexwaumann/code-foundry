@@ -2,13 +2,18 @@ package dictation_test
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
 	"log/slog"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
+	"github.com/alexwaumann/code-foundry/internal/dictate"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 func learnHarness(t *testing.T, list terms, log *bytes.Buffer) *harness {
@@ -50,7 +55,7 @@ func TestLearn(t *testing.T) {
 			var log bytes.Buffer
 			h := learnHarness(t, tt.had, &log)
 			changes := bus.Subscribe[dictation.VocabularyChanged](h.bus, 16)
-			if got := h.store.Learn(tt.written, tt.edited); !reflect.DeepEqual(got, tt.learned) {
+			if got := h.store.Learn(t.Context(), []dictation.Corrected{{Written: tt.written, Edited: tt.edited}}); !reflect.DeepEqual(got, tt.learned) {
 				t.Errorf("learned %+v, want %+v", got, tt.learned)
 			}
 			want := tt.want
@@ -79,120 +84,164 @@ func TestLearnIsOff(t *testing.T) {
 			h := newHarness(t, setup{enabled: tt.on, opts: func(o *dictation.Options) {
 				o.Prefs = func() dictation.Prefs { return dictation.Prefs{LearnCorrections: tt.learnOn} }
 			}})
-			if got := h.store.Learn("Ask koval chick.", "Ask Kowalczyk."); got != nil || len(h.store.Vocabulary()) > 0 {
+			if got := h.store.Learn(t.Context(), []dictation.Corrected{{Written: "Ask koval chick.", Edited: "Ask Kowalczyk."}}); got != nil || len(h.store.Vocabulary()) > 0 {
 				t.Errorf("learned %+v", got)
 			}
 		})
 	}
 }
 
-// What the user takes off by hand does not come back by itself.
-func TestLearnNotAgain(t *testing.T) {
+// learnUndoable learns from texts (written, edited, ...) as a call with an undo does, and returns
+// what it learned and the undo's parts.
+func learnUndoable(t *testing.T, h *harness, texts ...string) ([]dictation.Learned, []undo.Part) {
+	t.Helper()
+	var in []dictation.Corrected
+	for i := 0; i < len(texts); i += 2 {
+		in = append(in, dictation.Corrected{Written: texts[i], Edited: texts[i+1]})
+	}
+	m := undo.New(undo.Options{DB: dbtest.Open(t)})
+	r := m.Recorder(undo.Plan{Command: "dictation.learn", Principal: undo.User, Class: undo.Exact, Label: "Learned from your corrections"})
+	ctx := undo.WithRecorder(t.Context(), r)
+	learned := h.store.Learn(ctx, in)
+	u, _ := r.Made(ctx)
+	if u == nil {
+		return learned, nil
+	}
+	return learned, u.Parts
+}
+
+// A correction seen before teaches nothing again: what the user took off by hand, or took back with
+// the undo, comes back only with a new correction.
+func TestLearnNotFromTheSameCorrectionAgain(t *testing.T) {
 	const written, edited = "Ask koval chick about it.", "Ask Kowalczyk about it."
 	for _, tt := range []struct {
 		name string
-		do   func(*dictation.Store) error
+		do   func(*testing.T, *dictation.Store, []undo.Part) error
 		want terms
 	}{
-		{"removed", func(s *dictation.Store) error { return s.RemoveTerm("kowalczyk") }, nil},
-		{"renamed", func(s *dictation.Store) error { return s.EditTerm("Kowalczyk", term{Spell: "Kowalska"}, false) }, terms{{Spell: "Kowalska"}}},
-		{"without its form", func(s *dictation.Store) error { return s.EditTerm("Kowalczyk", term{}, false) }, terms{{Spell: "Kowalczyk"}}},
+		{"removed", func(t *testing.T, s *dictation.Store, _ []undo.Part) error {
+			return s.RemoveTerm(t.Context(), "kowalczyk")
+		}, nil},
+		{"renamed", func(_ *testing.T, s *dictation.Store, _ []undo.Part) error {
+			return s.EditTerm("Kowalczyk", term{Spell: "Kowalska"}, false)
+		}, terms{{Spell: "Kowalska"}}},
+		{"without its form", func(_ *testing.T, s *dictation.Store, _ []undo.Part) error {
+			return s.EditTerm("Kowalczyk", term{}, false)
+		}, terms{{Spell: "Kowalczyk"}}},
+		{"taken back", func(_ *testing.T, s *dictation.Store, parts []undo.Part) error { return s.Unlearn(parts[0]) }, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			h := learnHarness(t, nil, nil)
-			if got := h.store.Learn(written, edited); len(got) != 1 {
-				t.Fatalf("learned %+v", got)
+			learned, parts := learnUndoable(t, h, written, edited)
+			if len(learned) != 1 || len(parts) != 1 {
+				t.Fatalf("learned %+v, parts %+v", learned, parts)
 			}
-			if err := tt.do(h.store); err != nil {
+			if err := tt.do(t, h.store, parts); err != nil {
 				t.Fatal(err)
 			}
-			if got := h.store.Learn(written, edited); got != nil {
-				t.Errorf("learned again: %+v", got)
+			if got, _ := learnUndoable(t, h, written, edited); got != nil {
+				t.Errorf("the same correction taught again: %+v", got)
 			}
 			if got := h.store.Vocabulary(); len(got)+len(tt.want) > 0 && !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("the list is %+v, want %+v", got, tt.want)
 			}
+			// A new correction teaches it again.
+			if got, _ := learnUndoable(t, h, "Ask koval chick today.", "Ask Kowalczyk today."); len(got) != 1 {
+				t.Errorf("a new correction taught %+v", got)
+			}
 		})
-	}
-	h := learnHarness(t, nil, nil)
-	h.store.Learn(written, edited)
-	if err := h.store.RemoveTerm("Kowalczyk"); err != nil {
-		t.Fatal(err)
-	}
-	if err := h.store.AddTerm(term{Spell: "Kowalczyk"}); err != nil {
-		t.Fatal(err)
-	}
-	if got := h.store.Learn("Ask koval check about it.", edited); len(got) != 1 {
-		t.Errorf("a form of the term the user added again was not learned: %+v", got)
 	}
 }
 
-// Undo puts back everything an entry was, and leaves alone what the user has changed since.
+// One call is one undo, with a part for each term, whatever number of corrections taught it. The
+// parts' ids are ordinals, with no word.
+func TestLearnIsOneUndo(t *testing.T) {
+	h := learnHarness(t, terms{{Spell: "tmux"}}, nil)
+	learned, parts := learnUndoable(t, h, "Ask koval chick.", "Ask Kowalczyk.", "Run whales now.", "Run Wails now.", "Ask koval check.", "Ask Kowalczyk.")
+	if len(learned) != 2 || len(parts) != 2 || parts[0].ID != "1" || parts[1].ID != "2" {
+		t.Fatalf("learned %+v, parts %+v", learned, parts)
+	}
+	if learned[0].Forms() != 2 || learned[1].Forms() != len(learned[1].After.Misheard) {
+		t.Errorf("forms %d, %d", learned[0].Forms(), learned[1].Forms())
+	}
+	for _, p := range parts {
+		if err := h.store.Unlearn(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := h.store.Vocabulary(); !reflect.DeepEqual(got, []dictate.Term{{Spell: "tmux"}}) {
+		t.Errorf("the list is %+v after the undo", got)
+	}
+}
+
+// The undo puts back everything an entry was, and leaves alone what the user has changed since.
 func TestUnlearn(t *testing.T) {
-	const first, second, edited = "Ask koval chick about it.", "Ask koval check about it.", "Ask Kowalczyk about it."
+	const edited = "Ask Kowalczyk about it."
 	mistyped := term{Spell: "Kowalczik", Misheard: forms("koval chick"), Learned: true}
 	own := term{Spell: "Kowalczyk", Misheard: forms("koval check")}
 	tmux, wails := term{Spell: "tmux"}, term{Spell: "Wails", Misheard: forms("whales"), Learned: true}
 	for _, tt := range []struct {
-		name  string
-		had   terms
-		texts []string // what was written, before it was edited
-		since func(*dictation.Store) error
-		want  terms
-		n     int
+		name    string
+		had     terms
+		written string
+		since   func(*testing.T, *dictation.Store) error
+		where   undo.Where
+		want    terms
 	}{
-		{name: "a new term", had: terms{tmux}, texts: []string{first}, want: terms{tmux}, n: 1},
-		{name: "a learned spelling, in its place and still learned", had: terms{tmux, mistyped, wails}, texts: []string{"Ask Kowalczik about it."}, want: terms{tmux, mistyped, wails}, n: 1},
-		{name: "a form of the user's own term", had: terms{own}, texts: []string{first}, want: terms{own}, n: 1},
-		{name: "two forms, the newest first", texts: []string{first, second}, want: terms{}, n: 2},
-		{name: "another term was added since", texts: []string{first}, since: func(s *dictation.Store) error { return s.AddTerm(tmux) }, want: terms{tmux}, n: 1},
-		{name: "a form was added since", texts: []string{first}, since: func(s *dictation.Store) error {
+		{name: "a new term", had: terms{tmux}, written: "Ask koval chick about it.", where: undo.AsLeft, want: terms{tmux}},
+		{name: "a learned spelling, in its place and still learned", had: terms{tmux, mistyped, wails}, written: "Ask Kowalczik about it.", where: undo.AsLeft, want: terms{tmux, mistyped, wails}},
+		{name: "a form of the user's own term", had: terms{own}, written: "Ask koval chick about it.", where: undo.AsLeft, want: terms{own}},
+		{name: "taken back already", had: terms{tmux}, written: "Ask koval chick about it.", since: func(t *testing.T, s *dictation.Store) error {
+			return s.RemoveTerm(t.Context(), "Kowalczyk")
+		}, where: undo.AsBefore, want: terms{tmux}},
+		{name: "a form was added since", written: "Ask koval chick about it.", since: func(_ *testing.T, s *dictation.Store) error {
 			return s.AddTerm(term{Spell: "Kowalczyk", Misheard: forms("cobalt chick")})
-		}, want: terms{{Spell: "Kowalczyk", Misheard: forms("koval chick", "cobalt chick")}}},
-		{name: "made the user's own since", had: terms{mistyped}, texts: []string{"Ask Kowalczik about it."}, since: func(s *dictation.Store) error {
+		}, where: undo.Moved, want: terms{{Spell: "Kowalczyk", Misheard: forms("koval chick", "cobalt chick")}}},
+		{name: "made the user's own since", had: terms{mistyped}, written: "Ask Kowalczik about it.", since: func(_ *testing.T, s *dictation.Store) error {
 			return s.EditTerm("Kowalczyk", term{}, true)
-		}, want: terms{{Spell: "Kowalczyk", Misheard: forms("koval chick")}}},
-		{name: "renamed since", had: terms{mistyped}, texts: []string{"Ask Kowalczik about it."}, since: func(s *dictation.Store) error {
+		}, where: undo.Moved, want: terms{{Spell: "Kowalczyk", Misheard: forms("koval chick")}}},
+		{name: "renamed since", had: terms{mistyped}, written: "Ask Kowalczik about it.", since: func(_ *testing.T, s *dictation.Store) error {
 			return s.EditTerm("Kowalczyk", term{Spell: "Kowalska"}, true)
-		}, want: terms{{Spell: "Kowalska", Misheard: forms("koval chick")}}},
-		{name: "removed since", had: terms{mistyped, tmux}, texts: []string{"Ask Kowalczik about it."}, since: func(s *dictation.Store) error { return s.RemoveTerm("Kowalczyk") }, want: terms{tmux}},
-		{name: "its old spelling is another entry since", had: terms{mistyped}, texts: []string{"Ask Kowalczik about it."}, since: func(s *dictation.Store) error {
-			return s.AddTerm(term{Spell: "Kowalczik"})
-		}, want: terms{{Spell: "Kowalczyk", Misheard: forms("koval chick"), Learned: true}, {Spell: "Kowalczik"}}},
+		}, where: undo.Moved, want: terms{{Spell: "Kowalska", Misheard: forms("koval chick")}}},
+		{name: "removed since", had: terms{mistyped, tmux}, written: "Ask Kowalczik about it.", since: func(t *testing.T, s *dictation.Store) error {
+			return s.RemoveTerm(t.Context(), "Kowalczyk")
+		}, where: undo.Moved, want: terms{tmux}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var log bytes.Buffer
 			h := learnHarness(t, tt.had, &log)
-			var learned []dictation.Learned
-			for _, written := range tt.texts {
-				learned = append(learned, h.store.Learn(written, edited)...)
-			}
-			if len(learned) != len(tt.texts) {
+			learned, parts := learnUndoable(t, h, tt.written, edited)
+			if len(learned) != 1 || len(parts) != 1 {
 				t.Fatalf("learned %+v", learned)
 			}
 			if tt.since != nil {
-				if err := tt.since(h.store); err != nil {
+				if err := tt.since(t, h.store); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if n, err := h.store.Unlearn(learned); n != tt.n || err != nil {
-				t.Errorf("took back %d (%v), want %d", n, err, tt.n)
+			w, why := h.store.LearnStands(parts[0])
+			if w != tt.where {
+				t.Errorf("stands %v %q, want %v", w, why, tt.where)
+			}
+			err := h.store.Unlearn(parts[0])
+			if (err == nil) != (tt.where == undo.AsLeft) || err != nil && !errors.Is(err, undo.ErrMoved) {
+				t.Errorf("unlearn: %v", err)
 			}
 			if got := h.store.Vocabulary(); len(got)+len(tt.want) > 0 && !reflect.DeepEqual(terms(got), tt.want) {
 				t.Errorf("the list is %+v, want %+v", got, tt.want)
 			}
-			// Neither the same edit nor a second Undo changes it again.
-			if tt.n > 0 {
-				if again := h.store.Learn(tt.texts[0], edited); again != nil {
-					t.Errorf("learned again: %+v", again)
-				}
-			}
-			if n, err := h.store.Unlearn(learned); n != 0 || err != nil {
-				t.Errorf("a second time took back %d (%v)", n, err)
-			}
-			if said := strings.ToLower(log.String()); strings.Contains(said, "kowal") || strings.Contains(said, "koval") {
-				t.Errorf("the log has a term: %s", said)
+			if said := strings.ToLower(log.String() + why + fmt.Sprint(err) + parts[0].ID); strings.Contains(said, "kowal") || strings.Contains(said, "koval") {
+				t.Errorf("a log, reason or id has a term: %s", said)
 			}
 		})
+	}
+	// Its old spelling is another entry's since: what it was is not free.
+	h := learnHarness(t, terms{mistyped}, nil)
+	_, parts := learnUndoable(t, h, "Ask Kowalczik about it.", edited)
+	if err := h.store.AddTerm(term{Spell: "Kowalczik"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.Unlearn(parts[0]); !errors.Is(err, undo.ErrMoved) {
+		t.Errorf("unlearn: %v", err)
 	}
 }

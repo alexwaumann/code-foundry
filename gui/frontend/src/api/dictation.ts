@@ -18,6 +18,7 @@ import { daemon, type DaemonConnection } from "./endpoint";
 import { follow, WINDOW } from "./reads";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 import { ms } from "./timestamp";
+import type { UndoView } from "./undo";
 
 export type DictationStateView = "disabled" | "noModel" | "downloading" | "loading" | "ready" | "unloaded" | "listening" | "error";
 
@@ -220,18 +221,18 @@ export interface LearnedTermView {
   before: DictationTermView | null;
 }
 
-/** dictation.learn: the user's edits of dictated text, for the daemon to find the words dictation got wrong. */
-export async function learnDictationCorrections(corrections: readonly DictationCorrection[], conn: DaemonConnection = daemon): Promise<LearnedTermView[]> {
-  const res = await invokeCommand("dictation.learn", WINDOW, { corrections: JSON.stringify(corrections.map(({ written, edited }) => ({ written, edited }))) }, conn);
-  const { items = [] } = JSON.parse(res.resultJson || "{}") as { items?: { after: DictationTerm; before?: DictationTerm }[] };
-  return items.map((l) => ({ after: toDictationTermView(l.after), before: l.before ? toDictationTermView(l.before) : null }));
+/** What dictation.learn answered: the terms it added or changed, and the undo that takes them back. */
+export interface DictationLearnedView {
+  learned: LearnedTermView[];
+  /** undefined when it learned nothing. */
+  undo: UndoView | undefined;
 }
 
-/** dictation.unlearn: puts back what learnDictationCorrections said, but for a term that has changed since. */
-export async function unlearnDictationTerms(learned: readonly LearnedTermView[], conn: DaemonConnection = daemon): Promise<void> {
-  const term = (t: DictationTermView): DictationTerm => ({ term: t.spelling, misheard: t.misheard, learned: t.learned });
-  const items = learned.map((l) => ({ after: term(l.after), ...(l.before && { before: term(l.before) }) }));
-  await invokeCommand("dictation.unlearn", WINDOW, { items: JSON.stringify(items) }, conn);
+/** dictation.learn: the user's edits of dictated text, for the daemon to find the words dictation got wrong. */
+export async function learnDictationCorrections(corrections: readonly DictationCorrection[], conn: DaemonConnection = daemon): Promise<DictationLearnedView> {
+  const res = await invokeCommand("dictation.learn", WINDOW, { corrections: JSON.stringify(corrections.map(({ written, edited }) => ({ written, edited }))) }, conn);
+  const { items = [] } = JSON.parse(res.resultJson || "{}") as { items?: { after: DictationTerm; before?: DictationTerm }[] };
+  return { learned: items.map((l) => ({ after: toDictationTermView(l.after), before: l.before ? toDictationTermView(l.before) : null })), undo: res.undo };
 }
 
 /** Tells the daemon where a hold in this window goes, for the host's hold key: a composer (available), the text field that has the keyboard (field), or neither. */

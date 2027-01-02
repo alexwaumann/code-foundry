@@ -445,27 +445,3 @@ func TestDictationLearn(t *testing.T) {
 		t.Error("the CLI taught dictation")
 	}
 }
-
-// dictation.unlearn takes the items of that answer as they came, and is the window's alone too.
-func TestDictationUnlearn(t *testing.T) {
-	learned := []command.LearnedDictationTerm{
-		{After: pageapi.DictationTerm{Term: "Kowalczyk", Misheard: []string{}, Learned: true}},
-		{After: pageapi.DictationTerm{Term: "Wails", Misheard: []string{"whales"}}, Before: &pageapi.DictationTerm{Term: "Wails", Misheard: []string{}}},
-	}
-	b := &commandtest.Dictation{}
-	reg := newDictationRegistry(t, b, dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil), &commandtest.Emitter{})
-	items, _ := json.Marshal(learned)
-	res, err := reg.Invoke(context.Background(), inWindow, "dictation.unlearn", map[string]string{"items": string(items)})
-	if err != nil || res.Message != "took back 2 terms" || !reflect.DeepEqual(res.JSON, command.DictationUnlearned{Count: 2}) {
-		t.Errorf("got %q %+v %v", res.Message, res.JSON, err)
-	}
-	if got := b.Requests(); len(got) != 1 || !reflect.DeepEqual(got[0], commandtest.UnlearnDictation{Learned: learned}) {
-		t.Errorf("sent %+v", got)
-	}
-	if _, err := reg.Invoke(context.Background(), inWindow, "dictation.unlearn", map[string]string{"items": "Kowalczyk"}); err == nil || strings.Contains(err.Error(), "Kowal") {
-		t.Errorf("no JSON: %v", err)
-	}
-	if _, err := reg.Invoke(context.Background(), command.Context{}, "dictation.unlearn", map[string]string{"items": "[]"}); err == nil {
-		t.Error("the CLI undid it")
-	}
-}

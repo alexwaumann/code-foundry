@@ -36,7 +36,7 @@ func TestVocabularyChanges(t *testing.T) {
 		return func(s *dictation.Store) error { return s.EditTerm(spell, x, false) }
 	}
 	remove := func(spell string) func(*dictation.Store) error {
-		return func(s *dictation.Store) error { return s.RemoveTerm(spell) }
+		return func(s *dictation.Store) error { return s.RemoveTerm(context.Background(), spell) }
 	}
 	had := terms{
 		{Spell: "kubectl", Misheard: forms("cube control")},

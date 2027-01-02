@@ -3012,7 +3012,7 @@ declare module "@cf/view" {
           },
           DictationSummary | null
       ];
-      /** Take a term and the forms it is misheard as off the dictation vocabulary. The result waits for the page's watches of dictation.vocabulary.list. */
+      /** Take a term and the forms it is misheard as off the dictation vocabulary. The result waits for the page's watches of dictation.vocabulary.list, undo.list. */
       "dictation.vocabulary.remove": [
           {
               /** The term, in any case (several words need no quotes) */
@@ -4562,7 +4562,7 @@ declare module "@cf/view" {
           },
           VisualResult | null
       ];
-      /** Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you. The result waits for the page's watches of project.list, undo.list, workspace.list. */
+      /** Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you. The result waits for the page's watches of dictation.vocabulary.list, project.list, undo.list, workspace.list. */
       "undo.run": [
           {
               /** The undo's id (u-...), as the change's answer gave it, or undo list */

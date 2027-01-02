@@ -47,7 +47,6 @@ export interface CommandArgNames {
   "dictation.recent.open": never;
   "dictation.status": "select" | "watch";
   "dictation.toggle": never;
-  "dictation.unlearn": "items";
   "dictation.vocabulary.add": "misheard" | "replaces" | "term";
   "dictation.vocabulary.list": "select" | "watch";
   "dictation.vocabulary.remove": "term";

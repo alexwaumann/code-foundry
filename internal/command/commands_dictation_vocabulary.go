@@ -76,6 +76,13 @@ func vocabularyCommands(r *Registry, d DictationDeps, status func() *v1.Dictatio
 				{Name: "replaces", Type: String, Description: "A term of the vocabulary as it is spelled now, in any case, that this one replaces"},
 			},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				if p, ok := UndoingIn(ctx); ok {
+					// The undo of a removal: the term as it was, where it was.
+					if err := d.Dictation.RestoreTerm(ctx, p); err != nil {
+						return Result{}, err
+					}
+					return dictationResult(ctx, r, "put back in the dictation vocabulary")
+				}
 				term := strings.TrimSpace(a.String("term"))
 				if term == "" {
 					if a.Given("misheard") || a.Has("replaces") {
@@ -99,7 +106,7 @@ func vocabularyCommands(r *Registry, d DictationDeps, status func() *v1.Dictatio
 		},
 		{
 			Name:           "dictation.vocabulary.remove",
-			Page:           &PageAction{Changes: []string{"dictation.vocabulary.list"}},
+			Page:           &PageAction{Changes: []string{"dictation.vocabulary.list", "undo.list"}},
 			JSON:           dictationJSON,
 			NoKeybinding:   true,
 			Title:          "Remove from Dictation Vocabulary",
@@ -110,7 +117,15 @@ func vocabularyCommands(r *Registry, d DictationDeps, status func() *v1.Dictatio
 			Args: []ArgSpec{
 				{Name: "term", Type: String, Required: true, Positional: true, Rest: true, Description: "The term, in any case (several words need no quotes)"},
 			},
+			Undo: removeTermUndo(d.Dictation),
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+				if p, ok := UndoingIn(ctx); ok {
+					// The undo of a learn: the term as it was before, or gone.
+					if err := d.Dictation.Unlearn(ctx, p); err != nil {
+						return Result{}, err
+					}
+					return dictationResult(ctx, r, "taken back from the dictation vocabulary")
+				}
 				if err := d.Dictation.RemoveTerm(ctx, a.String("term")); err != nil {
 					return Result{}, err
 				}

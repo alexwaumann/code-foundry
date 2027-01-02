@@ -356,20 +356,11 @@ func TestDictationLearn(t *testing.T) {
 	if got := learn("See her.", "See him.", "", "", "\ufffc", "x"); len(got) > 0 {
 		t.Errorf("ordinary edits: %v", got)
 	}
+	// One term taught twice in one call is one item, with both forms.
 	got := learn("Ask koval chick.", "Ask Kowalczyk.", "See her.", "See him.", "Ask koval check.", "Ask Kowalczyk.")
-	one := pageapi.DictationTerm{Term: "Kowalczyk", Misheard: []string{"koval chick"}, Learned: true}
-	want := []command.LearnedDictationTerm{
-		{After: one},
-		{After: pageapi.DictationTerm{Term: "Kowalczyk", Misheard: []string{"koval chick", "koval check"}, Learned: true}, Before: &one},
-	}
+	want := []command.LearnedDictationTerm{{After: pageapi.DictationTerm{Term: "Kowalczyk", Misheard: []string{"koval chick", "koval check"}, Learned: true}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
-	}
-	if n, err := h.Unlearn(t.Context(), got[1:]); n != 1 || err != nil {
-		t.Errorf("took back %d: %v", n, err)
-	}
-	if left := h.store.Vocabulary(); !reflect.DeepEqual(left, []dictate.Term{{Spell: "Kowalczyk", Misheard: []string{"koval chick"}, Learned: true}}) {
-		t.Errorf("left %+v", left)
 	}
 }
 

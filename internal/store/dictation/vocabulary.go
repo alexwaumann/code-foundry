@@ -51,9 +51,10 @@ type vocabulary struct {
 	ready *dictate.Vocabulary
 	// err is why the file could not be read; the list is then left as it is on disk.
 	err error
-	// dropped has the spellings and the misheard forms that were taken off by hand since the daemon
-	// started (dropKey): a correction does not bring them back.
-	dropped map[string]bool
+	// seen has the hashes of the texts that Learn saw since the daemon started, salted with salt:
+	// the same correction does not teach again what the user took off since.
+	seen []string
+	salt string
 }
 
 // loadVocabularyLocked reads the file. An entry that would be refused now is skipped.
@@ -140,38 +141,10 @@ func (s *Store) EditTerm(spell string, t dictate.Term, keepMisheard bool) error 
 	})
 }
 
-// RemoveTerm takes the term spelled spell off the list.
-func (s *Store) RemoveTerm(spell string) error {
-	return s.changeVocabulary(func(terms []dictate.Term) ([]dictate.Term, error) {
-		i := findTerm(terms, spell)
-		if i < 0 {
-			return nil, ErrTermUnknown
-		}
-		return slices.Delete(terms, i, i+1), nil
-	})
-}
-
 // changeVocabulary writes what change, made by hand, makes of a copy of the list.
 func (s *Store) changeVocabulary(change func([]dictate.Term) ([]dictate.Term, error)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	had := s.vocab.ready.Terms()
-	if err := s.changeVocabularyLocked(change); err != nil {
-		return err
-	}
-	if s.vocab.dropped == nil {
-		s.vocab.dropped = map[string]bool{}
-	}
-	for _, key := range dropKeys(had) {
-		s.vocab.dropped[key] = true
-	}
-	for _, key := range dropKeys(s.vocab.ready.Terms()) {
-		delete(s.vocab.dropped, key)
-	}
-	return nil
-}
-
-func (s *Store) changeVocabularyLocked(change func([]dictate.Term) ([]dictate.Term, error)) error {
 	if s.vocab.err != nil {
 		return s.vocab.err
 	}
@@ -179,6 +152,11 @@ func (s *Store) changeVocabularyLocked(change func([]dictate.Term) ([]dictate.Te
 	if err != nil {
 		return err
 	}
+	return s.setVocabularyLocked(terms)
+}
+
+// setVocabularyLocked makes terms the list, on disk first. s.mu is held.
+func (s *Store) setVocabularyLocked(terms []dictate.Term) error {
 	if s.opts.Vocabulary != "" {
 		b, err := json.MarshalIndent(vocabularyFile{Terms: append([]dictate.Term{}, terms...)}, "", "  ")
 		if err == nil {

@@ -8,6 +8,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { randomBytes } from "node:crypto";
 import { heldCall, MockRequests } from "./requests";
 import { MockUndos } from "./undos";
+import { undoPrincipal } from "./undoCaller";
 import { threadNeeds } from "./needs";
 import { operationResult } from "./pageResources";
 import { workOf } from "./prGet";
@@ -1199,6 +1200,7 @@ export class World {
     emit: (name) => this.emitTo({ intent: { case: "showView", value: { name } } }),
     status: () => this.operationResult("dictation.status"),
     read: (resource) => this.operationResult(resource),
+    undo: (c, command, label, back) => this.undos.record(undoPrincipal(c), command, label, back),
   });
   /**
    * Ember's status and task board (mock/ember.ts; EmberService). Enabled is ember.enabled;
