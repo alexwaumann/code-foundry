@@ -5,7 +5,7 @@
  * newer one replaces the one showing, and cmd+z undoes only that.
  */
 import type { ReactNode } from "react";
-import { dismissNotice, notify, type NoticeLevel } from "@/lib/notify";
+import { dismissNotice, notify, type ChordWorks, type NoticeLevel } from "@/lib/notify";
 
 /** The one id every undo toast has: a newer one replaces the one showing. */
 export const UNDO_TOAST_ID = "put-away-undo";
@@ -37,7 +37,85 @@ export function undoShowing(): boolean {
 
 /** An `input` event in the window (typing, paste, IME): while a toast shows, its cmd+z yields to the field from now on. */
 export function noteFieldEdit(): void {
-  if (showing) edited = true;
+  if (!showing || edited) return;
+  edited = true;
+  keyMoved();
+}
+
+/**
+ * Whether cmd+z, pressed where the keyboard is, reaches the toast: keys/bindings.ts says it
+ * (undoTakes), by the rule its key handler follows. Until it does, every key would.
+ */
+let keyRule: (target: Element | null) => boolean = () => true;
+
+/** Gives the rule of where cmd+z reaches the toast; returns its withdrawal. */
+export function setUndoKeyRule(rule: (target: Element | null) => boolean): () => void {
+  keyRule = rule;
+  keyMoved();
+  return () => {
+    if (keyRule === rule) keyRule = () => true;
+  };
+}
+
+/**
+ * The toast's chord is drawn only while cmd+z reaches it: not under a dialog or the palette, nor in
+ * a field typed in since it showed, where cmd+z is that dialog's or field's. So it never offers a
+ * key that would do nothing. Where the keyboard goes and what opens over the window are followed
+ * only while a toast shows.
+ */
+let keyReaches = false;
+const keyListeners = new Set<() => void>();
+const undoKey: ChordWorks = {
+  // Read from the screen as the toast draws, not from the last change heard: right from the
+  // first frame, whatever closed or opened in the same moment.
+  now: keyReachesNow,
+  subscribe: (changed) => {
+    keyListeners.add(changed);
+    return () => {
+      keyListeners.delete(changed);
+    };
+  },
+};
+
+function keyReachesNow(): boolean {
+  return showing !== null && keyRule(typeof document === "undefined" ? null : document.activeElement);
+}
+
+function keyMoved(): void {
+  const reaches = keyReachesNow();
+  if (reaches === keyReaches) return;
+  keyReaches = reaches;
+  for (const changed of keyListeners) changed();
+}
+
+let unfollow: (() => void) | null = null;
+
+function followKeyboard(): void {
+  if (unfollow || typeof document === "undefined") return;
+  // The focus has left by focusout and not arrived yet: the keyboard is where it goes next.
+  const left = () => {
+    queueMicrotask(keyMoved);
+  };
+  // A dialog or the palette opening over the window, or closing (lib/modalFocus.ts topModal).
+  const layers = new MutationObserver(keyMoved);
+  layers.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state"] });
+  document.addEventListener("focusin", keyMoved, true);
+  document.addEventListener("focusout", left, true);
+  unfollow = () => {
+    layers.disconnect();
+    document.removeEventListener("focusin", keyMoved, true);
+    document.removeEventListener("focusout", left, true);
+  };
+}
+
+/** The toast showing changed: follow the keyboard while one shows. */
+function showingChanged(): void {
+  if (showing) followKeyboard();
+  else {
+    unfollow?.();
+    unfollow = null;
+  }
+  keyMoved();
 }
 
 /** Whether a field was edited since the toast showing appeared. */
@@ -49,6 +127,7 @@ export function undoFieldEdited(): boolean {
 export function showUndoToast(t: UndoToast): () => void {
   showing = t;
   edited = false;
+  showingChanged();
   notify({
     level: t.level ?? "neutral",
     id: UNDO_TOAST_ID,
@@ -59,13 +138,17 @@ export function showUndoToast(t: UndoToast): () => void {
     action: {
       label: "Undo",
       chord: UNDO_CHORD,
+      chordWorks: undoKey,
       onClick: () => {
         runUndo();
       },
     },
     closable: true,
     onClose: () => {
-      if (showing === t) showing = null;
+      if (showing === t) {
+        showing = null;
+        showingChanged();
+      }
       t.onClose?.();
     },
   });
@@ -79,6 +162,7 @@ export function runUndo(): boolean {
   const t = showing;
   if (!t) return false;
   showing = null;
+  showingChanged();
   dismissNotice(UNDO_TOAST_ID);
   t.undo();
   return true;
@@ -88,6 +172,7 @@ export function runUndo(): boolean {
 export function dismissUndo(): boolean {
   if (!showing) return false;
   showing = null;
+  showingChanged();
   dismissNotice(UNDO_TOAST_ID);
   return true;
 }

@@ -51,6 +51,26 @@ describe("notify", () => {
     expect(t.querySelector("[data-close-button]")).toBeNull();
   });
 
+  it("draws a button's chord only while it works, and follows when that changes", async () => {
+    let works = false;
+    const heard = new Set<() => void>();
+    const chordWorks = { now: () => works, subscribe: (changed: () => void) => { heard.add(changed); return () => { heard.delete(changed); }; } };
+    act(() => {
+      notify({ level: "neutral", title: "Renamed", action: { label: "Undo", chord: "cmd+z", chordWorks, onClick: () => {} } });
+    });
+    const t = await shown("Renamed");
+    // Not drawn, and keeping its room: Undo stays where it is as the chord comes.
+    expect(t.querySelector('[data-chord="off"]')?.classList.contains("invisible")).toBe(true);
+    act(() => {
+      works = true;
+      for (const changed of heard) changed();
+    });
+    await waitFor(() => {
+      expect(t.querySelector('[data-chord=""]')?.textContent).toBe("⌘Z");
+    });
+    expect(t.querySelector("[data-chord]")?.classList.contains("invisible")).toBe(false);
+  });
+
   it("puts the description under the title", async () => {
     act(() => {
       notify({ level: "error", title: "Could not delete api", description: "directory not empty" });

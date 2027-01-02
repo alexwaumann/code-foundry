@@ -41,10 +41,18 @@ const listed = (id: string): boolean => useUndosStore.getState().list?.some((u) 
 
 /**
  * undo.run for u: what it asks is asked as any command's question is. Where it put back only some
- * of the change, a toast says what it left.
+ * of the change, a toast says what it left; where it put back nothing (used, run out, refused), a
+ * toast under the change's own words says why. Only a question the user declined says nothing.
  */
 async function takeBack(u: UndoView): Promise<void> {
-  const res = await runCommandForResult("undo.run", { undo: u.id }, { undo: true, quiet: true });
+  const res = await runCommandForResult("undo.run", { undo: u.id }, {
+    undo: true,
+    quiet: true,
+    expected: () => true,
+    onError: (why) => {
+      notify({ level: "error", title: u.label, description: why });
+    },
+  });
   if (res?.exitCode) notify({ level: "warning", ...commandSuccessNotice(u.label, res.message) });
 }
 

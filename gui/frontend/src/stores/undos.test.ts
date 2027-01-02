@@ -58,6 +58,16 @@ describe("the daemon's undo in the window", () => {
     expect(undoShowing()).toBe(false);
   });
 
+  it("says so, under the change's words, when the undo was refused", async () => {
+    offerUndo(removed);
+    invokeCommand.mockRejectedValueOnce(new Error("the undo u-000000000001 was used already"));
+    toasts()[0]?.action?.onClick();
+    await vi.waitFor(() => {
+      expect(toasts().at(-1)).toEqual(expect.objectContaining({ level: "error", title: "Removed api from “Shop”", description: expect.stringContaining("was used already") as unknown }));
+    });
+    expect(toasts().filter((t) => t.level === "error")).toHaveLength(1);
+  });
+
   it("is not offered for an undo's own way back", async () => {
     await runCommandForResult("workspace.edit", { workspace: "w-1", "add-project": "api" }, { undo: true });
     expect(toasts().some((t) => t.id === UNDO_TOAST_ID)).toBe(false);
