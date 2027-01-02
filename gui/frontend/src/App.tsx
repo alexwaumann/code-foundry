@@ -42,6 +42,7 @@ import { startNextThread } from "@/stores/nextThread";
 import { startSidebarReport } from "@/stores/sidebarReport";
 import { startPutAwayUndo } from "@/stores/putAwayUndo";
 import { startWayBack } from "@/stores/wayBack";
+import { startUndos } from "@/stores/undos";
 import { startKeyboardFollowsOpen } from "@/shell/keyboardFollowsOpen";
 import { startWelcomeSync } from "@/stores/welcome";
 import { startArrivals } from "@/stores/arrivals";
@@ -86,6 +87,8 @@ function startApp(): () => void {
     startPutAwayUndo(),
     // What a command that no longer asks did, with the way back.
     startWayBack(),
+    // The daemon's undos: the toast for this window's changes, and undo.list.
+    startUndos(),
     // A tab the user's command brought to the front takes the keyboard, a page's too.
     startKeyboardFollowsOpen(),
     startNextThread(),

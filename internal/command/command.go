@@ -202,6 +202,10 @@ type Command struct {
 	// now (Registry.askAgain). A thread's request is checked so before it is carried out, so that
 	// the user's answer can say that it was put again (Registry.Recheck).
 	AskedAgain func(args Args) bool
+	// Undo, when set, is how a call's change is taken back (undo.go): the registry records it in
+	// the store's own transaction and puts it in the answer (Result.Undo), and undo.run takes it
+	// back. Nil for a change that has none.
+	Undo *Undo
 	// Page is how a page and a plugin's view call the command when pluginsdk/pageapi declares
 	// nothing of its name by hand: cmd/pageactiongen writes that declaration from this command,
 	// its arguments and its JSON, so that there is no second copy of them (page_action.go). Nil
@@ -461,6 +465,10 @@ type Result struct {
 	// LayoutTab is the tab of that change, the one it opened, moved or focused: for the app's
 	// window, which needs it from a command whose JSON is a page's (composer.open).
 	LayoutTab string
+	// Undo is how the change can be taken back (undo.run), which the registry sets for a command
+	// that declares one (Command.Undo); nil for none. It is beside the JSON, not in it, because
+	// the same record is also given by reads that have no undo.
+	Undo *pageapi.Undo
 	// panel is where a command that gives a page's NavigationResult placed its tab, for tests.
 	panel *PanelResult
 }
@@ -560,6 +568,9 @@ func (c *Command) validate() error {
 		return invalid("ConfirmDetail without Confirm")
 	}
 	if err := c.validateInternal(); err != nil {
+		return invalid("%v", err)
+	}
+	if err := c.validateUndo(); err != nil {
 		return invalid("%v", err)
 	}
 	if c.BindConfirm != "" {

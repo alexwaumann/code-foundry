@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // Persistence for the workspaces and workspace_members tables (migrations 0007, 0026,
@@ -57,8 +59,10 @@ func loadWorkspaces(ctx context.Context, db *sql.DB) ([]Workspace, error) {
 	return out, nil
 }
 
-// saveWorkspace writes w and replaces its members, in one transaction.
-func saveWorkspace(ctx context.Context, db *sql.DB, w Workspace) (err error) {
+// saveWorkspace writes w and replaces its members, in one transaction, with the undo of the
+// call that changed it (parts, as Changes has them; none for a call that records none), so
+// that a crash leaves both or neither.
+func saveWorkspace(ctx context.Context, db *sql.DB, w Workspace, parts []undo.Part) (err error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("workspace: save %s: %w", w.ID, err)
@@ -82,6 +86,9 @@ func saveWorkspace(ctx context.Context, db *sql.DB, w Workspace) (err error) {
 			w.ID, pid, now); err != nil {
 			return fmt.Errorf("workspace: save %s member %s: %w", w.ID, pid, err)
 		}
+	}
+	if err = undo.Record(ctx, tx, parts...); err != nil {
+		return fmt.Errorf("workspace: save %s: %w", w.ID, err)
 	}
 	if err = tx.Commit(); err != nil {
 		return fmt.Errorf("workspace: save %s: %w", w.ID, err)

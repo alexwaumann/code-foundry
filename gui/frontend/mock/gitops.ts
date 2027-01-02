@@ -20,6 +20,10 @@ export interface InvokeOut {
   layoutRevision?: bigint;
   /** InvokeCommandResponse.layout_tab: the tab of that change, for a command whose JSON is not the layout's. */
   layoutTab?: string;
+  /** InvokeCommandResponse.exit_code, when not 0. */
+  exitCode?: number;
+  /** InvokeCommandResponse.undo_json: how the change can be taken back (mock/undos.ts). */
+  undoJson?: string;
 }
 
 /** What linking pr.create's pull request to the calling thread did ("threadLink" in its JSON). */

@@ -24,7 +24,8 @@ var asksWhen = []string{
 	"plugin.uninstall", // not a built-in, which is refused without a question
 	"pr.auto-merge", "pr.close", "pr.merge", "pr.revert", "search.remove", "settings.set", "skill.enable", "space.remove", "tab.close", "terminal.remove", "theme.delete", "thread.archive",
 	"thread.remove", "thread.restart", "thread.unsubscribe",
-	"workspace.edit", // taking a project out
+	"undo.run",       // where a call that puts the change back would ask
+	"workspace.edit", // taking a project out, where its undo is not shown
 }
 
 func TestCommandsThatAskEverybody(t *testing.T) {

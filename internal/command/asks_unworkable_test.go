@@ -17,6 +17,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/skill"
 	"github.com/alexwaumann/code-foundry/internal/store/skill/marketplace"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
+	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
 // failingSkills is a skill store whose reads failed: it has nothing, and each look-up fails.
@@ -52,6 +54,9 @@ type failingWorkspaces struct {
 
 func (w failingWorkspaces) List(context.Context) ([]*v1.Workspace, error) { return nil, w.err }
 
+// Stands reads the store's snapshot, which is in memory and answers.
+func (failingWorkspaces) Stands(workspace.Change) (undo.Where, string) { return undo.AsLeft, "" }
+
 // A question that cannot be worked out is no question: with every look-up of the daemon
 // failing, a sandboxed thread's call that would ask is asked, or refused, and never runs. Each
 // command that asks has a call here that would ask, so one added without a row fails.
@@ -62,7 +67,7 @@ func TestAskThatCannotBeWorkedOutRefuses(t *testing.T) {
 		Emitter: &commandtest.Emitter{}, Terminal: &commandtest.Terminal{Err: down}, Project: &commandtest.Project{Err: down},
 		Thread: &commandtest.Thread{Err: down}, Action: &commandtest.Action{Err: down}, Plugin: &commandtest.Plugin{Err: down},
 		PluginRegistry: &commandtest.PluginRegistry{Err: down}, Skills: failingSkills{err: down}, Settings: failingSettings{err: down},
-		Update: &commandtest.Update{Err: down}, Workspace: failingWorkspaces{err: down},
+		Update: &commandtest.Update{Err: down}, Workspace: failingWorkspaces{err: down}, Undos: pageUndos{},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -99,6 +104,7 @@ func TestAskThatCannotBeWorkedOutRefuses(t *testing.T) {
 		{"project.delete", map[string]string{"project": "r1"}},
 		{"project.remove", map[string]string{"project": "r1"}},
 		{"thread.remove", map[string]string{"thread": "s-2"}},
+		{"undo.run", map[string]string{"undo": "u-000000000001"}},
 		{"workspace.edit", map[string]string{"workspace": "w1", "remove-project": "r1"}},
 		{"workspace.remove", map[string]string{"workspace": "w1"}},
 	}

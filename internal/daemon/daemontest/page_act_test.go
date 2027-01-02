@@ -172,6 +172,29 @@ func TestAPluginPageReadsItsAct(t *testing.T) {
 	}
 }
 
+// A page's act after the user's click is the user's change, which the window offers to take
+// back: its reply has the undo, from a plugin's page as from an HTML page.
+func TestAPagesActBringsItsUndo(t *testing.T) {
+	d := Start(t, nil)
+	w := &world{Daemon: d, t: t, ids: map[string]string{"Root": d.Root}}
+	repo("app")(t, w)
+	project := at(t, d.command(t, true, "project.add", map[string]any{"path": d.Root + "/app"}), "id")
+	workspace := at(t, d.command(t, true, "workspace.new", map[string]any{"name": "Shop", "projects": project}), "id")
+	html, plugin := actingPages(t, d)
+	window := d.window(t)
+	for kind, ref := range map[string]*v1.PageRef{"html": html, "plugin": plugin} {
+		res, err := d.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "workspace.rename", Page: ref,
+			ArgsJson: `{"workspace":"` + workspace + `","name":"` + kind + `"}`, Gesture: true, Window: window}))
+		if err != nil || res.Msg.GetAsked() != nil {
+			t.Fatalf("%s page: %v %v", kind, res, err)
+		}
+		var undo struct{ UndoID, Label string }
+		if err := json.Unmarshal([]byte(res.Msg.GetUndoJson()), &undo); err != nil || !strings.HasPrefix(undo.UndoID, "u-") || !strings.Contains(undo.Label, kind) {
+			t.Errorf("the %s page's rename brought the undo %q (%v)", kind, res.Msg.GetUndoJson(), err)
+		}
+	}
+}
+
 // counter is a plugin with no SDK whose command says how many times it has run: one command that
 // asks first, and one that does not.
 const counterManifest = `{"name":"counter","version":"0.1.0","protocol":2,"exec":["python3","plugin.py"],"commands":[

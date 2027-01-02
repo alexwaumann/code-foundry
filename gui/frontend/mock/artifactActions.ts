@@ -118,7 +118,7 @@ const contextOf = (by: By) => Object.assign(create(UiContextSchema, by), by.view
   by.dialogCaller ? { dialogCaller: by.dialogCaller } : {});
 
 /** An action that is done, or that asks first: what it says, its result as JSON, and its exit code. */
-export interface Outcome extends Pick<Destination, "question"> { result?: { message?: string; dataJson?: string; exitCode?: number; layoutRevision?: bigint; layoutTab?: string } }
+export interface Outcome extends Pick<Destination, "question"> { result?: { message?: string; dataJson?: string; exitCode?: number; layoutRevision?: bigint; layoutTab?: string; undoJson?: string } }
 
 /** A navigation's tab for the window (Destination.opened), as the reply carries it. */
 const openedTab = (opened: Destination["opened"]) => opened ? { layoutRevision: BigInt(opened.rev), layoutTab: opened.tab } : {};
@@ -179,7 +179,7 @@ function byCommand(world: World, name: string, args: Args, by: By, said: Upfront
     try {
       const result = await world.invoke(name, contextOf(by), given, upfrontAnswer(yes, said), true, signal);
       if (typeof result === "string") return { result: { message: result } };
-      return { result: { message: result.message, ...dataJson(name, JSON.parse(result.resultJson || "null")) } };
+      return { result: { message: result.message, ...dataJson(name, JSON.parse(result.resultJson || "null")), ...(result.undoJson && { undoJson: result.undoJson }) } };
     } catch (error) {
       if (!(error instanceof ConfirmNeeded)) throw error;
       // A command may ask again about what it has done in part, which no action has an answer for.

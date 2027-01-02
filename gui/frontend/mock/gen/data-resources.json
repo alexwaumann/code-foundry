@@ -4065,6 +4065,23 @@
       ]
     },
     {
+      "name": "undo.list",
+      "doc": "The changes that the caller may still take back with undo.run, the newest first. A page has the user's: its act after the user's click is the user's change. A thread has its own.",
+      "watch": true,
+      "args": [],
+      "paths": [
+        "items",
+        "items.undoId",
+        "items.class",
+        "items.action",
+        "items.label",
+        "items.loses",
+        "items.expiresAt",
+        "items.command",
+        "items.createdAt"
+      ]
+    },
+    {
       "name": "usage.get",
       "doc": "The tokens used and what they cost, by model and day: those of one thread, of one of its subagents, or of all the threads there ever were. A watch has at most one value a second.",
       "watch": true,
@@ -4414,6 +4431,7 @@
     "thread.unread": "thread.unread is not a resource: it does something and returns no data",
     "thread.unsubscribe": "thread.unsubscribe is not a resource: it does something and returns no data",
     "thread.visual.add": "thread.visual.add is not a resource: it does something and returns no data",
+    "undo.run": "undo.run is not a resource: it does something and returns no data",
     "url.open": "url.open is not a resource: it does something and returns no data",
     "usage.open": "usage.open is not a resource: it does something and returns no data",
     "workspace.edit": "workspace.edit is not a resource: it does something and returns no data",

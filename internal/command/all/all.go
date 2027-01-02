@@ -12,6 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/composer"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/windowdialog"
 )
 
@@ -79,6 +80,8 @@ type Deps struct {
 	Requests command.RequestBackend
 	// Workspace backs workspace.*. Nil works like Terminal.
 	Workspace command.WorkspaceBackend
+	// Undos keeps what changes took, for undo.*; nil records nothing, and undo.run has nothing to take.
+	Undos command.UndoStore
 	// Action backs action.* (which also use Project and Thread to find a run's owner).
 	// Nil works like Terminal.
 	Action command.ActionBackend
@@ -221,6 +224,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterUI(r, d.Emitter, command.WithTerminalTabs(d.Layout, d.Terminal)),
 		command.RegisterTerminal(r, command.TerminalDeps{Terminal: d.Terminal, Project: d.Project, Thread: d.Thread, Workspace: d.Workspace, IsShell: d.IsShellTerminal, AwaitOutput: d.AwaitTerminalOutput, BracketedPaste: d.TerminalBracketedPaste, AtPrompt: d.TerminalAtPrompt, Layout: d.Layout}),
 		command.RegisterRequest(r, d.Requests),
+		command.RegisterUndo(r, d.Undos, plugin.CommandErrorCode),
 		command.RegisterProject(r, d.Project, d.NotGit),
 		command.RegisterProjectAdd(r, d.Project, d.Clone, dialog),
 		command.RegisterDialogAnswers(r),

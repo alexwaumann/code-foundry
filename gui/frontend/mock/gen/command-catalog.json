@@ -17873,6 +17873,76 @@
       "result": []
     },
     {
+      "name": "undo.list",
+      "title": "List Undos",
+      "kind": "read",
+      "category": "Undo",
+      "watch": true,
+      "description": "List the changes that you may still take back with undo run, the newest first: your own, and for the user every one.",
+      "args": [
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        },
+        {
+          "name": "watch",
+          "type": "bool",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}",
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "items",
+        "items.undoId",
+        "items.class",
+        "items.action",
+        "items.label",
+        "items.loses",
+        "items.expiresAt",
+        "items.command",
+        "items.createdAt"
+      ]
+    },
+    {
+      "name": "undo.run",
+      "title": "Undo",
+      "kind": "action",
+      "category": "Undo",
+      "confirm": true,
+      "asks": true,
+      "description": "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.",
+      "args": [
+        {
+          "name": "undo",
+          "type": "string",
+          "description": "The undo's id (u-...), as the change's answer gave it, or undo list",
+          "required": true,
+          "positional": true,
+          "values": []
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes",
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "undoId",
+        "done",
+        "refused",
+        "refused.part",
+        "refused.code",
+        "refused.error"
+      ]
+    },
+    {
       "name": "url.open",
       "title": "Open URL in Browser",
       "kind": "action",

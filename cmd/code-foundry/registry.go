@@ -485,6 +485,10 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 	for _, w := range res.GetWarnings() {
 		fmt.Fprintln(cl.stderr, "warning: "+w)
 	}
+	// Beside the warnings, so that stdout stays the result, with --json too: a thread reads it there.
+	if line := undoLine(res.GetUndoJson()); line != "" {
+		fmt.Fprintln(cl.stderr, line)
+	}
 	if msg := res.GetMessage(); msg != "" && !cl.asJSON {
 		fmt.Fprintln(cl.stdout, msg)
 	}
@@ -680,4 +684,17 @@ func (cl *cli) commandHelp(ctx context.Context, words []string) error {
 	}
 	guide.WriteHelp(cl.stdout, cmd, cl.helpStyle())
 	return nil
+}
+
+// undoLine is the line that says how to take a change back, from its answer's undo_json; "" for
+// none.
+func undoLine(js string) string {
+	if js == "" {
+		return ""
+	}
+	var u pageapi.Undo
+	if err := json.Unmarshal([]byte(js), &u); err != nil || u.UndoID == "" {
+		return ""
+	}
+	return command.UndoLine(&u, time.Now())
 }

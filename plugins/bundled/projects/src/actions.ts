@@ -81,13 +81,9 @@ export async function cleanup(project: string, inView: boolean): Promise<void> {
 }
 
 /**
- * workspace.edit --remove-project: the user's Remove is their yes, so it asks nothing; nothing on
- * disk changes. A toast says so with Undo, which adds the project back, and where new threads start
- * when they started in it.
+ * workspace.edit --remove-project: nothing on disk changes. After the user's click it asks nothing:
+ * the window offers the daemon's undo in a toast, which puts it all back.
  */
-export async function removeMember(ws: { id: string; name: string; defaultPrimary: string }, project: string, name: string): Promise<void> {
-  if ((await run(view.invoke("workspace.edit", { workspace: ws.id, removeProject: [project] }, { yes: true }))) === null) return;
-  const posted = await view.invoke("notification.post", { title: `${name} is out of “${ws.name}”`, level: "success", toast: true, action: "Undo" });
-  if (!posted.ok || posted.data?.action !== "pressed") return;
-  void run(view.invoke("workspace.edit", { workspace: ws.id, addProject: [project], ...(ws.defaultPrimary === project ? { primary: project } : {}) }));
+export async function removeMember(workspace: string, project: string): Promise<void> {
+  await run(view.invoke("workspace.edit", { workspace, removeProject: [project] }, { yes: true }));
 }

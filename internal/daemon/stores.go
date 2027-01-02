@@ -40,6 +40,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/skill"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/internal/store/unsaved"
 	"github.com/alexwaumann/code-foundry/internal/store/update"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
@@ -118,6 +119,8 @@ type stores struct {
 	// workspace holds saved project sets and their managed dirs; opened before thread,
 	// whose spawns read the workspace a thread references.
 	workspace *workspace.Manager
+	// undo keeps what changes took, so that they can be taken back (undo.run).
+	undo *undo.Manager
 	// action holds each project's actions and runs them (in a terminal, or in the
 	// background). Opened before thread (whose new worktrees run on-worktree-create
 	// actions) and closed before it, killing background runs.
@@ -213,6 +216,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 	if s.db, err = db.Open(ctx, p.DB()); err != nil {
 		return nil, err
 	}
+	s.undo = undo.New(undo.Options{DB: s.db, Bus: s.bus, Log: log.With("store", "undo")})
 	if err = upgrade.Run(ctx, upgrade.Home{Paths: p, DB: s.db, Log: log.With("component", "upgrade")}, newHome); err != nil {
 		return nil, err
 	}

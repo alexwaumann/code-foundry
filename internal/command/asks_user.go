@@ -51,7 +51,7 @@ func (c *Command) question(ctx context.Context, eff Context, args Args) *Confirm
 // userAsk is the Asks of c, which speaks for the user: its own question, and the whole call.
 func userAsk(c Command) func(context.Context, Context, Args) (*request.Ask, error) {
 	return func(ctx context.Context, uctx Context, a Args) (*request.Ask, error) {
-		if c.ConfirmIf != nil && !c.ConfirmIf(ctx, uctx, a) || c.CallersOwn != nil && c.CallersOwn(ctx, uctx, a) {
+		if !c.confirmIf(ctx, uctx, a) || c.CallersOwn != nil && c.CallersOwn(ctx, uctx, a) {
 			return nil, nil
 		}
 		ce := c.question(ctx, uctx, a)

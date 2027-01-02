@@ -7,6 +7,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { randomBytes } from "node:crypto";
 import { heldCall, MockRequests } from "./requests";
+import { MockUndos } from "./undos";
 import { threadNeeds } from "./needs";
 import { operationResult } from "./pageResources";
 import { workOf } from "./prGet";
@@ -1229,6 +1230,8 @@ export class World {
   readonly backdrops = new MockBackdrops(this.settings);
   /** What threads asked the app to do and the user has to allow first (mock/requests.ts). */
   readonly requests: MockRequests = new MockRequests(this);
+  /** What changes took, for undo.run (internal/store/undo). */
+  readonly undos: MockUndos = new MockUndos();
   /** Actions and their runs (mock/actions.ts); terminal runs are kind=action terminals here. */
   readonly actions = new MockActions({
     printed: () => { this.textChanged(); },
@@ -1708,6 +1711,7 @@ export class World {
     this.skills.reset();
     this.memory.reset();
     this.requests.reset();
+    this.undos.reset();
     this.notifications.reset();
     this.themes.reset();
     this.layout.reset();

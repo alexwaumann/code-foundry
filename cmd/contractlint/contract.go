@@ -128,14 +128,18 @@ func (noWindows) Windows() int          { return 0 }
 // itself does not know where it is.
 func load(root string) (contract, error) {
 	l := loader{source: newSource(root), seen: map[reflect.Type]int{}}
-	for _, op := range pageapi.Operations() {
-		l.operation(op)
-	}
 	codes := make([]string, len(pageapi.ErrorCodes()))
 	for i, code := range pageapi.ErrorCodes() {
 		codes[i] = string(code)
 	}
-	l.out.enums = append(l.out.enums, enum{decl: l.source.typ(reflect.TypeFor[pageapi.ErrorCode]()), values: codes})
+	// Every call fails with an ErrorCode, and a result may name one too (UndoRefusal.Code): the
+	// type is read once, here, so that it is not its own twin.
+	errorCode := reflect.TypeFor[pageapi.ErrorCode]()
+	l.seen[errorCode] = -1
+	l.out.enums = append(l.out.enums, enum{decl: l.source.typ(errorCode), values: codes})
+	for _, op := range pageapi.Operations() {
+		l.operation(op)
+	}
 
 	reg := command.NewRegistry()
 	if err := all.Register(reg, all.Deps{Emitter: noWindows{}}); err != nil {

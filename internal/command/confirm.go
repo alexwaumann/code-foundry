@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // ErrNeedsConfirmation is wrapped by *ConfirmError. internal/api maps it to
@@ -135,6 +136,10 @@ type invokeOptions struct {
 	// inDialog: the caller hands the command's question to the user, and a command with a dialog
 	// of its own asks it there (InDialog).
 	inDialog bool
+	// wayBack: the call puts back this part of a change (undo.run), and records no undo itself.
+	wayBack *undo.Part
+	// dry: the call goes as far as its question and runs nothing (wouldAsk).
+	dry bool
 }
 
 // InDialog is a caller that hands the command's question to the user (a plugin's host/invoke with

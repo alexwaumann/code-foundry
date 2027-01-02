@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -27,6 +28,8 @@ type storeEnv struct {
 	home   string
 	dbPath string
 	pf     *projecttest.Fake
+	// db is the database that m was opened on.
+	db *sql.DB
 }
 
 func newStoreEnv(t *testing.T) *storeEnv {
@@ -46,6 +49,7 @@ func (e *storeEnv) open() {
 		e.t.Fatal(err)
 	}
 	e.t.Cleanup(func() { _ = d.Close() })
+	e.db = d
 	m, err := New(context.Background(), Options{DB: d, Projects: e.pf, Dir: e.dir, Home: e.home,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {

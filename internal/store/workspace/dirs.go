@@ -22,7 +22,7 @@ const managedDirMode = 0o700
 
 // ensureDir makes w's managed dir (its permissions put back to 0700 when they differ)
 // and, when w is rooted, its symlinks. A rooted workspace whose root is gone keeps no
-// links (they would dangle) until SetRoot points it at the folder again.
+// links (they would dangle) until an Edit points its root at the folder again.
 func ensureDir(log *slog.Logger, w Workspace) error {
 	if w.ManagedDir == "" {
 		return nil

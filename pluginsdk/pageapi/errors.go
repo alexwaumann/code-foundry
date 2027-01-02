@@ -66,6 +66,16 @@ func ErrorCodes() []ErrorCode {
 	return []ErrorCode{Invalid, NotFound, Changed, Unavailable, NotApplicable, Timeout, Running, TooLarge, TooMany, Cancelled, Declined, ConfirmationRequired, Gesture, Untrusted, Failed}
 }
 
+// Values are the codes of this version, for a result that carries one (UndoRefusal.Code). A page
+// treats a code it does not know as Failed.
+func (ErrorCode) Values() []string {
+	var out []string
+	for _, c := range ErrorCodes() {
+		out = append(out, string(c))
+	}
+	return out
+}
+
 // KeepsValue reports what a watch that fails with c still shows: the last value that was read,
 // beside the error, or nothing. This is the one place that decides it, for whoever watches.
 //

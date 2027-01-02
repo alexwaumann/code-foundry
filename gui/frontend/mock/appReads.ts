@@ -24,6 +24,7 @@ import { parsePublic, publicJson } from "./publicValue";
 import { publicSetting } from "./settingValue";
 import { groups as settingGroups, PATH as SETTINGS_PATH } from "./settings";
 import { versionOf } from "./userThemes";
+import { USER } from "./undos";
 import type { World } from "./world";
 
 type Json = Record<string, unknown>;
@@ -325,6 +326,9 @@ export const appReads: Record<string, (read: { world: World; args: Args; by?: Ch
   "plugin.search": ({ world, args }) => pluginSearch(world, args),
   "command.list": ({ world, args, by }) => commandList(world, args, by),
 
+  // pageop/undo.go: the undos the caller may use; a page has the user's (its act after a click is the user's).
+  "undo.list": ({ world, by }) => ({ items: world.undos.items(by?.thread ? `thread:${by.thread}` : USER) }),
+
   // pageop/requests.go: what threads asked the app to do and the user has to allow first.
   "request.list": ({ world, args }) => {
     const thread = word(args.thread);
@@ -361,6 +365,7 @@ export function appChanges(world: World, resource: string, signal: AbortSignal):
     case "app.status": return world.clients.changes.subscribe(signal);
     case "plugin.logs": return world.plugins.logHub.subscribe(signal);
     case "request.list": return world.requests.changes.subscribe(signal);
+    case "undo.list": return world.undos.changes.subscribe(signal);
   }
   return undefined;
 }

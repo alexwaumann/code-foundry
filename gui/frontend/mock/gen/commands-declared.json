@@ -3308,6 +3308,24 @@
         }
       }
     },
+    "undo.list": {
+      "noKeybinding": true
+    },
+    "undo.run": {
+      "confirm": "Undo the change?",
+      "confirmLabel": "Undo",
+      "speaksForUser": true,
+      "noKeybinding": true,
+      "computed": [
+        "confirm",
+        "confirmIf"
+      ],
+      "args": {
+        "undo": {
+          "required": true
+        }
+      }
+    },
     "url.open": {
       "noKeybinding": true,
       "args": {

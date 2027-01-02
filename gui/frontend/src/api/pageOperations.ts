@@ -1956,6 +1956,17 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["thread.read"],
   }],
+  ["undo.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    argsLimit: 8192,
+  }],
+  ["undo.run", {
+    kind: "action", watch: false, needs: "", args: {
+      undo: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["undo.list", "workspace.list"],
+  }],
   ["url.open", {
     kind: "action", watch: false, needs: "", args: {
       url: { type: "string", required: true },
@@ -1990,7 +2001,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       root: { type: "string", required: false },
     },
     argsLimit: 8192,
-    changes: ["workspace.list"],
+    changes: ["undo.list", "workspace.list"],
   }],
   ["workspace.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -2021,7 +2032,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       name: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["workspace.list"],
+    changes: ["undo.list", "workspace.list"],
   }],
   ["worktree.cleanable", {
     kind: "read", watch: false, needs: "", args: {

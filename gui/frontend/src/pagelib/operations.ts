@@ -63,6 +63,7 @@ export type WatchName =
   | "thread.list"
   | "thread.read"
   | "thread.subscriptions"
+  | "undo.list"
   | "usage.get"
   | "workspace.list"
   | "worktree.list";
@@ -114,6 +115,7 @@ export type PrefetchName =
   | "thread.list"
   | "thread.read"
   | "thread.subscriptions"
+  | "undo.list"
   | "usage.get"
   | "workspace.list"
   | "worktree.list";
@@ -700,6 +702,8 @@ export interface ReadTypes {
     /** Only what wakes this thread. Left out: what wakes every thread. */
     thread?: string;
   }, ThreadSubscriptionList];
+  /** The changes that the caller may still take back with undo.run, the newest first. A page has the user's: its act after the user's click is the user's change. A thread has its own. */
+  "undo.list": [Record<string, never>, UndoListResult];
   /** The tokens used and what they cost, by model and day: those of one thread, of one of its subagents, or of all the threads there ever were. A watch has at most one value a second. */
   "usage.get": [{
     /** A thread's id: what it and its subagents used. Without it, what all threads used, with those that were removed, a plugin's own and the app's agents. */
@@ -2114,6 +2118,11 @@ export interface CommandTypes {
     /** Default: yours */
     thread?: string;
   }, VisualResult | null];
+  /** Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you. The result waits for the page's watches of undo.list, workspace.list. */
+  "undo.run": [{
+    /** The undo's id (u-...), as the change's answer gave it, or undo list */
+    undo: string;
+  }, UndoRan | null];
   /** Opens a web address in the user's browser, as a link in a thread does. Changes no watch: the result does not wait. */
   "url.open": [{
     /** An absolute http or https address without a user name or a password. Any other is invalid. */
@@ -2124,7 +2133,7 @@ export interface CommandTypes {
     /** Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
     focus?: boolean;
   }, ShownInWindows | null];
-  /** Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links. The result waits for the page's watches of workspace.list. */
+  /** Change a workspace in one step: its name, the projects in it (taken out first, then added; threads keep their projects), where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or the folder a workspace with a root moved to (its links are made again). Every part is checked first, then all of them are saved or none. Nothing on disk changes but the links. The result waits for the page's watches of undo.list, workspace.list. */
   "workspace.edit": [{
     /** Workspace id or name (`active`: the active one) */
     workspace: string;
@@ -2155,7 +2164,7 @@ export interface CommandTypes {
     /** Workspace id or name */
     workspace: string;
   }, null];
-  /** Rename a workspace (names are unique, whatever their case). The result waits for the page's watches of workspace.list. */
+  /** Rename a workspace (names are unique, whatever their case). The result waits for the page's watches of undo.list, workspace.list. */
   "workspace.rename": [{
     /** Workspace id or name (default: the active workspace) */
     workspace?: string;
@@ -7410,6 +7419,58 @@ export interface VisualResult {
   /** The visual's item in the thread's conversation. */
   itemId: string;
 }
+
+/** UndoListResult is undo.list's result. */
+export interface UndoListResult {
+  items: UndoItem[];
+}
+
+/** UndoItem is one change that can still be taken back. */
+export interface UndoItem {
+  undoId: string;
+  class: UndoClass;
+  action: string;
+  label: string;
+  loses?: string;
+  expiresAt?: string;
+  /** The verb that made the change. */
+  command: string;
+  createdAt?: string;
+}
+
+/** UndoClass says how much of a change its undo puts back. */
+export type UndoClass = "exact" | "compensating" | "retry";
+
+/**
+ * UndoRan is undo.run's result: what it put back, part by part. A part is one thing that the
+ * change touched, named by its id (a project's for a workspace's member).
+ */
+export interface UndoRan {
+  undoId: string;
+  /** The parts that are as they were before the change, also those that were so already. */
+  done: string[];
+  /** The parts left as they are, and why. */
+  refused: UndoRefusal[];
+}
+
+/** UndoRefusal is a part of a change that undo.run left as it is. */
+export interface UndoRefusal {
+  part: string;
+  /** changed: something else changed it since, and it stays as it is now; not-found: it is not there any more; another code: the call that puts it back failed so. */
+  code: ErrorCode;
+  error: string;
+}
+
+/**
+ * ErrorCode says why a call of a page failed, whichever call it was: a read, a watch, an action,
+ * a command or a request of a page's own. It is for a page that has to decide what to do next,
+ * and comes beside the message, which is for people and may change. Pages are told to treat a
+ * code they do not know as Failed, so one can be added. A failed call of the command line with
+ * --json has the same codes.
+ *
+ * A code also decides what becomes of the value that a watch had before (KeepsValue).
+ */
+export type ErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "not-applicable" | "timeout" | "running" | "too-large" | "too-many" | "cancelled" | "declined" | "confirmation-required" | "gesture" | "untrusted" | "failed";
 
 /** UsageReport is usage.get's result. */
 export interface UsageReport {

@@ -3,6 +3,7 @@ import type { PageRefInit } from "./pageRef";
 import { declined, pageFailure } from "./pageFailure";
 import type { PageResult } from "@/pagelib/result";
 import { pageOperations } from "./pageOperations";
+import type { UndoView } from "./undo";
 
 /** A question that a page's act asks, for the window and never for the page. */
 export interface PageQuestion {
@@ -39,6 +40,8 @@ export interface PageAct {
   timeoutMs?: number;
   before?: () => true | Promise<boolean>;
   opened?: (tab: OpenedTab) => void;
+  /** Hears how the act's change can be taken back, as its reply arrives (stores/undos.ts offerUndo). */
+  undo?: (u: UndoView) => void;
   /** Hears the user's own answer in the dialog or picker that ask or pick opened: what they made
    * or picked there, or work they started there that still runs. It is as good as a yes to a
    * question (PageGesture), as the user may take longer there than a click lets a page act. */
@@ -91,6 +94,7 @@ export async function runPageAct(page: PageRefInit, act: PageAct, lifetime: Abor
       if (!view.asked) {
         act.settle?.got(settledReply(settle, view));
         if (view.opened) act.opened?.(view.opened);
+        if (view.undo) act.undo?.(view.undo);
       }
       return replyOf(view);
     };

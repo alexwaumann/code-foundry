@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // Errors returned by Store methods. They are wrapped with detail; test with errors.Is.
@@ -48,7 +50,7 @@ type Workspace struct {
 	// Instructions and Skills are what the workspace's folder holds (contents.go: Dir,
 	// so a rooted workspace's root), read from disk, never persisted: refreshed when the
 	// workspace is saved and at every EnsureDirs. Skills is copy on write. RootMissing:
-	// a rooted workspace's root is not a folder now (moved or renamed: SetRoot).
+	// a rooted workspace's root is not a folder now (moved or renamed: an Edit of RootPath points it there again).
 	Instructions string
 	Skills       []string
 	RootMissing  bool
@@ -144,6 +146,11 @@ type Edit struct {
 	// RootPath is the folder a rooted workspace's root moved to (checked as Create's root).
 	// A synthetic workspace has none to move.
 	RootPath string
+	// Undoing, when set, is the part of an earlier edit that this one takes back (Changes): it
+	// is done only while the workspace still stands as that edit left it, checked under the
+	// lock that the edit saves under, and refused with undo.ErrMoved otherwise. Only an undo's
+	// way back sets it, and it only ever refuses more.
+	Undoing *Change
 }
 
 // Empty reports whether e changes nothing.
@@ -163,6 +170,9 @@ type Store interface {
 	// none (Edit's fields say what each part is). Nothing on disk changes but a rooted
 	// workspace's links, which follow a new root.
 	Edit(ctx context.Context, workspace string, e Edit) (Workspace, error)
+	// Stands is how the part c of an earlier edit stands now (Changes): as that edit left it,
+	// as before, changed since, or gone.
+	Stands(c Change) (undo.Where, string)
 	// ProjectRemoved drops an unregistered project from every workspace it is a member
 	// of, the default primary moving as a removal in Edit moves it. The daemon calls it on
 	// the project store's ProjectRemoved event (and at start for members already gone).

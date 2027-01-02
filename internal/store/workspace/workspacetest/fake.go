@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
@@ -157,6 +158,14 @@ func (f *Fake) change(call, ref string, fn func(*workspace.Workspace) error) (wo
 	return f.Put(w), nil
 }
 
+// Stands implements workspace.Store, taking every project for registered.
+func (f *Fake) Stands(c workspace.Change) (undo.Where, string) {
+	f.mu.Lock()
+	w, ok := f.byID[c.Workspace]
+	f.mu.Unlock()
+	return workspace.StandsIn(w, ok, c, nil)
+}
+
 // Edit implements workspace.Store, with project refs taken as ids and the root as given,
 // checking every part before it changes anything, as the real store does. It records
 // "Edit <ref> <part> ..." with the parts that are set: name=, -<removed>, +<added>,
@@ -165,6 +174,11 @@ func (f *Fake) Edit(_ context.Context, ref string, e workspace.Edit) (workspace.
 	return f.change(editCall(ref, e), ref, func(w *workspace.Workspace) error {
 		if e.Empty() {
 			return fmt.Errorf("%w: nothing to change", workspace.ErrInvalidArgument)
+		}
+		if e.Undoing != nil {
+			if where, why := workspace.StandsIn(*w, true, *e.Undoing, nil); where != undo.AsLeft {
+				return fmt.Errorf("%w: %s", undo.ErrMoved, why)
+			}
 		}
 		for i, p := range e.Remove {
 			switch {

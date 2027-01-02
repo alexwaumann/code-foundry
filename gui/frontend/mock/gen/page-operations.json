@@ -588,6 +588,12 @@
     "thread.visual.add": {
       "result": "VisualResult"
     },
+    "undo.list": {
+      "result": "UndoListResult"
+    },
+    "undo.run": {
+      "result": "UndoRan"
+    },
     "usage.get": {
       "result": "UsageReport"
     },
@@ -3468,6 +3474,25 @@
           "type": "string",
           "optional": true
         }
+      ]
+    },
+    "ErrorCode": {
+      "values": [
+        "invalid",
+        "not-found",
+        "changed",
+        "unavailable",
+        "not-applicable",
+        "timeout",
+        "running",
+        "too-large",
+        "too-many",
+        "cancelled",
+        "declined",
+        "confirmation-required",
+        "gesture",
+        "untrusted",
+        "failed"
       ]
     },
     "FileAppsResult": {
@@ -11380,6 +11405,92 @@
           "name": "markup",
           "type": "string",
           "optional": true
+        }
+      ]
+    },
+    "UndoClass": {
+      "values": [
+        "exact",
+        "compensating",
+        "retry"
+      ]
+    },
+    "UndoItem": {
+      "fields": [
+        {
+          "name": "undoId",
+          "type": "string"
+        },
+        {
+          "name": "class",
+          "type": "UndoClass"
+        },
+        {
+          "name": "action",
+          "type": "string"
+        },
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "loses",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "expiresAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "command",
+          "type": "string"
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "UndoListResult": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "UndoItem[]"
+        }
+      ]
+    },
+    "UndoRan": {
+      "fields": [
+        {
+          "name": "undoId",
+          "type": "string"
+        },
+        {
+          "name": "done",
+          "type": "string[]"
+        },
+        {
+          "name": "refused",
+          "type": "UndoRefusal[]"
+        }
+      ]
+    },
+    "UndoRefusal": {
+      "fields": [
+        {
+          "name": "part",
+          "type": "string"
+        },
+        {
+          "name": "code",
+          "type": "ErrorCode"
+        },
+        {
+          "name": "error",
+          "type": "string"
         }
       ]
     },

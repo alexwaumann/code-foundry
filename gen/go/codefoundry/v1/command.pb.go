@@ -1283,7 +1283,11 @@ type InvokeCommandResponse struct {
 	// for it (SettleDataResponse.number), from the moment the act ran, after a yes if it asked
 	// first. Unset for an act that failed or asked, a no, or no session of the page's: the
 	// window then asks Settle. It is in no public answer.
-	Settled       *uint64 `protobuf:"varint,8,opt,name=settled,proto3,oneof" json:"settled,omitempty"`
+	Settled *uint64 `protobuf:"varint,8,opt,name=settled,proto3,oneof" json:"settled,omitempty"`
+	// How the change can be taken back, pageapi.Undo as JSON ({"undoId", "class", "action",
+	// "label", "loses", "expiresAt"}), "" for a command that made none: undo.run takes its
+	// undoId. The window draws its toast from it, a page's act's too; the CLI prints it on stderr.
+	UndoJson      string `protobuf:"bytes,9,opt,name=undo_json,json=undoJson,proto3" json:"undo_json,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1372,6 +1376,13 @@ func (x *InvokeCommandResponse) GetSettled() uint64 {
 		return *x.Settled
 	}
 	return 0
+}
+
+func (x *InvokeCommandResponse) GetUndoJson() string {
+	if x != nil {
+		return x.UndoJson
+	}
+	return ""
 }
 
 // ConfirmationRequired is the error detail of an Invoke that needs confirmation.
@@ -1794,7 +1805,7 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x12\x12\n" +
 	"\x04code\x18\x03 \x01(\tR\x04code\x12=\n" +
 	"\theartbeat\x18\x04 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\x12\x18\n" +
-	"\acleared\x18\x05 \x01(\bR\acleared\"\xb2\x02\n" +
+	"\acleared\x18\x05 \x01(\bR\acleared\"\xcf\x02\n" +
 	"\x15InvokeCommandResponse\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x1f\n" +
 	"\vresult_json\x18\x02 \x01(\tR\n" +
@@ -1805,7 +1816,8 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\n" +
 	"layout_tab\x18\x06 \x01(\tR\tlayoutTab\x122\n" +
 	"\x05asked\x18\a \x01(\v2\x1c.codefoundry.v1.PageQuestionR\x05asked\x12\x1d\n" +
-	"\asettled\x18\b \x01(\x04H\x00R\asettled\x88\x01\x01B\n" +
+	"\asettled\x18\b \x01(\x04H\x00R\asettled\x88\x01\x01\x12\x1b\n" +
+	"\tundo_json\x18\t \x01(\tR\bundoJsonB\n" +
 	"\n" +
 	"\b_settled\"\xa7\x04\n" +
 	"\x14ConfirmationRequired\x12\x18\n" +

@@ -18,6 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/undo"
 )
 
 // ProjectSource is the part of the project store workspaces need: resolving member
@@ -108,9 +109,9 @@ func (m *Manager) rebuild(events ...Event) {
 }
 
 // commit persists w, publishes the snapshot and emits Updated. Callers hold m.mu.
-func (m *Manager) commit(ctx context.Context, w Workspace) (Workspace, error) {
+func (m *Manager) commit(ctx context.Context, w Workspace, parts ...undo.Part) (Workspace, error) {
 	w = withContents(w)
-	if err := saveWorkspace(context.WithoutCancel(ctx), m.opts.DB, w); err != nil {
+	if err := saveWorkspace(context.WithoutCancel(ctx), m.opts.DB, w, parts); err != nil {
 		return Workspace{}, err
 	}
 	m.byID[w.ID] = w
@@ -303,6 +304,11 @@ func (m *Manager) Edit(ctx context.Context, ref string, e Edit) (Workspace, erro
 	if err != nil {
 		return Workspace{}, err
 	}
+	if e.Undoing != nil {
+		if where, why := StandsIn(before, true, *e.Undoing, m.opts.Projects.Snapshot()); where != undo.AsLeft {
+			return Workspace{}, fmt.Errorf("%w: %s", undo.ErrMoved, cmp.Or(why, "it is as it was before already"))
+		}
+	}
 	w := before
 	w.Members = slices.Clone(w.Members)
 	remove, err := m.takenOut(w, e.Remove, add)
@@ -341,7 +347,7 @@ func (m *Manager) Edit(ctx context.Context, ref string, e Edit) (Workspace, erro
 			return Workspace{}, err
 		}
 	}
-	saved, err := m.commit(ctx, w)
+	saved, err := m.commit(ctx, w, Changes(before, w)...)
 	if err != nil {
 		if root != "" {
 			m.relink(before)

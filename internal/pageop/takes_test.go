@@ -178,6 +178,7 @@ var takes = map[string]struct {
 	"workspace.new":    {0, "a record; with ask, the user's answer in the New Workspace dialog first"},
 	"workspace.remove": {0, "a record and the workspace's own folder"},
 	"workspace.rename": {0, "a record"},
+	"undo.run":         {0, "records, each put back by a verb that writes a record"},
 
 	// thread.Options: Claude gets CloseTimeout (10 s) to end by itself, StartTimeout (15 s) to
 	// start, ControlTimeout (10 s) for each request, and SendTimeout (30 s) to take a message;
