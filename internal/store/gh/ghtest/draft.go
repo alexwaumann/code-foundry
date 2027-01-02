@@ -100,7 +100,8 @@ func (s *Store) SetPullRequestAutoMerge(_ context.Context, slug string, number i
 		return refused("cannot be merged with " + string(r.Method))
 	case r.ExpectedHeadSHA != "" && r.ExpectedHeadSHA != d.PullRequest.HeadSHA:
 		s.mu.Unlock()
-		return gh.AutoMergeResult{}, refuse.Changed("%w: pull request #%d changed since it was shown; refresh and try again", gh.ErrFailedPrecondition, number)
+		return gh.AutoMergeResult{}, refuse.Changed("%w: pull request #%d has new commits since it was shown (head %.7s, shown %.7s), so auto-merge was not turned on; look at them before you turn it on",
+			gh.ErrFailedPrecondition, number, d.PullRequest.HeadSHA, r.ExpectedHeadSHA)
 	}
 	d.AutoMerge, d.AutoMergeMethod = r.Enabled, r.Method
 	s.detail.full[key] = d

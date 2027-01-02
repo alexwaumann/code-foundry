@@ -371,7 +371,7 @@ describe("a refusal", () => {
     // The daemon announces what its fresh read found.
     await change(142, (d) => d);
     expect(byTestId("pr-merge-dialog-moved").textContent).toBe("New commits since this opened (5eb1d0a → bbbbbbb)");
-    expect(byTestId("pr-merge-dialog-error").textContent).toMatch(/^pull request #142 changed on GitHub since it was loaded/);
+    expect(byTestId("pr-merge-dialog-error").textContent).toBe("pull request #142 has new commits since it was shown (head bbbbbbb, shown 5eb1d0a), so nothing was merged; look at them before you merge it");
 
     await arm();
     fireEvent.click(confirm());

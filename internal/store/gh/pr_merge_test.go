@@ -130,7 +130,7 @@ func TestMergePullRequest(t *testing.T) {
 				}
 				g.edit("PR_1", func(p *PullRequest) { p.HeadSHA = "pushed-since" })
 			},
-			err: ErrFailedPrecondition, errHas: "changed on GitHub since it was loaded (branch-1 has new commits); refresh",
+			err: ErrFailedPrecondition, errHas: "pull request #1 has new commits on branch-1 since it was shown, so nothing was merged; look at them before you merge it",
 			mutations: 1},
 		{name: "merged: refused after a fresh look, no mutation", number: 3, req: MergeRequest{Method: MergeSquash},
 			err: ErrFailedPrecondition, errHas: "pull request #3: It is merged already"},
@@ -183,12 +183,12 @@ func TestMergePullRequest(t *testing.T) {
 			setup: func(g *fakeGitHub, _ *fakeWriter, _ *Store) {
 				g.refuseMerges("", "Head branch was modified. Review and try the merge again.")
 			},
-			err: ErrFailedPrecondition, errHas: "changed on GitHub since it was loaded (branch-1 has new commits)", mutations: 1},
+			err: ErrFailedPrecondition, errHas: "has new commits on branch-1 since it was shown", mutations: 1},
 		{name: "base moved", number: 1, req: MergeRequest{Method: MergeSquash},
 			setup: func(g *fakeGitHub, _ *fakeWriter, _ *Store) {
 				g.refuseMerges("UNPROCESSABLE", "Base branch was modified. Review and try the merge again.")
 			},
-			err: ErrFailedPrecondition, errHas: "its base branch main changed on GitHub during the merge; refresh", mutations: 1},
+			err: ErrFailedPrecondition, errHas: "its base branch main changed on GitHub just then, so nothing was merged; look at it again before you merge it", mutations: 1},
 		{name: "NOT_FOUND keeps its kind", number: 1, req: MergeRequest{Method: MergeSquash},
 			setup: func(g *fakeGitHub, _ *fakeWriter, _ *Store) {
 				g.refuseMerges("NOT_FOUND", "Could not resolve to a node")
@@ -361,13 +361,13 @@ func TestMergePullRequestExpectedHead(t *testing.T) {
 				g.edit("PR_1", func(p *PullRequest) { p.HeadSHA = pushed })
 				clk.advance(s.config().PollInterval)
 			},
-			expected: shown, err: "pull request #1 changed since it was shown (head bbbbbbb, shown 0000000); refresh and try again"},
+			expected: shown, err: "pull request #1 has new commits since it was shown (head bbbbbbb, shown 0000000), so nothing was merged; look at them before you merge it"},
 		{name: "stale cache refetched with new commits: refused",
 			before: func(g *fakeGitHub, s *Store, _ *testClock) {
 				g.edit("PR_1", func(p *PullRequest) { p.HeadSHA = pushed })
 				s.full.markStale(fullKey{"o/r", 1})
 			},
-			expected: shown, err: "changed since it was shown"},
+			expected: shown, err: "has new commits since it was shown (head bbbbbbb, shown 0000000), so nothing was merged"},
 		{name: "cache behind the client: a fresh look agrees, merged",
 			before: func(g *fakeGitHub, _ *Store, _ *testClock) {
 				g.edit("PR_1", func(p *PullRequest) { p.HeadSHA = pushed })

@@ -177,7 +177,7 @@ func TestSetPullRequestAutoMerge(t *testing.T) {
 			calls: []string{"EnableAutoMerge PR_1 SQUASH " + head1}},
 		{name: "the shown head is not GitHub's: refused, no mutation", number: 1,
 			req: AutoMergeChange{Enabled: true, Method: MergeSquash, ExpectedHeadSHA: strings.Repeat("a", 40)},
-			err: ErrFailedPrecondition, errHas: "changed since it was shown"},
+			err: ErrFailedPrecondition, errHas: "has new commits since it was shown (head " + head1[:7] + ", shown aaaaaaa), so auto-merge was not turned on; look at them before you turn it on"},
 		{name: "head moved since the detail was fetched: GitHub refuses", number: 1, req: AutoMergeChange{Enabled: true, Method: MergeSquash},
 			setup: func(g *fakeGitHub, s *Store) {
 				if _, err := s.FullPullRequest(ctx, "o/r", 1, false); err != nil {
@@ -185,7 +185,7 @@ func TestSetPullRequestAutoMerge(t *testing.T) {
 				}
 				g.edit("PR_1", func(p *PullRequest) { p.HeadSHA = "pushed-since" })
 			},
-			err: ErrFailedPrecondition, errHas: "changed on GitHub since it was loaded",
+			err: ErrFailedPrecondition, errHas: "has new commits on branch-1 since it was shown, so auto-merge was not turned on; look at them before you turn it on",
 			calls: []string{"EnableAutoMerge PR_1 SQUASH " + head1}},
 		{name: "FORBIDDEN is permission denied", number: 1, req: AutoMergeChange{Enabled: true, Method: MergeSquash},
 			setup: func(g *fakeGitHub, _ *Store) {

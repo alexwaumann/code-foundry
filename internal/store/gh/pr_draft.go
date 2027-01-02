@@ -169,8 +169,8 @@ func (s *Store) SetPullRequestAutoMerge(ctx context.Context, slug string, number
 		}
 		if headDiffers(&d, mr) {
 			s.invalidateFull(ctx, k)
-			return AutoMergeResult{}, refuse.Changed("%w: pull request #%d changed since it was shown (head %s, shown %s); refresh and try again",
-				ErrFailedPrecondition, k.number, short(pr.HeadSHA), short(r.ExpectedHeadSHA))
+			return AutoMergeResult{}, refuse.Changed("%w: pull request #%d has new commits since it was shown (head %s, shown %s), so %s; look at them before you %s",
+				ErrFailedPrecondition, k.number, short(pr.HeadSHA), short(r.ExpectedHeadSHA), autoMergeSaid.notDone, autoMergeSaid.do)
 		}
 		head := pr.HeadSHA
 		if r.ExpectedHeadSHA != "" {
@@ -307,7 +307,7 @@ func autoMergeRefusal(d *FullPullRequest, r AutoMergeChange) string {
 // and says what to do about a pull request GitHub could merge right away ("Pull request
 // is in clean status": auto-merge only waits for requirements that are not met yet).
 func autoMergeRefused(k fullKey, pr *PullRequest, pe *PartialError) error {
-	err := mergeRefused(k, pr, pe)
+	err := mergeRefused(k, pr, pe, autoMergeSaid)
 	if !errors.Is(err, ErrFailedPrecondition) {
 		return err
 	}

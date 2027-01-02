@@ -58,7 +58,7 @@ func TestSetPullRequestCheckbox(t *testing.T) {
 			want:  CheckboxResult{Changed: true, Message: "Unchecked task 2 on #1"}, ops: []string{"read PR_1", "write PR_1"},
 			written: "New intro\n\n- [x] one\n- [ ] two\n\nNew end\n", event: true},
 		{name: "the item changed: refused, nothing sent, clients re-read", number: 1, req: CheckboxChange{Index: 0, Text: "shown", Checked: true},
-			err: ErrFailedPrecondition, errHas: `pull request #1 has a different task 1 in its description now ("one", was "shown"); look again and retry`,
+			err: ErrFailedPrecondition, errHas: `pull request #1 has a different task 1 in its description now ("one", was "shown"), so no box was changed; look at the description again`,
 			ops: []string{"read PR_1"}, event: true},
 		{name: "the item moved: refused", number: 1, req: CheckboxChange{Index: 0, Text: "two", Checked: true},
 			err: ErrFailedPrecondition, errHas: "has a different task 1", ops: []string{"read PR_1"}, event: true},

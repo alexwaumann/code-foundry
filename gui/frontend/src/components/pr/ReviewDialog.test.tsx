@@ -299,7 +299,7 @@ describe("a refusal", () => {
     // The daemon announces what its fresh read found.
     await change(139, (d) => d);
     expect(byTestId("pr-review-dialog-reason").textContent).toBe("New commits since this opened (a139000 → bbbbbbb): look at them, then open the review again");
-    expect(byTestId("pr-review-dialog-error").textContent).toMatch(/^pull request #139 has new commits since it was shown/);
+    expect(byTestId("pr-review-dialog-error").textContent).toBe("pull request #139 has new commits since it was shown (head bbbbbbb, shown a139000), so nothing was posted; look at them before you review it");
   });
 
   it("goes when the pull request changes", async () => {

@@ -64,7 +64,7 @@ func TestPullRequestMerge(t *testing.T) {
 			wantErr: command.ErrInvalidArgs},
 		{name: "head moved passes through", args: args("method", "squash"), confirmed: true,
 			backend: func(g *commandtest.Gh) {
-				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("pull request #142 changed on GitHub since it was loaded"))
+				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("pull request #142 has new commits on feature since it was shown, so nothing was merged; look at them before you merge it"))
 			},
 			wantReq: command.MergePullRequestParams{RepoSlug: "o/r", Number: 142, Method: methodSquash, ExpectedHeadSHA: shown}, wantCode: connect.CodeFailedPrecondition},
 		{name: "no write access passes through", args: args("method", "squash"), confirmed: true,

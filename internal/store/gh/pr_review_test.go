@@ -473,7 +473,7 @@ func TestReviewBoundToCommit(t *testing.T) {
 			push(w)
 			read(w, false)
 			err := approve(w, shown)
-			if !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), "#1 has new commits since it was shown (head bbbbbbb, shown 0000000)") {
+			if !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), "#1 has new commits since it was shown (head bbbbbbb, shown 0000000), so nothing was posted; look at them before you review it") {
 				w.t.Errorf("err = %v", err)
 			}
 			if d := read(w, false); d.PullRequest.HeadSHA != pushed || d.Refreshing {
