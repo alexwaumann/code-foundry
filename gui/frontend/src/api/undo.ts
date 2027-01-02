@@ -5,7 +5,7 @@
  */
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { UndoEvent } from "@/gen/codefoundry/v1/undo_pb";
-import type { UndoItem } from "@/pagelib/operations";
+import type { UndoItem, UndoStands } from "@/pagelib/operations";
 
 export interface UndoView {
   /** What undo.run takes. */
@@ -18,6 +18,9 @@ export interface UndoView {
   loses?: string;
   /** Until when it can be taken back; absent while it lasts as long as what it puts back. */
   expiresAtMs?: number;
+  /** For one that lasts as long as what it puts back: whether that stands as the change left it, and else why. */
+  stands?: UndoStands;
+  why?: string;
 }
 
 /** The fields that an answer's undo and an item of undo.list have alike (pageapi.Undo). */
@@ -39,7 +42,13 @@ export function undoOf(json: string): UndoView | undefined {
   }
 }
 
+const STANDS: readonly string[] = ["as-left", "as-before", "moved", "gone"] satisfies UndoStands[];
+const isStands = (s: string): s is UndoStands => STANDS.includes(s);
+
 /** The undo source's event: every undo the user may still take back, the newest first. */
 export function toUndoEventView(e: UndoEvent): UndoView[] {
-  return e.undos.map((u) => ({ id: u.id, label: u.label, action: u.action || "Undo", ...(u.loses && { loses: u.loses }), ...(u.expiresAt && { expiresAtMs: timestampMs(u.expiresAt) }) }));
+  return e.undos.map((u) => ({
+    id: u.id, label: u.label, action: u.action || "Undo", ...(u.loses && { loses: u.loses }), ...(u.expiresAt && { expiresAtMs: timestampMs(u.expiresAt) }),
+    ...(isStands(u.stands) && { stands: u.stands }), ...(u.why && { why: u.why }),
+  }));
 }

@@ -62,6 +62,14 @@ func (f *Fake) Update(ctx context.Context, partial map[string]string) (*settings
 	return f.store.Update(ctx, partial)
 }
 
+// UpdateIf implements settings.Service; it records the write in Updates, as Update does.
+func (f *Fake) UpdateIf(ctx context.Context, key, want, value string) (*settings.Snapshot, error) {
+	f.mu.Lock()
+	f.Updates = append(f.Updates, map[string]string{key: value})
+	f.mu.Unlock()
+	return f.store.UpdateIf(ctx, key, want, value)
+}
+
 // SetThemes tells the store which themes the theme slots can name (as the user theme
 // store does in the daemon).
 func (f *Fake) SetThemes(themes theme.Set) { f.store.SetThemes(themes) }

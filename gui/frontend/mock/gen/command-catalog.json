@@ -12700,7 +12700,9 @@
         "theme.applied",
         "theme.previous",
         "theme.previousVersion",
-        "theme.previousGone"
+        "theme.previousGone",
+        "theme.undoId",
+        "theme.undone"
       ]
     },
     {
@@ -13764,7 +13766,9 @@
         "theme.applied",
         "theme.previous",
         "theme.previousVersion",
-        "theme.previousGone"
+        "theme.previousGone",
+        "theme.undoId",
+        "theme.undone"
       ]
     },
     {
@@ -14768,6 +14772,8 @@
         "item.theme.previous",
         "item.theme.previousVersion",
         "item.theme.previousGone",
+        "item.theme.undoId",
+        "item.theme.undone",
         "permission",
         "threadAsk"
       ]
@@ -15598,6 +15604,8 @@
         "items.theme.previous",
         "items.theme.previousVersion",
         "items.theme.previousGone",
+        "items.theme.undoId",
+        "items.theme.undone",
         "before",
         "after",
         "mark",
@@ -16163,6 +16171,8 @@
         "item.theme.previous",
         "item.theme.previousVersion",
         "item.theme.previousGone",
+        "item.theme.undoId",
+        "item.theme.undone",
         "terminal",
         "terminal.name",
         "terminal.folder",
@@ -16355,6 +16365,8 @@
         "item.theme.previous",
         "item.theme.previousVersion",
         "item.theme.previousGone",
+        "item.theme.undoId",
+        "item.theme.undone",
         "pending",
         "pending.threadId",
         "pending.threadName",
@@ -16914,6 +16926,8 @@
         "item.theme.previous",
         "item.theme.previousVersion",
         "item.theme.previousGone",
+        "item.theme.undoId",
+        "item.theme.undone",
         "thread",
         "thread.id",
         "thread.projectId",
@@ -17881,7 +17895,9 @@
         "items.loses",
         "items.expiresAt",
         "items.command",
-        "items.createdAt"
+        "items.createdAt",
+        "items.stands",
+        "items.why"
       ]
     },
     {

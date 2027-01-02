@@ -21,6 +21,9 @@ type SettingsBackend interface {
 	Get(context.Context) (*v1.SettingsSnapshot, error)
 	// Update writes values ("" resets a key) and answers the settings after it.
 	Update(context.Context, map[string]string) (*v1.SettingsSnapshot, error)
+	// UpdateIf writes one key only while it holds want, else Aborted: a way back that must not
+	// overwrite a change made since.
+	UpdateIf(ctx context.Context, key, want, value string) (*v1.SettingsSnapshot, error)
 }
 
 // RevealFunc shows a file in Finder.

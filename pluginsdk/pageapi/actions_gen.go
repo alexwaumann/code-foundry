@@ -179,7 +179,7 @@ var (
 	// ThemeRestore is theme.restore.
 	ThemeRestore = action[ThemeRestoreArgs, *ThemeSaved]("theme.restore", AnyPage, changes("settings.get", "theme.list"), "Put back an earlier version of one of your themes: each save keeps the version it replaces (the last 10). A theme card's Undo runs it when the save changed the colors of the theme in use.")
 	// ThemeSave is theme.save.
-	ThemeSave = action[ThemeSaveArgs, *ThemeSaved]("theme.save", AnyPage, changes("settings.get", "theme.list"), "Save a theme file as one of your themes. It replaces yours with the same id (the version it replaces is kept for Undo); a curated id is refused. From a thread, the file records the thread as createdBy, and replacing a theme the thread did not make needs replace. apply also makes it the dark or light theme, per its scheme.")
+	ThemeSave = action[ThemeSaveArgs, *ThemeSaved]("theme.save", AnyPage, changes("settings.get", "theme.list", "thread.read", "undo.list"), "Save a theme file as one of your themes. It replaces yours with the same id (the version it replaces is kept for Undo); a curated id is refused. From a thread, the file records the thread as createdBy, and replacing a theme the thread did not make needs replace. apply also makes it the dark or light theme, per its scheme.")
 	// ThemeSet is theme.set.
 	ThemeSet = action[ThemeSetArgs, *Theme]("theme.set", AnyPage, changes("settings.get", "theme.list"), "Use a theme, a curated one or one of yours, for its scheme: the dark slot for a dark theme, the light slot for a light one. Run theme list for the ids.")
 	// ThreadAsk is thread.ask.
@@ -237,7 +237,7 @@ var (
 	// ThreadVisualAdd is thread.visual.add.
 	ThreadVisualAdd = action[ThreadVisualAddArgs, *VisualResult]("thread.visual.add", AnyPage, changes("thread.read"), "Append an immutable HTML visual to a reply. What it may hold: the code-foundry skill's reference/rendering.md.")
 	// UndoRun is undo.run.
-	UndoRun = action[UndoRunArgs, *UndoRan]("undo.run", AnyPage, changes("dictation.vocabulary.list", "project.list", "undo.list", "workspace.list"), "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.")
+	UndoRun = action[UndoRunArgs, *UndoRan]("undo.run", AnyPage, changes("dictation.vocabulary.list", "project.list", "settings.get", "theme.list", "thread.read", "undo.list", "workspace.list"), "Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you.")
 	// UsageOpen is usage.open.
 	UsageOpen = action[UsageOpenArgs, *ShownInWindows]("usage.open", AnyPage, changes(), "Show the Usage page in every app window: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers.")
 	// WorkspaceEdit is workspace.edit.

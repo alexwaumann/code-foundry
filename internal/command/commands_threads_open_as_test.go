@@ -75,6 +75,10 @@ func (s *oneSetting) Update(_ context.Context, values map[string]string) (*v1.Se
 	return &v1.SettingsSnapshot{Values: s.updated}, nil
 }
 
+func (s *oneSetting) UpdateIf(ctx context.Context, key, _, value string) (*v1.SettingsSnapshot, error) {
+	return s.Update(ctx, map[string]string{key: value})
+}
+
 // thread.open under the three settings: tabs adds a tab, panes replaces the thread shown or
 // opens beside with --beside or from a parent with --from, single replaces always and refuses
 // --beside with an error that names the setting and what to do.

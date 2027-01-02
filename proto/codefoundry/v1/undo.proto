@@ -29,4 +29,9 @@ message Undo {
   // How much of the change it puts back: exact, compensating or retry.
   string class = 7;
   google.protobuf.Timestamp created_at = 8;
+  // For one without expires_at, which lasts as long as what it puts back: whether that stands as
+  // the change left it (as-left), as it was before (as-before), moved or gone. Empty otherwise.
+  string stands = 9;
+  // Why it stands so, unless as-left.
+  string why = 10;
 }

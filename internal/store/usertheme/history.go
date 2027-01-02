@@ -103,6 +103,10 @@ func (s *Store) readAllHistory() map[string][]string {
 func (s *Store) Restore(id, version string) (Saved, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.restoreLocked(id, version)
+}
+
+func (s *Store) restoreLocked(id, version string) (Saved, error) {
 	if !theme.ValidID(id) || !versionFile.MatchString(version+Ext) {
 		return Saved{}, fmt.Errorf("%w: no version %q of %q", ErrNotFound, version, id)
 	}

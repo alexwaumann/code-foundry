@@ -22,6 +22,7 @@ import (
 type undoFixture struct {
 	m   *undo.Manager
 	do  func(label, principal string) *undo.Undo
+	rec func(undo.Plan) *undo.Undo
 	evs codefoundryv1connect.EventServiceClient
 }
 
@@ -30,9 +31,9 @@ func newUndoFixture(t *testing.T) undoFixture {
 	db, b := dbtest.Open(t), bus.New()
 	m := undo.New(undo.Options{DB: db, Bus: b})
 	// record makes an undo as a store's act does: in the act's transaction, then Made.
-	record := func(label, principal string) *undo.Undo {
+	record := func(p undo.Plan) *undo.Undo {
 		t.Helper()
-		ctx := undo.WithRecorder(context.Background(), m.Recorder(undo.Plan{Command: "workspace.rename", Principal: principal, Class: undo.Exact, Label: label}))
+		ctx := undo.WithRecorder(context.Background(), m.Recorder(p))
 		tx, err := db.BeginTx(ctx, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -56,7 +57,10 @@ func newUndoFixture(t *testing.T) undoFixture {
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return undoFixture{m: m, do: record, evs: codefoundryv1connect.NewEventServiceClient(srv.Client(), srv.URL)}
+	do := func(label, principal string) *undo.Undo {
+		return record(undo.Plan{Command: "workspace.rename", Principal: principal, Class: undo.Exact, Label: label})
+	}
+	return undoFixture{m: m, do: do, rec: record, evs: codefoundryv1connect.NewEventServiceClient(srv.Client(), srv.URL)}
 }
 
 // The source sends every undo the user may take back, a thread's too, the newest first, on
@@ -72,17 +76,11 @@ func TestUndoEventSource(t *testing.T) {
 	}
 	next := func() []string {
 		t.Helper()
-		for stream.Receive() {
-			if m := stream.Msg(); m.GetHeartbeat() == nil {
-				var labels []string
-				for _, u := range m.GetUndo().GetUndos() {
-					labels = append(labels, u.GetLabel())
-				}
-				return labels
-			}
+		var labels []string
+		for _, u := range nextUndos(t, stream) {
+			labels = append(labels, u.GetLabel())
 		}
-		t.Fatalf("stream ended: %v", stream.Err())
-		return nil
+		return labels
 	}
 	if got := next(); !slices.Equal(got, []string{older.Label}) {
 		t.Fatalf("snapshot = %q", got)
@@ -97,6 +95,55 @@ func TestUndoEventSource(t *testing.T) {
 	}
 	if got := next(); !slices.Equal(got, []string{newer.Label}) {
 		t.Fatalf("after taking one = %q", got)
+	}
+}
+
+// nextUndos is the undos of the stream's next undo event.
+func nextUndos(t *testing.T, stream *connect.ServerStreamForClient[v1.Event]) []*v1.Undo {
+	t.Helper()
+	for stream.Receive() {
+		if m := stream.Msg(); m.GetHeartbeat() == nil {
+			return m.GetUndo().GetUndos()
+		}
+	}
+	t.Fatalf("stream ended: %v", stream.Err())
+	return nil
+}
+
+// slotRules say where a lasting undo's part stands, as a theme's slot would.
+type slotRules struct {
+	where undo.Where
+	why   string
+}
+
+func (r *slotRules) Stands(context.Context, undo.Undo, undo.Part) (undo.Where, string) {
+	return r.where, r.why
+}
+func (*slotRules) Finish(context.Context, undo.Undo, undo.Part) {}
+
+// An undo that lasts as long as what it puts back reaches the window with where that stands: once
+// the thing moves under it, the next event says moved and why, so that a card offers no Undo then.
+func TestUndoEventSaysWhereALastingUndoStands(t *testing.T) {
+	f := newUndoFixture(t)
+	rules := &slotRules{where: undo.AsLeft}
+	f.m.SetRules(rules)
+	u := f.rec(undo.Plan{Command: "theme.save", Principal: undo.User, Class: undo.Exact, Label: "Made Lead's the dark theme", For: -1})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stream, err := f.evs.Watch(ctx, connect.NewRequest(&v1.WatchEventsRequest{Sources: []v1.EventSource{v1.EventSource_EVENT_SOURCE_UNDO}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := nextUndos(t, stream)
+	if len(got) != 1 || got[0].GetId() != u.ID || got[0].GetStands() != "as-left" || got[0].GetWhy() != "" || got[0].GetExpiresAt() != nil {
+		t.Fatalf("snapshot = %v, want the undo as left with no expiry", got)
+	}
+
+	rules.where, rules.why = undo.Moved, "the dark theme is Tide Pool now"
+	f.m.Recheck(context.Background())
+	got = nextUndos(t, stream)
+	if len(got) != 1 || got[0].GetStands() != "moved" || got[0].GetWhy() != rules.why {
+		t.Fatalf("after the slot moved = %v, want moved and why", got)
 	}
 }
 

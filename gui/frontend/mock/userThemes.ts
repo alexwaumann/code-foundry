@@ -29,6 +29,7 @@ import { goQuote } from "./invoke";
 import { plural } from "./areas/lifecycleWords";
 import type { World } from "./world";
 import { isThemeSlot } from "./theme";
+import type { Standing } from "./undos";
 
 export type ThemeEventInit = MessageInitShape<typeof ThemeEventSchema>;
 type SnapshotInit = MessageInitShape<typeof ThemeSnapshotSchema>;
@@ -36,6 +37,18 @@ type UserThemeInit = MessageInitShape<typeof UserThemeSchema>;
 type IntentInit = MessageInitShape<typeof UiIntentSchema>;
 
 const DIR = "/Users/dev/.code-foundry/themes";
+
+/** usertheme.Change: what a thread's save changed in its scheme's slot, which its card's undo puts back. */
+export interface ThemeChange {
+  scheme: ThemeScheme;
+  /** The theme the save left in the slot. */
+  theme: string;
+  /** Its colours as the save left them. */
+  paint: string;
+  /** What the slot showed before: another theme, or `theme` with `version`. */
+  previous: string;
+  version: string;
+}
 
 export interface MockUserTheme extends ThemeFile {
   from: string;
@@ -297,8 +310,8 @@ export class MockThemes {
       setSlot: (scheme: ThemeScheme, id: string) => void;
       /** themeSchemeNote for a scheme's slot as the settings are now (theme.delete's "now" line). */
       slotNote?: (scheme: ThemeScheme) => string;
-      /** theme.save: appends the card. */
-      card?: (threadId: string, card: { theme: UserThemeInit; applied: boolean; previous: string; previousVersion: string; previousGone: boolean }) => void;
+      /** theme.save: appends the card, with the undo of change when there is something to put back. */
+      card?: (threadId: string, card: { theme: UserThemeInit; applied: boolean; previous: string; previousVersion: string; previousGone: boolean }, change?: ThemeChange) => void;
       /** Shows a toast in the window (UiIntent). */
       emit?: (intent: IntentInit) => void;
       /** The app windows open (Emitter.Windows): with none, a save waits for no contrast report. */
@@ -444,11 +457,11 @@ export class MockThemes {
 
   /**
    * What theme save does after the write when it runs from a thread, like the daemon's
-   * showThemeCard: the card (applied when --apply, or when the slot already had it; its
-   * Undo what the slot showed just before: another theme, or the version this save replaced)
-   * and, when the save changed what the slot shows (another theme, or new colours: `was` is
-   * the file before), the "<name> applied to <scheme>" toast with Undo and Edit, which a
-   * window on the Themes page skips.
+   * showThemeCard: the card (applied when --apply, or when the slot already had it; what the
+   * slot showed just before: another theme, or the version this save replaced, whose undo the
+   * card offers: mock/themeUndo.ts) and, when the save changed what the slot shows (another
+   * theme, or new colours: `was` is the file before), the "<name> applied to <scheme>" toast
+   * with Edit, which a window on the Themes page skips.
    */
   private fromThread(threadId: string, t: MockUserTheme, apply: boolean, before: string, was: MockUserTheme | undefined, previousVersion: string): void {
     const applied = apply || before === t.id;
@@ -458,21 +471,61 @@ export class MockThemes {
     if (applied && before && before !== t.id) previous = before;
     else if (applied && before === t.id && was && paint(was) !== paint(t)) [previous, version] = [t.id, previousVersion];
     const gone = previous !== "" && previous === t.id && !version;
-    this.deps.card?.(threadId, { theme: protoOf(t, ""), applied, previous, previousVersion: version, previousGone: gone });
+    const change = previous && !gone ? { scheme: t.scheme, theme: t.id, paint: paint(t), previous, version } : undefined;
+    this.deps.card?.(threadId, { theme: protoOf(t, ""), applied, previous, previousVersion: version, previousGone: gone }, change);
     if (!applied || !repaint) return;
-    const edit = { link: `theme-edit:${t.id}`, label: "Edit" };
-    const undo = previous && !gone ? { link: `theme-undo:${t.scheme}:${t.id}:${previous}${version ? `:${version}` : ""}`, label: "Undo" } : null;
     this.deps.emit?.({
       intent: {
         case: "notify",
-        value: {
-          level: UiIntent_Notify_Level.INFO,
-          title: `${t.name} applied to ${t.scheme}`,
-          unlessShowing: "themes",
-          ...(undo ? { link: undo.link, linkLabel: undo.label, secondaryLink: edit.link, secondaryLinkLabel: edit.label } : { link: edit.link, linkLabel: edit.label }),
-        },
+        value: { level: UiIntent_Notify_Level.INFO, title: `${t.name} applied to ${t.scheme}`, unlessShowing: "themes", link: `theme-edit:${t.id}`, linkLabel: "Edit" },
       },
     });
+  }
+
+  /** The change of a save that moved id's slot off previous, as the save left it now; undefined for no theme id. */
+  changeOf(id: string, previous: string): ThemeChange | undefined {
+    const t = this.user.find((u) => u.id === id);
+    return t && { scheme: t.scheme, theme: t.id, paint: paint(t), previous, version: "" };
+  }
+
+  /** The name of a theme, the id for one that is none. */
+  private nameOf(id: string): string {
+    return this.user.find((u) => u.id === id)?.name ?? themeById.get(id)?.name ?? id;
+  }
+
+  /** usertheme.Snapshot.Stands: where the slot and the themes stand beside c. */
+  undoStands(c: ThemeChange): Standing {
+    const slot = this.deps.slot(c.scheme);
+    const own = c.previous === c.theme;
+    const cur = this.user.find((u) => u.id === c.theme);
+    const name = this.nameOf(c.theme);
+    if (own && cur && slot === c.theme && versionOf(cur) === c.version) return { stands: "as-before", why: `${name} has its previous colors again` };
+    if (!own && slot === c.previous) return { stands: "as-before", why: `the ${c.scheme} theme is ${this.nameOf(c.previous)} again` };
+    // A file that is there but does not load is not gone: a fix brings it back.
+    const broken = (id: string) => this.issues.find((is) => is.file.toLowerCase() === `${id}.json`.toLowerCase());
+    const bad = (id: string): Standing | undefined => {
+      const is = broken(id);
+      return is && { stands: "moved", why: `${id} does not load now: ${is.message}` };
+    };
+    if (!cur) return bad(c.theme) ?? { stands: "gone", why: `${c.theme} was deleted` };
+    if (slot !== c.theme) return { stands: "moved", why: `the ${c.scheme} theme is ${this.nameOf(slot)} now` };
+    if (paint(cur) !== c.paint) return { stands: "moved", why: `the colors of ${name} changed since` };
+    if (own && !(this.history.get(c.theme) ?? []).some((h) => versionOf(h) === c.version)) return { stands: "gone", why: `the previous colors of ${name} are no longer kept` };
+    if (!own && !this.user.some((u) => u.id === c.previous) && !curated.some((t) => t.id === c.previous)) return bad(c.previous) ?? { stands: "gone", why: `${this.nameOf(c.previous)} was deleted` };
+    return { stands: "as-left", why: "" };
+  }
+
+  /** usertheme.Store.PutBack: c back, only while it stands as the save left it. */
+  putBack(c: ThemeChange): { done: string[]; refused: { part: string; code: string; error: string }[] } {
+    const s = this.undoStands(c);
+    if (s.stands === "as-before") return { done: [c.theme], refused: [] };
+    if (s.stands !== "as-left") return { done: [], refused: [{ part: c.theme, code: s.stands === "moved" ? "changed" : "not-found", error: s.why }] };
+    if (c.previous !== c.theme) this.deps.setSlot(c.scheme, c.previous);
+    else {
+      const kept = (this.history.get(c.theme) ?? []).find((h) => versionOf(h) === c.version);
+      if (kept) this.save({ ...kept });
+    }
+    return { done: [c.theme], refused: [] };
   }
 
   /**

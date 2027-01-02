@@ -1733,7 +1733,7 @@ export interface CommandTypes {
     /** The version to put back (a theme card's previous_version) */
     version: string;
   }, ThemeSaved | null];
-  /** Save a theme file as one of your themes. It replaces yours with the same id (the version it replaces is kept for Undo); a curated id is refused. From a thread, the file records the thread as createdBy, and replacing a theme the thread did not make needs replace. apply also makes it the dark or light theme, per its scheme. The result waits for the page's watches of settings.get, theme.list. */
+  /** Save a theme file as one of your themes. It replaces yours with the same id (the version it replaces is kept for Undo); a curated id is refused. From a thread, the file records the thread as createdBy, and replacing a theme the thread did not make needs replace. apply also makes it the dark or light theme, per its scheme. The result waits for the page's watches of settings.get, theme.list, thread.read, undo.list. */
   "theme.save": [{
     /** The theme file itself, its JSON, instead of file */
     data?: string;
@@ -2116,7 +2116,7 @@ export interface CommandTypes {
     /** Default: yours */
     thread?: string;
   }, VisualResult | null];
-  /** Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you. The result waits for the page's watches of dictation.vocabulary.list, project.list, undo.list, workspace.list. */
+  /** Take a change back, as its answer's undo offered: each thing it touched is put back where it still stands as the change left it, and left as it is where something else changed it since. An undo is used once. The way back asks what its verbs would ask you. The result waits for the page's watches of dictation.vocabulary.list, project.list, settings.get, theme.list, thread.read, undo.list, workspace.list. */
   "undo.run": [{
     /** The undo's id (u-...), as the change's answer gave it, or undo list */
     undo: string;
@@ -6938,6 +6938,10 @@ export interface TranscriptTheme {
   previous?: string;
   previousVersion?: string;
   previousGone?: boolean;
+  /** The undo that puts back what it replaced, while undo.list has it (undo.run). */
+  undoId?: string;
+  /** That undo was used. */
+  undone?: boolean;
 }
 
 /** Model is the --model of pr.task and thread.edit and thread.new. */
@@ -7439,10 +7443,17 @@ export interface UndoItem {
   /** The verb that made the change. */
   command: string;
   createdAt?: string;
+  /** Only for an undo without expiresAt: whether what it took still stands as the change left it, worked out when the list changes and when what it took does. */
+  stands?: UndoStands;
+  /** With stands other than as-left: what the user reads of it, such as "the dark theme is Nord now". */
+  why?: string;
 }
 
 /** UndoClass says how much of a change its undo puts back. */
 export type UndoClass = "exact" | "compensating" | "retry";
+
+/** UndoStands is whether what a long-lived undo took stands as the change left it. */
+export type UndoStands = "as-left" | "as-before" | "moved" | "gone";
 
 /**
  * UndoRan is undo.run's result: what it put back, part by part. A part is one thing that the

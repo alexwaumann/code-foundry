@@ -47,6 +47,11 @@ type Manager struct {
 	// mu orders what changes a state, so that a row is read and written in one step.
 	mu    sync.Mutex
 	rules Rules
+	// onUndone is told of an undo that ended with everything back (OnUndone).
+	onUndone func(ctx context.Context, u Undo)
+	// stands is where each live undo without an expiry stood at the last Recheck, by id.
+	standsMu sync.Mutex
+	stands   map[string]Standing
 }
 
 // New returns a Manager over o.DB, whose migrations made the undos table.
@@ -135,6 +140,18 @@ func WithRecorder(ctx context.Context, r *Recorder) context.Context {
 func From(ctx context.Context) *Recorder {
 	r, _ := ctx.Value(recorderKey{}).(*Recorder)
 	return r
+}
+
+// Recorded is the id of the undo that ctx's call wrote, pending or live; "" for none. For a change
+// that shows its own undo, as a theme card does, before the call's answer carries it.
+func Recorded(ctx context.Context) string {
+	r := From(ctx)
+	if r == nil {
+		return ""
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.id
 }
 
 // Record writes the undo of ctx's call in tx, the transaction of its act, with a part for each
@@ -314,18 +331,22 @@ func (r *Recorder) Made(ctx context.Context) (*Undo, string) {
 	return &u, warning
 }
 
-// overBound is the live undos of principal past MaxLive, the oldest first. m.mu is held.
+// overBound is the live undos of principal past MaxLive, the oldest first. Those with an expiry and
+// those without are counted apart: one that lasts as long as what it puts back (a theme card's)
+// never ends one of the principal's short ones, and they cannot pile up either. m.mu is held.
 func (m *Manager) overBound(ctx context.Context, principal string) []Undo {
-	all, err := m.query(ctx, `WHERE state = ? AND principal = ? ORDER BY created_at DESC, rowid DESC`, string(Live), principal)
-	if err != nil {
-		m.log.Warn("undo: list for the bound", "principal", principal, "err", err)
-		return nil
+	var over []Undo
+	for _, lasting := range []string{`expires_at > 0`, `expires_at = 0`} {
+		all, err := m.query(ctx, `WHERE state = ? AND principal = ? AND `+lasting+` ORDER BY created_at DESC, rowid DESC`, string(Live), principal)
+		if err != nil {
+			m.log.Warn("undo: list for the bound", "principal", principal, "err", err)
+			continue
+		}
+		if len(all) > MaxLive {
+			over = append(over, all[MaxLive:]...)
+		}
 	}
-	if len(all) <= MaxLive {
-		return nil
-	}
-	over := all[MaxLive:]
-	slices.Reverse(over)
+	slices.SortFunc(over, func(a, b Undo) int { return a.CreatedAt.Compare(b.CreatedAt) })
 	return over
 }
 
@@ -355,23 +376,33 @@ func (m *Manager) usable(u Undo, by string) error {
 	return nil
 }
 
-// List is the live undos that by may use, the newest first.
+// List is the live undos that by may use, the newest first. One without an expiry says where what
+// it took stands (Undo.Stands).
 func (m *Manager) List(ctx context.Context, by string) ([]Undo, error) {
 	if by == "" {
 		return nil, nil
 	}
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	where, args := `WHERE state = ?`, []any{string(Live)}
 	if by != User {
 		where, args = where+` AND principal = ?`, append(args, by)
 	}
 	all, err := m.query(ctx, where+` ORDER BY created_at DESC, rowid DESC`, args...)
+	rules := m.rules
+	m.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}
 	now := m.now()
-	return slices.DeleteFunc(all, func(u Undo) bool { return !u.ExpiresAt.IsZero() && !now.Before(u.ExpiresAt) }), nil
+	all = slices.DeleteFunc(all, func(u Undo) bool { return !u.ExpiresAt.IsZero() && !now.Before(u.ExpiresAt) })
+	// Out of m.mu: a command's Stands reads its own store.
+	for i := range all {
+		if all[i].ExpiresAt.IsZero() {
+			s := standing(ctx, rules, all[i])
+			all[i].Stands = &s
+		}
+	}
+	return all, nil
 }
 
 // Take moves the live undo id to running for by, in the step that checks it: a second press,
@@ -433,8 +464,13 @@ func (m *Manager) End(ctx context.Context, id string, left []Part) error {
 		return err
 	}
 	u.State = to
+	back := false
 	if to == Used {
+		back = allBack(ctx, rules, u)
 		m.ended(ctx, rules, u)
+	}
+	if back {
+		m.undone(ctx, u)
 	}
 	m.changed(u)
 	return nil
@@ -453,10 +489,89 @@ func (m *Manager) Sweep(ctx context.Context) {
 		string(Used), string(Expired), m.now().Add(-kept).UnixMilli()); err != nil {
 		m.log.Warn("undo: forget the ended", "err", err)
 	}
+	lasting, err := m.query(ctx, `WHERE state = ? AND expires_at = 0 ORDER BY created_at`, string(Live))
+	if err != nil {
+		m.log.Warn("undo: sweep", "err", err)
+	}
+	rules := m.rules
 	m.mu.Unlock()
 	for _, u := range due {
 		m.expire(ctx, u)
 	}
+	// One that lasts as long as what it puts back ends once that is gone: it cannot stand again.
+	for _, u := range lasting {
+		if s := standing(ctx, rules, u); s.Where == Gone {
+			m.expire(ctx, u)
+		}
+	}
+}
+
+// Recheck works out again where each live undo without an expiry stands (Standing), and announces
+// those whose answer changed since the last look (Changed), so that a window that shows them, as a
+// theme card does, follows what it took. A store whose things such an undo takes calls it after a
+// change. Undos with an expiry are checked only when they are used.
+func (m *Manager) Recheck(ctx context.Context) {
+	m.mu.Lock()
+	lasting, err := m.query(ctx, `WHERE state = ? AND expires_at = 0`, string(Live))
+	rules := m.rules
+	m.mu.Unlock()
+	if err != nil {
+		m.log.Warn("undo: recheck", "err", err)
+		return
+	}
+	seen := make(map[string]Standing, len(lasting))
+	var moved []Undo
+	for _, u := range lasting {
+		s := standing(ctx, rules, u)
+		seen[u.ID] = s
+		m.standsMu.Lock()
+		was, ok := m.stands[u.ID]
+		m.standsMu.Unlock()
+		if !ok || was != s { // unseen: the list may have shown it otherwise when it was made
+			moved = append(moved, u)
+		}
+	}
+	m.standsMu.Lock()
+	m.stands = seen
+	m.standsMu.Unlock()
+	for _, u := range moved {
+		m.changed(u)
+	}
+}
+
+// standing is where the parts of u stand together: as left while one part does, as before when
+// all are, moved while one is, else gone.
+func standing(ctx context.Context, rules Rules, u Undo) Standing {
+	if rules == nil || len(u.Parts) == 0 {
+		return Standing{Where: AsLeft}
+	}
+	var before, moved, gone Standing
+	nBefore := 0
+	for _, p := range u.Parts {
+		w, why := rules.Stands(ctx, u, p)
+		switch w {
+		case AsLeft:
+			return Standing{Where: AsLeft}
+		case AsBefore:
+			nBefore++
+			before = Standing{Where: AsBefore, Why: why}
+		case Moved:
+			if moved.Why == "" {
+				moved = Standing{Where: Moved, Why: why}
+			}
+		default:
+			gone = Standing{Where: Gone, Why: why}
+		}
+	}
+	switch {
+	case nBefore == len(u.Parts):
+		return before
+	case moved.Where == Moved:
+		return moved
+	case gone.Where == Gone:
+		return gone
+	}
+	return before
 }
 
 // expire ends u unused: its state first, so that no press can take it meanwhile, then what it
@@ -534,6 +649,7 @@ func (m *Manager) Settle(ctx context.Context) {
 			continue
 		}
 		var left []Part
+		back := rules != nil
 		for _, p := range u.Parts {
 			w, why := AsLeft, ""
 			if rules != nil {
@@ -544,10 +660,14 @@ func (m *Manager) Settle(ctx context.Context) {
 				left = append(left, p)
 			case AsBefore: // pending: the act did not happen; running: it was put back
 			default:
+				back = false
 				m.log.Warn("undo: a part that a crash left is neither as before nor as left", "undo", u.ID, "command", u.Command, "part", p.ID, "state", u.State, "found", why)
 			}
 		}
 		m.settled(ctx, u, left)
+		if u.State == Running && len(left) == 0 && back {
+			m.undone(ctx, u)
+		}
 	}
 	m.Sweep(ctx)
 }

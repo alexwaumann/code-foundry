@@ -434,8 +434,12 @@ func itemToProto(it thread.Item) *v1.ThreadItem {
 		}
 	case thread.KindTheme:
 		if c := it.Theme; c != nil {
-			p.Payload = &v1.ThreadItem_Theme{Theme: &v1.ThemeItem{Theme: theme.ToProto(c.File, ""), Applied: c.Applied, Previous: c.Previous,
-				PreviousVersion: c.PreviousVersion, PreviousGone: c.PreviousGone}}
+			ti := &v1.ThemeItem{Theme: theme.ToProto(c.File, ""), Applied: c.Applied, Previous: c.Previous,
+				PreviousVersion: c.PreviousVersion, PreviousGone: c.PreviousGone}
+			if u := it.Undo; u != nil {
+				ti.UndoId, ti.Undone = u.ID, u.Undone
+			}
+			p.Payload = &v1.ThreadItem_Theme{Theme: ti}
 		}
 	}
 	return p

@@ -31,6 +31,8 @@ type ThemeCard struct {
 	PreviousVersion string `json:"previous_version,omitempty"`
 	// PreviousGone: what Previous names was not there to put back when the card was made.
 	PreviousGone bool `json:"previous_gone,omitempty"`
+	// UndoID is the save's undo, which the item carries (Item.Undo), not the card: "" for none.
+	UndoID string `json:"-"`
 }
 
 // ShowTheme implements Store: it appends a theme item to thread id, where AttachArtifact puts
@@ -48,8 +50,13 @@ func (m *Manager) ShowTheme(ctx context.Context, id string, card ThemeCard) (Ite
 	case card.Previous != f.ID:
 		card.PreviousVersion = ""
 	}
+	var u *ItemUndo
+	if card.UndoID != "" {
+		u = &ItemUndo{ID: card.UndoID}
+	}
+	card.UndoID = ""
 	return m.verbItem(ctx, id, func(Thread) (Item, error) {
 		c := card
-		return Item{Kind: KindTheme, Theme: &c}, nil
+		return Item{Kind: KindTheme, Theme: &c, Undo: u}, nil
 	}, nil)
 }

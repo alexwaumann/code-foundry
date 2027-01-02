@@ -72,8 +72,10 @@ func (u undoList) list(ctx context.Context, by string) (pageapi.UndoListResult, 
 	}
 	for _, x := range all {
 		p := command.PublicUndo(x)
-		out.Items = append(out.Items, pageapi.UndoItem{UndoID: p.UndoID, Class: p.Class, Action: p.Action, Label: p.Label, Loses: p.Loses,
-			ExpiresAt: p.ExpiresAt, Command: x.Command, CreatedAt: x.CreatedAt})
+		item := pageapi.UndoItem{UndoID: p.UndoID, Class: p.Class, Action: p.Action, Label: p.Label, Loses: p.Loses,
+			ExpiresAt: p.ExpiresAt, Command: x.Command, CreatedAt: x.CreatedAt}
+		item.Stands, item.Why = command.PublicStanding(x)
+		out.Items = append(out.Items, item)
 	}
 	return out, nil
 }

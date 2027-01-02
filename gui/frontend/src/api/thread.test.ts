@@ -29,12 +29,13 @@ describe("toThreadItemView: theme cards", () => {
     base: { ...nord.base, link: "", terminal: { foreground: t.foreground, cursor: "", cursorText: "", selection: "", ansi: [...t.ansi] } },
     overrides: { "--cf-sidebar-row-selected": "#3b4252" },
   };
-  const v = (theme: object | undefined, applied: boolean, previous: string) =>
-    toThreadItemView(create(ThreadItemSchema, { id: "c", ordinal: 3n, payload: { case: "theme", value: { theme, applied, previous } } } as never));
+  const v = (theme: object | undefined, applied: boolean, previous: string, undo = {}) =>
+    toThreadItemView(create(ThreadItemSchema, { id: "c", ordinal: 3n, payload: { case: "theme", value: { theme, applied, previous, ...undo } } } as never));
 
-  it("maps the file as saved, applied and the Undo target", () => {
-    const got = v(file, true, "github-dark");
-    expect(got).toMatchObject({ kind: "theme", applied: true, previous: "github-dark" });
+  it("maps the file as saved, applied, what it replaced and its undo", () => {
+    const got = v(file, true, "github-dark", { undoId: "u-1", undone: true });
+    expect(got).toMatchObject({ kind: "theme", applied: true, previous: "github-dark", undoId: "u-1", undone: true });
+    expect(v(file, true, "github-dark")).toMatchObject({ undoId: "", undone: false });
     if (got?.kind !== "theme") throw new Error("not a theme item");
     expect(got.theme).toMatchObject({ id: "nord-warmer", name: "Nord, warmer", scheme: "dark", from: "nord", createdBy: "s-1", overrides: { "--cf-sidebar-row-selected": "#3b4252" } });
     expect(got.theme?.base.canvas).toBe(nord.base.canvas);

@@ -578,6 +578,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	applySettings(st.settings, commands, logLevel, opts.Dev)
 	// What a crash left half done is settled before anybody can take an undo (undo.go).
 	st.undo.SetRules(commands.UndoRules())
+	defer startUndoFollow(ctx, log.With("store", "undo"), events, st.undo, st.thread)()
 	st.undo.Settle(ctx)
 	defer startUndoSweep(ctx, st.undo)()
 	if err := plugins.Start(ctx); err != nil {

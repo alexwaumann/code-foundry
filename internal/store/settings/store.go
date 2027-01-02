@@ -57,6 +57,9 @@ type Service interface {
 	// already in the file that the app cannot use stay in it and in the returned
 	// snapshot's Issues.
 	Update(ctx context.Context, partial map[string]string) (*Snapshot, error)
+	// UpdateIf writes one key only while it holds want, in one step: else ErrNotAsExpected and
+	// nothing is written (update_if.go).
+	UpdateIf(ctx context.Context, key, want, value string) (*Snapshot, error)
 }
 
 // Options configures Open.

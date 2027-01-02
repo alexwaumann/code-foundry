@@ -1,5 +1,7 @@
+import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { undoOf } from "./undo";
+import { UndoEventSchema } from "@/gen/codefoundry/v1/undo_pb";
+import { toUndoEventView, undoOf } from "./undo";
 
 describe("an answer's undo", () => {
   it("reads the envelope", () => {
@@ -17,5 +19,20 @@ describe("an answer's undo", () => {
     expect(undoOf("{")).toBeUndefined();
     expect(undoOf("null")).toBeUndefined();
     expect(undoOf(JSON.stringify({ label: "no id" }))).toBeUndefined();
+  });
+});
+
+describe("the undo source's event", () => {
+  it("says where what a lasting undo took stands, and why; nothing for one it cannot read", () => {
+    const e = create(UndoEventSchema, {
+      undos: [
+        { id: "u-2", label: "Ocean applied to dark", stands: "moved", why: "the dark theme is Nord now" },
+        { id: "u-3", label: "Nord applied to light", stands: "sideways" },
+      ],
+    });
+    expect(toUndoEventView(e)).toEqual([
+      { id: "u-2", label: "Ocean applied to dark", action: "Undo", stands: "moved", why: "the dark theme is Nord now" },
+      { id: "u-3", label: "Nord applied to light", action: "Undo" },
+    ]);
   });
 });

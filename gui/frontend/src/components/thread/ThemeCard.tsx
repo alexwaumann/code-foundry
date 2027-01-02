@@ -7,8 +7,9 @@ import { ThemeAa } from "@/components/themes/ThemeChip";
 import { cn } from "@/lib/utils";
 import { useSettingValue } from "@/stores/settings";
 import { useThreadItem } from "@/stores/thread";
-import { useThemesStore, useUserThemes } from "@/stores/themes";
-import { themeUndoState, undoTheme, type ThemeUndoTarget } from "@/stores/themeCards";
+import { useUserThemes } from "@/stores/themes";
+import { themeCardUndo, type ThemeCardUndo } from "@/stores/themeCards";
+import { takeBack, useUndosStore } from "@/stores/undos";
 import { editTheme, setThemeSlot } from "@/stores/themePicker";
 import { contrastReport } from "@/themes/contrast";
 import { themeById, themeOf, type Theme, type UserThemeFile } from "@/themes";
@@ -22,11 +23,11 @@ const BASE = ["canvas", "surface", "text", "accent", "success", "warning", "erro
  * name, "scheme · from <name>", an "applied" badge when the save changed a slot, its nine
  * base colours, and a footer with the pinned count, the contrast check (computed here
  * from the file as saved, as the editor does) and Undo / Edit. The card shows the file as
- * it was saved: a later save of the same id is another card. Undo puts back what the slot
- * showed just before this save, another theme or the colours this save replaced, while
- * the slot still shows this card's colours ("Undone" once it is back; disabled, with why,
- * when that is gone: stores/themeCards.ts); Edit opens the Themes page's editor on the
- * theme as it is now. A card saved without applying has Apply instead
+ * it was saved: a later save of the same id is another card. Undo is the daemon's undo of
+ * the save, which puts back what the slot showed just before it, another theme or the
+ * colours this save replaced, while the slot still shows this card's colours ("Undone" once
+ * it is back; disabled, with why, when that is gone: stores/themeCards.ts); Edit opens the
+ * Themes page's editor on the theme as it is now. A card saved without applying has Apply instead
  * (theme.set-<scheme>), while its scheme's slot is on another theme; once the slot is on
  * it, the badge shows.
  */
@@ -34,17 +35,11 @@ export const ThemeCardRow = memo(function ThemeCardRow({ id }: { id: string }) {
   const { threadId } = useThreadCtx();
   const item = useThreadItem(threadId, id);
   if (item?.kind !== "theme" || !item.theme) return null;
-  const undo: ThemeUndoTarget = {
-    scheme: item.theme.scheme,
-    id: item.theme.id,
-    previous: item.applied ? item.previous : "",
-    version: item.previousVersion,
-    gone: item.previousGone,
-  };
+  const undo: ThemeCardUndo = { scheme: item.theme.scheme, id: item.theme.id, previous: item.previous, undoId: item.applied ? item.undoId : "", undone: item.undone };
   return <ThemeCard file={item.theme} applied={item.applied} undo={undo} />;
 });
 
-export function ThemeCard({ file, applied, undo }: { file: UserThemeFile; applied: boolean; undo: ThemeUndoTarget }) {
+export function ThemeCard({ file, applied, undo }: { file: UserThemeFile; applied: boolean; undo: ThemeCardUndo }) {
   // The file as saved, resolved once: its slots paint the chip, its report the footer.
   const theme = useMemo<Theme>(() => themeOf(file), [file]);
   const issues = useMemo(() => contrastReport(file, theme.slots).length, [file, theme]);
@@ -81,7 +76,7 @@ export function ThemeCard({ file, applied, undo }: { file: UserThemeFile; applie
           {pinned} pinned ·{" "}
           {issues === 0 ? "contrast ok" : <span className="text-cf-warning-text">{issues === 1 ? "1 contrast issue" : `${String(issues)} contrast issues`}</span>}
         </span>
-        {applied && undo.previous && <UndoButton undo={undo} saved={file} />}
+        {applied && (undo.undoId || undo.undone) && <UndoButton undo={undo} />}
         {!inUse && <ApplyButton id={file.id} />}
         <EditButton id={file.id} />
       </div>
@@ -90,18 +85,17 @@ export function ThemeCard({ file, applied, undo }: { file: UserThemeFile; applie
 }
 
 /**
- * Undo (stores/themeCards.ts themeUndoState): what the slot showed just before this save
- * back; shown only while the slot still shows this card's colours; "Undone" (disabled) once
- * the slot is back on it; disabled with why when that is gone.
+ * Undo (stores/themeCards.ts themeCardUndo): the save's undo, as undo.list has it; shown only
+ * while the slot still shows this card's colours; "Undone" (disabled) once it was used or the
+ * slot is back; disabled with why when what it puts back is gone.
  */
-function UndoButton({ undo, saved }: { undo: ThemeUndoTarget; saved: UserThemeFile }) {
-  const slot = useSettingValue(`appearance.theme_${undo.scheme}`);
-  // Re-renders when the user's themes or their kept versions change.
+function UndoButton({ undo }: { undo: ThemeCardUndo }) {
+  const listed = useUndosStore((s) => s.list?.find((u) => u.id === undo.undoId));
+  // Re-renders when the user's themes change: the tooltips name them.
   useUserThemes();
-  const history = useThemesStore((s) => s.history[undo.id]);
   const [busy, setBusy] = useState(false);
-  const state = useMemo(() => themeUndoState(undo, saved, slot), [undo, saved, slot, history]); // oxlint-disable-line react/exhaustive-deps -- history: the lookup reads it
-  if (state.kind === "none" || state.kind === "hidden") return null;
+  const state = themeCardUndo(undo, listed);
+  if (state.kind === "none") return null;
   const undone = state.kind === "undone";
   return (
     <Tip label={state.tip}>
@@ -116,8 +110,9 @@ function UndoButton({ undo, saved }: { undo: ThemeUndoTarget; saved: UserThemeFi
           data-testid="thread-theme-undo"
           data-undo={state.kind}
           onClick={() => {
+            if (state.kind !== "undo") return;
             setBusy(true);
-            void undoTheme(undo).finally(() => {
+            void takeBack(state.undo).finally(() => {
               setBusy(false);
             });
           }}

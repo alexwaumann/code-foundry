@@ -5,7 +5,7 @@ import { mockPost, openApp, resetMock, row } from "./fixtures";
  * Asking the model for a theme. The mock's scripted thread in its "theme" state
  * (mock/thread.ts) made and applied the seeded Ocean Dusk (dark, from Catppuccin Mocha, one
  * pin) and shows its card, Undo back to Catppuccin Mocha; the dark slot is on Ocean Dusk.
- * POST /__mock/themes/card is theme save run from a thread (the card and the toast).
+ * POST /__mock/themes/card is theme save run from a thread (the card, its undo and the toast).
  */
 
 test.beforeEach(async () => {
@@ -21,7 +21,7 @@ async function openThemes(page: Page) {
   await expect(page.getByTestId("themes-page")).toBeVisible();
 }
 
-// The card's name, origin, applied badge, nine swatches, summary, Undo → Undone (theme.set) and
+// The card's name, origin, applied badge, nine swatches, summary, Undo → Undone (undo.run) and
 // Edit (theme.open): src/components/thread/ThemeCard.test.tsx.
 test("the theme card's canvas swatch paints the file's colour; the window follows the slot, and Undo", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 900 });
@@ -36,8 +36,7 @@ test("the theme card's canvas swatch paints the file's colour; the window follow
   await expect(page.locator("html")).toHaveAttribute("data-theme", "catppuccin-mocha");
 });
 
-// The toast's Edit and Undo, and no toast over the Themes page: src/stores/intents.test.ts ("notify");
-// its Undo: src/stores/notifyLinks.test.ts and src/stores/themeCards.test.ts (undoFromLink); no toast for
+// The toast's Edit, and no toast over the Themes page: src/stores/intents.test.ts ("notify"); no toast for
 // a save not applied: the daemon's (internal/command/commands_theme_card_test.go).
 
 // The call, the page closing, a failure and the unsaved-edits confirm: src/components/themes/ThemesPage.test.tsx ("Ask the model");
@@ -61,4 +60,5 @@ test("Ask the model: a No project composer filled in to ask, the keyboard at its
 // The save modal's Also make a light one: unit-tested in src/components/themes/ThemesPage.test.tsx.
 // Apply (the slot set, the badge instead): src/components/thread/ThemeCard.test.tsx.
 // theme.save from a thread printing the contrast check, theme.list reading it again, and which saves toast: internal/command/commands_theme_check_test.go and commands_theme_card_test.go.
-// The Undo rules: src/components/thread/ThemeCard.test.tsx and src/stores/themeCards.test.ts.
+// The Undo rules: src/components/thread/ThemeCard.test.tsx, src/stores/themeCards.test.ts and the daemon's
+// (internal/command/commands_theme_undo_test.go, internal/store/usertheme/undo_test.go).

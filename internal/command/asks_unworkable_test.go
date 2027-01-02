@@ -45,6 +45,9 @@ func (s failingSettings) Get(context.Context) (*v1.SettingsSnapshot, error) { re
 func (s failingSettings) Update(context.Context, map[string]string) (*v1.SettingsSnapshot, error) {
 	return nil, s.err
 }
+func (s failingSettings) UpdateIf(context.Context, string, string, string) (*v1.SettingsSnapshot, error) {
+	return nil, s.err
+}
 
 // failingWorkspaces is a workspace store that does not answer.
 type failingWorkspaces struct {

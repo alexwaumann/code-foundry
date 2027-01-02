@@ -39,6 +39,30 @@ type UndoItem struct {
 	ExpiresAt time.Time `json:"expiresAt,omitzero"`
 	Command   string    `json:"command" doc:"The verb that made the change."`
 	CreatedAt time.Time `json:"createdAt,omitzero"`
+	// Stands and Why are there only for an undo without expiresAt: it stays on screen for long,
+	// so what it took moves on under it. An undo with an expiry is checked when it is used.
+	Stands UndoStands `json:"stands,omitempty" doc:"Only for an undo without expiresAt: whether what it took still stands as the change left it, worked out when the list changes and when what it took does."`
+	Why    string     `json:"why,omitempty" doc:"With stands other than as-left: what the user reads of it, such as \"the dark theme is Nord now\"."`
+}
+
+// UndoStands is whether what a long-lived undo took stands as the change left it.
+type UndoStands string
+
+// How what an undo took can stand.
+const (
+	// UndoAsLeft: as the change left it. undo.run puts it back.
+	UndoAsLeft UndoStands = "as-left"
+	// UndoAsBefore: as it was before the change, by whatever means: there is nothing to put back.
+	UndoAsBefore UndoStands = "as-before"
+	// UndoMoved: something else changed it since. undo.run leaves it as it is; it may stand as
+	// left again.
+	UndoMoved UndoStands = "moved"
+	// UndoGone: what it puts back is not there any more. The undo ends soon after.
+	UndoGone UndoStands = "gone"
+)
+
+func (UndoStands) Values() []string {
+	return []string{string(UndoAsLeft), string(UndoAsBefore), string(UndoMoved), string(UndoGone)}
 }
 
 // UndoClass says how much of a change its undo puts back.

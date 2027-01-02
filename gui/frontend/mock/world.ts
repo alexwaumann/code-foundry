@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { heldCall, MockRequests } from "./requests";
 import { MockUndos } from "./undos";
 import { undoPrincipal } from "./undoCaller";
+import { recordThemeUndo, showThemeCard } from "./themeUndo";
 import { threadNeeds } from "./needs";
 import { operationResult } from "./pageResources";
 import { workOf } from "./prGet";
@@ -1085,6 +1086,10 @@ export class World {
         this.publishThread(s);
       },
       themeCard: (id) => this.themes.cardOf(id),
+      themeUndo: (id, theme, previous) => {
+        const c = this.themes.changeOf(theme, previous);
+        return c ? recordThemeUndo(this, id, c) : "";
+      },
       setThemeSlot: (scheme, id) => {
         this.settings.update({ [`appearance.theme_${scheme}`]: id });
       },
@@ -1163,6 +1168,8 @@ export class World {
     (snap) => {
       this.convertLayoutOnModeChange();
       this.events.publish({ source: EventSource.SETTINGS, event: { event: { case: "settings", value: { event: { case: "snapshot", value: snap } } } } });
+      // A card's undo says where the slots stand now (internal/daemon undo_follow.go).
+      this.undos.recheck();
       // Like the daemon: a new cache TTL moves every expiry, so those threads are republished.
       for (const s of this.threads.values()) if (s.lastResultAt) this.publishThread(s);
       // And a new plugins.registries re-reads Browse (internal/daemon/plugin_registry.go).
@@ -1468,12 +1475,14 @@ export class World {
       // Like the user theme store: the settings see the new themes (SetThemes) before the theme event.
       this.settings.refresh();
       this.events.publish({ source: EventSource.THEME, event: { event: { case: "theme", value: v } } });
+      // A card's undo says where the themes stand now (internal/daemon undo_follow.go).
+      this.undos.recheck();
     },
     slot: (scheme) => this.settings.values()[`appearance.theme_${scheme}`] ?? "",
     setSlot: (scheme, id) => this.settings.update({ [`appearance.theme_${scheme}`]: id }),
     slotNote: (scheme) => themeSchemeNote(this.settings.value("appearance.theme"), themeShowing(this.settings.value("appearance.theme")), scheme),
-    card: (threadId, card) => {
-      this.logs.showTheme(threadId, card);
+    card: (threadId, card, change) => {
+      showThemeCard(this, threadId, card, change);
     },
     emit: (intent) => {
       this.emit(intent);

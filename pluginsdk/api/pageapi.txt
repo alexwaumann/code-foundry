@@ -81,8 +81,12 @@ const ToneWarning Tone = "warning"
 const TooLarge ErrorCode = "too-large"
 const TooMany ErrorCode = "too-many"
 const Unavailable ErrorCode = "unavailable"
+const UndoAsBefore UndoStands = "as-before"
+const UndoAsLeft UndoStands = "as-left"
 const UndoCompensating UndoClass = "compensating"
 const UndoExact UndoClass = "exact"
+const UndoGone UndoStands = "gone"
+const UndoMoved UndoStands = "moved"
 const UndoRetry UndoClass = "retry"
 const Untrusted ErrorCode = "untrusted"
 const WaitAsked WaitEnd = "asked"
@@ -4007,6 +4011,8 @@ TranscriptTheme.Name string `json:"name,omitempty"`
 TranscriptTheme.Previous string `json:"previous,omitempty"`
 TranscriptTheme.PreviousGone bool `json:"previousGone,omitempty"`
 TranscriptTheme.PreviousVersion string `json:"previousVersion,omitempty"`
+TranscriptTheme.UndoID string `json:"undoId,omitempty"`
+TranscriptTheme.Undone bool `json:"undone,omitempty"`
 type TranscriptTool struct
 TranscriptTool.HasResult bool `json:"hasResult,omitempty"`
 TranscriptTool.Input string `json:"input,omitempty"`
@@ -4053,7 +4059,9 @@ UndoItem.CreatedAt time.Time `json:"createdAt,omitzero"`
 UndoItem.ExpiresAt time.Time `json:"expiresAt,omitzero"`
 UndoItem.Label string `json:"label"`
 UndoItem.Loses string `json:"loses,omitempty"`
+UndoItem.Stands UndoStands `json:"stands,omitempty"`
 UndoItem.UndoID string `json:"undoId"`
+UndoItem.Why string `json:"why,omitempty"`
 type UndoListArgs struct
 type UndoListResult struct
 UndoListResult.Items []UndoItem `json:"items"`
@@ -4068,6 +4076,12 @@ UndoRefusal.Error string `json:"error"`
 UndoRefusal.Part string `json:"part"`
 type UndoRunArgs struct
 UndoRunArgs.Undo string `json:"undo"`
+type UndoStands string
+UndoStands has "as-left"
+UndoStands has "as-before"
+UndoStands has "moved"
+UndoStands has "gone"
+func (UndoStands) Values() []string
 type UnsavedText struct
 UnsavedText.Base string `json:"base,omitempty"`
 UnsavedText.Etag string `json:"etag"`

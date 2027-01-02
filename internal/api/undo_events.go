@@ -65,6 +65,8 @@ func (s undoSource) event(ctx context.Context) *v1.Event {
 func UndoToProto(u undo.Undo) *v1.Undo {
 	p := command.PublicUndo(u)
 	out := &v1.Undo{Id: p.UndoID, Label: p.Label, Action: p.Action, Loses: p.Loses, Command: u.Command, Class: string(p.Class)}
+	stands, why := command.PublicStanding(u)
+	out.Stands, out.Why = string(stands), why
 	if !p.ExpiresAt.IsZero() {
 		out.ExpiresAt = timestamppb.New(p.ExpiresAt)
 	}
